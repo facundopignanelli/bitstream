@@ -121,7 +121,7 @@
                 function setStatus(msg, isError = false) {
                     if (!statusEl) return;
                     statusEl.textContent = msg;
-                    statusEl.style.color = isError ? '#cc0000' : 'var(--bitstream-accent, #2c6e49)';
+                    statusEl.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
 
                     // Locate active open modal
                     const activeModal = document.querySelector('.bitstream-composer-modal:not([hidden]), .bitstream-cropper-modal:not([hidden]), .bitstream-rebit-editor-modal:not([hidden])');
@@ -2467,7 +2467,7 @@
                     rebitPopoverStatus.hidden = false;
                     rebitPopoverStatus.textContent = msg;
                     rebitPopoverStatus.classList.toggle('is-error', !!isError);
-                    rebitPopoverStatus.style.color = isError ? '#ef4444' : 'var(--bitstream-accent, #2c6e49)';
+                    rebitPopoverStatus.style.color = isError ? 'var(--bitstream-danger, #ef4444)' : 'var(--bitstream-accent, #2c6e49)';
                 }
                 const setInlineRebitStatus = setRebitStatus;
 

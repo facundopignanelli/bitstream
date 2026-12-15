@@ -29,7 +29,7 @@
         const statusEl = document.querySelector('.bitstream-sidebar-composer-status');
         if (!statusEl) return;
         statusEl.textContent = msg;
-        statusEl.style.color = isError ? '#cc0000' : 'var(--bitstream-accent, #2c6e49)';
+        statusEl.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
     }
 
     function showDeleteConfirmation(message, onConfirm) {
@@ -406,7 +406,7 @@
                 })
                 .catch(() => {
                     if (previewCard) {
-                        previewCard.innerHTML = '<div style="padding: 1rem; color: #ef4444;"><i class="fa-solid fa-triangle-exclamation"></i> Failed to load link preview.</div>';
+                        previewCard.innerHTML = '<div style="padding: 1rem; color: var(--bitstream-danger, #ef4444);"><i class="fa-solid fa-triangle-exclamation"></i> Failed to load link preview.</div>';
                     }
                     syncEditPreviewArea();
                 });
@@ -448,7 +448,7 @@
                 })
                 .catch(() => {
                     if (previewCard) {
-                        previewCard.innerHTML = '<div style="padding: 1rem; color: #ef4444;"><i class="fa-solid fa-triangle-exclamation"></i> Link preview failed.</div>';
+                        previewCard.innerHTML = '<div style="padding: 1rem; color: var(--bitstream-danger, #ef4444);"><i class="fa-solid fa-triangle-exclamation"></i> Link preview failed.</div>';
                     }
                     syncEditPreviewArea();
                 });
