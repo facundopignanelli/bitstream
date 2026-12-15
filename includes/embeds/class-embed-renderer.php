@@ -125,6 +125,20 @@ class BitStream_Embed_Renderer
         return '<div class="' . esc_attr($classes) . '">' . self::post($card, false) . '</div>';
     }
 
+    /**
+     * srcset/sizes for an image that has a smaller preview of known width (e.g. Mastodon's
+     * preview_url), so the browser does not download the original (often 1 MB+) for a card.
+     */
+    private static function image_srcset(array $m)
+    {
+        $thumb_width = (int) ($m['thumb_width'] ?? 0);
+        $width = (int) ($m['width'] ?? 0);
+        if (empty($m['thumb']) || empty($m['url']) || $m['thumb'] === $m['url'] || $thumb_width <= 0 || $width <= $thumb_width) {
+            return '';
+        }
+        return ' srcset="' . esc_attr(esc_url($m['thumb']) . ' ' . $thumb_width . 'w, ' . esc_url($m['url']) . ' ' . $width . 'w') . '" sizes="(max-width: 700px) 100vw, 600px"';
+    }
+
     private static function post(array $card, $is_quote)
     {
         $out = '<div class="bs-embed-post' . ($is_quote ? ' bs-embed-quote' : '') . '">';
@@ -211,7 +225,7 @@ class BitStream_Embed_Renderer
             $out .= '<div class="bs-embed-media-item bs-embed-media-item--' . esc_attr($m['type']) . '"' . $ratio . '>';
             if ($m['type'] === 'image') {
                 $out .= '<a href="' . esc_url($card['url'] ?? $m['url']) . '" target="_blank" rel="noopener noreferrer nofollow">'
-                    . '<img src="' . esc_url($m['url'] ?: $m['thumb']) . '" alt="' . $alt . '" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>';
+                    . '<img src="' . esc_url($m['url'] ?: $m['thumb']) . '"' . self::image_srcset($m) . ' alt="' . $alt . '" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>';
             } elseif (self::is_playable($m['url'])) {
                 $gif = $m['type'] === 'gif';
                 $out .= '<video src="' . esc_url($m['url']) . '"' . ($m['thumb'] ? ' poster="' . esc_url($m['thumb']) . '"' : '')

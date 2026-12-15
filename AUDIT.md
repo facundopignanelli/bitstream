@@ -199,6 +199,104 @@ All three phases are done: backend 329/329, desktop E2E 52/52, mobile 2/2.
 - No PHP warnings from current code; every literal regex compiles.
 - Feed page: ~0.3 s, 103 queries (57 ms).
 
+## 3c. Third audit (2026-12-15) — bugs, security and improvements after section 3b
+
+Method: probe bits (password-protected, with comments, hashtags, moods) checked against cards,
+`?highlight_bit=`, permalinks, RSS, REST and the sidebar; Playwright page-weight, accessibility and
+comment-reply checks on the feed (visitor and admin); code review of public endpoints, redirects,
+outbound HTTP, schedule/timezone handling, rate limiting and the upload chunk store. Probe data was
+deleted afterwards.
+
+**Fix plan and status** *(done 2026-12-15)*: High → Medium → Low, then the improvements that fall out
+of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC check in
+`02-composer-popovers`. Backend 349/349, desktop E2E 53/53, mobile 2/2.
+
+### High — privacy (reproduced)
+
+- [x] **Comments on password-protected bits are shown in full.** `render_card()` now hides the bit's
+  text, but still prints its approved comments and comment form below the password form (feed,
+  `?highlight_bit=`, the bit's permalink). Reproduced: a comment on a protected bit was readable
+  logged out. *Fixed:* locked cards show neither comments nor the comment button.
+- [x] **The BitStream RSS feed publishes author email addresses.** `class-rss-feeds.php` writes
+  `<author>user_email (Name)</author>` for every item, falling back to the admin email, at the public
+  `/bitstream/feed/` URLs. Reproduced on the dev site. *Fixed:* `<dc:creator>` with the display name.
+
+### Medium
+
+- [x] **Replying to a comment does not work.** Every card prints a full `comment_form()`, so a feed
+  page has 10 copies of `#respond`, `#commentform`, `#author`, `#email`, `#comment_post_ID`…
+  `comment-reply.js` uses the first one: clicking *Reply* on a comment of the second bit left the form
+  in another bit's card with `comment_parent=0` (reproduced in Playwright). The duplicate IDs also
+  break label/field pairing; the comment textarea has no label (58 unlabelled inputs on the visitor
+  feed). *Fixed:* cards hold an empty slot; one form (`print_comment_form()`, footer) is moved into
+  the opened bit and points at it; the comment field has a label.
+- [x] **Shared text and links are cut off.** The Share Target redirects (`class-pwa-manager.php`,
+  `class-block-editor.php`) pass `shared_text`, `shared_title` and `shared_url` to `add_query_arg()`
+  without encoding, so `&`, `#`, `+` and `%` end or corrupt the value: "Tom & Jerry" arrives as
+  "Tom ", and a shared link with several query parameters keeps only the first.
+  *Fixed:* values are URL-encoded (also in `get_feed_page_url()` for every caller).
+- [x] **Hashtag filter matches the wrong bits.** `posts_where` uses `LIKE '%#tag%'`, so `#cat` also
+  shows bits tagged `#category` and links with a `#cat` fragment; the sidebar count (from
+  `_bitstream_hashtag` meta) disagrees with the results. Reproduced. *Fixed:* filters on the
+  indexed tag, like the counts.
+- [x] **Password-protected bits still show up in aggregates.** They are listed in the RSS feeds (with
+  a garbled password form), their hashtags and moods are counted in the sidebar (and filtering by
+  one reveals which bit it was), and the WP REST API returns their `bitstream_rebit_url` meta.
+  *Fixed:* excluded from the feeds, counts and hashtag/mood filters; REST blanks the meta unless
+  the request may edit the bit.
+- [x] **RSS items have wrong titles and times.** Titles are built from `post_id % 1000`, not the bit's
+  number (`Bit #…:640` for a bit titled `…:258`); `pubDate` is the site's local time labelled
+  `+0000` (3 h off on the dev site) and uses translated day/month names on non-English sites; the date
+  part comes from `strtotime(get_the_date())`, which fails for translated date formats.
+  *Fixed:* the bit's title; `pubDate` from the GMT date in English.
+- [x] **Scheduling ignores the writer's timezone.** The picker's value is read in the site's timezone
+  (`build_schedule_args()`), but the composer shows it with the browser's `toLocaleString()`; someone
+  in another timezone schedules at the wrong time without any hint. *Fixed:* the composer also sends
+  the moment in UTC (`bit_schedule_utc`), and edits get it back (`schedule_datetime_utc`).
+- [x] **Rate limits break behind a proxy or CDN.** `BitStream_Rate_Limit` keys on `REMOTE_ADDR`, so
+  behind Cloudflare or a reverse proxy every visitor shares one bucket: after 60 logged-out likes per
+  hour site-wide, likes fail for everyone. Each hit also restarts the window (`set_transient()`
+  resets the expiry), so the limit only lifts after an hour without requests. *Fixed:* fixed window;
+  the client IP can be set with the `bitstream_client_ip` filter (REMOTE_ADDR stays the default,
+  since forwarded headers can be forged when the site is reachable without the proxy).
+
+### Low
+
+- [x] Abandoned chunk uploads (`uploads/bitstream-chunks/`) are only removed by the weekly cleanup;
+  a writer can start any number of uploads, each under the size cap, and fill the disk meanwhile.
+  *Fixed:* at most 5 active per user; their unfinished uploads older than a day are removed.
+- [x] *Reset everything* skips bits in the Trash (`post_status => any` excludes `trash`) and deletes
+  composer-uploaded media even when other posts use it. *Fixed.*
+- [x] *Send test notification* picks the latest bit even if it is protected (then silently sends
+  nothing but reports "dispatched") and sends synchronously in the request. *Fixed* (picks the
+  latest unprotected bit; still synchronous, see section 5).
+- [x] Push subscriptions live in one option array: two subscriptions at the same time can overwrite
+  each other. *Fixed:* `update_push_subscriptions()` (named lock).
+- [x] Mastodon cards load the original image (a 982 KB file on the dev feed) instead of
+  `preview_url`. *Fixed:* `srcset` with the preview for new cards.
+- [x] Every page sends visitors the full hashtag list in `bitstream_ajax.hashtags` (grows without
+  bound). *Fixed:* only writers get it (top 500).
+- [x] The backend test suite leaves its users and bits behind when it crashes mid-run (7 test users
+  were left on the dev site, listed by `/wp/v2/users`); clean up in a shutdown handler. *Fixed.*
+
+### Improvements
+
+- Comments are rendered for every card on page load (`get_comments()` + a full comment form per
+  card): the logged-in feed is 471 KB of HTML with 2,889 DOM nodes and 95 KB of inline script. Load a
+  bit's comments when they are opened and use one shared form. *One shared form: done* (removes the
+  nine repeated forms). Loading comment lists on demand is left for the Phase 3 rewrite.
+- `wp.media` / plupload (`moxie.js`, 248 KB) load on every logged-in feed view; load them when the
+  media library is opened. *Left for Phase 3* (needs the composer's media picker reworked).
+
+### Checked and fine
+
+- Public endpoints (like, load more, push subscribe, latest notification, `bitstream/v1/bits`) only
+  return published, unprotected bits; all outbound HTTP uses `wp_safe_remote_*`.
+- Settings actions require `manage_options` + a nonce and redirect with `wp_safe_redirect()`; colour
+  input is reduced to a hex value; embed cards escape every field.
+- Chunk uploads: `upload_id` is a sanitized key in a per-user folder and the total size is capped.
+- No images without `alt`, no unnamed buttons on the feed.
+
 ## 4. Release blockers (packaging & WordPress.org)
 
 - [ ] No `readme.txt`, no `LICENSE`, no `License:` header in `bitstream.php`; `README.md` is excluded

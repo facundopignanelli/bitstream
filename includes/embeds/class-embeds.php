@@ -516,6 +516,9 @@ class BitStream_Embeds
                 'height' => (int) ($m['height'] ?? 0),
                 'alt'    => $line($m['alt'] ?? ''),
             ];
+            if (!empty($m['thumb_width'])) {
+                $item['thumb_width'] = (int) $m['thumb_width'];
+            }
             if ($item['url'] !== '' || $item['thumb'] !== '') {
                 $out['media'][] = $item;
             }

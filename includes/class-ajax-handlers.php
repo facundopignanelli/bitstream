@@ -11,6 +11,9 @@ if (!defined('ABSPATH'))
 
 class BitStream_Ajax_Handlers
 {
+    /** Chunked uploads one user may have in progress at once. */
+    const MAX_PARALLEL_UPLOADS = 5;
+
     /** Largest share card image accepted from the browser (decoded bytes). */
     const MAX_SHARE_IMAGE_BYTES = 8 * MB_IN_BYTES;
 
@@ -136,7 +139,8 @@ class BitStream_Ajax_Handlers
             'save_share_image_nonce' => wp_create_nonce('bitstream_save_share_image_nonce'),
             'rebit_mappings_nonce' => wp_create_nonce('bitstream_rebit_mappings_nonce'),
             'custom_moods'       => is_user_logged_in() ? (get_user_meta(get_current_user_id(), '_bitstream_custom_moods', true) ?: []) : [],
-            'hashtags'           => class_exists('BitStream_Content_Display') ? BitStream_Content_Display::get_hashtag_counts() : [],
+            // Only the composer's autocomplete uses it: visitors get none, writers the 500 most used.
+            'hashtags'           => (class_exists('BitStream_Content_Display') && current_user_can('edit_posts')) ? array_slice(BitStream_Content_Display::get_hashtag_counts(), 0, 500, true) : [],
             'embeds_i18n'        => ['more' => __('Show more', 'bitstream'), 'less' => __('Show less', 'bitstream')],
         ];
     }
@@ -842,7 +846,15 @@ class BitStream_Ajax_Handlers
         }
 
         $timezone = wp_timezone();
-        $dt = DateTime::createFromFormat('Y-m-d\\TH:i', $datetime_raw, $timezone);
+        // The composer also sends the exact moment in UTC (from the writer's own clock); the
+        // local value is read in the site's timezone only when that is missing.
+        $utc_raw = sanitize_text_field(wp_unslash($_POST['bit_schedule_utc'] ?? $_POST['rebit_schedule_utc'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?Z$/', $utc_raw)) {
+            $dt = new DateTime($utc_raw);
+            $dt->setTimezone($timezone);
+        } else {
+            $dt = DateTime::createFromFormat('Y-m-d\\TH:i', $datetime_raw, $timezone);
+        }
         if (!$dt) {
             throw new Exception('Invalid schedule date/time format.');
         }
@@ -978,6 +990,9 @@ class BitStream_Ajax_Handlers
             }
 
             $chunk_dir = trailingslashit($uploads['basedir']) . 'bitstream-chunks/' . get_current_user_id() . '/' . $upload_id;
+            if ($chunk_index === 0 && !is_dir($chunk_dir) && !self::prepare_chunk_slot(dirname($chunk_dir))) {
+                wp_send_json_error('Too many uploads in progress. Please wait for them to finish.');
+            }
             if (!wp_mkdir_p($chunk_dir)) {
                 wp_send_json_error('Could not prepare upload folder.');
             }
@@ -1881,6 +1896,38 @@ class BitStream_Ajax_Handlers
     const ANON_LIKES_PER_HOUR = 60;
 
     /**
+     * Before a new chunked upload: removes this user's unfinished uploads untouched for a day and
+     * says whether another may start (at most MAX_PARALLEL_UPLOADS active in the last hour), so
+     * abandoned or parallel uploads cannot fill the disk between weekly cleanups.
+     *
+     * @param string $user_dir uploads/bitstream-chunks/{user_id}
+     * @return bool
+     */
+    private static function prepare_chunk_slot($user_dir)
+    {
+        $active = 0;
+        foreach ((array) glob(trailingslashit($user_dir) . '*', GLOB_ONLYDIR) as $dir) {
+            $parts = (array) glob(trailingslashit($dir) . '*.part');
+            $latest = (int) @filemtime($dir);
+            foreach ($parts as $part) {
+                $latest = max($latest, (int) @filemtime($part));
+            }
+            if ($latest && (time() - $latest) > DAY_IN_SECONDS) {
+                foreach ($parts as $part) {
+                    @unlink($part);
+                }
+                @rmdir($dir);
+                continue;
+            }
+            // Uploads that stopped (e.g. a lost connection) no longer count after an hour.
+            if ((time() - $latest) <= HOUR_IN_SECONDS) {
+                $active++;
+            }
+        }
+        return $active < self::MAX_PARALLEL_UPLOADS;
+    }
+
+    /**
      * Largest file the composer accepts (bytes). Chunked uploads exist so phones can send videos
      * bigger than PHP's per-request limit, so the default is the larger of the site's upload limit
      * and 256 MB. Filter: `bitstream_max_upload_size`.
@@ -2186,21 +2233,21 @@ class BitStream_Ajax_Handlers
         $selected_hashtag = preg_match('/^[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*$/u', $requested_hashtag) ? $requested_hashtag : '';
 
         if (!empty($selected_hashtag)) {
-            $hashtag_term = $selected_hashtag;
-            add_filter('posts_where', $bitstream_hashtag_where = static function ($where) use ($hashtag_term) {
-                /** @var \wpdb $wpdb */
-                global $wpdb;
-                $like = '%#' . $wpdb->esc_like($hashtag_term) . '%';
-                $where .= $wpdb->prepare(" AND {$wpdb->posts}.post_content LIKE %s", $like);
-                return $where;
-            });
+            // Matches the indexed hashtags (exact tag), like the sidebar counts; a content LIKE
+            // also matched longer tags (#cat → #category) and URL fragments.
+            BitStream_Content_Display::ensure_hashtags_indexed();
+            $hashtag_clause = ['key' => '_bitstream_hashtag', 'value' => $selected_hashtag, 'compare' => '='];
+            $query_args['meta_query'] = empty($query_args['meta_query'])
+                ? [$hashtag_clause]
+                : ['relation' => 'AND', $query_args['meta_query'], $hashtag_clause];
+        }
+
+        // Filtering by a hashtag or mood must not reveal which locked bit has it.
+        if (!empty($selected_hashtag) || !empty($selected_emotion) || $selected_type === 'emotions') {
+            $query_args['has_password'] = false;
         }
 
         $q = new WP_Query($query_args);
-
-        if (!empty($selected_hashtag) && isset($bitstream_hashtag_where)) {
-            remove_filter('posts_where', $bitstream_hashtag_where);
-        }
 
         if ($q->have_posts()) {
             while ($q->have_posts()) {
@@ -2682,9 +2729,11 @@ class BitStream_Ajax_Handlers
 
             $schedule_enabled = '0';
             $schedule_datetime = '';
+            $schedule_datetime_utc = '';
             if ($post->post_status === 'future') {
                 $schedule_enabled = '1';
                 $schedule_datetime = mysql2date('Y-m-d\TH:i', $post->post_date, false);
+                $schedule_datetime_utc = mysql2date('Y-m-d\TH:i:s\Z', $post->post_date_gmt, false);
             }
 
             // Strip media markup from the post body for textarea editing
@@ -2722,6 +2771,7 @@ class BitStream_Ajax_Handlers
                 'post_status'       => $post->post_status,
                 'schedule_enabled'  => $schedule_enabled,
                 'schedule_datetime' => $schedule_datetime,
+                'schedule_datetime_utc' => $schedule_datetime_utc,
                 'mood_emoji'        => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
                 'mood_emotion'      => get_post_meta($post_id, '_bitstream_mood_emotion', true) ?: '',
             ];
@@ -2802,9 +2852,11 @@ class BitStream_Ajax_Handlers
 
             $schedule_enabled = '0';
             $schedule_datetime = '';
+            $schedule_datetime_utc = '';
             if ($post->post_status === 'future') {
                 $schedule_enabled = '1';
                 $schedule_datetime = mysql2date('Y-m-d\TH:i', $post->post_date, false);
+                $schedule_datetime_utc = mysql2date('Y-m-d\TH:i:s\Z', $post->post_date_gmt, false);
             }
 
             // Strip raw media embeds so only the text is returned for editing
@@ -2833,6 +2885,7 @@ class BitStream_Ajax_Handlers
                 'attachments'     => $attachments_data,
                 'schedule_enabled' => $schedule_enabled,
                 'schedule_datetime'=> $schedule_datetime,
+                'schedule_datetime_utc' => $schedule_datetime_utc,
                 'mood_emoji'      => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
                 'mood_emotion'    => get_post_meta($post_id, '_bitstream_mood_emotion', true) ?: '',
             ];

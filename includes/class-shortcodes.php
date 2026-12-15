@@ -231,7 +231,8 @@ class BitStream_Shortcodes
         }
 
         if (!empty($query_args)) {
-            return add_query_arg($query_args, $cached_url);
+            // add_query_arg() does not encode values: shared text with "&" or "#" would be cut.
+            return add_query_arg(array_map('rawurlencode', array_map('strval', $query_args)), $cached_url);
         }
 
         return $cached_url;
@@ -737,6 +738,7 @@ class BitStream_Shortcodes
                         <input type="hidden" id="bitstream-composer-rebit-attachment-id" name="rebit_attachment_id" value="">
                         <input type="hidden" id="bitstream-composer-schedule-enabled" name="bit_schedule_enabled" value="0">
                         <input type="hidden" id="bitstream-composer-schedule-datetime" name="bit_schedule_datetime" value="">
+                        <input type="hidden" id="bitstream-composer-schedule-utc" name="bit_schedule_utc" value="">
                         <input type="hidden" id="bitstream-composer-edit-post-id" name="edit_post_id"
                             value="<?php echo esc_attr($edit_post_id); ?>">
                         <input type="hidden" id="bitstream-composer-quote-post-id" name="quote_post_id"
@@ -1489,25 +1491,22 @@ class BitStream_Shortcodes
             $query_args['p'] = $highlight_id;
         }
 
-        // Hashtag content filter — applied via posts_where
         if (!empty($selected_hashtag)) {
-            $hashtag_term = $selected_hashtag;
-            add_filter('posts_where', $bitstream_hashtag_where = static function ($where) use ($hashtag_term) {
-                global $wpdb;
-                if ($wpdb instanceof \wpdb) {
-                    $like = '%#' . $wpdb->esc_like($hashtag_term) . '%';
-                    $where .= $wpdb->prepare(" AND {$wpdb->posts}.post_content LIKE %s", $like);
-                }
-                return $where;
-            });
+            // Matches the indexed hashtags (exact tag), like the sidebar counts; a content LIKE
+            // also matched longer tags (#cat → #category) and URL fragments.
+            BitStream_Content_Display::ensure_hashtags_indexed();
+            $hashtag_clause = ['key' => '_bitstream_hashtag', 'value' => $selected_hashtag, 'compare' => '='];
+            $query_args['meta_query'] = empty($query_args['meta_query'])
+                ? [$hashtag_clause]
+                : ['relation' => 'AND', $query_args['meta_query'], $hashtag_clause];
+        }
+
+        // Filtering by a hashtag or mood must not reveal which locked bit has it.
+        if (!empty($selected_hashtag) || !empty($selected_emotion) || $selected_type === 'emotions') {
+            $query_args['has_password'] = false;
         }
 
         $q = new WP_Query($query_args);
-
-        // Remove the hashtag where filter after query
-        if (!empty($selected_hashtag) && isset($bitstream_hashtag_where)) {
-            remove_filter('posts_where', $bitstream_hashtag_where);
-        }
 
         $max = $q->max_num_pages;
         $infinite_scroll = ($atts['infinite_scroll'] === 'true' || $atts['infinite_scroll'] === '1');

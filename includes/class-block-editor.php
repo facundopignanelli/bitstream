@@ -29,6 +29,27 @@ class BitStream_Block_Editor {
         add_action('add_meta_boxes', [$this, 'handle_shared_content_meta']);
         add_action('edit_form_after_title', [$this, 'inject_shared_url_script']);
         add_action('admin_init', [$this, 'handle_shared_key_restoration']);
+        add_filter('rest_prepare_bit', [__CLASS__, 'hide_locked_rest_meta'], 10, 3);
+    }
+
+    /**
+     * The REST API hides a password-protected bit's content but not its meta: drop the rebit
+     * link too, unless the request may edit the bit (context=edit).
+     */
+    public static function hide_locked_rest_meta($response, $post, $request)
+    {
+        if (!($response instanceof WP_REST_Response) || !post_password_required($post)) {
+            return $response;
+        }
+        if ($request instanceof WP_REST_Request && $request['context'] === 'edit' && current_user_can('edit_post', $post->ID)) {
+            return $response;
+        }
+        $data = $response->get_data();
+        if (isset($data['meta']['bitstream_rebit_url'])) {
+            $data['meta']['bitstream_rebit_url'] = '';
+            $response->set_data($data);
+        }
+        return $response;
     }
     
     /**

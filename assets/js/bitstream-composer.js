@@ -67,6 +67,22 @@
                 const inlineRebitDesc = form.querySelector('#bitstream-composer-rebit-inline-desc');
                 const hScheduleEnabled = form.querySelector('#bitstream-composer-schedule-enabled');
                 const hScheduleDatetime = form.querySelector('#bitstream-composer-schedule-datetime');
+                const hScheduleUtc = form.querySelector('#bitstream-composer-schedule-utc');
+                // The picker shows the writer's own clock; the server also gets the exact moment in
+                // UTC, so a writer in another timezone than the site schedules what they see.
+                const setScheduleDatetime = (value) => {
+                    if (hScheduleDatetime) hScheduleDatetime.value = value || '';
+                    if (hScheduleUtc) {
+                        const moment = value ? new Date(value) : null;
+                        hScheduleUtc.value = moment && !isNaN(moment.getTime()) ? moment.toISOString() : '';
+                    }
+                };
+                const utcToLocalInput = (iso) => {
+                    const t = new Date(iso);
+                    if (isNaN(t.getTime())) return '';
+                    const pad = n => String(n).padStart(2, '0');
+                    return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
+                };
                 const hEditPostId = form.querySelector('#bitstream-composer-edit-post-id');
                 const hMoodEmoji = form.querySelector('#bitstream-composer-mood-emoji');
                 const hMoodEmotion = form.querySelector('#bitstream-composer-mood-emotion');
@@ -632,7 +648,7 @@
                         }
                     }
                     if (hScheduleEnabled) hScheduleEnabled.value = '0';
-                    if (hScheduleDatetime) hScheduleDatetime.value = '';
+                    setScheduleDatetime('');
                     if (previewSchedule) previewSchedule.hidden = true;
                     if (previewDraft) previewDraft.hidden = true;
                     if (hMoodEmoji) hMoodEmoji.value = '';
@@ -886,7 +902,7 @@
                         }
                         if (type === 'schedule') {
                             if (hScheduleEnabled) hScheduleEnabled.value = '0';
-                            if (hScheduleDatetime) hScheduleDatetime.value = '';
+                            setScheduleDatetime('');
                             if (previewSchedule) previewSchedule.hidden = true;
                             if (submitBtn) {
                                 const isEdit = hEditPostId && hEditPostId.value !== '0';
@@ -2280,12 +2296,13 @@
 
                             if (d.schedule_enabled === '1' && d.schedule_datetime) {
                                 if (hScheduleEnabled) hScheduleEnabled.value = '1';
-                                if (hScheduleDatetime) hScheduleDatetime.value = d.schedule_datetime;
-                                if (previewScheduleDate) previewScheduleDate.textContent = new Date(d.schedule_datetime).toLocaleString();
+                                const localSchedule = d.schedule_datetime_utc ? utcToLocalInput(d.schedule_datetime_utc) : d.schedule_datetime;
+                                setScheduleDatetime(localSchedule);
+                                if (previewScheduleDate) previewScheduleDate.textContent = new Date(localSchedule).toLocaleString();
                                 if (previewSchedule) previewSchedule.hidden = false;
                             } else {
                                 if (hScheduleEnabled) hScheduleEnabled.value = '0';
-                                if (hScheduleDatetime) hScheduleDatetime.value = '';
+                                setScheduleDatetime('');
                                 if (previewSchedule) previewSchedule.hidden = true;
                             }
 
@@ -3211,7 +3228,7 @@
                                 return;
                             }
                             if (hScheduleEnabled) hScheduleEnabled.value = '1';
-                            if (hScheduleDatetime) hScheduleDatetime.value = dt;
+                            setScheduleDatetime(dt);
                             if (previewScheduleDate) previewScheduleDate.textContent = new Date(dt).toLocaleString();
                             if (previewSchedule) previewSchedule.hidden = false;
                             if (submitBtn) {
@@ -3228,7 +3245,7 @@
                         schedClearBtn.addEventListener('click', (e) => {
                             e.preventDefault();
                             if (hScheduleEnabled) hScheduleEnabled.value = '0';
-                            if (hScheduleDatetime) hScheduleDatetime.value = '';
+                            setScheduleDatetime('');
                             if (schedDatetime) schedDatetime.value = '';
                             if (previewSchedule) previewSchedule.hidden = true;
                             if (submitBtn) {

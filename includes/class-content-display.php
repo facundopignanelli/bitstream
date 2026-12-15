@@ -13,10 +13,18 @@ if (!defined('ABSPATH'))
 
 class BitStream_Content_Display
 {
+    /**
+     * A bit on this page that takes comments: the page's one shared comment form is printed for it
+     * in the footer and moved into whichever bit's comments are opened (see print_comment_form()).
+     *
+     * @var int
+     */
+    private static $comment_form_post_id = 0;
 
     public function __construct()
     {
         add_action('template_redirect', [$this, 'handle_single_bit_display']);
+        add_action('wp_footer', [__CLASS__, 'print_comment_form']);
         add_filter('the_content', [$this, 'display_quoted_content']);
         add_filter('the_content', [$this, 'linkify_hashtags'], 20);
         add_filter('the_content', [$this, 'refresh_media_cache_busters'], 30);
@@ -387,6 +395,16 @@ class BitStream_Content_Display
     }
 
     /**
+     * Makes sure existing bits' hashtags are indexed (once per site).
+     */
+    public static function ensure_hashtags_indexed()
+    {
+        if (!get_option('bitstream_hashtags_indexed')) {
+            self::index_existing_hashtags();
+        }
+    }
+
+    /**
      * One-time indexing of hashtags for existing bits.
      */
     private static function index_existing_hashtags()
@@ -434,6 +452,7 @@ class BitStream_Content_Display
              WHERE pm.meta_key = '_bitstream_hashtag'
                AND p.post_type = 'bit'
                AND p.post_status = 'publish'
+               AND p.post_password = ''
              GROUP BY pm.meta_value
              ORDER BY count DESC"
         );
@@ -468,7 +487,7 @@ class BitStream_Content_Display
              FROM {$wpdb->posts} p
              JOIN {$wpdb->postmeta} pm_emotion ON p.ID = pm_emotion.post_id AND pm_emotion.meta_key = '_bitstream_mood_emotion'
              LEFT JOIN {$wpdb->postmeta} pm_emoji ON p.ID = pm_emoji.post_id AND pm_emoji.meta_key = '_bitstream_mood_emoji'
-             WHERE p.post_type = 'bit' AND p.post_status = 'publish' AND pm_emotion.meta_value != ''
+             WHERE p.post_type = 'bit' AND p.post_status = 'publish' AND p.post_password = '' AND pm_emotion.meta_value != ''
              GROUP BY pm_emotion.meta_value, pm_emoji.meta_value
              ORDER BY count DESC"
         );
@@ -843,7 +862,8 @@ class BitStream_Content_Display
 
         // Password-protected bit the visitor has not unlocked: only the password form is shown
         // (no text, media, link card, quote or mood).
-        if (post_password_required($post_id)) {
+        $is_locked = post_password_required($post_id);
+        if ($is_locked) {
             $content = get_the_password_form($post_id);
             $raw_content = 'protected';
             $rebit_markup = '';
@@ -907,7 +927,9 @@ class BitStream_Content_Display
         ?>
         <footer class="bit-card-footer">
             <div class="bit-card-footer-main-actions">
-                <?php if ($options['comment_action'] === 'link'): ?>
+                <?php if ($is_locked): ?>
+                    <?php // Comments of a locked bit stay hidden, like its text. ?>
+                <?php elseif ($options['comment_action'] === 'link'): ?>
                     <a class="bit-comment-preview-link bit-action" href="<?php echo esc_url(add_query_arg([
                         'highlight_bit' => $post_id,
                         'open_comments' => $post_id,
@@ -958,22 +980,45 @@ class BitStream_Content_Display
         endif; ?>
         </footer>
 
-        <div id="comments-<?php echo $post_id; ?>" class="bit-comments">
+        <?php if (!$is_locked): ?>
+        <div id="comments-<?php echo esc_attr($post_id); ?>" class="bit-comments">
             <ol class="comment-list">
                 <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Content_Display', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(['post_id' => $post_id, 'status' => 'approve'])); ?>
             </ol>
-            <div class="bit-comment-form">
-                <?php comment_form([
-            'comment_notes_after' => '',
-            'title_reply' => 'Leave a Comment',
-            'logged_in_as' => '',
-            'comment_field' => '<p><textarea name="comment" required></textarea></p>',
-        ], $post_id); ?>
-            </div>
+            <?php if (comments_open($post_id)):
+                if (!self::$comment_form_post_id) {
+                    self::$comment_form_post_id = (int) $post_id;
+                } ?>
+            <div class="bit-comment-form" data-post-id="<?php echo esc_attr($post_id); ?>"></div>
+            <?php endif; ?>
         </div>
+        <?php endif; ?>
     </article>
     <?php
         return ob_get_clean();
+    }
+
+    /**
+     * Prints the page's single comment form (hidden), for a bit that takes comments.
+     *
+     * Cards only hold an empty `.bit-comment-form` slot: one form per card repeated the form's
+     * element IDs (`respond`, `commentform`, `comment_post_ID`…), so WordPress's reply script used
+     * the first card's form. The timeline moves this form into the bit whose comments are opened and
+     * sets its `comment_post_ID`; replying moves it under the comment.
+     */
+    public static function print_comment_form()
+    {
+        if (!self::$comment_form_post_id) {
+            return;
+        }
+        echo '<div id="bitstream-comment-form-home" hidden><div class="bit-comment-form">';
+        comment_form([
+            'comment_notes_after' => '',
+            'title_reply'         => __('Leave a Comment', 'bitstream'),
+            'logged_in_as'        => '',
+            'comment_field'       => '<p><textarea id="comment" name="comment" required aria-label="' . esc_attr__('Comment', 'bitstream') . '"></textarea></p>',
+        ], self::$comment_form_post_id);
+        echo '</div></div>';
     }
 
     /**

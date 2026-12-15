@@ -386,55 +386,47 @@ class BitStream_Admin_Interface
     {
         global $wpdb;
 
-        // 1. Delete all BitStream posts and their attachments
-        $posts = new WP_Query([
-            'post_type' => 'bit',
+        // 1. Delete every bit, whatever its status (including the Trash), then the media that
+        //    belonged to bits or was uploaded through BitStream — unless another post still uses it.
+        $bit_ids = get_posts([
+            'post_type'      => 'bit',
             'posts_per_page' => -1,
-            'fields' => 'ids',
-            'post_status' => 'any',
+            'fields'         => 'ids',
+            'post_status'    => array_keys(get_post_stati()),
         ]);
 
-        foreach ($posts->posts as $post_id) {
-            $post_id = intval($post_id);
-
-            // Get all attachments for this post
-            $attachments = get_posts([
-                'post_parent' => $post_id,
-                'post_type' => 'attachment',
-                'posts_per_page' => -1,
-                'fields' => 'ids',
-                'post_status' => 'any',
+        $media_ids = [];
+        if (!empty($bit_ids)) {
+            $media_ids = get_posts([
+                'post_type'       => 'attachment',
+                'posts_per_page'  => -1,
+                'fields'          => 'ids',
+                'post_status'     => 'any',
+                'post_parent__in' => array_map('intval', $bit_ids),
             ]);
-
-            foreach ($attachments as $attachment_id) {
-                wp_delete_attachment(intval($attachment_id), true);
-            }
-
-            // Delete post (force delete, skip trash)
-            wp_delete_post($post_id, true);
         }
-
-        wp_reset_postdata();
-
-        // 2. Delete orphaned BitStream-related attachments
-        $orphaned = new WP_Query([
-            'post_type' => 'attachment',
+        $composer_media = get_posts([
+            'post_type'      => 'attachment',
             'posts_per_page' => -1,
-            'fields' => 'ids',
-            'post_status' => 'any',
-            'meta_query' => [
-                [
-                    'key' => '_bitstream_uploaded_via_composer',
-                    'compare' => 'EXISTS',
-                ],
-            ],
+            'fields'         => 'ids',
+            'post_status'    => 'any',
+            'meta_query'     => [[
+                'key'     => '_bitstream_uploaded_via_composer',
+                'compare' => 'EXISTS',
+            ]],
         ]);
+        $media_ids = array_unique(array_map('intval', array_merge($media_ids, $composer_media)));
 
-        foreach ($orphaned->posts as $attachment_id) {
-            wp_delete_attachment(intval($attachment_id), true);
+        foreach ($bit_ids as $post_id) {
+            wp_delete_post((int) $post_id, true);
         }
 
-        wp_reset_postdata();
+        // 2. Delete that media unless something other than a bit uses it.
+        foreach ($media_ids as $attachment_id) {
+            if (get_post($attachment_id) && !BitStream_Content_Display::is_attachment_used($attachment_id)) {
+                wp_delete_attachment($attachment_id, true);
+            }
+        }
 
         $meta_keys = [
             '_bitstream_uploaded_via_composer',

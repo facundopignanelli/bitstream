@@ -196,6 +196,7 @@
                     bitCard.classList.add('comments-open');
                 }
                 targetSection.classList.add('open');
+                attachCommentForm(targetSection);
                 setTimeout(() => {
                     targetSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }, 150);
@@ -2608,6 +2609,27 @@
     }
     window.parseTimelineCards = parseTimelineCards;
 
+    // The page has one comment form (printed hidden in the footer). Opening a bit's comments moves
+    // it into that bit's slot and points it at the bit; WordPress's reply script then moves it under
+    // a comment when "Reply" is clicked.
+    function attachCommentForm(section) {
+        const slot = section ? section.querySelector('.bit-comment-form[data-post-id]') : null;
+        const respond = document.getElementById('respond');
+        if (!slot || !respond || slot.contains(respond)) {
+            return;
+        }
+        const cancelReply = document.getElementById('cancel-comment-reply-link');
+        if (document.getElementById('wp-temp-form-div') && cancelReply) {
+            cancelReply.click();
+        }
+        slot.appendChild(respond);
+        const postField = document.getElementById('comment_post_ID');
+        const parentField = document.getElementById('comment_parent');
+        if (postField) postField.value = slot.dataset.postId;
+        if (parentField) parentField.value = '0';
+    }
+    window.bitstreamAttachCommentForm = attachCommentForm;
+
     function initCommentToggles() {
         document.querySelectorAll('.bit-comment-toggle').forEach(button => {
             if (button.dataset.initialized === 'true') return;
@@ -2625,6 +2647,9 @@
                     }
 
                     section.classList.toggle('open');
+                    if (section.classList.contains('open')) {
+                        attachCommentForm(section);
+                    }
 
                     if (bitCard) {
                         if (!section.classList.contains('open')) {

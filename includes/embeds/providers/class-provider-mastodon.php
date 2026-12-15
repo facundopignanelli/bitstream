@@ -116,6 +116,8 @@ class BitStream_Embed_Provider_Mastodon extends BitStream_Embed_Provider
                 'type'   => $map[$type],
                 'url'    => $m['url'],
                 'thumb'  => $m['preview_url'] ?? '',
+                // Size of preview_url, so cards can let the browser pick it over the original.
+                'thumb_width' => $m['meta']['small']['width'] ?? 0,
                 'width'  => $m['meta']['original']['width'] ?? 0,
                 'height' => $m['meta']['original']['height'] ?? 0,
                 'alt'    => $m['description'] ?? '',

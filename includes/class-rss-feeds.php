@@ -134,6 +134,7 @@ class BitStream_RSS_Feeds {
             'post_type' => 'bit',
             'posts_per_page' => 50,
             'post_status' => 'publish',
+            'has_password' => false,
             'orderby' => 'date',
             'order' => 'DESC',
             'meta_query' => $meta_query
@@ -146,7 +147,7 @@ class BitStream_RSS_Feeds {
         
         echo '<?xml version="1.0" encoding="' . get_option('blog_charset') . '"?>' . "\n";
         ?>
-<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
     <channel>
         <title><?php echo esc_html($feed_title); ?></title>
         <link><?php echo esc_url($site_url); ?></link>
@@ -161,22 +162,15 @@ class BitStream_RSS_Feeds {
             $content = get_the_content();
             $permalink = get_permalink($post_id);
             $author = get_the_author();
-            $author_email = sanitize_email(get_the_author_meta('user_email'));
-            if (empty($author_email)) {
-                $author_email = sanitize_email(get_option('admin_email'));
-            }
-            $author_rss = $author_email;
-            if (!empty($author) && !empty($author_email)) {
-                $author_rss = $author_email . ' (' . $author . ')';
-            }
-            $date = get_the_date('D, d M Y H:i:s +0000');
+            // RFC 822 in UTC, with English day/month names whatever the site language.
+            $date = get_post_time('D, d M Y H:i:s +0000', true, $post_id, false);
             
             // Mood
             $mood_emoji   = get_post_meta($post_id, '_bitstream_mood_emoji', true);
             $mood_emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
 
             // Generate title
-            $title = 'Bit #' . date('Y-m-d', strtotime(get_the_date())) . ':' . str_pad($post_id % 1000, 3, '0', STR_PAD_LEFT);
+            $title = get_the_title($post_id);
             if ($rebit_url) {
                 $title = 'ReBit: ' . $title;
             }
@@ -221,7 +215,7 @@ class BitStream_RSS_Feeds {
             <link><?php echo esc_url($permalink); ?></link>
             <guid isPermaLink="true"><?php echo esc_url($permalink); ?></guid>
             <pubDate><?php echo esc_html($date); ?></pubDate>
-            <author><?php echo esc_html($author_rss); ?></author>
+            <dc:creator><?php echo esc_html($author); ?></dc:creator>
             <description><![CDATA[<?php echo $safe_description; ?>]]></description>
             <content:encoded><![CDATA[<?php echo $safe_description; ?>]]></content:encoded>
             <?php if ($rebit_url) : ?>

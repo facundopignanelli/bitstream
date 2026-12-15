@@ -111,6 +111,7 @@ class BitStream_Settings_Actions
                 $latest = get_posts([
                     'post_type'      => 'bit',
                     'post_status'    => 'publish',
+                    'has_password'   => false, // protected bits are never announced
                     'posts_per_page' => 1,
                     'fields'         => 'ids',
                 ]);

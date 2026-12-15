@@ -51,7 +51,7 @@ class BitStream_PWA_Manager {
 
         $fallback = home_url('/bitstream/');
         if (!empty($query_args)) {
-            return add_query_arg($query_args, $fallback);
+            return add_query_arg(array_map('rawurlencode', array_map('strval', $query_args)), $fallback);
         }
 
         return $fallback;
@@ -763,11 +763,11 @@ class BitStream_PWA_Manager {
         }
         
         if (!empty($clean_text)) {
-            $redirect_url = add_query_arg('shared_text', $clean_text, $redirect_url);
+            $redirect_url = add_query_arg('shared_text', rawurlencode($clean_text), $redirect_url);
         }
         
         if (!empty($final_url)) {
-            $redirect_url = add_query_arg('shared_url', $final_url, $redirect_url);
+            $redirect_url = add_query_arg('shared_url', rawurlencode($final_url), $redirect_url);
             $redirect_url = add_query_arg('composer_tab', 'rebit', $redirect_url);
         }
 
@@ -958,20 +958,20 @@ class BitStream_PWA_Manager {
                     
                     // Add shared content to redirect URL if available
                     if ($final_url) {
-                        $redirect_url = add_query_arg('shared_url', $final_url, $redirect_url);
+                        $redirect_url = add_query_arg('shared_url', rawurlencode($final_url), $redirect_url);
                         if (defined('WP_DEBUG') && WP_DEBUG) {
                             error_log('BitStream Share Debug: added shared_url to redirect');
                         }
                     }
                     if ($shared_title) {
-                        $redirect_url = add_query_arg('shared_title', $shared_title, $redirect_url);
+                        $redirect_url = add_query_arg('shared_title', rawurlencode($shared_title), $redirect_url);
                         if (defined('WP_DEBUG') && WP_DEBUG) {
                             error_log('BitStream Share Debug: added shared_title to redirect');
                         }
                     }
                     // Note: We use final_url instead of shared_text since shared_text might be the URL
                     if (!empty($clean_text)) {
-                        $redirect_url = add_query_arg('shared_text', $clean_text, $redirect_url);
+                        $redirect_url = add_query_arg('shared_text', rawurlencode($clean_text), $redirect_url);
                         if (defined('WP_DEBUG') && WP_DEBUG) {
                             error_log('BitStream Share Debug: added shared_text to redirect');
                         }
@@ -1262,41 +1262,36 @@ class BitStream_PWA_Manager {
         $endpoint = $subscription['endpoint'];
         $action = isset($data['action']) ? sanitize_key($data['action']) : 'subscribe';
         
-        $subscriptions = get_option('bitstream_push_subscriptions', []);
-        if (!is_array($subscriptions)) {
-            $subscriptions = [];
-        }
-        
-        if ($action === 'unsubscribe') {
-            $filtered = [];
-            foreach ($subscriptions as $sub) {
-                if (isset($sub['endpoint']) && $sub['endpoint'] !== $endpoint) {
-                    $filtered[] = $sub;
-                }
+        $outcome = 'subscribed';
+        $saved = self::update_push_subscriptions(static function ($subscriptions) use ($action, $endpoint, $subscription, &$outcome) {
+            if ($action === 'unsubscribe') {
+                $outcome = 'unsubscribed';
+                return array_values(array_filter($subscriptions, static function ($sub) use ($endpoint) {
+                    return isset($sub['endpoint']) && $sub['endpoint'] !== $endpoint;
+                }));
             }
-            update_option('bitstream_push_subscriptions', $filtered, false);
-            wp_send_json_success(['message' => 'Successfully unsubscribed']);
-        } else {
-            $exists = false;
-            foreach ($subscriptions as &$sub) {
+            foreach ($subscriptions as $i => $sub) {
                 if (isset($sub['endpoint']) && $sub['endpoint'] === $endpoint) {
-                    $sub = $subscription;
-                    $exists = true;
-                    break;
+                    $subscriptions[$i] = $subscription;
+                    return $subscriptions;
                 }
             }
-            unset($sub);
-            if (!$exists) {
-                // Never evict existing subscribers to make room for new ones.
-                if (count($subscriptions) >= self::MAX_PUSH_SUBSCRIPTIONS) {
-                    wp_send_json_error('Subscription limit reached', 503);
-                }
-                $subscriptions[] = $subscription;
+            // Never evict existing subscribers to make room for new ones.
+            if (count($subscriptions) >= self::MAX_PUSH_SUBSCRIPTIONS) {
+                $outcome = 'full';
+                return null;
             }
-            
-            update_option('bitstream_push_subscriptions', $subscriptions, false);
-            wp_send_json_success(['message' => 'Successfully subscribed']);
+            $subscriptions[] = $subscription;
+            return $subscriptions;
+        });
+
+        if (!$saved) {
+            wp_send_json_error('Busy, please try again.', 503);
         }
+        if ($outcome === 'full') {
+            wp_send_json_error('Subscription limit reached', 503);
+        }
+        wp_send_json_success(['message' => $outcome === 'unsubscribed' ? 'Successfully unsubscribed' : 'Successfully subscribed']);
     }
 
     /**
@@ -1457,7 +1452,9 @@ class BitStream_PWA_Manager {
         // endpoints were validated): they are never contacted.
         $valid = array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $subscriptions)));
         if (count($valid) !== count($subscriptions)) {
-            update_option('bitstream_push_subscriptions', $valid, false);
+            self::update_push_subscriptions(static function ($current) {
+                return array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $current)));
+            });
         }
         $subscriptions = $valid;
         if (empty($subscriptions)) {
@@ -1527,16 +1524,38 @@ class BitStream_PWA_Manager {
         }
         
         if (!empty($failed_endpoints)) {
-            $current_subs = get_option('bitstream_push_subscriptions', []);
-            if (is_array($current_subs)) {
-                $filtered = [];
-                foreach ($current_subs as $sub) {
-                    if (isset($sub['endpoint']) && !in_array($sub['endpoint'], $failed_endpoints, true)) {
-                        $filtered[] = $sub;
-                    }
-                }
-                update_option('bitstream_push_subscriptions', $filtered, false);
+            self::update_push_subscriptions(static function ($current) use ($failed_endpoints) {
+                return array_values(array_filter($current, static function ($sub) use ($failed_endpoints) {
+                    return isset($sub['endpoint']) && !in_array($sub['endpoint'], $failed_endpoints, true);
+                }));
+            });
+        }
+    }
+
+    /**
+     * Read-modify-write of the subscription list under a MySQL named lock, so two requests at the
+     * same time (two visitors subscribing, or a subscription during a send) cannot overwrite each
+     * other. $mutate gets the current list and returns the new one, or null to leave it unchanged.
+     *
+     * @param callable $mutate
+     * @return bool False when the lock could not be taken.
+     */
+    public static function update_push_subscriptions(callable $mutate)
+    {
+        global $wpdb;
+        if (!(int) $wpdb->get_var("SELECT GET_LOCK('bitstream_push_subscriptions', 5)")) {
+            return false;
+        }
+        try {
+            wp_cache_delete('bitstream_push_subscriptions', 'options');
+            $current = get_option('bitstream_push_subscriptions', []);
+            $next = $mutate(is_array($current) ? $current : []);
+            if (is_array($next)) {
+                update_option('bitstream_push_subscriptions', $next, false);
             }
+            return true;
+        } finally {
+            $wpdb->query("SELECT RELEASE_LOCK('bitstream_push_subscriptions')");
         }
     }
 
