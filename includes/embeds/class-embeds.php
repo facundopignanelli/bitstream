@@ -399,6 +399,7 @@ class BitStream_Embeds
         $args = array_merge([
             'timeout'     => 8,
             'redirection' => 3,
+            'limit_response_size' => 2 * MB_IN_BYTES,
             'user-agent'  => 'BitStream/' . (defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '4') . ' (WordPress; link previews)',
         ], $args);
         $response = wp_safe_remote_get($url, $args);

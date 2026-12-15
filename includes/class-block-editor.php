@@ -97,6 +97,10 @@ class BitStream_Block_Editor {
      * Enqueue frontend assets with optimizations
      */
     public function enqueue_frontend_assets() {
+        if (!BitStream_Shortcodes::is_bitstream_request()) {
+            return;
+        }
+
         wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
         
         // Cache-busting version for JS
@@ -114,11 +118,6 @@ class BitStream_Block_Editor {
         wp_localize_script('bitstream-js', 'bitstream_ajax', array_merge(BitStream_Ajax_Handlers::get_localized_data(), [
             'post_id' => $current_post_id
         ]));
-        
-        // Ensure $ is available globally
-        add_action('wp_print_footer_scripts', function() {
-            echo '<script type="text/javascript">window.$ = window.jQuery;</script>';
-        });
     }
     
     /**

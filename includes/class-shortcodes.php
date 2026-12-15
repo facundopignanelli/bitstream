@@ -11,6 +11,8 @@ if (!defined('ABSPATH'))
 
 class BitStream_Shortcodes
 {
+    const DEFAULT_INTRO_TITLE = 'About BitStream';
+    const DEFAULT_INTRO_TEXT = 'BitStream is a lightweight microblog where you can post Bits, share Rebits, and follow updates in one place.';
 
     /**
      * Resolve a primary attachment id used by a Bit post.
@@ -1304,11 +1306,42 @@ class BitStream_Shortcodes
     }
 
     /**
+     * Whether the current front-end request is a BitStream page: a single bit, the bit archive,
+     * a page whose content holds a BitStream shortcode, or a URL under the BitStream path.
+     * Filter `bitstream_is_bitstream_request` to load the assets elsewhere (e.g. a shortcode in
+     * a theme template or widget is also handled when it renders).
+     *
+     * @return bool
+     */
+    public static function is_bitstream_request()
+    {
+        $is_bitstream = false;
+
+        if (is_singular('bit') || is_post_type_archive('bit')) {
+            $is_bitstream = true;
+        } elseif (is_singular()) {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post) {
+                $content = (string) $post->post_content;
+                $is_bitstream = has_shortcode($content, 'bitstream') || has_shortcode($content, 'bitstream_settings');
+            }
+        }
+
+        if (!$is_bitstream && isset($_SERVER['REQUEST_URI'])) {
+            $path = (string) wp_parse_url(wp_unslash($_SERVER['REQUEST_URI']), PHP_URL_PATH);
+            $base = (string) wp_parse_url(home_url('/bitstream/'), PHP_URL_PATH);
+            $is_bitstream = $base !== '' && strpos(trailingslashit($path), $base) === 0;
+        }
+
+        return (bool) apply_filters('bitstream_is_bitstream_request', $is_bitstream);
+    }
+
+    /**
      * Enqueue assets required by shortcodes
      */
     public function enqueue_shortcode_assets()
     {
-        if (is_admin()) {
+        if (is_admin() || !self::is_bitstream_request()) {
             return;
         }
 
@@ -1318,8 +1351,27 @@ class BitStream_Shortcodes
         wp_enqueue_script('comment-reply');
 
         if (is_user_logged_in() && current_user_can('edit_posts')) {
+            // Tag media-modal uploads made on BitStream pages as BitStream uploads.
+            add_filter('plupload_default_params', function ($params) {
+                $params['bitstream_upload'] = '1';
+                return $params;
+            });
             wp_enqueue_media();
         }
+    }
+
+    /**
+     * Fallback for shortcodes rendered outside a detected BitStream page (widgets, theme
+     * templates): enqueue the assets late; WordPress prints them in the footer.
+     */
+    private function ensure_assets_enqueued()
+    {
+        if (is_admin() || wp_script_is('bitstream-js', 'enqueued')) {
+            return;
+        }
+        add_filter('bitstream_is_bitstream_request', '__return_true');
+        $this->enqueue_shortcode_assets();
+        remove_filter('bitstream_is_bitstream_request', '__return_true');
     }
 
     /**
@@ -1327,6 +1379,7 @@ class BitStream_Shortcodes
      */
     public function render_feed($atts)
     {
+        $this->ensure_assets_enqueued();
         $atts = shortcode_atts([
             'posts_per_page' => 10,
             'paged' => get_query_var('paged') ?: 1,
@@ -1357,8 +1410,8 @@ class BitStream_Shortcodes
         $requested_hashtag = isset($_GET['bitstream_hashtag']) ? sanitize_text_field(wp_unslash($_GET['bitstream_hashtag'])) : '';
         $selected_hashtag = preg_match('/^[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*$/u', $requested_hashtag) ? $requested_hashtag : '';
 
-        $intro_title = get_option('bitstream_feed_intro_title', 'About BitStream');
-        $intro_text = get_option('bitstream_feed_intro_text', 'BitStream is a lightweight microblog where you can post Bits, share Rebits, and follow updates in one place.');
+        $intro_title = get_option('bitstream_feed_intro_title', self::DEFAULT_INTRO_TITLE);
+        $intro_text = get_option('bitstream_feed_intro_text', self::DEFAULT_INTRO_TEXT);
 
         // If limit is set, override posts_per_page and disable pagination
         $posts_per_page = !empty($atts['limit']) ? intval($atts['limit']) : intval($atts['posts_per_page']);
@@ -2110,6 +2163,7 @@ class BitStream_Shortcodes
      */
     public function render_settings($atts)
     {
+        $this->ensure_assets_enqueued();
         if (!is_user_logged_in()) {
             return '<p>Please log in to access settings.</p>';
         }
@@ -2251,37 +2305,16 @@ class BitStream_Shortcodes
      */
     private function render_settings_personalisation()
     {
-        $default_intro_title = 'About BitStream';
-        $default_intro_text = 'BitStream is a lightweight microblog where you can post Bits, share Rebits, and follow updates in one place.';
-
-        $intro_title = get_option('bitstream_feed_intro_title', $default_intro_title);
-        $intro_text = get_option('bitstream_feed_intro_text', $default_intro_text);
+        $intro_title = get_option('bitstream_feed_intro_title', self::DEFAULT_INTRO_TITLE);
+        $intro_text = get_option('bitstream_feed_intro_text', self::DEFAULT_INTRO_TEXT);
         $hide_intro = get_option('bitstream_hide_intro_for_logged_in', '0');
-        $updated = false;
-
-        if (isset($_POST['bitstream_save_feed_intro']) && check_admin_referer('bitstream_feed_intro_save', 'bitstream_feed_intro_nonce')) {
-            $new_intro_title = sanitize_text_field(wp_unslash($_POST['bitstream_feed_intro_title'] ?? ''));
-            $new_intro_text = sanitize_textarea_field(wp_unslash($_POST['bitstream_feed_intro_text'] ?? ''));
-            $new_hide_intro = isset($_POST['bitstream_hide_intro_for_logged_in']) ? '1' : '0';
-
-            $intro_title = !empty($new_intro_title) ? $new_intro_title : $default_intro_title;
-            $intro_text = !empty($new_intro_text) ? $new_intro_text : $default_intro_text;
-            $hide_intro = $new_hide_intro;
-
-            update_option('bitstream_feed_intro_title', $intro_title, false);
-            update_option('bitstream_feed_intro_text', $intro_text, false);
-            update_option('bitstream_hide_intro_for_logged_in', $hide_intro, false);
-            $updated = true;
-        }
 
         echo '<h2 style="margin-top: 0;">Feed Intro</h2>';
         echo '<p>Edit the intro text shown in the BitStream feed sidebar.</p>';
 
-        if ($updated) {
-            echo '<div class="notice notice-success" style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin-bottom: 1rem;"><p style="margin: 0;">Intro text updated.</p></div>';
-        }
+        BitStream_Settings_Actions::render_notice('personalisation');
 
-        echo '<form method="post">';
+        echo BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_feed_intro_save', 'bitstream_feed_intro_nonce');
         echo '<input type="hidden" name="settings_tab" value="personalisation">';
 
@@ -2331,11 +2364,7 @@ class BitStream_Shortcodes
     {
         $home_url = home_url();
 
-        // Handle flush rewrite rules request
-        if (isset($_POST['flush_feeds']) && check_admin_referer('bitstream_flush_feeds', 'bitstream_flush_feeds_nonce')) {
-            flush_rewrite_rules();
-            echo '<div style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin-bottom: 1rem;"><p style="margin: 0;">Rewrite rules flushed! RSS feeds should now work properly.</p></div>';
-        }
+        BitStream_Settings_Actions::render_notice('rss');
 
         $feeds = [
             'All Content' => [
@@ -2393,7 +2422,7 @@ class BitStream_Shortcodes
             echo '<div style="padding: 1rem; background: var(--bitstream-surface-alt, #f9f9f9); border: 1px solid var(--bitstream-border-subtle, #eee); border-radius: 10px;">';
             echo '<h3 style="margin-top: 0;">Troubleshooting</h3>';
             echo '<p>If the RSS feeds are showing 404 errors, try flushing the rewrite rules:</p>';
-            echo '<form method="post">';
+            echo BitStream_Settings_Actions::form_open();
             wp_nonce_field('bitstream_flush_feeds', 'bitstream_flush_feeds_nonce');
             echo '<input type="hidden" name="settings_tab" value="rss">';
             echo '<button type="submit" name="flush_feeds" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Flush Rewrite Rules</button>';
@@ -2407,61 +2436,6 @@ class BitStream_Shortcodes
      */
     private function render_settings_push()
     {
-        $updated = false;
-        $error_message = '';
-        $test_sent = false;
-        $test_count = 0;
-
-        if (current_user_can('manage_options')) {
-            if (isset($_POST['bitstream_save_push_settings']) && check_admin_referer('bitstream_push_settings_save', 'bitstream_push_settings_nonce')) {
-                $enable_push = isset($_POST['bitstream_enable_push_notifications']) ? '1' : '0';
-                $push_subject = sanitize_text_field(wp_unslash($_POST['bitstream_push_subject'] ?? ''));
-
-                update_option('bitstream_enable_push_notifications', $enable_push, false);
-                update_option('bitstream_push_subject', $push_subject, false);
-                $updated = true;
-            }
-
-            if (isset($_POST['bitstream_regenerate_vapid']) && check_admin_referer('bitstream_push_settings_save', 'bitstream_push_settings_nonce')) {
-                if (class_exists('BitStream_PWA_Manager')) {
-                    $keys = BitStream_PWA_Manager::generate_vapid_keys();
-                    if ($keys) {
-                        update_option('bitstream_vapid_public_key', $keys['public_key'], false);
-                        update_option('bitstream_vapid_private_key', $keys['private_key'], false);
-                        $updated = true;
-                    } else {
-                        $error_message = 'Failed to generate VAPID keys. Please check if the PHP OpenSSL extension is enabled and configured correctly on your server.';
-                    }
-                } else {
-                    $error_message = 'PWA Manager component is missing.';
-                }
-            }
-
-            if (isset($_POST['bitstream_send_test_push']) && check_admin_referer('bitstream_push_settings_save', 'bitstream_push_settings_nonce')) {
-                if (class_exists('BitStream_PWA_Manager')) {
-                    $args = [
-                        'post_type' => 'bit',
-                        'post_status' => 'publish',
-                        'posts_per_page' => 1,
-                        'fields' => 'ids'
-                    ];
-                    $query = new WP_Query($args);
-                    $post_id = 0;
-                    if ($query->have_posts()) {
-                        $post_id = $query->posts[0];
-                    }
-                    wp_reset_postdata();
-
-                    $pwa = new BitStream_PWA_Manager();
-                    $pwa->send_push_notifications_cron($post_id);
-
-                    $test_sent = true;
-                    $subscriptions = get_option('bitstream_push_subscriptions', []);
-                    $test_count = is_array($subscriptions) ? count($subscriptions) : 0;
-                }
-            }
-        }
-
         $enable_push = get_option('bitstream_enable_push_notifications', '1') === '1';
         $push_subject = get_option('bitstream_push_subject');
         if (empty($push_subject)) {
@@ -2480,15 +2454,7 @@ class BitStream_Shortcodes
         echo '<h2 style="margin-top: 0;">Push Notifications</h2>';
         echo '<p>Configure push notifications for your installed BitStream PWA application.</p>';
 
-        if ($updated) {
-            echo '<div class="notice notice-success" style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin-bottom: 1rem;"><p style="margin: 0;">Push settings updated successfully.</p></div>';
-        }
-        if (!empty($error_message)) {
-            echo '<div class="notice notice-error" style="padding: 10px; border-left: 4px solid #dc3545; background: var(--bitstream-danger-soft, #fff5f5); margin-bottom: 1rem;"><p style="margin: 0; color: #dc3545;">' . esc_html($error_message) . '</p></div>';
-        }
-        if ($test_sent) {
-            echo '<div class="notice notice-success" style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin-bottom: 1rem;"><p style="margin: 0;">Test notification dispatched to ' . intval($test_count) . ' active subscription(s).</p></div>';
-        }
+        BitStream_Settings_Actions::render_notice('push');
 
         // Section 1: Device Subscription (Available for any logged-in settings user)
         echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
@@ -2504,7 +2470,7 @@ class BitStream_Shortcodes
 
         // Section 2: Global Configuration (Only for site admins)
         if (current_user_can('manage_options')) {
-            echo '<form method="post">';
+            echo BitStream_Settings_Actions::form_open();
             wp_nonce_field('bitstream_push_settings_save', 'bitstream_push_settings_nonce');
             echo '<input type="hidden" name="settings_tab" value="push">';
 
@@ -2563,6 +2529,8 @@ class BitStream_Shortcodes
             return;
         }
 
+        BitStream_Settings_Actions::render_notice('advanced');
+
         // --- Application Cache & Updates Section ---
         echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
         echo '<h2 style="margin-top: 0;">Application Cache & Updates</h2>';
@@ -2577,12 +2545,7 @@ class BitStream_Shortcodes
         echo '<h2 style="margin-top: 0;">Share Image Cache</h2>';
         echo '<p>Deletes all cached PNG post cards generated for the "Share as Image" feature, forcing a fresh, high-resolution render using your updated profile pictures next time they are shared.</p>';
 
-        if (isset($_POST['bitstream_clear_share_images']) && check_admin_referer('bitstream_clear_share_images_action', 'bitstream_clear_share_images_nonce')) {
-            $deleted_count = $this->perform_clear_all_share_images();
-            echo '<div style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin-bottom: 1rem;"><p style="margin: 0;"><strong>Share Image Cache Cleared.</strong> Deleted ' . intval($deleted_count) . ' cached image files and metadata.</p></div>';
-        }
-
-        echo '<form method="post">';
+        echo BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_clear_share_images_action', 'bitstream_clear_share_images_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
         echo '<button type="submit" name="bitstream_clear_share_images" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Clear Cached Share Images</button>';
@@ -2593,16 +2556,12 @@ class BitStream_Shortcodes
         echo '<div class="bitstream-settings-section">';
         echo '<h2 style="margin-top: 0;">Debug Logs</h2>';
 
-        if (isset($_POST['clear_logs']) && check_admin_referer('bitstream_clear_logs')) {
-            delete_option('bitstream_debug_logs');
-            echo '<div style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin-bottom: 1rem;"><p style="margin: 0;">Logs cleared successfully.</p></div>';
-        }
 
         $logs = get_option('bitstream_debug_logs', []);
         if (empty($logs)) {
             echo '<p>No logs found.</p>';
         } else {
-            echo '<form method="post" style="margin-bottom: 1rem;">';
+            echo BitStream_Settings_Actions::form_open('style="margin-bottom: 1rem;"');
             wp_nonce_field('bitstream_clear_logs');
             echo '<input type="hidden" name="settings_tab" value="advanced">';
             echo '<button type="submit" name="clear_logs" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Clear Logs</button>';
@@ -2629,36 +2588,14 @@ class BitStream_Shortcodes
         echo '<p>Scan BitStream-managed uploads and remove media no longer referenced anywhere on your site.</p>';
         echo '<p><strong>Safety checks:</strong> media is only deleted when not referenced by active content, and recent uploads (&lt; 30 minutes) are skipped.</p>';
 
-        $results = null;
-        $did_delete = false;
         $last_weekly = get_option('bitstream_last_weekly_media_cleanup', []);
-
-        if (isset($_POST['bitstream_media_scan']) && check_admin_referer('bitstream_media_cleanup', 'bitstream_media_cleanup_nonce')) {
-            $admin = new BitStream_Admin_Interface();
-            $results = $admin->run_bitstream_media_cleanup(false);
-        }
-
-        if (isset($_POST['bitstream_media_delete']) && check_admin_referer('bitstream_media_cleanup', 'bitstream_media_cleanup_nonce')) {
-            $admin = new BitStream_Admin_Interface();
-            $results = $admin->run_bitstream_media_cleanup(true);
-            $did_delete = true;
-        }
 
         if (!empty($last_weekly) && !empty($last_weekly['timestamp'])) {
             $run_time = wp_date(get_option('date_format') . ' ' . get_option('time_format'), intval($last_weekly['timestamp']));
             echo '<p><strong>Last weekly cleanup:</strong> ' . esc_html($run_time) . ' — Scanned: ' . intval($last_weekly['scanned'] ?? 0) . ', Deleted: ' . intval($last_weekly['deleted'] ?? 0) . ', Protected: ' . intval($last_weekly['protected'] ?? 0) . '</p>';
         }
 
-        if ($results) {
-            $bg = $did_delete ? '#f0f9f4' : '#e7f3ff';
-            $border = $did_delete ? 'var(--bitstream-accent, #2c6e49)' : '#72aee6';
-            echo '<div style="padding: 10px; border-left: 4px solid ' . $border . '; background: ' . $bg . '; margin-bottom: 1rem;"><p style="margin: 0;">';
-            echo ($did_delete ? 'Cleanup complete. ' : 'Scan complete. ');
-            echo 'Scanned: <strong>' . intval($results['scanned']) . '</strong>, Candidates: <strong>' . intval($results['candidates']) . '</strong>, Deleted: <strong>' . intval($results['deleted']) . '</strong>, Protected: <strong>' . intval($results['protected']) . '</strong>';
-            echo '</p></div>';
-        }
-
-        echo '<form method="post" style="display: flex; gap: 8px; flex-wrap: wrap;">';
+        echo BitStream_Settings_Actions::form_open('style="display: flex; gap: 8px; flex-wrap: wrap;"');
         wp_nonce_field('bitstream_media_cleanup', 'bitstream_media_cleanup_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
         echo '<button type="submit" name="bitstream_media_scan" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Scan Only</button>';
@@ -2672,16 +2609,7 @@ class BitStream_Shortcodes
         echo '<div style="padding: 1rem; background: var(--bitstream-danger-soft, #fff5f5); border: 1px solid #dc3545; border-radius: 10px;">';
         echo '<p style="color: #dc3545; font-weight: 600;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> WARNING: This will permanently delete all Bits, ReBits, associated media files, and plugin settings. This cannot be undone!</p>';
 
-        if (isset($_POST['bitstream_confirm_reset']) && check_admin_referer('bitstream_reset', 'bitstream_reset_nonce')) {
-            $admin = new BitStream_Admin_Interface();
-            $admin->perform_bitstream_reset();
-            echo '<div style="padding: 10px; border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4); margin: 1rem 0;"><p style="margin: 0;"><strong>BitStream Reset Complete.</strong> All posts, media, and settings have been removed.</p></div>';
-            echo '<script>setTimeout(function() { window.location.href = "' . esc_js(self::get_feed_page_url()) . '"; }, 2000);</script>';
-            echo '</div></div>';
-            return;
-        }
-
-        echo '<form method="post" style="margin-top: 1rem;">';
+        echo BitStream_Settings_Actions::form_open('style="margin-top: 1rem;"');
         wp_nonce_field('bitstream_reset', 'bitstream_reset_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
         echo '<button type="submit" name="bitstream_confirm_reset" style="background: #dc3545; color: #fff; border: none; border-radius: 8px; padding: 0.6rem 1.5rem; cursor: pointer; font-weight: 600;" onclick="return confirm(\'Permanently delete ALL BitStream data and reset to virgin state? This cannot be undone.\');">Reset Everything</button>';
@@ -2746,7 +2674,7 @@ class BitStream_Shortcodes
      *
      * @return int Number of files deleted
      */
-    private function perform_clear_all_share_images()
+    public static function perform_clear_all_share_images()
     {
         global $wpdb;
 

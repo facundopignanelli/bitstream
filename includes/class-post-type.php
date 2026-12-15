@@ -18,10 +18,8 @@ class BitStream_Post_Type
         add_action('save_post', [$this, 'auto_generate_title']);
         add_filter('wp_insert_post_data', [$this, 'enable_comments'], 10, 2);
 
-        // Search filters to include ReBit metadata
-        add_filter('posts_join', [$this, 'search_join'], 10, 2);
+        // Bit searches also match ReBit metadata and moods
         add_filter('posts_search', [$this, 'search_posts'], 10, 2);
-        add_filter('posts_distinct', [$this, 'search_distinct'], 10, 2);
     }
 
     /**
@@ -38,19 +36,15 @@ class BitStream_Post_Type
     }
 
     /**
-     * Join postmeta table for searching ReBit metadata
+     * Meta fields a Bit search also looks in.
      */
-    public function search_join($join, $query)
-    {
-        if ($this->is_bit_search_query($query)) {
-            global $wpdb;
-            $join .= " LEFT JOIN {$wpdb->postmeta} AS bitstream_search_meta ON ({$wpdb->posts}.ID = bitstream_search_meta.post_id) ";
-        }
-        return $join;
-    }
+    const SEARCH_META_KEYS = ['_bitstream_og_title', '_bitstream_og_desc', 'bitstream_rebit_url', '_bitstream_mood_emotion', '_bitstream_mood_emoji'];
 
     /**
-     * Include ReBit metadata fields in search query without regex manipulation.
+     * Builds the WHERE clause of a Bit search. Every term must match (like core search) in the
+     * title, excerpt, content or one of the ReBit/mood meta fields, each term on its own, so
+     * "word1 word2" may match across fields. Terms starting with "-" are excluded. As in core,
+     * password-protected bits are left out for logged-out visitors.
      */
     public function search_posts($search, $query)
     {
@@ -72,53 +66,51 @@ class BitStream_Post_Type
             return $search;
         }
 
-        $exact = (bool) $query->get('exact');
-        $wildcard = $exact ? '' : '%';
+        $wildcard = $query->get('exact') ? '' : '%';
+        $exclusion_prefix = apply_filters('wp_query_search_exclusion_prefix', '-');
+        $meta_keys = "'" . implode("','", array_map('esc_sql', self::SEARCH_META_KEYS)) . "'";
 
-        $meta_conditions = [];
+        $clauses = [];
         foreach ($search_terms as $term) {
+            $term = (string) $term;
+            $exclude = $exclusion_prefix && strlen($term) > 1 && strpos($term, $exclusion_prefix) === 0;
+            if ($exclude) {
+                $term = substr($term, strlen($exclusion_prefix));
+            }
             if ($term === '') {
                 continue;
             }
 
             $like = $wildcard . $wpdb->esc_like($term) . $wildcard;
-            $meta_conditions[] = $wpdb->prepare(
-                "(bitstream_search_meta.meta_key IN (%s, %s, %s, %s, %s) AND bitstream_search_meta.meta_value LIKE %s)",
-                '_bitstream_og_title',
-                '_bitstream_og_desc',
-                'bitstream_rebit_url',
-                '_bitstream_mood_emotion',
-                '_bitstream_mood_emoji',
+            $meta_match = $wpdb->prepare(
+                "EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS bitstream_sm WHERE bitstream_sm.post_id = {$wpdb->posts}.ID AND bitstream_sm.meta_key IN ({$meta_keys}) AND bitstream_sm.meta_value LIKE %s)",
                 $like
             );
+
+            // Prepared separately and joined: a prepared string must not be prepared again.
+            if ($exclude) {
+                $clauses[] = '(' . $wpdb->prepare(
+                    "{$wpdb->posts}.post_title NOT LIKE %s AND {$wpdb->posts}.post_excerpt NOT LIKE %s AND {$wpdb->posts}.post_content NOT LIKE %s",
+                    $like, $like, $like
+                ) . ' AND NOT ' . $meta_match . ')';
+            } else {
+                $clauses[] = '(' . $wpdb->prepare(
+                    "{$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s OR {$wpdb->posts}.post_content LIKE %s",
+                    $like, $like, $like
+                ) . ' OR ' . $meta_match . ')';
+            }
         }
 
-        if (empty($meta_conditions)) {
+        if (empty($clauses)) {
             return $search;
         }
 
-        $meta_search_sql = '(' . implode(' AND ', $meta_conditions) . ')';
-
-        if (!empty($search)) {
-            $trimmed_search = rtrim($search);
-            if (substr($trimmed_search, -1) === ')') {
-                return substr($trimmed_search, 0, -1) . " OR {$meta_search_sql})";
-            }
-            return $trimmed_search . " OR {$meta_search_sql}";
+        $search = ' AND (' . implode(' AND ', $clauses) . ')';
+        if (!is_user_logged_in()) {
+            $search .= " AND ({$wpdb->posts}.post_password = '')";
         }
 
-        return " AND {$meta_search_sql} ";
-    }
-
-    /**
-     * Ensure DISTINCT results to prevent duplicates from metadata search
-     */
-    public function search_distinct($distinct, $query)
-    {
-        if ($this->is_bit_search_query($query)) {
-            return "DISTINCT";
-        }
-        return $distinct;
+        return $search . ' ';
     }
 
     /**
@@ -156,60 +148,60 @@ class BitStream_Post_Type
     }
 
     /**
-     * Auto-generate Bit titles with optimized caching
+     * Auto-generate "Bit #YYYY-MM-DD:NNN" titles when a bit is published or scheduled
      */
     public function auto_generate_title($post_id)
     {
-        if (get_post_type($post_id) !== 'bit')
-            return;
-
-        $current_title = get_post_field('post_title', $post_id);
-        if (preg_match('/^Bit #\d{4}-\d{2}-\d{2}:\d{3}$/', $current_title)) {
+        if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
             return;
         }
 
-        remove_action('save_post', [$this, 'auto_generate_title']);
+        $post = get_post($post_id);
+        // Numbers are given when a bit is published or scheduled, so drafts and previews
+        // never use up (and leave gaps in) a day's sequence.
+        if (!$post || $post->post_type !== 'bit' || !in_array($post->post_status, ['publish', 'future', 'private'], true)) {
+            return;
+        }
 
-        $post_date = get_post_field('post_date', $post_id);
-        $date = new DateTime($post_date);
-        $date_str = $date->format('Y-m-d');
+        if (preg_match('/^Bit #\d{4}-\d{2}-\d{2}:\d{3,}$/', $post->post_title)) {
+            return;
+        }
 
-        // Use transient caching for daily count
-        $cache_key = 'bitstream_daily_count_' . $date_str;
-        $count = get_transient($cache_key);
+        global $wpdb;
 
-        if (false === $count) {
-            // Only query when cache expires
-            $bits = get_posts([
-                'post_type' => 'bit',
-                'post_status' => 'publish',
-                'date_query' => [[
-                        'year' => $date->format('Y'),
-                        'month' => $date->format('m'),
-                        'day' => $date->format('d'),
-                    ]],
-                'fields' => 'ids',
-                'posts_per_page' => -1,
+        $date_str = mysql2date('Y-m-d', $post->post_date, false);
+        $lock = 'bitstream_title_' . $date_str;
+        $locked = (int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock));
+
+        try {
+            // Next number = highest number already used that day + 1 (deleted bits never
+            // cause a repeat). More than 999 a day simply grows to four digits.
+            $titles = $wpdb->get_col($wpdb->prepare(
+                "SELECT post_title FROM {$wpdb->posts} WHERE post_type = 'bit' AND ID <> %d AND post_title LIKE %s",
+                $post_id,
+                $wpdb->esc_like('Bit #' . $date_str . ':') . '%'
+            ));
+            $max = 0;
+            foreach ($titles as $title) {
+                if (preg_match('/:(\d+)$/', (string) $title, $m)) {
+                    $max = max($max, (int) $m[1]);
+                }
+            }
+
+            $count_str = str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
+
+            remove_action('save_post', [$this, 'auto_generate_title']);
+            wp_update_post([
+                'ID' => $post_id,
+                'post_title' => 'Bit #' . $date_str . ':' . $count_str,
+                'post_name' => 'bit-' . $date_str . '-' . $count_str,
             ]);
-            $count = count($bits);
-            set_transient($cache_key, $count, DAY_IN_SECONDS);
+            add_action('save_post', [$this, 'auto_generate_title']);
+        } finally {
+            if ($locked) {
+                $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+            }
         }
-
-        $count++;
-        set_transient($cache_key, $count, DAY_IN_SECONDS);
-        $count_str = str_pad($count, 3, '0', STR_PAD_LEFT);
-        $new_title = 'Bit #' . $date_str . ':' . $count_str;
-
-        // Create a SEO-friendly slug
-        $slug = 'bit-' . $date_str . '-' . $count_str;
-
-        wp_update_post([
-            'ID' => $post_id,
-            'post_title' => $new_title,
-            'post_name' => $slug
-        ]);
-
-        add_action('save_post', [$this, 'auto_generate_title']);
     }
 
     /**

@@ -65,7 +65,10 @@ class BitStream_OG_Fetcher
         $args = [
             'timeout' => 10,
             'redirection' => 3,
-            'user-agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36',
+            // Only the page head is needed: never download more than 1 MB.
+            'limit_response_size' => MB_IN_BYTES,
+            // Identify honestly as a link-preview bot (sites serve their Open Graph tags to these).
+            'user-agent' => apply_filters('bitstream_og_user_agent', 'Mozilla/5.0 (compatible; BitStream/' . (defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '4') . '; link previews)'),
             'headers' => [
                 'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
                 'Accept-Language' => 'en-US,en;q=0.5',

@@ -543,6 +543,25 @@ class BitStream_Content_Display
             BitStream_Embeds::maybe_schedule_refresh($post_id, ['expires_at' => 1]);
         }
 
+        return self::render_link_card(
+            $rebit_url,
+            (string) get_post_meta($post_id, '_bitstream_og_image', true),
+            (string) get_post_meta($post_id, '_bitstream_og_title', true),
+            (string) get_post_meta($post_id, '_bitstream_og_desc', true)
+        );
+    }
+
+    /**
+     * Render the link card of a rebit that has no embed card (also used by the live preview).
+     *
+     * @param string $rebit_url Shared URL.
+     * @param string $og_img    Preview image URL.
+     * @param string $og_title  Title.
+     * @param string $og_desc   Description.
+     * @return string
+     */
+    public static function render_link_card($rebit_url, $og_img, $og_title, $og_desc)
+    {
         $host = (string) wp_parse_url($rebit_url, PHP_URL_HOST);
 
         ob_start();
@@ -560,14 +579,11 @@ class BitStream_Content_Display
         }
 
         echo '<div class="bit-rebit-preview">';
-        $og_img = get_post_meta($post_id, '_bitstream_og_image', true);
         if ($og_img) {
             echo '<img src="' . esc_url($og_img) . '" alt="">';
         }
 
         echo '<div class="bit-rebit-preview-body">';
-        $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
-        $og_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
         if ($og_title) {
             echo '<h4 style="margin:0 0 0.5rem;font-size:1.1rem;">'
                 . '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener">' . wp_kses_post($og_title) . '</a></h4>';

@@ -2273,7 +2273,7 @@
             return;
         }
 
-        showDeleteConfirmation('Are you sure you want to delete this Bit? This action cannot be undone.', () => {
+        showDeleteConfirmation('Delete this Bit? It will be moved to the Trash, where it can be restored from WP Admin.', () => {
             button.classList.add('is-active');
 
             const payload = new FormData();

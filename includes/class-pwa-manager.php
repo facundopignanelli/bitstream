@@ -17,6 +17,9 @@ class BitStream_PWA_Manager {
     
     public function __construct() {
         add_action('wp_head', [$this, 'pwa_assets']);
+        add_action('wp_logout', [__CLASS__, 'flag_cache_purge']);
+        add_action('login_footer', [__CLASS__, 'print_cache_purge_script']);
+        add_action('wp_footer', [__CLASS__, 'print_cache_purge_script']);
         add_action('init', [$this, 'add_service_worker_rewrite']);
         add_action('init', [$this, 'add_shortcut_rewrite']);
         add_action('template_redirect', [$this, 'serve_service_worker']);
@@ -82,15 +85,8 @@ class BitStream_PWA_Manager {
     public function pwa_assets() {
         global $post;
         
-        // Load on archive pages or pages with [bitstream] shortcode
-        $is_bit_archive = is_post_type_archive('bit');
-        $has_feed_shortcode = is_a($post, 'WP_Post') &&
-                     (has_shortcode($post->post_content, 'bitstream') ||
-                      has_shortcode($post->post_content, 'bitstream_latest'));
-        $is_bitstream_page = isset($_SERVER['REQUEST_URI']) && 
-                            strpos($_SERVER['REQUEST_URI'], '/bitstream/') !== false;
-        
-        if ($is_bit_archive || $has_feed_shortcode || $is_bitstream_page) {
+        // Load on BitStream pages only (bits, the bit archive, shortcode pages, /bitstream/ URLs)
+        if (class_exists('BitStream_Shortcodes') && BitStream_Shortcodes::is_bitstream_request()) {
             $base = BITSTREAM_PLUGIN_URL;
             $manifest_url = add_query_arg('bitstream_manifest', '1', home_url('/'));
             $sw_url = self::service_worker_url();
@@ -147,11 +143,14 @@ class BitStream_PWA_Manager {
                         return;
                     }
 
-                    // First, unregister any existing service workers with broader scope
+                    // Remove BitStream\'s own legacy registrations (older versions registered a
+                    // site-wide /sw.js). Service workers of the theme or other plugins are left alone.
                     navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                        var ownScope = new URL("'.esc_js($scope_path).'", location.origin).href;
                         registrations.forEach(function(registration) {
-                            if (registration.scope.includes("/sw.js") || registration.scope === location.origin + "/") {
-                                console.log("Unregistering old BitStream SW with scope:", registration.scope);
+                            var worker = registration.active || registration.waiting || registration.installing;
+                            var script = worker ? worker.scriptURL : "";
+                            if (registration.scope !== ownScope && script.indexOf("bitstream_sw=") !== -1) {
                                 registration.unregister();
                             }
                         });
@@ -182,16 +181,67 @@ class BitStream_PWA_Manager {
     }
 
     /**
+     * Name of the cookie that asks the next page to delete BitStream's offline caches.
+     */
+    const CACHE_PURGE_COOKIE = 'bitstream_sw_purge';
+
+    /**
+     * On logout, flag the browser so the cached (logged-in) feed is deleted from the
+     * service worker cache on the next page load.
+     */
+    public static function flag_cache_purge() {
+        if (headers_sent()) {
+            return;
+        }
+        setcookie(self::CACHE_PURGE_COOKIE, '1', [
+            'expires'  => time() + WEEK_IN_SECONDS,
+            'path'     => COOKIEPATH ? COOKIEPATH : '/',
+            'domain'   => COOKIE_DOMAIN,
+            'secure'   => is_ssl(),
+            'httponly' => false,
+            'samesite' => 'Lax',
+        ]);
+        $_COOKIE[self::CACHE_PURGE_COOKIE] = '1';
+    }
+
+    /**
+     * Prints the cache purge script when the logout flag is set (or on the "logged out" login screen).
+     */
+    public static function print_cache_purge_script() {
+        $logged_out_screen = did_action('login_footer') && isset($_GET['loggedout']);
+        if (empty($_COOKIE[self::CACHE_PURGE_COOKIE]) && !$logged_out_screen) {
+            return;
+        }
+        if (is_user_logged_in() && !$logged_out_screen) {
+            // Logged back in before a BitStream page loaded: the cache belongs to this user again.
+            return;
+        }
+        $cookie_path = COOKIEPATH ? COOKIEPATH : '/';
+        echo '<script>(function(){'
+            . 'if(window.caches&&caches.keys){caches.keys().then(function(k){k.forEach(function(n){if(n.indexOf("bitstream-")===0){caches.delete(n);}});});}'
+            . 'document.cookie=' . wp_json_encode(self::CACHE_PURGE_COOKIE . '=; path=' . $cookie_path . '; max-age=0; SameSite=Lax') . ';'
+            . '})();</script>';
+    }
+
+    /**
+     * Version string of the served service worker (plugin version + sw.js mtime).
+     */
+    public static function service_worker_version() {
+        $sw_v = defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '1.0.0';
+        if (file_exists(BITSTREAM_PLUGIN_PATH . 'sw.js')) {
+            $sw_v .= '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'sw.js');
+        }
+        return $sw_v;
+    }
+
+    /**
      * The one service worker script URL. Every registration (head script, push button) must
      * use exactly this URL: registering a different URL for the same scope installs a new
      * worker that replaces the active one, aborting the page's in-flight navigations.
      * A query-var endpoint avoids redirect chains on /sw.js when rewrites are unavailable.
      */
     public static function service_worker_url() {
-        $sw_v = defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '1.0.0';
-        if (file_exists(BITSTREAM_PLUGIN_PATH . 'sw.js')) {
-            $sw_v .= '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'sw.js');
-        }
+        $sw_v = self::service_worker_version();
         return add_query_arg([
             'bitstream_sw' => 'main',
             'v' => $sw_v,
@@ -314,6 +364,7 @@ class BitStream_PWA_Manager {
             $feed_url = $this->get_composer_url();
             echo "const BITSTREAM_SITE_URL = '" . esc_js($feed_url) . "';\n";
             echo "const BITSTREAM_PLUGIN_URL = '" . esc_js(BITSTREAM_PLUGIN_URL) . "';\n";
+            echo "const BITSTREAM_CACHE_VERSION = '" . esc_js(self::service_worker_version()) . "';\n";
             echo "const BITSTREAM_IS_NIGHTLY = " . (self::is_nightly_instance() ? 'true' : 'false') . ";\n\n";
             
             readfile($file_path);
@@ -756,6 +807,10 @@ class BitStream_PWA_Manager {
             'test_form' => false,
         ];
 
+        /** Marks the rest of this request as a BitStream upload (metadata stripping, video types). */
+        if (!did_action('bitstream_before_share_upload')) {
+            do_action('bitstream_before_share_upload');
+        }
         $uploaded_file = wp_handle_upload($file, $upload_overrides);
 
         if (isset($uploaded_file['error'])) {
@@ -984,7 +1039,7 @@ class BitStream_PWA_Manager {
     public static function generate_vapid_keys() {
         if (!extension_loaded('openssl')) {
             if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('error', 'BitStream Push: OpenSSL extension is not enabled. VAPID keys cannot be generated.');
+                BitStream_Error_Logger::log('BitStream Push: OpenSSL extension is not enabled. VAPID keys cannot be generated.', 'error');
             }
             return false;
         }
@@ -1008,7 +1063,7 @@ class BitStream_PWA_Manager {
                 @unlink($cnf_path);
             }
             if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('error', 'BitStream Push: Failed to generate EC key pair using OpenSSL. ' . openssl_error_string());
+                BitStream_Error_Logger::log('BitStream Push: Failed to generate EC key pair using OpenSSL. ' . openssl_error_string(), 'error');
             }
             return false;
         }
@@ -1026,7 +1081,7 @@ class BitStream_PWA_Manager {
 
         if (!$export_res) {
             if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('error', 'BitStream Push: Failed to export EC private key. ' . openssl_error_string());
+                BitStream_Error_Logger::log('BitStream Push: Failed to export EC private key. ' . openssl_error_string(), 'error');
             }
             return false;
         }
@@ -1034,7 +1089,7 @@ class BitStream_PWA_Manager {
         $details = openssl_pkey_get_details($res);
         if (!isset($details['ec'])) {
             if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('error', 'BitStream Push: Failed to get EC details from key.');
+                BitStream_Error_Logger::log('BitStream Push: Failed to get EC details from key.', 'error');
             }
             return false;
         }
@@ -1251,12 +1306,23 @@ class BitStream_PWA_Manager {
         $args = [
             'post_type' => 'bit',
             'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => 1,
             'orderby' => 'date',
             'order' => 'DESC'
         ];
+
+        // The push message names the bit it is about; fall back to the latest one.
+        $requested_id = isset($_GET['post_id']) ? absint($_GET['post_id']) : 0;
+        if ($requested_id) {
+            $args['p'] = $requested_id;
+        }
         
         $query = new WP_Query($args);
+        if ($requested_id && !$query->have_posts()) {
+            unset($args['p']);
+            $query = new WP_Query($args);
+        }
         
         $is_nightly = self::is_nightly_instance();
         $icon_file = $is_nightly ? 'logo_nightly_192.png' : 'logo_192.png';
@@ -1431,7 +1497,14 @@ class BitStream_PWA_Manager {
                 continue;
             }
             
-            $response = self::send_push_request($endpoint, $jwt, $public_key);
+            // Encrypted payload with the bit's ID; empty (payload-free push) if the
+            // subscription has no keys or this server cannot encrypt.
+            $body = '';
+            if ($post_id && !empty($sub['keys']['p256dh']) && !empty($sub['keys']['auth'])) {
+                $body = (string) BitStream_Push_Crypto::encrypt(wp_json_encode(['post_id' => (int) $post_id]), $sub['keys']['p256dh'], $sub['keys']['auth']);
+            }
+
+            $response = self::send_push_request($endpoint, $jwt, $public_key, $body);
             
             if (is_wp_error($response)) {
                 continue;
@@ -1460,16 +1533,20 @@ class BitStream_PWA_Manager {
     /**
      * Send HTTP POST to push service
      */
-    private static function send_push_request($endpoint, $jwt, $public_key) {
+    private static function send_push_request($endpoint, $jwt, $public_key, $body = '') {
         $headers = [
             'TTL' => '86400',
             'Urgency' => 'high',
             'Authorization' => 'vapid t=' . $jwt . ', k=' . $public_key,
         ];
+        if ($body !== '') {
+            $headers['Content-Encoding'] = 'aes128gcm';
+            $headers['Content-Type'] = 'application/octet-stream';
+        }
         
         $args = [
             'headers' => $headers,
-            'body' => '',
+            'body' => $body,
             'timeout' => 5,
             'redirection' => 0,
             'httpversion' => '1.1',

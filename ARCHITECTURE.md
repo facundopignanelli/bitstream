@@ -13,10 +13,11 @@ This index serves as the primary map for understanding the backend and frontend 
   * `BitStream_Plugin`: Core class handling lifecycle and boot.
     * `__construct()`: Hooks into `wp_enqueue_scripts`, `admin_enqueue_scripts`, and `plugins_loaded`.
     * `init()`: Runs initialization steps, loads files via `load_includes()`, and instantiates components via `init_components()`.
-    * `strip_image_metadata_on_upload($metadata, $attachment_id)`: Intercepts attachment uploads to strip image metadata (EXIF/GPS) from full images and generated sub-sizes.
-    * `strip_metadata_from_file($file_path)`: Uses `Imagick` (preferred) or `GD` (fallback) to clean metadata from JPEGs, PNGs, and WebPs.
+    * `strip_image_metadata_on_upload($metadata, $attachment_id)`: Strips image metadata (EXIF/GPS) from BitStream uploads only (`is_bitstream_upload()`; filter `bitstream_strip_image_metadata`): the attached file, `original_image` (WordPress's kept original of large photos) and generated sub-sizes. GIFs are skipped.
+    * `is_bitstream_upload($attachment_id = 0)` (static): True for BitStream AJAX actions (`bitstream_*`), the share target (`bitstream_before_share_upload` action fired), media-modal uploads on BitStream pages (`bitstream_upload` plupload param), or attachments whose parent is a bit.
+    * `strip_metadata_from_file($file_path)`: Uses `Imagick` (preferred; auto-orients single images, strips every frame of animated images) or `GD` (fallback) to clean metadata from JPEGs, PNGs, and WebPs.
     * `attach_embed_styles()`: Just before styles print (`wp_print_styles`, `admin_print_styles`, `wp_print_footer_scripts`), adds `bitstream-embeds` as a dependency of `bitstream-css`, wherever that stylesheet was enqueued.
-    * `filter_upload_mimes($mimes)`: Ensures video formats (`mp4`, `m4v`, `mov`, `webm`, `3gp`, `3gpp`, `mkv`, `avi`) are permitted for media uploads and PWA Web Share Target.
+    * `filter_upload_mimes($mimes)`: For BitStream uploads only, adds video formats (`mp4`, `m4v`, `mov`, `webm`, `3gp`, `3gpp`, `mkv`, `avi`) for the composer and PWA Web Share Target.
   * `bitstream_vendor($library, $key = 'version')`: Returns bundled third-party library info (`version`, `package`, Twemoji `assets_base`) from the generated [includes/vendor-manifest.php](includes/vendor-manifest.php). Used for asset version strings and localized vendor URLs.
   * `bitstream_vendor_url($library, $file)`: Public URL of a file in `assets/vendor/<library>/`, with `?ver=<library version>` for cache busting.
   * `bitstream_render_rebit_section($post_id)`: Delegation wrapper calling `BitStream_Content_Display::render_rebit_section($post_id)`.
@@ -44,19 +45,15 @@ This index serves as the primary map for understanding the backend and frontend 
   * `BitStream_Post_Type`: Class managing the 'bit' post type.
     * `__construct()`: Hooks into custom post registration, saving actions, comments default state, and search queries.
     * `register_post_type()`: Defines the labels, options, and REST attributes for the `bit` post type. Sets `'has_archive' => false` with slug `'bitstream'` to avoid shadowing the main BitStream timeline page at `/bitstream`.
-    * `auto_generate_title($post_id)`: Automatically numbers posts daily (e.g., `Bit #2026-07-18:001`) on publication and manages transient counters.
+    * `auto_generate_title($post_id)`: Numbers bits per day (e.g., `Bit #2026-07-18:001`) when published, scheduled or private (never drafts/autosaves): highest number used that day + 1, under a MySQL named lock; 1000+ allowed.
     * `enable_comments($data, $postarr)`: Hook to open comments by default on newly created posts.
     * `is_bit_search_query($query)`: Helper to identify active search actions on the 'bit' custom post type.
-    * `search_join($join, $query)`: Joins the `postmeta` database table to search queries.
-    * `search_posts($search, $query)`: Modifies the search SQL condition to matching metadata like OG title, OG description, ReBit URL, and active moods.
-    * `search_distinct($distinct, $query)`: Enforces SQL `DISTINCT` queries to prevent duplicate card results.
+    * `search_posts($search, $query)`: Replaces the search clause of Bit searches: each term (or `-term` exclusion) must match title, excerpt, content or one of `SEARCH_META_KEYS` (OG title/description, ReBit URL, mood) via an `EXISTS` subquery; keeps core's password exclusion for logged-out visitors.
 * **Registered Hooks**:
   * Action: `init` -> `register_post_type`
   * Action: `save_post` -> `auto_generate_title`
   * Filter: `wp_insert_post_data` -> `enable_comments`
-  * Filter: `posts_join` -> `search_join`
   * Filter: `posts_search` -> `search_posts`
-  * Filter: `posts_distinct` -> `search_distinct`
 
 ### [includes/class-ajax-handlers.php](includes/class-ajax-handlers.php)
 * **Description**: The gateway and callback router for all asynchronous frontend interactions. 
@@ -80,11 +77,11 @@ This index serves as the primary map for understanding the backend and frontend 
     * `persist_common_metadata($post_id, $author_id, $attachment_ids, $mood_emoji, $mood_emotion)`: Handles attachment ownership, mood meta, and post-count cache invalidation.
     * `build_composer_response($post_id, $author_id, $is_update, $save_as_draft, $is_auto_draft, $schedule, $item_label, $extra)`: Formats and emits unified composer JSON success response.
     * `handle_submit_composer()`: Validates and saves incoming post submissions as published, scheduled, or drafts.
-    * `handle_like()`: Validates like/unlike requests and manages dual voter tracking (`_bitstream_liked_by` postmeta storing user IDs for logged-in users and IP hashes for anonymous visitors) to prevent duplicate vote inflation.
-    * `handle_delete_post()`: Clientside triggered post trashing.
-    * `handle_load_more()`: Renders paginated masonry cards.
+    * `handle_like()`: Like/unlike. Logged-in users need the like nonce; logged-out visitors need none (cached pages) but must pass `BitStream_PWA_Manager::is_trusted_share_request()` and the `like` rate limit (60/hour per IP), and are identified by a random `bitstream_voter` cookie stored only as an HMAC. `apply_like($post_id, $identifier, $like)` (static) keeps one `_bitstream_like_voter` meta row per voter and recounts `_bitstream_likes` under a MySQL named lock; `migrate_legacy_likes()` converts the pre-4.0 `_bitstream_liked_by` array.
+    * `handle_delete_post()`: Moves a bit the user may delete to the Trash (`wp_trash_post`); media is cleaned up by `handle_before_delete_post` when the Trash is emptied.
+    * `handle_load_more()`: Renders paginated masonry cards. Read-only, so only logged-in requests check the nonce (cached pages keep working for visitors).
     * `handle_fetch_og_data()`: Link metadata for the composer (a `post_id` is only read/written when the user can edit that bit): the embed card summary when a provider handles the URL (`BitStream_Embeds::fetch_card`), otherwise OpenGraph.
-    * `handle_render_rebit_preview()`: Live rebit preview: renders the embed card directly (`BitStream_Embed_Renderer`), or for plain links a temporary draft run through `render_rebit_section()`.
+    * `handle_render_rebit_preview()`: Live rebit preview: renders the embed card directly (`BitStream_Embed_Renderer`), or for plain links `BitStream_Content_Display::render_link_card()` from the fetched/edited values (nothing is written to the database).
     * `attach_embed_card($post_id, $url)` (private): Stores the embed card on a rebit when a provider handles its URL (both composer save paths); returns null for plain links, which keep the OG card with manual overrides.
     * `get_rebit_embed_preview_data($url)` (private): `is_embeddable` / `embed_type` (provider id) for the composer, from `BitStream_Embeds::provider_for()`.
     * `handle_get_quoted_bit()`: Returns cards details for quote embeds (published non-password bits, or bits the user may read/edit).
@@ -106,9 +103,11 @@ This index serves as the primary map for understanding the backend and frontend 
   * `BitStream_Shortcodes`: Core layout compiler.
     * `__construct()`: Registers frontend assets, footer forms, mobile layout filters, and cash flush triggers.
     * `register_shortcodes()`: Registers `[bitstream]` and `[bitstream_settings]`.
-    * `enqueue_shortcode_assets()`: Loads `comment-reply` and native WP media frames.
+    * `is_bitstream_request()` (static): Whether the current front-end request is a BitStream page (single bit, bit archive, singular content with `[bitstream]`/`[bitstream_settings]`, or a URL under `/bitstream/`); filter `bitstream_is_bitstream_request`. Gates `enqueue_shortcode_assets()`, `BitStream_Block_Editor::enqueue_frontend_assets()` and `BitStream_PWA_Manager::pwa_assets()`.
+    * `enqueue_shortcode_assets()`: On BitStream pages, loads styles, `bitstream-js`, `comment-reply` and (for editors) WP media frames, tagging their uploads with the `bitstream_upload` plupload param. `render_feed()`/`render_settings()` call `ensure_assets_enqueued()` so shortcodes rendered elsewhere still load them (late, in the footer).
     * `render_feed($atts)`: Outputs the complete microblogging timeline layout (filters, search, composer modals, scheduled drawers, profiles, and hashtag widgets). The composer form wraps its actions toolbar, status message, and submit button inside a `.bitstream-composer-bottom-bar` container, which becomes a sticky footer on mobile to keep controls visible when tall preview cards overflow the viewport.
-    * `render_settings($atts)`: Emits settings interface panels (personalization, domain mappings, RSS, notifications, advanced options).
+    * `render_settings($atts)`: Emits settings interface panels (personalization, domain mappings, RSS, notifications, advanced options). It only renders: forms post to `admin-post.php` through `BitStream_Settings_Actions` (see below) and each tab shows its one-time notice with `BitStream_Settings_Actions::render_notice()`.
+    * `perform_clear_all_share_images()` (static): Deletes cached share-image PNGs and their meta (Settings → Advanced).
     * `render_settings_moods()`: Deprecated helper (custom moods are now managed directly within the mood popover's inline Edit Mode).
     * `render_timeline_edit_modal()`: Deprecated helper (editing and quoting now execute within the unified main composer).
     * `get_primary_attachment_id($post_id)`: Resolves thumbnail images or associated attachment paths.
@@ -120,6 +119,16 @@ This index serves as the primary map for understanding the backend and frontend 
   * Action: `clean_post_cache` -> `clear_feed_page_url_cache`
   * Action: `transition_post_status` -> `flush_user_post_counts_on_transition`
   * Action: `before_delete_post` -> `flush_user_post_counts_on_delete`
+
+### [includes/class-settings-actions.php](includes/class-settings-actions.php)
+* **Description**: Handles the front-end Settings forms (feed intro, RSS flush, push settings/VAPID/test push, share-image cache, debug logs, media cleanup, reset) before any output, then redirects back (post/redirect/get).
+* **Classes & Functions**:
+  * `BitStream_Settings_Actions`:
+    * `form_open($attrs = '')` (static): `<form>` tag posting to `admin-post.php` with `action=bitstream_settings`; the forms keep their existing nonce fields and button names.
+    * `handle()`: Requires `manage_options`, runs `dispatch()` (nonce-checked per form), stores the result in a per-user transient and redirects to the referring page with `settings_tab=<tab>&show_settings=1` (reset redirects to the feed).
+    * `render_notice($tab)` (static): Prints, once, the result of the last action on that tab.
+* **Registered Hooks**:
+  * Action: `admin_post_bitstream_settings` -> `handle`
 
 ### [includes/class-og-fetcher.php](includes/class-og-fetcher.php)
 * **Description**: OpenGraph scraper for ordinary links (social networks, video and music services are handled by the embed providers in `includes/embeds/`).
@@ -151,19 +160,15 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * `class-provider-article.php` — blog posts and articles (card type `article`, provider `article`). `matches()` claims Medium URLs and published posts on this site (`local_post_id()`, filter `bitstream_article_post_types`, default `['post']`); `local_card()`; Medium via RSS (`medium_feeds()`, `parse_medium_feed()`, `medium_fallback()`); any other page via `from_page($url, $html)`: requires og:type `article`, a JSON-LD Article/BlogPosting/NewsArticle (`json_ld_article()`, `@id` refs resolved) or a WordPress REST post link (`wp_rest_link()`, same host, then `apply_wp_post()` with `_embed`). `platform()` detects WordPress / Blogger / Ghost / Substack for the label ("shared a blog post" vs "shared an article") and icon (`platform_icon()`); `site_icon()`, `excerpt()`, `minutes()`.
 
 ### [includes/class-error-logger.php](includes/class-error-logger.php)
-* **Description**: Logs system bugs and serves the Debug Log admin page.
+* **Description**: BitStream error log (active only with `WP_DEBUG_LOG`).
 * **Classes & Functions**:
   * `BitStream_Error_Logger`:
-    * `log($message, $level)`: Formats and stores logging messages in the options table (caps total rows at 50) and error log.
-    * `add_debug_menu()`: Inserts administrative debug submenu.
-    * `debug_page()`: Renders interactive logs inspector interface.
-* **Registered Hooks**:
-  * Action: `wp_ajax_bitstream_clear_logs` -> `clear_logs`
+    * `log($message, $level = 'error')` (static): Writes to the PHP error log and keeps the last 50 entries in the `bitstream_debug_logs` option (not autoloaded), shown and cleared in Settings → Advanced → Debug Logs.
 
 ### [includes/class-rate-limit.php](includes/class-rate-limit.php)
 * **Description**: Per-client counter for public endpoints that store data, so they cannot flood the database.
 * **Classes & Functions**:
-  * `BitStream_Rate_Limit::hit($bucket, $limit, $window)`: Counts one request from the current client (user ID, or the remote address hashed with `wp_salt('nonce')`) in a `bitstream_rl_*` transient; returns false once `$limit` is exceeded within `$window` seconds. Used by push subscriptions (`push_subscription`, 20/hour) and logged-out share hand-offs (`share`, 20/hour).
+  * `BitStream_Rate_Limit::hit($bucket, $limit, $window)`: Counts one request from the current client (user ID, or the remote address hashed with `wp_salt('nonce')`) in a `bitstream_rl_*` transient; returns false once `$limit` is exceeded within `$window` seconds. Used by push subscriptions (`push_subscription`, 20/hour), logged-out share hand-offs (`share`, 20/hour) and logged-out likes (`like`, 60/hour).
 
 ### [includes/class-admin-interface.php](includes/class-admin-interface.php)
 * **Description**: Oversees WordPress backend administration pages, redirects, metaboxes, and weekly cron operations.
@@ -196,6 +201,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `register_meta_and_block()`: Exposes `bitstream_rebit_url` meta parameters to REST channels.
     * `enqueue_block_editor_assets()`: Registers and enqueues the block editor script asset.
     * `inject_shared_url_script()`: Injects support variables for bookmark sharing operations.
+    * `enqueue_frontend_assets()`: On BitStream pages only (`BitStream_Shortcodes::is_bitstream_request()`), enqueues `bitstream.css`/`bitstream-js` and localizes `bitstream_ajax` with the current post ID.
 * **Registered Hooks**:
   * Action: `init` -> `register_meta_and_block`
   * Action: `enqueue_block_editor_assets` -> `enqueue_block_editor_assets`
@@ -211,7 +217,9 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 * **Classes & Functions**:
     * `release_channel()`: `'nightly'`, `'beta'` or `''` (stable), opt-in only via the `BITSTREAM_NIGHTLY` / `BITSTREAM_BETA` constants in `wp-config.php` (never derived from the host name).
     * `is_nightly_instance()`: Shorthand for `release_channel() === 'nightly'` to serve blue branding and "BitStream Nightly" PWA configuration.
-    * `pwa_assets()`: Prints manifest URLs, apple touch icons, theme colors, and registers the service worker in headers.
+    * `pwa_assets()`: On BitStream pages (`BitStream_Shortcodes::is_bitstream_request()`), prints manifest URLs, apple touch icons, theme colors, and registers the service worker. Only BitStream's own legacy registrations (script `?bitstream_sw=` outside its scope) are unregistered.
+    * `flag_cache_purge()` / `print_cache_purge_script()`: On `wp_logout`, sets the `bitstream_sw_purge` cookie; the next page (or the "logged out" login screen) deletes the `bitstream-*` Cache Storage entries and clears the cookie.
+    * `service_worker_version()`: Plugin version + `sw.js` mtime; used in the worker URL and served as `BITSTREAM_CACHE_VERSION` (the cache name).
     * `service_worker_url()` / `service_worker_scope()`: The single service worker script URL (`?bitstream_sw=main&v=<version>.<mtime>`) and scope. Every registration (head script, push button in `bitstream-timeline.js` via `bitstream_ajax.sw_url`) must use this URL — a second URL for the same scope swaps workers mid-navigation.
     * `is_trusted_share_request()`: Share-target POSTs must come from the OS share sheet (`Sec-Fetch-Site: none`) or this site (`same-origin`); without Fetch Metadata, by Origin/Referer host.
     * `serve_service_worker()` / `serve_manifest()`: Renders files on query matches.
@@ -222,9 +230,12 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `handle_save_push_subscription()`: Registers/removes subscriptions (validated, rate-limited, at most `MAX_PUSH_SUBSCRIPTIONS`, never evicting existing ones).
     * `on_post_status_transition($new_status, $old_status, $post)`: Fires a cron dispatch event on bit publication.
     * `maybe_flush_rewrites()`: Dynamic, version-independent helper to flush rewrite rules upon plugin updates and prune deprecated version flags from options.
-    * `send_push_notifications_cron($post_id)`: Background worker dispatching notifications with `wp_safe_remote_post` (no redirects); stored subscriptions that fail validation are dropped.
+    * `send_push_notifications_cron($post_id)`: Background worker dispatching notifications with `wp_safe_remote_post` (no redirects); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
+    * `handle_get_latest_notification()`: Public endpoint the service worker calls on `push`: returns title/body/url/image for `?post_id=` (published, not password-protected) or else the latest such bit.
 * **Registered Hooks**:
   * Action: `wp_head` -> `pwa_assets`
+  * Action: `wp_logout` -> `flag_cache_purge`
+  * Action: `login_footer` / `wp_footer` -> `print_cache_purge_script`
   * Action: `init` -> `add_service_worker_rewrite`
   * Action: `init` -> `add_shortcut_rewrite`
   * Action: `template_redirect` -> `serve_service_worker`
@@ -272,6 +283,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `render_card($post_id, $skip_content_filter, $options)`: Primary generator of timeline card HTML.
     * `render_nested_quoted_card($post_id, $depth)`: Renders recursively quoted posts (up to depth of 1) with specific display constraints.
     * `render_rebit_section($post_id)`: Renders the stored embed card through `BitStream_Embed_Renderer`; otherwise the OpenGraph link card (and, for pre-4.0 rebits a provider can handle, schedules a background conversion).
+    * `render_link_card($rebit_url, $og_img, $og_title, $og_desc)`: The OpenGraph link card markup, from values (also used by the live preview).
     * `save_rebit_og_data($post_id)`: On `save_post_bit`, attaches an embed card when a provider handles the rebit URL (re-fetched when the URL changes), otherwise fills missing OpenGraph meta.
     * `comment_callback($comment, $args, $depth)`: Custom walker callback for modern, semantic comment layout rendering on frontend posts.
 * **Registered Hooks**:
@@ -300,9 +312,9 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 ### [sw.js](sw.js)
 * **Description**: Service worker tracking lifecycle caching.
 * **Configuration Details**:
-  * Cache Registry: `ASSETS_TO_CACHE` targets primary stylesheet, scripts, manifests, and system logos.
+  * Cache Registry: `CACHE_NAME` is `bitstream-<BITSTREAM_CACHE_VERSION>` (old ones deleted on activate). `ASSETS_TO_CACHE` precaches the feed page, primary stylesheet, scripts, manifest and logos. At runtime only same-origin plugin files and `wp-includes` static files are cached (stale-while-revalidate) through `putRuntime()`, which keeps one copy per file path and at most `MAX_RUNTIME_ENTRIES` (80) runtime entries. Feed navigations are network-first with the cached feed as offline fallback; caches are purged after logout (`BitStream_PWA_Manager::print_cache_purge_script()`).
   * Interceptor: Hijacks `/new-bit/` and `/new-rebit/` POST requests to parse incoming files. If local `formData` contains media, buffers streams into detached `Blob` handles via `slice()`, commits payloads safely with `transaction.oncomplete` in IndexedDB (`bitstream-pwa-share-db`), releases locks immediately with `db.close()`, and redirects directly to the composer feed. If local `formData` contains 0 files (e.g. mobile streaming limitations), cleanly falls back to forwarding the untouched POST request directly to the server (`fetch(request)`) where `BitStream_PWA_Manager::handle_media_share()` saves attachments and redirects via `media_ids`.
-  * Notifications: Handles Web Push notification messages and click routing.
+  * Notifications: On `push`, reads `post_id` from the (browser-decrypted) payload, fetches `bitstream_get_latest_notification&post_id=…` and shows it tagged `bitstream-bit-<id>`; payload-free pushes show the latest bit. Click routing focuses/navigates an open feed window.
 
 ---
 
@@ -445,6 +457,14 @@ Every third-party library lives in its own `assets/vendor/<id>/` folder with its
 ### [tools/build-zip.sh](tools/build-zip.sh) & [.distignore](.distignore)
 * **Description**: `bash tools/build-zip.sh` (`npm run build:zip`) builds `dist/bitstream-<version>.zip` (top-level `bitstream/` folder) from the plugin minus everything listed in `.distignore` (VCS/CI, editor & agent files, `.wordpress-org/`, dev docs, `tools/`, `tests/`, Docker dev env, package manifests). Fails if the zip exceeds the WordPress.org 10 MB upload limit. `dist/` is git-ignored.
 
+### [includes/class-push-crypto.php](includes/class-push-crypto.php)
+* **Description**: Web Push message encryption (RFC 8291 / RFC 8188 `aes128gcm`) with PHP's OpenSSL.
+* **Classes & Functions**:
+  * `BitStream_Push_Crypto`:
+    * `is_supported()`: Needs `openssl_pkey_derive` and AES-128-GCM.
+    * `encrypt($payload, $p256dh, $auth)`: Ephemeral P-256 key, ECDH with the subscription key, RFC 8291 key schedule (`derive_keys()`), one record; returns the request body or false.
+    * `public_key_pem($point)`: PEM for an uncompressed P-256 point.
+
 ### [AUDIT.md](AUDIT.md)
 * **Description**: Pre-release audit (security, compatibility, packaging, code quality) with a status checklist per finding and the phased plan. Update the checkboxes as findings are fixed. Development doc, excluded from the zip.
 
@@ -474,16 +494,17 @@ Every third-party library lives in its own `assets/vendor/<id>/` folder with its
 * **[tests/e2e/11-sharing-link-and-image.spec.ts](tests/e2e/11-sharing-link-and-image.spec.ts)**: Tests timeline post sharing: clicking "Share Link" to copy post URLs with highlight parameters to clipboard, and clicking "Share as Image" to generate branded HTML canvas cards, opening the `#bitstream-share-image-modal` download and copy modal (asserting html-to-image is loaded from the bundled `assets/vendor/html-to-image/` copy).
 
 * **[tests/e2e/15-accent-colour.spec.ts](tests/e2e/15-accent-colour.spec.ts)**: Settings → Personalisation colours: lists Automatic and Custom accent options, saving a light custom colour updates `--bitstream-accent` and switches `--bitstream-accent-contrast` to dark text, a dark custom colour reaches the composer buttons; Appearance *Dark* renders dark cards with light text and darkens the page background, *Match device* follows emulated `prefers-color-scheme` (cards and page), *Light* stays light on a dark device; the custom field accepts `rgb()` and bare hex, syncs the picker, flags unreadable input, and swatches lay out as a grid; restores the original settings.
+* **[tests/e2e/17-settings-forms.spec.ts](tests/e2e/17-settings-forms.spec.ts)**: Saves the feed intro from the Settings modal, checks the admin-post redirect returns to the open Personalisation tab with a one-time notice, that a reload does not resubmit, then restores the title.
 * **[tests/e2e/16-visitor-appearance.spec.ts](tests/e2e/16-visitor-appearance.spec.ts)**: Logged out at 390px: the More sheet's Appearance switch sets Dark/Light (html class, card colours), the choice survives a reload (head script), and Auto returns to the site setting and clears the stored choice; at 1280px the right-sidebar switch does the same; with *Let visitors choose light or dark* turned off (as admin), neither switch renders and a previously saved choice is ignored.
 ### Backend Integration Test Suite ([tests/backend/](tests/backend/))
 * **[tests/e2e/14-social-embeds.spec.ts](tests/e2e/14-social-embeds.spec.ts)**: Social embed cards: YouTube click-to-load (`youtube-nocookie.com`, no iframe until clicked), publishing a Mastodon rebit and checking the timeline card (no counts), rebitting a local bit (public bit API, discovery link, live quote-style card), the broken-avatar initial fallback, rebitting a blog post from this site (article card on preview and timeline) and a WordPress.org post (site name, author, broken cover removed).
 * **[tests/e2e/13-icon-picker.spec.ts](tests/e2e/13-icon-picker.spec.ts)**: Opens the ReBit icon picker from Settings → Mappings and verifies it lists the active Font Awesome's icons (the site's copy, labelled "(your site)", or the bundled Free catalogue), builds one tab per available style with counts, filters Brands, and fills the icon field on selection.
-* **[tests/backend/run-backend-tests.php](tests/backend/run-backend-tests.php)**: Executes inside the `bitstream-dev-wp` container. Verifies 271 automated assertions: PHP syntax linting (`php -l`), constants, custom post type registration, hashtag regex lookbehinds, ReBit domain normalization and presets, OpenGraph fetcher SSRF protections, like handler dual-tracking (`_bitstream_liked_by` user ID vs guest IP hash), attachment usage scanner (`is_attachment_used`), batch SQL custom mood propagation, Preview Shortcode output and admin action suppression (`[bitstream mode="preview"]`), RSS Feed generation and XML standards compliance (`/bitstream/feed/`, `.../bits/`), PWA Push Notifications AJAX endpoints (`bitstream_get_latest_notification`), bundled vendor libraries (manifest ↔ `vendor.json` versions, required files and licenses present, pinned Twemoji base, emoji data and icon catalogue validity, localized vendor URLs), and the Font Awesome provider (version rules, official-plugin detection, `bitstream_use_site_font_awesome` override, Free/Pro/Kit icon catalogue building, live site catalogue, outdated-version notice) and release-channel branding (constants only, never the host name; no development host names in shipped code), and social embeds (URL routing for every provider, parsers against saved API responses in `tests/backend/fixtures/embeds/`, count stripping, expiry detection, sanitizing, storage and summary meta, rendering, background refresh scheduling, the public bit API and discovery link, local/remote BitStream cards, and article cards: WordPress page + REST data, Blogger, Ghost, Substack, WordPress.com, news JSON-LD, Medium RSS, home pages and non-articles rejected, local posts rendered live, the miss cache), and the colour resolver (automatic/specific/custom accent sources, fallback when the theme has no accent, contrast text, sanitizing, no hard-coded accent or hand-written dark-mode rules left in the stylesheets; Appearance modes and their selectors, automatic dark mode for dark themes, the dark palette (black page, dark grey cards) never redefining the accent, page background overridden only when Appearance and theme disagree, hex/RGB custom colour input, the visitor Light/Dark override rules and head script, and turning visitor choice off), and security hardening (AJAX handlers run as contributor/author/subscriber test users through `bs_sec_ajax()`: share-target trust and file-type check, push endpoint validation and sending, removed debug pages, rate limit, quote + link save, publish capability, media ownership, OG/share-image/quote-preview permissions, `shared_key` scoping, single service worker URL).
+* **[tests/backend/run-backend-tests.php](tests/backend/run-backend-tests.php)**: Executes inside the `bitstream-dev-wp` container. Verifies 306 automated assertions: PHP syntax linting (`php -l`), constants, custom post type registration, hashtag regex lookbehinds, ReBit domain normalization and presets, OpenGraph fetcher SSRF protections, like handler dual-tracking (`_bitstream_liked_by` user ID vs guest IP hash), attachment usage scanner (`is_attachment_used`), batch SQL custom mood propagation, Preview Shortcode output and admin action suppression (`[bitstream mode="preview"]`), RSS Feed generation and XML standards compliance (`/bitstream/feed/`, `.../bits/`), PWA Push Notifications AJAX endpoints (`bitstream_get_latest_notification`), bundled vendor libraries (manifest ↔ `vendor.json` versions, required files and licenses present, pinned Twemoji base, emoji data and icon catalogue validity, localized vendor URLs), and the Font Awesome provider (version rules, official-plugin detection, `bitstream_use_site_font_awesome` override, Free/Pro/Kit icon catalogue building, live site catalogue, outdated-version notice) and release-channel branding (constants only, never the host name; no development host names in shipped code), and social embeds (URL routing for every provider, parsers against saved API responses in `tests/backend/fixtures/embeds/`, count stripping, expiry detection, sanitizing, storage and summary meta, rendering, background refresh scheduling, the public bit API and discovery link, local/remote BitStream cards, and article cards: WordPress page + REST data, Blogger, Ghost, Substack, WordPress.com, news JSON-LD, Medium RSS, home pages and non-articles rejected, local posts rendered live, the miss cache), and the colour resolver (automatic/specific/custom accent sources, fallback when the theme has no accent, contrast text, sanitizing, no hard-coded accent or hand-written dark-mode rules left in the stylesheets; Appearance modes and their selectors, automatic dark mode for dark themes, the dark palette (black page, dark grey cards) never redefining the accent, page background overridden only when Appearance and theme disagree, hex/RGB custom colour input, the visitor Light/Dark override rules and head script, and turning visitor choice off), and security hardening (AJAX handlers run as contributor/author/subscriber test users through `bs_sec_ajax()`: share-target trust and file-type check, push endpoint validation and sending, removed debug pages, rate limit, quote + link save, publish capability, media ownership, OG/share-image/quote-preview permissions, `shared_key` scoping, single service worker URL).
 
 ### Testing Commands (`package.json`)
-* `npm test`: Runs the full testing suite (PHP syntax lint + 271 backend integration tests + 49 desktop E2E tests).
-* `npm run test:quick`: Fast smoke test running PHP syntax scan and all 271 backend integration tests in ~3 seconds.
-* `npm run test:desktop`: Runs all 49 E2E browser tests across desktop viewports.
+* `npm test`: Runs the full testing suite (PHP syntax lint + 306 backend integration tests + 50 desktop E2E tests).
+* `npm run test:quick`: Fast smoke test running PHP syntax scan and all 306 backend integration tests in ~3 seconds.
+* `npm run test:desktop`: Runs all 50 E2E browser tests across desktop viewports.
 * `npm run test:mobile`: Runs mobile viewport tests specifically validating the sticky bottom bar and mobile layout constraints.
 * `npm run test:backend`: Runs the PHP / WP-CLI backend integration tests in Docker.
 * `npm run test:syntax`: Runs `php -l` linting across all plugin PHP files.

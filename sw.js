@@ -1,5 +1,9 @@
 // BitStream Service Worker - PWA Support
-const CACHE_NAME = 'bitstream-v4.0.0';
+// The cache name follows the served plugin/sw.js version, so an update starts a fresh cache
+// and `activate` deletes the old one.
+const CACHE_NAME = 'bitstream-' + (typeof BITSTREAM_CACHE_VERSION !== 'undefined' ? BITSTREAM_CACHE_VERSION : 'v4');
+// Upper bound for runtime-cached entries (precached files are never evicted).
+const MAX_RUNTIME_ENTRIES = 80;
 
 const siteUrl = typeof BITSTREAM_SITE_URL !== 'undefined' ? BITSTREAM_SITE_URL : '/bitstream/';
 const FEED_PATH = (function() {
@@ -46,10 +50,28 @@ function isFeedPage(urlStr) {
   }
 }
 
+// Store a runtime response, replacing older versions of the same file (?ver=…) and
+// evicting the oldest runtime entries beyond MAX_RUNTIME_ENTRIES.
+function putRuntime(request, response) {
+  return caches.open(CACHE_NAME).then(cache => {
+    const path = new URL(request.url).pathname;
+    return cache.keys().then(keys => Promise.all(
+      keys.filter(key => {
+        const keyUrl = new URL(key.url);
+        return keyUrl.pathname === path && key.url !== request.url;
+      }).map(key => cache.delete(key))
+    )).then(() => cache.put(request, response))
+      .then(() => cache.keys())
+      .then(keys => {
+        const runtime = keys.filter(key => !PRECACHE_PATHS.has(new URL(key.url).pathname));
+        const excess = runtime.length - MAX_RUNTIME_ENTRIES;
+        return excess > 0 ? Promise.all(runtime.slice(0, excess).map(key => cache.delete(key))) : null;
+      });
+  }).catch(() => {/* quota or storage errors are not fatal */});
+}
+
 const ASSETS_TO_CACHE = [
   FEED_PATH,
-  FEED_PATH + 'new-bit/',
-  FEED_PATH + 'new-rebit/',
   PLUGIN_PATH + 'assets/css/bitstream.css',
   PLUGIN_PATH + 'assets/js/bitstream.js',
   PLUGIN_PATH + 'manifest.json',
@@ -62,6 +84,8 @@ const ASSETS_TO_CACHE = [
   PLUGIN_PATH + 'assets/images/new-bit-192.png',
   PLUGIN_PATH + 'assets/images/new-rebit-192.png'
 ];
+
+const PRECACHE_PATHS = new Set(ASSETS_TO_CACHE);
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -148,123 +172,39 @@ self.addEventListener('fetch', event => {
     return;
   }
   
-  // Cache fonts, FontAwesome CDN assets, and other common WordPress static resources (dashicons, etc.)
+  // Static assets: only same-origin BitStream plugin files and WordPress core (wp-includes)
+  // CSS/JS/fonts are cached (stale-while-revalidate). Other plugins' and themes' files and
+  // cross-origin requests are left to the browser's HTTP cache.
   const url = new URL(event.request.url);
-  const isFont = event.request.destination === 'font' || url.pathname.match(/\.(?:woff2?|ttf|otf|eot)(?:\?|$)/i);
-  const isFontAwesome = url.hostname.includes('fontawesome.com') || url.hostname.includes('use.fontawesome.com') || url.pathname.includes('font-awesome') || url.pathname.includes('fontawesome');
-  const isStaticAsset = url.pathname.match(/\.(?:css|js)(?:\?|$)/i) && 
-                        (url.pathname.includes('/wp-content/') || url.pathname.includes('/wp-includes/'));
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+    return;
+  }
 
-  if (event.request.method === 'GET' && (isFont || isFontAwesome || isStaticAsset)) {
+  const isPluginAsset = url.pathname.startsWith(PLUGIN_PATH);
+  const isCoreAsset = url.pathname.startsWith(SUB_PATH + 'wp-includes/');
+  const isStaticFile = /\.(?:css|js|woff2?|ttf|otf|eot|png|svg|webp|jpe?g|gif)$/i.test(url.pathname);
+
+  if ((isPluginAsset || isCoreAsset) && isStaticFile) {
     event.respondWith(
-      caches.match(event.request)
-        .then(cachedResponse => {
-          // If request is CORS and cached response is opaque, do not return cached response.
-          // Opaque responses are not allowed to be returned to CORS requests and cause network failures.
-          if (cachedResponse && !(event.request.mode === 'cors' && cachedResponse.type === 'opaque')) {
-            // For CSS/JS assets, update in background (Stale-While-Revalidate)
-            if (!isFont) {
-              fetch(event.request.clone())
-                .then(networkResponse => {
-                  if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque' || networkResponse.type === 'cors')) {
-                    caches.open(CACHE_NAME).then(cache => {
-                      cache.put(event.request, networkResponse.clone());
-                    });
-                  }
-                })
-                .catch(() => {/* Ignore background fetch failures */});
-            }
-            return cachedResponse;
+      caches.match(event.request).then(cachedResponse => {
+        const network = fetch(event.request).then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            putRuntime(event.request, networkResponse.clone());
           }
-          
-          // Cache-First fallback to network
-          return fetch(event.request.clone())
-            .then(networkResponse => {
-              if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque' || networkResponse.type === 'cors')) {
-                const responseToCache = networkResponse.clone();
-                caches.open(CACHE_NAME).then(cache => {
-                  cache.put(event.request, responseToCache);
-                });
-              }
-              return networkResponse;
-            });
-        })
-        .catch(err => {
-          console.warn('BitStream SW: Static asset fetch/cache failure:', err);
-          // Return a fresh fallback response or a temporary error instead of letting promise reject
-          return new Response('Network error occurred during service worker fetch.', { status: 480, statusText: 'Service Worker Network Error' });
-        })
+          return networkResponse;
+        });
+
+        if (cachedResponse) {
+          network.catch(() => {/* offline: keep serving the cached copy */});
+          return cachedResponse;
+        }
+
+        return network;
+      }).catch(() => Response.error())
     );
     return;
   }
-  
-  const isPluginAsset = event.request.url.includes('/wp-content/plugins/bitstream/');
-  const isAjax = event.request.url.includes('/wp-admin/admin-ajax.php');
-  
-  // Handle BitStream requests specifically - avoid other plugin conflicts
-  if ((event.request.url.includes(FEED_PATH) || isPluginAsset) && 
-      !event.request.url.includes('/pup-coupons/') &&
-      (isFeedPage(event.request.url) || 
-       (event.request.url.includes(FEED_PATH + 'new-bit/') ||
-        event.request.url.includes(FEED_PATH + 'new-rebit/')) ||
-       isPluginAsset ||
-       isAjax)) {
-    
-    event.respondWith(
-      caches.match(event.request)
-        .then(response => {
-          if (response) {
-            return response;
-          }
-          
-          // Clone the request for fetch
-          const fetchRequest = event.request.clone();
-          return fetch(fetchRequest)
-            .then(response => {
-              // Only cache successful responses
-              if (!response || response.status !== 200 || response.type !== 'basic') {
-                return response;
-              }
-              
-              // Clone the response for caching
-              const responseToCache = response.clone();
-              caches.open(CACHE_NAME)
-                .then(cache => {
-                  // Cache plugin assets only (avoid caching dynamic HTML with nonces)
-                  if (isPluginAsset) {
-                    cache.put(event.request, responseToCache);
-                  }
-                });
-              return response;
-            });
-        })
-        .catch(() => {
-          // Offline fallback for feed navigation
-          if (event.request.mode === 'navigate' && isFeedPage(event.request.url)) {
-            return caches.match(FEED_PATH).then(cachedFeed => {
-              if (cachedFeed) {
-                return cachedFeed;
-              }
 
-              return new Response(
-                '<!doctype html><html><head><meta charset="utf-8"><title>BitStream</title></head><body><p>BitStream is offline.</p></body></html>',
-                {
-                  status: 503,
-                  statusText: 'Service Unavailable',
-                  headers: { 'Content-Type': 'text/html; charset=utf-8' }
-                }
-              );
-            });
-          }
-
-          return new Response('BitStream request failed.', {
-            status: 503,
-            statusText: 'Service Unavailable',
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-          });
-        })
-    );
-  }
   // Let other requests pass through normally
 });
 
@@ -531,8 +471,18 @@ self.addEventListener('push', event => {
     ? 'BitStream Nightly'
     : 'New BitStream Post';
 
+  // Encrypted pushes carry the bit's ID; older payload-free pushes fall back to the latest bit.
+  let postId = 0;
+  try {
+    const payload = event.data ? event.data.json() : null;
+    postId = payload && payload.post_id ? parseInt(payload.post_id, 10) || 0 : 0;
+  } catch (e) {
+    postId = 0;
+  }
+  const notificationUrl = `${ajaxUrl}?action=bitstream_get_latest_notification` + (postId ? `&post_id=${postId}` : '');
+
   event.waitUntil(
-    fetch(`${ajaxUrl}?action=bitstream_get_latest_notification`)
+    fetch(notificationUrl)
       .then(response => response.json())
       .then(data => {
         const title = data.title || fallbackTitle;
@@ -541,6 +491,7 @@ self.addEventListener('push', event => {
           icon: data.icon || fallbackLogo,
           badge: data.badge || fallbackLogo,
           image: data.image || undefined,
+          tag: postId ? 'bitstream-bit-' + postId : undefined,
           data: {
             url: data.url || siteUrl
           }

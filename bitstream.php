@@ -155,6 +155,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-post-type.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-ajax-handlers.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-settings-actions.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-og-fetcher.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-error-logger.php';
 
@@ -162,6 +163,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-admin-interface.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-block-editor.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-push-crypto.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rss-feeds.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rebit-mappings.php';
@@ -191,6 +193,7 @@ class BitStream_Plugin
         $this->components['post_type'] = new BitStream_Post_Type();
         $this->components['ajax_handlers'] = new BitStream_Ajax_Handlers();
         $this->components['shortcodes'] = new BitStream_Shortcodes();
+        $this->components['settings_actions'] = new BitStream_Settings_Actions();
         $this->components['og_fetcher'] = new BitStream_OG_Fetcher();
         $this->components['error_logger'] = new BitStream_Error_Logger();
 
@@ -229,13 +232,32 @@ class BitStream_Plugin
     public function strip_image_metadata_on_upload($metadata, $attachment_id)
     {
         $mime_type = get_post_mime_type($attachment_id);
-        if (empty($mime_type) || strpos($mime_type, 'image/') !== 0) {
+        if (empty($mime_type) || strpos($mime_type, 'image/') !== 0 || $mime_type === 'image/gif') {
+            return $metadata;
+        }
+
+        /**
+         * Whether to strip metadata (EXIF, GPS…) from this image. By default only images
+         * uploaded through BitStream are processed; return true to strip every upload.
+         *
+         * @param bool $strip         Whether the upload came from BitStream.
+         * @param int  $attachment_id Attachment ID.
+         */
+        if (!apply_filters('bitstream_strip_image_metadata', self::is_bitstream_upload($attachment_id), $attachment_id)) {
             return $metadata;
         }
 
         $file = get_attached_file($attachment_id);
         if ($file && file_exists($file)) {
             $this->strip_metadata_from_file($file);
+        }
+
+        // The untouched original kept by WordPress when it scales or rotates a large image.
+        if ($file && !empty($metadata['original_image'])) {
+            $original_file = path_join(dirname($file), wp_basename($metadata['original_image']));
+            if (file_exists($original_file)) {
+                $this->strip_metadata_from_file($original_file);
+            }
         }
 
         // Process all sub-sizes
@@ -255,6 +277,36 @@ class BitStream_Plugin
     }
 
     /**
+     * Whether the current upload request comes from BitStream (its AJAX actions, the PWA share
+     * target, or the media modal on a BitStream page), or the attachment belongs to a bit.
+     *
+     * @param int $attachment_id Attachment ID (0 when not created yet).
+     * @return bool
+     */
+    public static function is_bitstream_upload($attachment_id = 0)
+    {
+        if (wp_doing_ajax() && isset($_REQUEST['action'])) {
+            $action = sanitize_key(wp_unslash($_REQUEST['action']));
+            if (strpos($action, 'bitstream_') === 0) {
+                return true;
+            }
+        }
+
+        if (!empty($_REQUEST['bitstream_upload']) || did_action('bitstream_before_share_upload')) {
+            return true;
+        }
+
+        if ($attachment_id) {
+            $parent_id = wp_get_post_parent_id($attachment_id);
+            if ($parent_id && get_post_type($parent_id) === 'bit') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Strip metadata from a single image file.
      *
      * @param string $file_path Absolute path to the file.
@@ -270,8 +322,22 @@ class BitStream_Plugin
         if (class_exists('Imagick')) {
             try {
                 $imagick = new Imagick($file_path);
-                $imagick->stripImage();
-                $result = $imagick->writeImage($file_path);
+                if ($imagick->getNumberImages() > 1) {
+                    // Animated image: strip every frame and write them all back.
+                    $imagick = $imagick->coalesceImages();
+                    foreach ($imagick as $frame) {
+                        $frame->stripImage();
+                    }
+                    $imagick = $imagick->deconstructImages();
+                    $result = $imagick->writeImages($file_path, true);
+                } else {
+                    if (method_exists($imagick, 'autoOrient')) {
+                        // Keep the photo upright once its Orientation tag is gone.
+                        $imagick->autoOrient();
+                    }
+                    $imagick->stripImage();
+                    $result = $imagick->writeImage($file_path);
+                }
                 $imagick->clear();
                 $imagick->destroy();
                 if ($result) {
@@ -336,6 +402,11 @@ class BitStream_Plugin
      */
     public function filter_upload_mimes($mimes)
     {
+        // Only widen the allowed types for BitStream's own uploads, not site-wide.
+        if (!self::is_bitstream_upload()) {
+            return $mimes;
+        }
+
         if (!isset($mimes['mp4'])) $mimes['mp4'] = 'video/mp4';
         if (!isset($mimes['m4v'])) $mimes['m4v'] = 'video/mp4';
         if (!isset($mimes['mov'])) $mimes['mov'] = 'video/quicktime';

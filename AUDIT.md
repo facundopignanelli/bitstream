@@ -57,35 +57,64 @@ Status legend: `[ ]` open · `[x]` fixed (with the date) · `[~]` partly fixed /
   push button `?bitstream_sw=main`, so each replaced the other's worker mid-navigation and pages hung
   after posting (found while fixing the failing E2E test 05). *(Fixed 2026-12-15: single
   `BitStream_PWA_Manager::service_worker_url()`, passed to JS as `bitstream_ajax.sw_url`.)*
-- [ ] **Service worker unregisters every root-scoped SW on the site** (other plugins' too) —
+- [x] **Service worker unregisters every root-scoped SW on the site** (other plugins' too) —
   `class-pwa-manager.php` registration script. Also caches the logged-in feed HTML (nonces, drafts)
   that survives logout, never prunes its cache, and has a leftover `/pup-coupons/` exception (`sw.js`).
-- [ ] **Every front-end page loads BitStream** — `BitStream_Block_Editor::enqueue_frontend_assets()`
+  *(Fixed 2026-12-15: only workers whose script is `?bitstream_sw=` outside BitStream's scope are
+  removed; cache name follows the served version (`BITSTREAM_CACHE_VERSION`); only same-origin plugin
+  and `wp-includes` files are cached, one copy per file, at most 80 runtime entries; the composer
+  pages are no longer precached; on logout a `bitstream_sw_purge` cookie (and the "logged out" login
+  screen) makes the next page delete the `bitstream-*` caches; `/pup-coupons/` and the 480 status
+  are gone.)*
+- [x] **Every front-end page loads BitStream** — `BitStream_Block_Editor::enqueue_frontend_assets()`
   enqueues 240 KB of CSS (763 `!important`), ~600 KB unminified JS, ~10 nonces and a hashtag query
-  site-wide, and globally sets `window.$ = jQuery`.
-- [ ] **Metadata stripping is site-wide and incomplete** (`bitstream.php`): re-encodes every image
+  site-wide, and globally sets `window.$ = jQuery`. *(Fixed: `BitStream_Shortcodes::is_bitstream_request()`
+  (single bits, bit archive, shortcode pages, `/bitstream/` URLs; filter
+  `bitstream_is_bitstream_request`) gates the assets and PWA head tags; shortcodes rendered elsewhere
+  enqueue late; `window.$` is no longer set — no BitStream script used it.)*
+- [x] **Metadata stripping is site-wide and incomplete** (`bitstream.php`): re-encodes every image
   uploaded anywhere (quality loss; animated GIFs likely flattened by Imagick), misses
   `original_image` (the > 2560 px original keeps its GPS at a guessable URL). `upload_mimes` adds
-  mkv/avi site-wide.
-- [ ] **Likes**: unsalted `md5(IP)` (reversible, GDPR), one shared IP behind proxies/CDNs,
-  non-atomic read-modify-write, unbounded `_bitstream_liked_by`.
-- [ ] **Public nonces break under page caching** (`load_more`, `like` for logged-out visitors).
-- [ ] **Live previews insert and delete a real draft post** every time (save hooks, title counter
-  gaps, fetches).
-- [ ] **Front-end delete bypasses the Trash** (`wp_delete_post($id, true)`).
-- [ ] **Settings are saved inside shortcode render functions** — move to `admin_post_*` handlers.
-- [ ] **Logger**: argument order reversed at every call site (`log('error', $msg)`); Debug Logs page
-  is never hooked; `clear_logs` nonce is never generated.
-- [ ] **OG fetcher**: no `limit_response_size`; spoofs a Chrome user agent.
-- [ ] **Push without a payload** — the SW fetches "latest post", so two quick posts show the same
-  notification.
-- [ ] **Push subscribe has no nonce** (by design for cached pages; mitigated by the host allow-list
-  and rate limit in C2).
-- [ ] **Search filter** OR-merges into core's search SQL, which may bypass the password-protected
+  mkv/avi site-wide. *(Fixed: only BitStream uploads (its AJAX actions, the share target, media-modal
+  uploads on BitStream pages via a `bitstream_upload` plupload param, attachments of bits; filter
+  `bitstream_strip_image_metadata`); `original_image` stripped too; GIFs skipped, animated images keep
+  every frame; photos auto-oriented before the Orientation tag goes; mkv/avi only for BitStream
+  uploads.)*
+- [x] **Likes**: unsalted `md5(IP)` (reversible, GDPR), one shared IP behind proxies/CDNs,
+  non-atomic read-modify-write, unbounded `_bitstream_liked_by`. *(Fixed: one `_bitstream_like_voter`
+  row per voter, count recomputed under a MySQL named lock; old arrays migrated on the next like;
+  anonymous voters identified by a random `bitstream_voter` cookie, stored only as an HMAC, so
+  visitors behind one IP each count; per-IP rate limit (60/hour) and same-origin check.)*
+- [x] **Public nonces break under page caching** (`load_more`, `like` for logged-out visitors).
+  *(Fixed: logged-out requests no longer need a nonce for these two; logged-in ones still do.)*
+- [x] **Live previews insert and delete a real draft post** every time (save hooks, title counter
+  gaps, fetches). *(Fixed: `BitStream_Content_Display::render_link_card()` renders from values.)*
+- [x] **Front-end delete bypasses the Trash** (`wp_delete_post($id, true)`). *(Fixed: `wp_trash_post`;
+  media is cleaned up when the Trash is emptied.)*
+- [x] **Settings are saved inside shortcode render functions** — move to `admin_post_*` handlers.
+  *(Fixed: `includes/class-settings-actions.php`, `admin_post_bitstream_settings`, post/redirect/get
+  with a one-time notice per tab. The ReBit Mappings form is shared with WP Admin and still saves in
+  place.)*
+- [x] **Logger**: argument order reversed at every call site (`log('error', $msg)`); Debug Logs page
+  is never hooked; `clear_logs` nonce is never generated. *(Fixed: call sites corrected; the unused
+  page and AJAX action removed — logs are viewed and cleared in Settings → Advanced.)*
+- [x] **OG fetcher**: no `limit_response_size`; spoofs a Chrome user agent. *(Fixed: 1 MB cap (2 MB
+  default for embed fetches); honest `BitStream/<version>` bot UA, filter `bitstream_og_user_agent`.)*
+- [x] **Push without a payload** — the SW fetches "latest post", so two quick posts show the same
+  notification. *(Fixed: `includes/class-push-crypto.php` encrypts `{"post_id":…}` per subscription
+  (RFC 8291 aes128gcm); the SW asks for that bit and tags the notification with it. Subscriptions
+  without keys, or servers without `openssl_pkey_derive`, still get payload-free pushes. Protected
+  bits no longer appear in notifications.)*
+- [x] **Push subscribe has no nonce** (by design for cached pages; mitigated by the host allow-list
+  and rate limit in C2). *(Accepted: a nonce would break cached pages; the remaining risk is bounded.)*
+- [x] **Search filter** OR-merges into core's search SQL, which may bypass the password-protected
   exclusion for logged-out visitors (`BitStream_Post_Type::search_posts()`); multi-word meta search
-  requires a single meta row to match all words.
-- [ ] **Auto title** runs for drafts/previews too, so the daily counter has gaps; > 999 bits/day
-  break the title regex.
+  requires a single meta row to match all words. *(Fixed: the clause is built whole — each term must
+  match title, excerpt, content or a meta field via `EXISTS`; `-term` exclusions and the logged-out
+  password exclusion kept; no more JOIN/DISTINCT.)*
+- [x] **Auto title** runs for drafts/previews too, so the daily counter has gaps; > 999 bits/day
+  break the title regex. *(Fixed: numbered only when published/scheduled/private; next number =
+  highest used that day + 1 under a named lock; 1000+ accepted.)*
 
 ## 4. Release blockers (packaging & WordPress.org)
 
@@ -134,9 +163,11 @@ Phase 1 design notes:
 - Push subscribe still has no nonce (cached pages would break it); the host allow-list removes the SSRF
   and the rate limit bounds flooding.
 
-**Phase 2 — release readiness**: `readme.txt`, licence, `uninstall.php`, text domain; load assets only
-on BitStream pages and drop the global `window.$`; scope the service worker and stop it unregistering
-others; restrict metadata stripping to BitStream uploads and handle `original_image`; commit tests and
+**Section 3 — medium items** *(done 2026-12-15)*: all items above, with 35 new backend tests
+(`Audit section 3` section) and E2E `17-settings-forms.spec.ts`. Backend 306/306, desktop E2E 50/50,
+mobile 2/2.
+
+**Phase 2 — release readiness**: `readme.txt`, licence, `uninstall.php`, text domain; commit tests and
 add CI (PHPCS WordPress standard, PHPStan, Playwright).
 
 **Phase 3 — rewrites**: per-feature controllers (ideally REST routes with `permission_callback`)

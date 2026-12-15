@@ -1834,68 +1834,149 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Handle like/unlike AJAX requests with security checks
+     * Cookie holding an anonymous visitor's random like ID.
+     */
+    const LIKE_VOTER_COOKIE = 'bitstream_voter';
+
+    /**
+     * Likes allowed per hour from one logged-out client (IP address).
+     */
+    const ANON_LIKES_PER_HOUR = 60;
+
+    /**
+     * Handle like/unlike AJAX requests.
+     *
+     * Each voter is one `_bitstream_like_voter` meta row and `_bitstream_likes` is recounted
+     * from those rows under a per-bit lock, so concurrent likes cannot lose updates.
+     * Logged-in users need the like nonce. Logged-out visitors need no nonce (cached pages
+     * would serve expired ones) but must come from this site and are rate-limited per IP;
+     * they are told apart by a random cookie, so visitors behind one IP can each like, and
+     * only a keyed hash of it is stored.
      */
     public function handle_like()
     {
-        try {
+        if (is_user_logged_in()) {
             check_ajax_referer('bitstream_like_nonce', 'nonce');
-
-            if (empty($_POST['post_id']) || !is_numeric($_POST['post_id'])) {
-                wp_send_json_error('Invalid post ID.');
-            }
-
-            $post_id = intval($_POST['post_id']);
-
-            // Verify post exists and is published
-            if (get_post_status($post_id) !== 'publish') {
-                wp_send_json_error('Post not found or not published.');
-            }
-
-            // Determine unique voter identifier (User ID for logged-in, IP hash for anonymous)
-            if (is_user_logged_in()) {
-                $identifier = 'user_' . get_current_user_id();
-            } else {
-                $ip = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? ''));
-                $identifier = 'ip_' . md5($ip);
-            }
-
-            $liked_by = get_post_meta($post_id, '_bitstream_liked_by', true);
-            if (!is_array($liked_by)) {
-                $liked_by = [];
-            }
-
-            $current = (int)get_post_meta($post_id, '_bitstream_likes', true);
-            $type = (isset($_POST['type']) && $_POST['type'] === 'unlike') ? 'unlike' : 'like';
-            $is_already_liked = in_array($identifier, $liked_by, true);
-
-            if ($type === 'like') {
-                if (!$is_already_liked) {
-                    $liked_by[] = $identifier;
-                    update_post_meta($post_id, '_bitstream_liked_by', array_values(array_unique($liked_by)));
-                    $new_count = $current + 1;
-                    update_post_meta($post_id, '_bitstream_likes', $new_count);
-                } else {
-                    $new_count = $current;
-                }
-            } else {
-                if ($is_already_liked) {
-                    $liked_by = array_values(array_diff($liked_by, [$identifier]));
-                    update_post_meta($post_id, '_bitstream_liked_by', $liked_by);
-                    $new_count = max(0, $current - 1);
-                    update_post_meta($post_id, '_bitstream_likes', $new_count);
-                } else {
-                    $new_count = $current;
-                }
-            }
-
-            wp_send_json_success(['likes' => $new_count, 'liked' => ($type === 'like')]);
-
+        } elseif (!BitStream_PWA_Manager::is_trusted_share_request()) {
+            wp_send_json_error('Invalid request.', 403);
         }
-        catch (Exception $e) {
-            error_log('BitStream like error: ' . $e->getMessage());
-            wp_send_json_error('An error occurred while processing your request.');
+
+        $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+        if (!$post_id || get_post_type($post_id) !== 'bit' || get_post_status($post_id) !== 'publish' || post_password_required($post_id)) {
+            wp_send_json_error('Post not found or not published.');
         }
+
+        if (is_user_logged_in()) {
+            $identifier = 'user_' . get_current_user_id();
+        } else {
+            if (!BitStream_Rate_Limit::hit('like', self::ANON_LIKES_PER_HOUR, HOUR_IN_SECONDS)) {
+                wp_send_json_error('Too many requests. Please try again later.', 429);
+            }
+            $identifier = 'anon_' . substr(hash_hmac('sha256', self::get_like_voter_id(), wp_salt('nonce')), 0, 40);
+        }
+
+        $type = (isset($_POST['type']) && $_POST['type'] === 'unlike') ? 'unlike' : 'like';
+        $result = self::apply_like($post_id, $identifier, $type === 'like');
+        if ($result === null) {
+            wp_send_json_error('Busy, please try again.', 503);
+        }
+
+        wp_send_json_success(['likes' => $result, 'liked' => ($type === 'like')]);
+    }
+
+    /**
+     * Adds or removes one voter's like and returns the new count (null if the lock timed out).
+     *
+     * @param int    $post_id    Bit ID.
+     * @param string $identifier Voter identifier (user_{id} or anon_{hash}).
+     * @param bool   $like       True to like, false to unlike.
+     * @return int|null
+     */
+    public static function apply_like($post_id, $identifier, $like)
+    {
+        global $wpdb;
+
+        $lock = 'bitstream_like_' . (int) $post_id;
+        if (!(int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock))) {
+            return null;
+        }
+
+        try {
+            self::migrate_legacy_likes($post_id);
+
+            $exists = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_bitstream_like_voter' AND meta_value = %s",
+                $post_id,
+                $identifier
+            ));
+
+            if ($like && !$exists) {
+                add_post_meta($post_id, '_bitstream_like_voter', $identifier);
+            } elseif (!$like && $exists) {
+                delete_post_meta($post_id, '_bitstream_like_voter', $identifier);
+            }
+
+            $count = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_bitstream_like_voter'",
+                $post_id
+            ));
+            update_post_meta($post_id, '_bitstream_likes', $count);
+
+            return $count;
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
+    /**
+     * Moves likes stored by older versions (one serialized `_bitstream_liked_by` array) into
+     * one `_bitstream_like_voter` row per voter.
+     *
+     * @param int $post_id Bit ID.
+     */
+    private static function migrate_legacy_likes($post_id)
+    {
+        $legacy = get_post_meta($post_id, '_bitstream_liked_by', true);
+        if ($legacy === '' || $legacy === false) {
+            return;
+        }
+        if (is_array($legacy)) {
+            $existing = get_post_meta($post_id, '_bitstream_like_voter', false);
+            foreach (array_unique(array_filter(array_map('strval', $legacy))) as $voter) {
+                if (!in_array($voter, $existing, true)) {
+                    add_post_meta($post_id, '_bitstream_like_voter', $voter);
+                }
+            }
+        }
+        delete_post_meta($post_id, '_bitstream_liked_by');
+    }
+
+    /**
+     * The anonymous visitor's random like ID, created (and sent as a cookie) on first use.
+     *
+     * @return string
+     */
+    private static function get_like_voter_id()
+    {
+        $voter = isset($_COOKIE[self::LIKE_VOTER_COOKIE]) ? (string) wp_unslash($_COOKIE[self::LIKE_VOTER_COOKIE]) : '';
+        if (preg_match('/^[a-f0-9]{32}$/', $voter)) {
+            return $voter;
+        }
+
+        $voter = bin2hex(random_bytes(16));
+        if (!headers_sent()) {
+            setcookie(self::LIKE_VOTER_COOKIE, $voter, [
+                'expires'  => time() + YEAR_IN_SECONDS,
+                'path'     => COOKIEPATH ? COOKIEPATH : '/',
+                'domain'   => COOKIE_DOMAIN,
+                'secure'   => is_ssl(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        $_COOKIE[self::LIKE_VOTER_COOKIE] = $voter;
+
+        return $voter;
     }
 
     /**
@@ -1924,7 +2005,9 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('Insufficient permissions.');
             }
 
-            $deleted = wp_delete_post($post_id, true);
+            // Moved to the Trash (restorable from WP Admin); media is cleaned up when the
+            // Trash is emptied. Sites with EMPTY_TRASH_DAYS = 0 delete immediately.
+            $deleted = wp_trash_post($post_id);
             if (!$deleted) {
                 wp_send_json_error('Could not delete post.');
             }
@@ -1941,7 +2024,11 @@ class BitStream_Ajax_Handlers
      */
     public function handle_load_more()
     {
-        check_ajax_referer('bitstream_load_more_nonce', 'nonce');
+        // Read-only on published bits: logged-out visitors need no nonce, so cached feed
+        // pages keep working after their nonce would have expired.
+        if (is_user_logged_in()) {
+            check_ajax_referer('bitstream_load_more_nonce', 'nonce');
+        }
 
         $page = isset($_POST['page']) ? intval($_POST['page']) : 1;
         $is_preview_mode = isset($_POST['preview_mode']) && $_POST['preview_mode'] === '1';
@@ -2216,7 +2303,6 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('A valid URL is required for preview.');
             }
 
-            $commentary = wp_kses_post(wp_unslash($_POST['rebit_commentary'] ?? ''));
             $manual_title = sanitize_text_field(wp_unslash($_POST['rebit_og_title'] ?? ''));
             $manual_desc = sanitize_textarea_field(wp_unslash($_POST['rebit_og_desc'] ?? ''));
             $manual_image = esc_url_raw(wp_unslash($_POST['rebit_og_image'] ?? ''));
@@ -2265,37 +2351,13 @@ class BitStream_Ajax_Handlers
                 }
             }
 
-            $preview_post_id = wp_insert_post([
-                'post_type' => 'bit',
-                'post_status' => 'draft',
-                'post_author' => get_current_user_id(),
-                'post_content' => $commentary,
-                'comment_status' => 'closed',
-            ], true);
-
-            if (is_wp_error($preview_post_id) || !$preview_post_id) {
-                wp_send_json_error('Could not build live preview.');
-            }
-
-            update_post_meta($preview_post_id, 'bitstream_rebit_url', esc_url_raw($url));
-            update_post_meta($preview_post_id, '_bitstream_og_title', sanitize_text_field($og_title));
-            update_post_meta($preview_post_id, '_bitstream_og_desc', sanitize_text_field($og_desc));
-            update_post_meta($preview_post_id, '_bitstream_og_image', esc_url_raw($og_image));
-            if (!empty($og_data['avatar'])) {
-                update_post_meta($preview_post_id, '_bitstream_og_avatar', esc_url_raw($og_data['avatar']));
-            }
-            if (!empty($og_data['images'])) {
-                update_post_meta($preview_post_id, '_bitstream_og_images', $og_data['images']);
-            }
-            if (!empty($og_data['image_width'])) {
-                update_post_meta($preview_post_id, '_bitstream_og_img_width', intval($og_data['image_width']));
-            }
-            if (!empty($og_data['image_height'])) {
-                update_post_meta($preview_post_id, '_bitstream_og_img_height', intval($og_data['image_height']));
-            }
-
-            $rendered_html = $this->sanitize_live_preview_markup(BitStream_Content_Display::render_rebit_section($preview_post_id));
-            wp_delete_post($preview_post_id, true);
+            // Rendered from the values directly: no temporary post is written to the database.
+            $rendered_html = $this->sanitize_live_preview_markup(BitStream_Content_Display::render_link_card(
+                esc_url_raw($url),
+                esc_url_raw($og_image),
+                sanitize_text_field($og_title),
+                sanitize_text_field($og_desc)
+            ));
 
             wp_send_json_success([
                 'rendered_html' => $rendered_html,
