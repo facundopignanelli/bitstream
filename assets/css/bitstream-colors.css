@@ -4,8 +4,8 @@
  * Every colour in bitstream.css / bitstream-embeds.css reads from these custom properties. BitStream_Colors
  * (includes/class-colors.php) prints this file inline, followed by:
  *   - the resolved accent (theme palette or the colour chosen in Settings → Personalisation), and
- *   - the dark palette (derived from the theme's own base/contrast colours when the theme is dark), applied
- *     to :root and/or the theme's dark-mode classes depending on Settings → Personalisation → Appearance.
+ *   - the dark palette (pure black page, dark grey cards, neutral greys; the accent is never changed),
+ *     applied according to Settings → Personalisation → Appearance and the visitor's More-menu choice.
  *
  * Light values below are the defaults. When adding CSS, never hard-code a colour: use these tokens.
  */
@@ -19,6 +19,9 @@
     --bitstream-accent-contrast: #fff;
     /* Secondary accent (edit actions, date links, editing banner). */
     --bitstream-accent-2: var(--wp--preset--color--accent-2, #044389);
+
+    /* Page background behind BitStream (only applied when BitStream overrides the theme's background). */
+    --bitstream-page: #f8fafc;
 
     /* Surfaces: cards & dialogs, inputs & sub-panels, hover fills, pressed/strong fills. */
     --bitstream-surface: #fff;
@@ -60,12 +63,15 @@
 
 /*
  * Derived tokens. They are declared again on every element that can receive the dark palette (the theme
- * dark-mode classes below), because custom properties resolve var() where they are declared.
+ * dark-mode classes and the visitor's More-menu choice below), because custom properties resolve var()
+ * where they are declared.
  */
 :root,
 body.dark-mode,
 .dark-theme,
-.is-dark-theme {
+.is-dark-theme,
+html.bitstream-scheme-light body,
+html.bitstream-scheme-dark body {
     /* Darker/lighter accent shades: hover fills and strong accent text (pulls toward the heading colour,
        so it darkens on light schemes and lightens on dark ones). */
     --bitstream-accent-hover: color-mix(in srgb, var(--bitstream-accent) 78%, var(--bitstream-heading));
@@ -82,6 +88,6 @@ body.dark-mode,
     --bitstream-accent-ink-muted: color-mix(in srgb, var(--bitstream-accent) 12%, var(--bitstream-text-secondary));
     --bitstream-accent-ink-subtle: color-mix(in srgb, var(--bitstream-accent) 10%, var(--bitstream-text-subtle));
 
-    /* Kept for backwards compatibility: the accent already adapts to dark schemes. */
+    /* Kept for backwards compatibility: dark mode uses the accent as defined. */
     --bitstream-accent-on-dark: var(--bitstream-accent);
 }

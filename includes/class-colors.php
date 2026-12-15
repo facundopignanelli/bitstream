@@ -2,7 +2,7 @@
 /**
  * BitStream colours: resolves the accent colour from the active theme's colour palette
  * (theme.json / Global Styles / editor-color-palette) with a settings-defined fallback, builds the
- * dark palette (from the theme's own base/contrast colours when the theme is dark), and prints both
+ * dark palette (black page, dark grey cards, accent unchanged), and prints both
  * as CSS custom properties consumed by assets/css/bitstream-colors.css.
  */
 
@@ -13,7 +13,6 @@ if (!defined('ABSPATH')) {
 class BitStream_Colors
 {
     const DEFAULT_ACCENT = '#2c6e49';
-    const DEFAULT_ACCENT_ON_DARK = '#4ade80';
 
     /** '' = automatic (theme palette, falling back to the custom colour), 'custom', or a palette slug. */
     const OPTION_SOURCE = 'bitstream_accent_source';
@@ -25,16 +24,22 @@ class BitStream_Colors
 
     /** Palette slugs used to find the theme's page background and text colours. */
     const BASE_SLUGS = ['base', 'background', 'base-1', 'bg'];
-    const CONTRAST_SLUGS = ['contrast', 'foreground', 'text', 'contrast-1'];
 
-    /** Default dark palette anchors (used when the theme itself is not dark). */
-    const DARK_BASE = '#0f172a';
-    const DARK_CONTRAST = '#f1f5f9';
+    /** Dark appearance: pure black page, dark grey cards and dialogs. */
+    const DARK_PAGE = '#000000';
+    const DARK_SURFACE = '#1c1c1e';
 
     /** Theme classes that switch BitStream to dark when the scheme is 'theme' or 'device'. */
     const DARK_CLASS_SELECTORS = 'body.dark-mode,.dark-theme,.is-dark-theme';
 
     /** Pages that show BitStream (feed, single bit, settings): their background follows an explicit Appearance. */
+    /** '1' (default) lets visitors and app installs pick their own light/dark mode; '0' hides the switch. */
+    const OPTION_VISITOR_TOGGLE = 'bitstream_visitor_scheme_toggle';
+
+    /** Visitor appearance override (More menu): localStorage key and <html> class prefix. */
+    const VISITOR_STORAGE_KEY = 'bitstream-color-scheme';
+    const VISITOR_CLASS_PREFIX = 'bitstream-scheme-';
+
     const PAGE_SELECTORS = 'body:has(.bitstream-feed-layout),body.bitstream-single-bit,body:has(.bitstream-settings)';
 
     /** Palette slugs tried, in order, when the source is automatic. */
@@ -58,6 +63,7 @@ class BitStream_Colors
         add_action('wp_print_footer_scripts', [__CLASS__, 'attach_to_styles'], 1);
         // Save before any output so the page rendered after saving already uses the new accent.
         add_action('init', [__CLASS__, 'maybe_save_settings']);
+        add_action('wp_head', [__CLASS__, 'print_visitor_scheme_script'], 0);
     }
 
     public static function maybe_save_settings()
@@ -73,6 +79,7 @@ class BitStream_Colors
             wp_unslash($_POST['bitstream_accent_color'] ?? ''),
             wp_unslash($_POST['bitstream_color_scheme'] ?? 'theme')
         );
+        update_option(self::OPTION_VISITOR_TOGGLE, isset($_POST['bitstream_visitor_scheme_toggle']) ? '1' : '0', true);
         self::$just_saved = true;
     }
 
@@ -240,6 +247,29 @@ class BitStream_Colors
         return trim(preg_replace('/\s+/', ' ', $css));
     }
 
+    /** Whether visitors (and installed apps) may choose their own light/dark mode. */
+    public static function visitors_can_choose()
+    {
+        return get_option(self::OPTION_VISITOR_TOGGLE, '1') !== '0';
+    }
+
+    /**
+     * Auto / Light / Dark switch for visitors (More sheet on mobile, right sidebar on desktop).
+     * Empty when the admin has turned visitor choice off. Behaviour: assets/js/bitstream-appearance.js.
+     */
+    public static function visitor_toggle_html($label_id)
+    {
+        if (!self::visitors_can_choose()) {
+            return '';
+        }
+        $html = '<div class="bs-appearance-toggle" role="group" aria-labelledby="' . esc_attr($label_id) . '">';
+        foreach (['auto' => ['Auto', 'fa-solid fa-circle-half-stroke'], 'light' => ['Light', 'fa-solid fa-sun'], 'dark' => ['Dark', 'fa-solid fa-moon']] as $scheme => $info) {
+            $html .= '<button type="button" class="bs-appearance-option" data-bitstream-scheme="' . esc_attr($scheme) . '" aria-pressed="' . ($scheme === 'auto' ? 'true' : 'false') . '">'
+                . '<i class="' . esc_attr($info[1]) . '" aria-hidden="true"></i><span>' . esc_html($info[0]) . '</span></button>';
+        }
+        return $html . '</div>';
+    }
+
     public static function get_scheme()
     {
         $scheme = (string) get_option(self::OPTION_SCHEME, 'theme');
@@ -268,45 +298,29 @@ class BitStream_Colors
     }
 
     /**
-     * Dark token values (same names as the light set in bitstream-colors.css). Built from the theme's own
-     * background/text colours when the theme is dark, otherwise from a neutral slate palette.
+     * Dark token values (same names as the light set in bitstream-colors.css): a pure black page, dark grey
+     * cards and a neutral grey scale. The accent colours are deliberately not listed: dark mode uses the
+     * accent exactly as defined (theme palette or custom colour).
      *
      * @return array<string,string> token name (without "--bitstream-") => colour
      */
     public static function dark_tokens()
     {
-        $palette = self::get_theme_palette();
-        $b = self::DARK_BASE;
-        $c = self::DARK_CONTRAST;
-        if (self::theme_is_dark()) {
-            $b = self::palette_hex($palette, self::BASE_SLUGS);
-            $theme_c = self::palette_hex($palette, self::CONTRAST_SLUGS);
-            if ($theme_c !== '' && self::relative_luminance($theme_c) > 0.4) {
-                $c = $theme_c;
-            }
-        }
-        $surface = self::mix($c, $b, 0.07);
-
-        $accent = self::resolve();
-        $accent_hex = $accent['is_default'] ? self::DEFAULT_ACCENT_ON_DARK : self::readable_on($accent['hex'], $surface, $c);
-        $accent2_hex = self::palette_hex($palette, ['accent-2']) ?: '#044389';
-
+        $surface = self::DARK_SURFACE;
         return [
-            'accent' => $accent_hex,
-            'accent-contrast' => self::contrast_color($accent_hex),
-            'accent-2' => self::readable_on($accent2_hex, $surface, $c),
+            'page' => self::DARK_PAGE,
             'surface' => $surface,
-            'surface-alt' => $b,
-            'surface-muted' => self::mix($c, $b, 0.13),
-            'surface-strong' => self::mix($c, $b, 0.2),
-            'border' => self::mix($c, $b, 0.17),
-            'border-subtle' => self::mix($c, $b, 0.12),
-            'border-strong' => self::mix($c, $b, 0.28),
-            'heading' => $c,
-            'text' => self::mix($c, $b, 0.9),
-            'text-secondary' => self::mix($c, $b, 0.78),
-            'text-muted' => self::mix($c, $b, 0.6),
-            'text-subtle' => self::mix($c, $b, 0.45),
+            'surface-alt' => '#121214',
+            'surface-muted' => '#2c2c2e',
+            'surface-strong' => '#3a3a3c',
+            'border' => '#38383a',
+            'border-subtle' => '#2c2c2e',
+            'border-strong' => '#48484a',
+            'heading' => '#f5f5f7',
+            'text' => '#e5e5ea',
+            'text-secondary' => '#c7c7cc',
+            'text-muted' => '#98989f',
+            'text-subtle' => '#6e6e73',
             'danger' => '#f87171',
             'danger-strong' => '#fca5a5',
             'danger-soft' => self::mix('#ef4444', $surface, 0.15),
@@ -373,26 +387,66 @@ class BitStream_Colors
     public static function inline_css()
     {
         $accent = self::resolve();
-        $css = ':root{--bitstream-accent:' . $accent['css'] . ';--bitstream-accent-contrast:' . self::contrast_color($accent['hex']) . ';}';
+        $accent_decl = '--bitstream-accent:' . $accent['css'] . ';--bitstream-accent-contrast:' . self::contrast_color($accent['hex']) . ';';
+        $css = ':root{' . $accent_decl . '}';
 
-        $targets = self::dark_targets();
-        if ($targets) {
-            $body = 'color-scheme:dark;';
-            foreach (self::dark_tokens() as $name => $value) {
-                $body .= '--bitstream-' . $name . ':' . $value . ';';
-            }
-            foreach ($targets as $target) {
-                $rule = $target[0] . '{' . $body . '}';
-                $css .= $target[1] !== '' ? '@media ' . $target[1] . '{' . $rule . '}' : $rule;
-            }
+        $dark_decl = 'color-scheme:dark;';
+        foreach (self::dark_tokens() as $name => $value) {
+            $dark_decl .= '--bitstream-' . $name . ':' . $value . ';';
+        }
+
+        foreach (self::dark_targets() as $target) {
+            $rule = $target[0] . '{' . $dark_decl . '}';
+            $css .= $target[1] !== '' ? '@media ' . $target[1] . '{' . $rule . '}' : $rule;
         }
 
         // The tokens already hold the right light or dark values in each case, so one rule covers both.
-        $page_rule = self::PAGE_SELECTORS . '{background-color:var(--bitstream-surface-alt);color:var(--bitstream-text);}';
+        // Skipped when a visitor has picked their own appearance (handled below).
+        $page_rule = self::page_selectors('html:not(.' . self::VISITOR_CLASS_PREFIX . 'light):not(.' . self::VISITOR_CLASS_PREFIX . 'dark) ')
+            . '{background-color:var(--bitstream-page);color:var(--bitstream-text);}';
         foreach (self::page_override_queries() as $query) {
             $css .= $query !== '' ? '@media ' . $query . '{' . $page_rule . '}' : $page_rule;
         }
+
+        // Visitor's own choice from the More menu (class on <html>, set by assets/js/bitstream-appearance.js).
+        // Declared on html and body so it also beats a theme's body-level dark-mode class.
+        if ((!is_admin() || wp_doing_ajax()) && self::visitors_can_choose()) {
+            $light = 'html.' . self::VISITOR_CLASS_PREFIX . 'light';
+            $dark = 'html.' . self::VISITOR_CLASS_PREFIX . 'dark';
+            $css .= $light . ',' . $light . ' body{' . self::light_token_declarations() . $accent_decl . '}';
+            $css .= $dark . ',' . $dark . ' body{' . $dark_decl . '}';
+            $mismatch = self::theme_is_dark() ? $light : $dark;
+            $css .= self::page_selectors($mismatch . ' ') . '{background-color:var(--bitstream-page);color:var(--bitstream-text);}';
+        }
         return $css;
+    }
+
+    /** PAGE_SELECTORS with $prefix (e.g. "html.x ") in front of each selector. */
+    private static function page_selectors($prefix)
+    {
+        return implode(',', array_map(function ($sel) use ($prefix) {
+            return $prefix . $sel;
+        }, explode(',', self::PAGE_SELECTORS)));
+    }
+
+    /** Declarations of the light base token block (first :root rule of bitstream-colors.css). */
+    private static function light_token_declarations()
+    {
+        if (preg_match('/:root\{([^}]*)\}/', self::token_css(), $m)) {
+            return rtrim($m[1], ';') . ';';
+        }
+        return 'color-scheme:light;';
+    }
+
+    /** Applies the visitor's saved appearance before first paint (no flash of the wrong scheme). */
+    public static function print_visitor_scheme_script()
+    {
+        if (!self::visitors_can_choose()) {
+            return; // No head script = bitstream-appearance.js leaves the page on the site setting.
+        }
+        $key = wp_json_encode(self::VISITOR_STORAGE_KEY);
+        $prefix = wp_json_encode(self::VISITOR_CLASS_PREFIX);
+        echo "<script id=\"bitstream-visitor-scheme\">(function(){try{var s=localStorage.getItem({$key});if(s==='light'||s==='dark'){document.documentElement.classList.add({$prefix}+s);}}catch(e){}})();</script>\n";
     }
 
     /** Mix $a into $b: $t = 1 gives $a, 0 gives $b. Hex in, lowercase #rrggbb out. */
@@ -412,19 +466,6 @@ class BitStream_Colors
         $la = self::relative_luminance(self::to_hex($a) ?: '#000000');
         $lb = self::relative_luminance(self::to_hex($b) ?: '#000000');
         return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
-    }
-
-    /** $hex, lightened toward $light just enough to reach 4.5:1 against $background. */
-    public static function readable_on($hex, $background, $light)
-    {
-        $hex = self::to_hex($hex) ?: self::DEFAULT_ACCENT;
-        for ($t = 0.0; $t <= 0.9; $t += 0.1) {
-            $candidate = self::mix($light, $hex, $t);
-            if (self::contrast_ratio($candidate, $background) >= 4.5) {
-                return $candidate;
-            }
-        }
-        return self::mix($light, $hex, 0.9);
     }
 
     /** '#fff' or a near-black, whichever reads better on the given background. */
@@ -455,6 +496,9 @@ class BitStream_Colors
     public static function to_hex($color)
     {
         $color = trim((string) $color);
+        if (preg_match('/^[0-9a-f]{3}([0-9a-f]{3})?$/i', $color)) {
+            $color = '#' . $color;
+        }
         if (preg_match('/^#([0-9a-f]{3})$/i', $color, $m)) {
             $c = $m[1];
             return strtolower('#' . $c[0] . $c[0] . $c[1] . $c[1] . $c[2] . $c[2]);
@@ -481,13 +525,15 @@ class BitStream_Colors
         if ($source !== '' && $source !== 'custom' && !isset(self::get_theme_palette()[$source])) {
             $source = '';
         }
-        $color = sanitize_hex_color((string) $color);
+        // Accepts #rgb, #rrggbb, rrggbb or rgb(r, g, b); an unreadable value keeps the previous colour.
+        $color = self::to_hex(sanitize_text_field((string) $color));
         update_option(self::OPTION_SOURCE, $source, true);
-        update_option(self::OPTION_COLOR, $color ? strtolower($color) : self::DEFAULT_ACCENT, true);
+        update_option(self::OPTION_COLOR, $color ?: self::get_custom_color(), true);
         self::$resolved = null;
     }
     /**
-     * Settings → Personalisation: accent colour picker (theme palette swatches + custom fallback colour).
+     * Settings → Personalisation → Colours: accent swatch grid (Auto, theme palette, Custom with a hex/RGB
+     * field) and the Appearance segmented control. Behaviour: assets/js/bitstream-colors-settings.js.
      */
     public static function render_settings_section()
     {
@@ -497,7 +543,6 @@ class BitStream_Colors
             $source = ''; // Saved slug no longer exists in the active theme: behave as automatic.
         }
         $custom = self::get_custom_color();
-        $resolved = self::resolve();
         $auto_slug = '';
         foreach (self::AUTO_SLUGS as $candidate) {
             if (isset($palette[$candidate])) {
@@ -507,71 +552,94 @@ class BitStream_Colors
         }
 
         echo '<h2 class="bitstream-settings-section-title">Colours</h2>';
-        echo '<p>BitStream uses your theme&rsquo;s colour palette by default. Pick a specific palette colour, or set a custom colour. The custom colour is also the fallback when the theme does not define an accent colour.</p>';
-        echo '<h3 class="bitstream-settings-subtitle">Accent Colour</h3>';
 
         if (self::$just_saved) {
             echo '<div class="notice notice-success bitstream-settings-notice"><p>Colours updated.</p></div>';
         }
 
-        echo '<form method="post" class="bitstream-accent-form">';
+        echo '<form method="post" class="bitstream-colors-form">';
         wp_nonce_field('bitstream_accent_save', 'bitstream_accent_nonce');
         echo '<input type="hidden" name="settings_tab" value="personalisation">';
-        echo '<fieldset class="bitstream-accent-options"><legend class="screen-reader-text">Accent colour source</legend>';
+
+        // Accent colour
+        echo '<fieldset class="bitstream-colors-group">';
+        echo '<legend class="bitstream-settings-subtitle">Accent colour</legend>';
+        echo '<p class="bitstream-colors-help">Uses your theme&rsquo;s palette by default. The custom colour is also used when the theme has no accent colour.</p>';
+        echo '<div class="bitstream-swatch-grid">';
 
         if ($auto_slug !== '') {
-            $auto_desc = 'Theme palette: ' . $palette[$auto_slug]['name'];
-            $auto_swatch = 'var(--wp--preset--color--' . $auto_slug . ', ' . $palette[$auto_slug]['color'] . ')';
+            $auto_hex = self::to_hex($palette[$auto_slug]['color']) ?: $custom;
+            $auto_title = 'Automatic: ' . $palette[$auto_slug]['name'] . ' from your theme';
         } else {
-            $auto_desc = 'Your theme has no accent colour, so the custom colour is used';
-            $auto_swatch = $custom;
+            $auto_hex = $custom;
+            $auto_title = 'Automatic: your theme has no accent colour, so the custom colour is used';
         }
-        self::render_option('', 'Automatic', $auto_desc, $auto_swatch, $source === '');
-
+        self::render_swatch('', 'Auto', $auto_title, $auto_hex, $source === '', true);
         foreach ($palette as $slug => $entry) {
-            self::render_option($slug, $entry['name'], 'Theme palette', 'var(--wp--preset--color--' . $slug . ', ' . $entry['color'] . ')', $source === $slug);
+            $hex = self::to_hex($entry['color']);
+            if ($hex === '') {
+                continue;
+            }
+            self::render_swatch($slug, $entry['name'], $entry['name'] . ' (' . strtoupper($hex) . ')', $hex, $source === $slug, false);
         }
+        echo '</div>';
 
-        echo '<label class="bitstream-accent-option bitstream-accent-option-custom">';
-        echo '<input type="radio" name="bitstream_accent_source" value="custom"' . checked($source, 'custom', false) . '>';
-        echo '<input type="color" name="bitstream_accent_color" id="bitstream-accent-color" value="' . esc_attr($custom) . '" aria-label="Custom accent colour">';
-        echo '<span class="bitstream-accent-option-text"><strong>Custom colour</strong><small>Also used as the fallback when the theme has no accent colour</small></span>';
+        $is_custom = ($source === 'custom');
+        echo '<div class="bitstream-custom-color' . ($is_custom ? ' is-selected' : '') . '">';
+        echo '<label class="bitstream-swatch bitstream-swatch-custom" title="Custom colour">';
+        echo '<input type="radio" class="bitstream-swatch-input" name="bitstream_accent_source" value="custom"' . checked($is_custom, true, false) . '>';
+        echo '<span class="bitstream-swatch-dot" style="--swatch:' . esc_attr($custom) . ';--swatch-check:' . esc_attr(self::contrast_color($custom)) . ';">';
+        echo '<input type="color" class="bitstream-custom-color-picker" value="' . esc_attr($custom) . '" aria-label="Pick a custom colour" tabindex="-1">';
+        echo '<i class="fa-solid fa-check bitstream-swatch-check" aria-hidden="true"></i></span>';
+        echo '<span class="bitstream-swatch-name">Custom</span>';
         echo '</label>';
-
+        echo '<div class="bitstream-custom-color-field">';
+        echo '<label for="bitstream-accent-color" class="screen-reader-text">Custom colour (hex or RGB)</label>';
+        echo '<input type="text" id="bitstream-accent-color" name="bitstream_accent_color" value="' . esc_attr(strtoupper($custom)) . '" placeholder="#2C6E49 or rgb(44, 110, 73)" autocomplete="off" spellcheck="false" inputmode="text" aria-describedby="bitstream-accent-color-hint">';
+        echo '<small id="bitstream-accent-color-hint" class="bitstream-custom-color-hint">Hex (#2C6E49) or RGB (rgb(44, 110, 73))</small>';
+        echo '</div>';
+        echo '</div>';
         echo '</fieldset>';
 
+        // Appearance
         $scheme = self::get_scheme();
-        $theme_desc = self::theme_is_dark() ? 'Your theme is dark, so BitStream is dark' : 'Light, or dark when the theme switches to a dark mode';
         $schemes = [
-            'theme' => ['Match theme', $theme_desc, 'fa-solid fa-palette'],
-            'device' => ['Match device', 'Follows each visitor\'s light/dark system setting', 'fa-solid fa-circle-half-stroke'],
-            'light' => ['Light', 'Always light', 'fa-solid fa-sun'],
-            'dark' => ['Dark', 'Always dark', 'fa-solid fa-moon'],
+            'theme' => ['Theme', 'fa-solid fa-palette', self::theme_is_dark() ? 'Dark, because your theme is dark.' : 'Light, or dark when your theme switches to a dark mode.'],
+            'device' => ['Device', 'fa-solid fa-circle-half-stroke', 'Follows each visitor\'s light/dark system setting.'],
+            'light' => ['Light', 'fa-solid fa-sun', 'Always light.'],
+            'dark' => ['Dark', 'fa-solid fa-moon', 'Always dark.'],
         ];
-        echo '<h3 class="bitstream-settings-subtitle">Appearance</h3>';
-        echo '<fieldset class="bitstream-accent-options bitstream-scheme-options"><legend class="screen-reader-text">Light or dark appearance</legend>';
+        echo '<fieldset class="bitstream-colors-group">';
+        echo '<legend class="bitstream-settings-subtitle">Appearance</legend>';
+        echo '<div class="bitstream-segmented">';
         foreach ($schemes as $value => $info) {
-            echo '<label class="bitstream-accent-option">';
+            echo '<label class="bitstream-segmented-option" data-hint="' . esc_attr($info[2]) . '">';
             echo '<input type="radio" name="bitstream_color_scheme" value="' . esc_attr($value) . '"' . checked($scheme, $value, false) . '>';
-            echo '<span class="bitstream-scheme-icon"><i class="' . esc_attr($info[2]) . '" aria-hidden="true"></i></span>';
-            echo '<span class="bitstream-accent-option-text"><strong>' . esc_html($info[0]) . '</strong><small>' . esc_html($info[1]) . '</small></span>';
+            echo '<span class="bitstream-segmented-face"><i class="' . esc_attr($info[1]) . '" aria-hidden="true"></i><span>' . esc_html($info[0]) . '</span></span>';
             echo '</label>';
         }
+        echo '</div>';
+        echo '<p class="bitstream-colors-help bitstream-scheme-hint" aria-live="polite">' . esc_html($schemes[$scheme][2]) . '</p>';
+        echo '<label class="bitstream-colors-checkbox">';
+        echo '<input type="checkbox" name="bitstream_visitor_scheme_toggle" value="1"' . checked(self::visitors_can_choose(), true, false) . '>';
+        echo '<span><strong>Let visitors choose light or dark</strong><small>Shows an Auto / Light / Dark switch in the sidebar and the mobile More menu, for visitors and installed apps. Their choice is saved on their device and overrides the appearance above.</small></span>';
+        echo '</label>';
         echo '</fieldset>';
 
-        echo '<p class="bitstream-accent-current">Currently using: <span class="bitstream-accent-swatch" style="background:' . esc_attr($resolved['css']) . ';"></span> '
-            . esc_html($resolved['source'] === 'theme' ? ($palette[$resolved['slug']]['name'] ?? $resolved['slug']) . ' (theme palette)' : strtoupper($resolved['hex']) . ' (custom)')
-            . '</p>';
         echo '<button type="submit" name="bitstream_save_accent" value="1" class="bitstream-settings-save-btn">Save Colours</button>';
         echo '</form>';
     }
 
-    private static function render_option($value, $label, $desc, $swatch, $checked)
+    private static function render_swatch($value, $label, $title, $hex, $checked, $is_auto)
     {
-        echo '<label class="bitstream-accent-option">';
-        echo '<input type="radio" name="bitstream_accent_source" value="' . esc_attr($value) . '"' . ($checked ? ' checked' : '') . '>';
-        echo '<span class="bitstream-accent-swatch" style="background:' . esc_attr($swatch) . ';"></span>';
-        echo '<span class="bitstream-accent-option-text"><strong>' . esc_html($label) . '</strong><small>' . esc_html($desc) . '</small></span>';
+        echo '<label class="bitstream-swatch' . ($is_auto ? ' bitstream-swatch-auto' : '') . '" title="' . esc_attr($title) . '">';
+        echo '<input type="radio" class="bitstream-swatch-input" name="bitstream_accent_source" value="' . esc_attr($value) . '"' . ($checked ? ' checked' : '') . ' aria-label="' . esc_attr($title) . '">';
+        echo '<span class="bitstream-swatch-dot" style="--swatch:' . esc_attr($hex) . ';--swatch-check:' . esc_attr(self::contrast_color($hex)) . ';">';
+        if ($is_auto) {
+            echo '<span class="bitstream-swatch-auto-mark" aria-hidden="true">A</span>';
+        }
+        echo '<i class="fa-solid fa-check bitstream-swatch-check" aria-hidden="true"></i></span>';
+        echo '<span class="bitstream-swatch-name">' . esc_html($label) . '</span>';
         echo '</label>';
     }
 }

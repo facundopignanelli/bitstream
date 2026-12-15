@@ -95,12 +95,14 @@ class BitStream_Plugin
         wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js'), true);
         wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-embeds.js'), true);
         wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-settings.js'), true);
+        wp_register_script('bitstream-appearance', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-appearance.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-appearance.js'), true);
+        wp_register_script('bitstream-colors-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-colors-settings.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-colors-settings.js'), true);
 
         // Register main bootstrap script with all modules as dependencies
         wp_register_script(
             'bitstream-js',
             BITSTREAM_PLUGIN_URL . 'assets/js/bitstream.js',
-            ['jquery', 'bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings'],
+            ['jquery', 'bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings', 'bitstream-colors-settings', 'bitstream-appearance'],
             BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream.js'),
             true
         );

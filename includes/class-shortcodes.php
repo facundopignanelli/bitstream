@@ -1836,6 +1836,17 @@ class BitStream_Shortcodes
             echo '</aside>';
         }
 
+        // Desktop: visitor light/dark switch (same control as the mobile More sheet).
+        $bs_desktop_toggle = class_exists('BitStream_Colors') ? BitStream_Colors::visitor_toggle_html('bs-sidebar-appearance-title') : '';
+        if ($bs_desktop_toggle !== '') {
+            echo '<aside class="hide-on-mobile">';
+            echo '<div class="bitstream-feed-sidebar bitstream-appearance-panel">';
+            echo '<p class="bitstream-appearance-panel-title" id="bs-sidebar-appearance-title">Appearance</p>';
+            echo $bs_desktop_toggle; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in visitor_toggle_html()
+            echo '</div>';
+            echo '</aside>';
+        }
+
         echo '<aside class="hide-on-mobile">';
         echo '<div class="bitstream-feed-sidebar">';
         echo $desktop_about_box;
@@ -1999,6 +2010,15 @@ class BitStream_Shortcodes
             echo '<div class="bs-more-section">';
             echo '<p class="bs-more-section-title">RSS Feeds</p>';
             echo $desktop_rss_links; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            echo '</div>';
+        }
+
+        // Appearance: each visitor's own light/dark choice, saved on their device (hidden when the admin turned it off).
+        $bs_mobile_toggle = class_exists('BitStream_Colors') ? BitStream_Colors::visitor_toggle_html('bs-more-appearance-title') : '';
+        if ($bs_mobile_toggle !== '') {
+            echo '<div class="bs-more-section">';
+            echo '<p class="bs-more-section-title" id="bs-more-appearance-title">Appearance</p>';
+            echo $bs_mobile_toggle; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in visitor_toggle_html()
             echo '</div>';
         }
 

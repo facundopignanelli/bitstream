@@ -232,7 +232,7 @@ Renders the standalone administrative settings dashboard on any dedicated page.
 
 BitStream keeps the WordPress WP-Admin uncluttered by placing configuration into a unified frontend modal:
 
-- **Personalisation**: Accent colour (automatic from the theme's colour palette, any palette colour, or a custom colour that is also the fallback for themes without an accent), light/dark appearance (match theme, match device, light or dark), comment/like visibility, intro banner toggle, avatar controls.
+- **Personalisation**: Accent colour (automatic from the theme's colour palette, any palette colour, or a custom colour that is also the fallback for themes without an accent), light/dark appearance (match theme, match device, light or dark — visitors can also choose their own from the sidebar or the mobile More menu, unless you turn that off), comment/like visibility, intro banner toggle, avatar controls.
 - **ReBit Mappings**: Custom host labels, domain aliases, and Font Awesome icon assignments.
 - **RSS Syndication**: Dedicated feeds for `/feed/bits/`, `/feed/rebits/`, and emotion tags.
 - **Push Notifications**: Generate OpenSSL VAPID keys and manage device subscriptions.
