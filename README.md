@@ -5,9 +5,9 @@ A Modern, High-Performance Microblogging Platform for WordPress.
 ![WordPress](https://img.shields.io/badge/WordPress-5.8%2B-blue.svg)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-blue.svg)
 ![PWA](https://img.shields.io/badge/PWA-Ready-success.svg)
-![Tests](https://img.shields.io/badge/Tests-60%2B%20Automated-brightgreen.svg)
+![Tests](https://img.shields.io/badge/tests-PHP%20%2B%20Playwright-brightgreen.svg)
 
-**DISCLAIMER: This plugin was primarily created to experiment with AI-generated code. It is unsupported, provided as-is, and I do not recommend using it in production. Because this project was created primarily for experimentation, the code may be incomplete or unstable. Use at your own risk.**
+> BitStream 4.0 is the first public release. It is actively maintained: if you find a bug, please [report it](https://github.com/facundopignanelli/bitstream/issues).
 
 ---
 
@@ -37,7 +37,9 @@ A Modern, High-Performance Microblogging Platform for WordPress.
 - [Shortcodes & Embed Widgets](#-shortcodes--embed-widgets)
 - [Front-End Administration & Settings](#-front-end-administration--settings)
 - [Technical Architecture & Testing](#-technical-architecture--testing)
+- [Developer Hooks](#-developer-hooks)
 - [Contributing](#-contributing)
+- [Support & Security](#-support--security)
 - [Credits & Third-Party Services](#-credits--third-party-services)
 - [License & Changelog](#-license--changelog)
 
@@ -62,6 +64,12 @@ Administrators can configure themes, domain mappings, push notifications, and ma
 
 ## 🚀 Installation
 
+### Requirements
+- WordPress 5.8+ and PHP 7.4+ (developed and tested on WordPress 7.2 and PHP 8.2).
+- Pretty permalinks (any setting except *Plain*).
+- HTTPS for the installable app and push notifications; the PHP OpenSSL extension for push notifications.
+- Imagick or GD for image cropping and metadata removal.
+
 ### From GitHub Release
 1. Download the latest release `.zip` from the [Releases Page](https://github.com/facundopignanelli/bitstream/releases).
 2. Upload the `bitstream` folder to `/wp-content/plugins/` (or install via **Plugins → Add New → Upload Plugin**).
@@ -69,12 +77,12 @@ Administrators can configure themes, domain mappings, push notifications, and ma
 4. Go to **Settings → Permalinks** and click **Save Changes** to flush rewrite rules.
 5. Create a page with `[bitstream]` and start posting!
 
-### Manual Installation (Development)
+### From Source (Development)
 ```bash
 cd wp-content/plugins
 git clone https://github.com/facundopignanelli/bitstream.git
 ```
-Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permalinks).
+Activate the plugin and flush rewrite rules (`wp rewrite flush` or via Settings → Permalinks). To set up a test site and run the test suites, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -86,7 +94,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 - **Single-Column Feed**: An elegant, readable social stream that replaces clunky masonry grids with clean post cards.
 - **Interactive Timestamp Toggles**: Click or tap any relative timestamp (*"2 hours ago"*) to smoothly append the exact, selectable, and copyable date/time (*"Sep 26, 2026, 3:45 PM"*).
-- **Dual-Voter Like Tracking**: Visitors and authenticated members can like bits. Logged-in accounts are tracked by user ID while anonymous visitors are tracked via salted IP hashes in `_bitstream_liked_by` postmeta, preventing duplicate vote inflation without requiring logins.
+- **Likes for Members and Visitors**: Anyone can like a bit, one like per person. Logged-in members see their likes on every device; visitors are told apart by a random cookie (stored only as a keyed hash, never their IP address), so people sharing a connection can each like, and visitor likes are rate-limited.
 - **Deep-Linked Highlight View**: Opening a URL with `?highlight_bit=ID` isolates that targeted post at the top of the feed with an active dismissal chip, making it simple to share links to specific bits.
 - **Image Theft Protection**: Built-in drag-start, context-menu, and CSS selection shields prevent casual copying of timeline imagery.
 
@@ -99,8 +107,9 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 - **Header Drafts & Scheduled Pills**: Direct 1-tap pill badges in the composer header display active counts (`Drafts (2)`, `Scheduled (1)`), auto-hiding smoothly when counts reach zero.
 - **Anchored Popover Architecture**: Eliminates heavy nested modal dialogs. Clicking **Link**, **Media**, **Schedule**, or **Mood** opens focused, compact popover menus anchored directly to their respective toolbar triggers.
 - **Drag-and-Drop & Clipboard Image Paste**: Drop image/video files directly onto the composer box, or press `Ctrl+V` / `Cmd+V` to paste an image straight from your clipboard. Pasted media is uploaded immediately with progress feedback and attached to your draft.
-- **Smart Scheduling**: Set future publication dates with an intuitive datetime picker. Scheduled bits are handled by WordPress cron and tracked in the scheduled posts drawer.
-- **Zero-Loss Draft Protection**: Post drafts are auto-saved locally and synchronized with the database. Unloading or refreshing the page triggers `navigator.sendBeacon` to ensure unsaved thoughts are never lost.
+- **Smart Scheduling**: Set future publication dates with an intuitive datetime picker, in your own timezone. Scheduled bits are handled by WordPress cron and tracked in the scheduled posts drawer.
+- **Draft Protection**: New posts and drafts are saved when you leave or refresh the page (`navigator.sendBeacon`), so unsaved thoughts are not lost. While editing a published or scheduled bit, the browser asks before leaving instead, so the live bit is never changed by accident.
+- **Password-Protected and Private Bits**: WordPress visibility settings are respected everywhere — a password-protected bit shows only the password form (no text, media, mood or comments) and is left out of feeds, counts, filters and notifications.
 
 ---
 
@@ -173,6 +182,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 ![Fullscreen Media Lightbox](.wordpress-org/lightbox.png)
 
 - **Multi-Attachment Grids**: Attach up to 10 images or videos per post, automatically organized into responsive symmetrical and asymmetrical layouts.
+- **Large Video Uploads**: Big files are sent in parts, up to your site's upload limit (at least 256 MB; adjustable with the `bitstream_max_upload_size` filter). Only images and videos are accepted.
 - **Fullscreen Lightbox**: Click any media item to open a distraction-free gallery viewer with keyboard arrow navigation (`←` / `→`), touch swipe gestures, and counter badges (`1 / 3`).
 - **Canvas Image Cropper**: Crop images prior to posting with standard aspect ratios (`1:1`, `4:5`, `16:9`).
 - **EXIF & Privacy Scrubbing**: Automatically strips GPS coordinates, camera metadata, and IPTC tags on upload via `Imagick` (with `GD` fallback).
@@ -234,14 +244,16 @@ BitStream keeps the WordPress WP-Admin uncluttered by placing configuration into
 
 - **Personalisation**: Accent colour (automatic from the theme's colour palette, any palette colour, or a custom colour that is also the fallback for themes without an accent), light/dark appearance (match theme, match device, light or dark — visitors can also choose their own from the sidebar or the mobile More menu, unless you turn that off), comment/like visibility, intro banner toggle, avatar controls.
 - **ReBit Mappings**: Custom host labels, domain aliases, and Font Awesome icon assignments.
-- **RSS Syndication**: Dedicated feeds for `/feed/bits/`, `/feed/rebits/`, and emotion tags.
+- **RSS Syndication**: `/bitstream/feed/` plus dedicated `/bitstream/feed/bits/`, `/bitstream/feed/rebits/` and `/bitstream/feed/emotions/` feeds (author names only, never email addresses).
 - **Push Notifications**: Generate OpenSSL VAPID keys and manage device subscriptions.
 - **Advanced Tools**: Live error log inspector, Force App Update (purges PWA CacheStorage), and PNG share cache purger.
 - **Automated Housekeeping**: Scheduled weekly cron (`bitstream_weekly_media_cleanup_event`) automatically purges abandoned draft media.
 
 ---
 
-## 🏗️ Technical Architecture
+## 🏗️ Technical Architecture & Testing
+
+A full map of every file, class, hook and test is kept in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ### Modular Codebase Structure
 - **Core Controller**: [bitstream.php](bitstream.php) — Bootstraps constants, lifecycle hooks, and helper wrappers.
@@ -261,6 +273,12 @@ BitStream keeps the WordPress WP-Admin uncluttered by placing configuration into
   - [assets/js/bitstream-cropper.js](assets/js/bitstream-cropper.js) — Canvas-based image cropper.
   - [assets/js/bitstream-settings.js](assets/js/bitstream-settings.js) — ReBit mappings hub and frontend settings.
 
+### Automated Tests
+- **Backend suite** ([tests/backend/run-backend-tests.php](tests/backend/run-backend-tests.php)): several hundred PHP integration checks that run inside WordPress — permissions and security of every AJAX handler, rendering, privacy of protected bits, feeds, embeds (against saved API responses), colours and bundled libraries.
+- **Browser suite** ([tests/e2e/](tests/e2e/)): Playwright tests of the real interface on desktop and mobile — composing, editing, media, sharing, embeds, comments, settings and appearance.
+
+`npm test` runs them; [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up a test site.
+
 ### Test-Build Branding (Nightly / Beta)
 If you run a test copy of your site, you can brand it so it's easy to tell apart from your live one, especially once both are installed as apps on the same phone. Add **one** of these lines to that site's `wp-config.php`:
 
@@ -273,16 +291,39 @@ Nightly branding changes the installed app's name, icon and theme colour, the pu
 
 ---
 
+## 🔌 Developer Hooks
+
+| Filter / action | What it changes |
+|---|---|
+| `bitstream_max_upload_size` | Largest upload the composer accepts, in bytes. |
+| `bitstream_client_ip` | Visitor IP used by rate limits — return the real client IP when the site is behind a reverse proxy or CDN. |
+| `bitstream_is_bitstream_request` | Whether BitStream's styles and scripts load on the current page. |
+| `bitstream_use_site_font_awesome` | Use a Font Awesome 6.5.2+ that your theme already loads. |
+| `bitstream_strip_image_metadata` | Whether an upload has its location/camera metadata removed. |
+| `bitstream_og_user_agent` | User agent used when fetching link previews. |
+| `bitstream_push_service_hosts` | Push services that subscriptions may point to. |
+| `bitstream_embed_providers` | Social embed providers (add or replace one). |
+| `bitstream_article_post_types` | Post types of this site shown as article cards when rebitted. |
+| `bitstream_bit_api_data` | Data returned by the public bit API (`/wp-json/bitstream/v1/bits/{id}`). |
+| `bitstream_theme_palette` | Theme colours offered as accent colours. |
+| `bitstream_before_share_upload` (action) | Runs before files shared to the app are uploaded. |
+
+---
+
 ## 🤝 Contributing
 
-**Important: This project is an experiment in AI-assisted development and does not accept pull requests.**
+Contributions are welcome — bug reports, ideas, documentation and code.
 
-The entire codebase has been developed through advanced autonomous AI coding agents. Accepting manual PRs would bypass the experimental integrity and evaluation metrics of the project. You are warmly encouraged to:
-- **Fork the repository** and customize your own instance.
-- **Open GitHub Issues** to report bugs or unexpected behavior.
-- **Join GitHub Discussions** to share feature ideas and feedback.
+- **Bugs**: open a [GitHub Issue](https://github.com/facundopignanelli/bitstream/issues) with steps to reproduce, your WordPress and PHP versions, and the browser/device.
+- **Ideas and questions**: open an issue too — describe what you'd like to do and why.
+- **Code**: read **[CONTRIBUTING.md](CONTRIBUTING.md)** first. It covers the codebase map, the project's design rules, setting up a test site and running the test suites. Pull requests should be focused on one change, include tests, pass `npm test`, and update `CHANGELOG.md` and `ARCHITECTURE.md`.
 
-To set up a test site and run the test suites (e.g. on your fork, or to attach a failing test to a bug report), see **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+---
+
+## 🛟 Support & Security
+
+- Support is provided through GitHub Issues on a best-effort basis.
+- **Security issues**: please don't report them in public. Use GitHub's private vulnerability reporting (the repository's **Security** tab → *Report a vulnerability*), and allow time for a fix before disclosing details.
 
 ---
 

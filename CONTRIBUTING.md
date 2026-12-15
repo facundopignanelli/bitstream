@@ -1,10 +1,10 @@
 # Contributing to BitStream
 
-Thanks for helping. This guide covers how the code is organised, how to set up a test site, and how
-to run the test suites — for your own fork, or to back a bug report with a failing test.
+Thanks for helping! Bug reports, ideas, documentation and code are all welcome. This guide covers
+how the code is organised, how to set up a test site, how to run the test suites, and what a pull
+request needs.
 
-> **Pull requests:** see README → [Contributing](README.md#-contributing) for whether they are
-> currently accepted. Bug reports and ideas are always welcome in GitHub Issues and Discussions.
+For a larger change, open an issue first to agree on the approach before you write the code.
 
 ## Before you start
 
@@ -78,8 +78,8 @@ npx playwright install chromium
 | `npm run test:mobile` | The mobile-layout browser tests |
 | `npm test` | Syntax + backend + desktop |
 
-Run `npm test` before you share a change, and `npm run test:mobile` too if you changed anything
-visible on phones. All tests must pass.
+Run `npm test` before you open a pull request, and `npm run test:mobile` too if you changed
+anything visible on phones. All tests must pass.
 
 Notes:
 - The backend suite only runs from the command line; opened in a browser it returns 404.
@@ -96,14 +96,16 @@ Notes:
 - For a bug fix, write the test first and check that it fails without your fix.
 - List new specs and backend sections in ARCHITECTURE.md.
 
-## Submitting changes
+## Pull requests
 
-- Keep each change focused on one thing, and explain what it fixes or adds and how you tested it.
-- Update ARCHITECTURE.md and CHANGELOG.md with the change.
+- Branch from `main` and keep each pull request to one change.
+- Explain what it fixes or adds and how you tested it; for visible changes, add a screenshot.
+- Include tests (see above), and make sure `npm test` passes.
+- Update ARCHITECTURE.md and CHANGELOG.md in the same pull request.
 - If the plugin starts contacting a new outside service, disclose it in README → "External Services".
 
 ## Reporting security issues
 
-Please don't open a public issue for a security problem. Contact the maintainer privately through
-GitHub (the repository's *Security* tab, or the maintainer's profile) and allow time for a fix
-before disclosing it.
+Please don't open a public issue for a security problem. Report it privately through the
+repository's **Security** tab (*Report a vulnerability*), and allow time for a fix before disclosing
+it.
