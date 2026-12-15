@@ -151,6 +151,7 @@ class BitStream_Plugin
     private function load_includes()
     {
         // Core functionality classes
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rate-limit.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-post-type.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-ajax-handlers.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php';

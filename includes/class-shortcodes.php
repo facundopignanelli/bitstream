@@ -583,8 +583,9 @@ class BitStream_Shortcodes
         }
 
         if (!empty($_GET['shared_key'])) {
-            $shared_key = sanitize_text_field(wp_unslash($_GET['shared_key']));
-            $shared_data = get_transient($shared_key);
+            $shared_key = preg_replace('/[^A-Za-z0-9_]/', '', (string) wp_unslash($_GET['shared_key']));
+            // Only share hand-offs created by BitStream_PWA_Manager, never arbitrary transients.
+            $shared_data = strpos($shared_key, 'bitstream_shared_') === 0 ? get_transient($shared_key) : false;
             if (is_array($shared_data)) {
                 delete_transient($shared_key);
                 $shared_url = !empty($shared_data['url']) ? esc_url_raw($shared_data['url']) : $shared_url;

@@ -11,6 +11,9 @@
 if (!defined('ABSPATH')) exit;
 
 class BitStream_PWA_Manager {
+
+    /** Most push subscriptions stored; new devices are refused (never evicting others) beyond it. */
+    const MAX_PUSH_SUBSCRIPTIONS = 5000;
     
     public function __construct() {
         add_action('wp_head', [$this, 'pwa_assets']);
@@ -90,22 +93,8 @@ class BitStream_PWA_Manager {
         if ($is_bit_archive || $has_feed_shortcode || $is_bitstream_page) {
             $base = BITSTREAM_PLUGIN_URL;
             $manifest_url = add_query_arg('bitstream_manifest', '1', home_url('/'));
-            // Use a query-var endpoint to avoid redirect chains on /sw.js when rewrites are unavailable.
-            $sw_v = defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '1.0.0';
-            if (file_exists(BITSTREAM_PLUGIN_PATH . 'sw.js')) {
-                $sw_v .= '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'sw.js');
-            }
-            $sw_url = add_query_arg([
-                'bitstream_sw' => 'main',
-                'v' => $sw_v,
-            ], home_url('/'));
-            
-            $scope_path = wp_make_link_relative(home_url('/bitstream/'));
-            if (empty($scope_path)) {
-                $scope_path = '/bitstream/';
-            } else {
-                $scope_path = '/' . ltrim($scope_path, '/');
-            }
+            $sw_url = self::service_worker_url();
+            $scope_path = self::service_worker_scope();
             
             $is_nightly = self::is_nightly_instance();
             $is_beta = self::release_channel() === 'beta';
@@ -190,6 +179,31 @@ class BitStream_PWA_Manager {
             }
             </script>';
         }
+    }
+
+    /**
+     * The one service worker script URL. Every registration (head script, push button) must
+     * use exactly this URL: registering a different URL for the same scope installs a new
+     * worker that replaces the active one, aborting the page's in-flight navigations.
+     * A query-var endpoint avoids redirect chains on /sw.js when rewrites are unavailable.
+     */
+    public static function service_worker_url() {
+        $sw_v = defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '1.0.0';
+        if (file_exists(BITSTREAM_PLUGIN_PATH . 'sw.js')) {
+            $sw_v .= '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'sw.js');
+        }
+        return add_query_arg([
+            'bitstream_sw' => 'main',
+            'v' => $sw_v,
+        ], home_url('/'));
+    }
+
+    /**
+     * Scope (path) the service worker controls.
+     */
+    public static function service_worker_scope() {
+        $scope_path = wp_make_link_relative(home_url('/bitstream/'));
+        return empty($scope_path) ? '/bitstream/' : '/' . ltrim($scope_path, '/');
     }
 
     /**
@@ -488,21 +502,58 @@ class BitStream_PWA_Manager {
         return sanitize_textarea_field(preg_replace('/\s+/', ' ', $normalized_text));
     }
 
+    /**
+     * Whether a share-target POST was started by the browser/OS share sheet or by this site,
+     * not by a form on another site (the share target cannot carry a nonce).
+     *
+     * Modern browsers send Sec-Fetch-Site: "none" for share-sheet launches and "same-origin"
+     * for the service worker's forwarded request. Older browsers without Fetch Metadata are
+     * checked by Origin/Referer host.
+     */
+    public static function is_trusted_share_request() {
+        $fetch_site = isset($_SERVER['HTTP_SEC_FETCH_SITE']) ? strtolower(sanitize_text_field(wp_unslash($_SERVER['HTTP_SEC_FETCH_SITE']))) : '';
+        if ($fetch_site !== '') {
+            return in_array($fetch_site, ['none', 'same-origin'], true);
+        }
+
+        $source = '';
+        if (!empty($_SERVER['HTTP_ORIGIN'])) {
+            $source = sanitize_text_field(wp_unslash($_SERVER['HTTP_ORIGIN']));
+        } elseif (!empty($_SERVER['HTTP_REFERER'])) {
+            $source = esc_url_raw(wp_unslash($_SERVER['HTTP_REFERER']));
+        }
+        if ($source === '' || $source === 'null') {
+            return true;
+        }
+        $source_host = strtolower((string) wp_parse_url($source, PHP_URL_HOST));
+        $site_host = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+        return $source_host !== '' && $source_host === $site_host;
+    }
+
     private function handle_media_share() {
         if (defined('WP_DEBUG') && WP_DEBUG) {
             error_log('BitStream: handle_media_share called');
         }
-        
+
+        if (!self::is_trusted_share_request()) {
+            wp_die(esc_html__('This share request did not come from your device\'s share menu.', 'bitstream'), '', ['response' => 403]);
+        }
+
         // Check if user is logged in
         if (!is_user_logged_in()) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 error_log('BitStream: user not logged in, storing transient handoff for share payload');
             }
 
+            // Each logged-out share stores a transient: limit how many one client can create.
+            if (!BitStream_Rate_Limit::hit('share', 20, HOUR_IN_SECONDS)) {
+                wp_die(esc_html__('Too many shares. Please try again later.', 'bitstream'), '', ['response' => 429]);
+            }
+
             $pending_share = [
-                'text' => isset($_POST['text']) ? sanitize_textarea_field(wp_unslash($_POST['text'])) : '',
-                'title' => isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '',
-                'url' => isset($_POST['url']) ? esc_url_raw(wp_unslash($_POST['url'])) : '',
+                'text' => isset($_POST['text']) ? mb_substr(sanitize_textarea_field(wp_unslash($_POST['text'])), 0, 5000) : '',
+                'title' => isset($_POST['title']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['title'])), 0, 500) : '',
+                'url' => isset($_POST['url']) ? mb_substr(esc_url_raw(wp_unslash($_POST['url'])), 0, 2000) : '',
                 'timestamp' => time(),
             ];
 
@@ -700,14 +751,13 @@ class BitStream_PWA_Manager {
             }
         }
 
-        // Use wp_handle_upload to process the file
+        // wp_handle_upload() checks the file's real type against the site's allowed upload types.
         $upload_overrides = [
             'test_form' => false,
-            'test_type' => false
         ];
-        
+
         $uploaded_file = wp_handle_upload($file, $upload_overrides);
-        
+
         if (isset($uploaded_file['error'])) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 error_log('BitStream: upload error during shared file processing: ' . $uploaded_file['error']);
@@ -715,15 +765,15 @@ class BitStream_PWA_Manager {
             return false;
         }
 
+        // Shared files become bit media: only images and videos are kept.
+        $mime_type = isset($uploaded_file['type']) ? (string) $uploaded_file['type'] : '';
+        if (strpos($mime_type, 'image/') !== 0 && strpos($mime_type, 'video/') !== 0) {
+            wp_delete_file($uploaded_file['file']);
+            return false;
+        }
+
         if (defined('WP_DEBUG') && WP_DEBUG) {
             error_log('BitStream: shared file uploaded successfully');
-        }
-        
-        // Prepare attachment data
-        $file_type = wp_check_filetype(basename($uploaded_file['file']), null);
-        $mime_type = !empty($file_type['type']) ? $file_type['type'] : (!empty($file['type']) ? $file['type'] : '');
-        if (empty($mime_type) && function_exists('mime_content_type')) {
-            $mime_type = mime_content_type($uploaded_file['file']) ?: '';
         }
 
         $attachment_title = !empty($title) ? $title : preg_replace('/\.[^.]+$/', '', basename($uploaded_file['file']));
@@ -803,9 +853,6 @@ class BitStream_PWA_Manager {
                 case 'new-rebit':
                     // Handle shared content from Android share sheet
                     
-                    // Check for debug mode (restored normal mode)
-                    $debug_mode = isset($_GET['debug']) || isset($_GET['test']);
-                    
                     // Capture shared content parameters
                     $shared_url = isset($_GET['url']) ? sanitize_url($_GET['url']) : '';
                     $shared_title = isset($_GET['title']) ? sanitize_text_field($_GET['title']) : '';
@@ -820,12 +867,6 @@ class BitStream_PWA_Manager {
 
                     if (defined('WP_DEBUG') && WP_DEBUG) {
                         error_log('BitStream Share Debug: share URL extraction complete');
-                    }
-                    
-                    // Show debug page if requested or if we're testing
-                    if ($debug_mode) {
-                        $this->show_debug_page($shared_url, $shared_title, $shared_text, $_GET);
-                        exit;
                     }
                     
                     // Check if user is logged in
@@ -912,246 +953,7 @@ class BitStream_PWA_Manager {
                     wp_die('Access denied');
                 }
             }
-            
-            if ($debug_type === 'test_share') {
-                // Simple test page to verify POST handling
-                $version_timestamp = date('Y-m-d H:i:s');
-                echo '<!DOCTYPE html><html><body style="font-family: sans-serif; padding: 20px;">';
-                echo '<h1>BitStream Share Target Test</h1>';
-                echo '<div style="background: #e8f5e9; padding: 10px; margin: 10px 0; border-left: 4px solid #4caf50;">';
-                echo '<strong>✅ Latest Version Loaded</strong><br>';
-                echo '<small>Server Time: ' . $version_timestamp . '</small>';
-                echo '</div>';
-                echo '<p>This will test if the share target handler is working.</p>';
-                
-                echo '<div id="upload-progress" style="display: none; background: #fff3cd; padding: 15px; margin: 20px 0; border-left: 4px solid #ffc107; border-radius: 4px;">';
-                echo '<strong>📤 Uploading...</strong><br>';
-                echo '<div style="margin-top: 10px; background: #e0e0e0; height: 30px; border-radius: 15px; overflow: hidden;">';
-                echo '<div id="progress-bar" style="background: linear-gradient(90deg, var(--bitstream-accent, #2c6e49), #4caf50); height: 100%; width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;"></div>';
-                echo '</div>';
-                echo '<p id="progress-text" style="margin-top: 10px; color: #666;">Preparing upload...</p>';
-                echo '</div>';
-                
-                echo '<form id="share-form" method="POST" action="/bitstream/new-bit/?share=1" enctype="multipart/form-data">';
-                echo '<p><label>Title:<br><input type="text" name="title" placeholder="Title" style="width: 300px;"></label></p>';
-                echo '<p><label>Text:<br><textarea name="text" placeholder="Text content" style="width: 300px; height: 100px;"></textarea></label></p>';
-                echo '<p><label>Media Files:<br><input type="file" name="media[]" accept="image/*,video/*" multiple id="media-input"></label></p>';
-                echo '<p><button type="submit" style="padding: 10px 20px; background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; cursor: pointer; border-radius: 5px;">Test Share</button></p>';
-                echo '</form>';
-                
-                echo '<script>';
-                echo 'document.getElementById("share-form").addEventListener("submit", function(e) {';
-                echo '  e.preventDefault();';
-                echo '  const form = this;';
-                echo '  const formData = new FormData(form);';
-                echo '  const progressDiv = document.getElementById("upload-progress");';
-                echo '  const progressBar = document.getElementById("progress-bar");';
-                echo '  const progressText = document.getElementById("progress-text");';
-                echo '  progressDiv.style.display = "block";';
-                echo '  form.style.display = "none";';
-                echo '  const xhr = new XMLHttpRequest();';
-                echo '  xhr.upload.addEventListener("progress", function(e) {';
-                echo '    if (e.lengthComputable) {';
-                echo '      const percentComplete = Math.round((e.loaded / e.total) * 100);';
-                echo '      progressBar.style.width = percentComplete + "%";';
-                echo '      progressBar.textContent = percentComplete + "%";';
-                echo '      const loaded = (e.loaded / (1024 * 1024)).toFixed(2);';
-                echo '      const total = (e.total / (1024 * 1024)).toFixed(2);';
-                echo '      progressText.textContent = "Uploading: " + loaded + " MB / " + total + " MB";';
-                echo '    }';
-                echo '  });';
-                echo '  xhr.addEventListener("load", function() {';
-                echo '    if (xhr.status === 302 || xhr.status === 200) {';
-                echo '      progressText.textContent = "Upload complete! Redirecting...";';
-                echo '      const redirectUrl = xhr.getResponseHeader("Location") || xhr.responseURL;';
-                echo '      if (redirectUrl) {';
-                echo '        window.location.href = redirectUrl;';
-                echo '      } else {';
-                echo '        window.location.href = "/bitstream/?composer_tab=bit";';
-                echo '      }';
-                echo '    }';
-                echo '  });';
-                echo '  xhr.addEventListener("error", function() {';
-                echo '    progressText.textContent = "Upload failed. Please try again.";';
-                echo '    progressBar.style.background = "#dc3545";';
-                echo '  });';
-                echo '  xhr.open("POST", form.action);';
-                echo '  xhr.send(formData);';
-                echo '});';
-                echo '</script>';
-                
-                echo '<hr>';
-                echo '<p><small>Navigate to this page: <a href="?bitstream_debug=test_share">' . admin_url() . '?bitstream_debug=test_share</a></small></p>';
-                echo '</body></html>';
-                exit;
-            }
         }
-    }
-    
-    /**
-     * Show debug page for share target testing
-     */
-    private function show_debug_page($shared_url, $shared_title, $shared_text, $all_params) {
-        // Extract URLs from all content
-        $all_content = $shared_url . ' ' . $shared_text . ' ' . $shared_title;
-        preg_match_all('/https?:\/\/[^\s]+/', $all_content, $matches);
-        $found_urls = $matches[0];
-        
-        $has_any_params = !empty($all_params);
-        $has_share_data = !empty($shared_url) || !empty($shared_title) || !empty($shared_text);
-        
-        // Log to file
-        $log_entry = date('Y-m-d H:i:s') . " - Share Target Debug:\n";
-        $log_entry .= "Has URL: " . (!empty($shared_url) ? 'yes' : 'no') . "\n";
-        $log_entry .= "Has Title: " . (!empty($shared_title) ? 'yes' : 'no') . "\n";
-        $log_entry .= "Has Text: " . (!empty($shared_text) ? 'yes' : 'no') . "\n";
-        $log_entry .= "Found URL Count: " . count($found_urls) . "\n";
-        $log_entry .= "Param Keys: " . implode(', ', array_keys($all_params)) . "\n";
-        $log_entry .= "---\n\n";
-        
-        $log_file = dirname(__FILE__) . '/../debug-share.log';
-        file_put_contents($log_file, $log_entry, FILE_APPEND | LOCK_EX);
-        
-        // Output HTML
-        header('Content-Type: text/html; charset=utf-8');
-        ?>
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>BitStream Share Debug</title>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>
-                body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
-                .debug-section { background: white; padding: 15px; margin: 10px 0; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-                .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-                .warning { background: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
-                .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
-                .big-text { font-size: 18px; font-weight: bold; }
-                .url-found { background: #28a745; color: white; padding: 10px; border-radius: 4px; margin: 5px 0; }
-                pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 12px; }
-            </style>
-        </head>
-        <body>
-            <div class="debug-section">
-                <h1>🔍 BitStream Share Target Debug</h1>
-                <p><strong>Timestamp:</strong> <?php echo date('Y-m-d H:i:s'); ?></p>
-            </div>
-            
-            <div class="debug-section <?php echo $has_any_params ? 'success' : 'error'; ?>">
-                <h2>📊 Share Target Status</h2>
-                <?php if ($has_any_params): ?>
-                    <div class="big-text">✅ SHARE TARGET TRIGGERED!</div>
-                    <p>Parameters were received from the share action.</p>
-                <?php else: ?>
-                    <div class="big-text">❌ NO PARAMETERS RECEIVED</div>
-                    <p>Share target was not triggered or no data was sent.</p>
-                <?php endif; ?>
-            </div>
-            
-            <?php if ($has_share_data): ?>
-            <div class="debug-section success">
-                <h2>📋 Shared Content</h2>
-                <div class="big-text">✅ CONTENT DETECTED!</div>
-                <ul>
-                    <?php if ($shared_url): ?>
-                        <li><strong>URL:</strong> <code><?php echo htmlspecialchars($shared_url); ?></code></li>
-                    <?php endif; ?>
-                    <?php if ($shared_title): ?>
-                        <li><strong>Title:</strong> <?php echo htmlspecialchars($shared_title); ?></li>
-                    <?php endif; ?>
-                    <?php if ($shared_text): ?>
-                        <li><strong>Text:</strong> <?php echo htmlspecialchars($shared_text); ?></li>
-                    <?php endif; ?>
-                </ul>
-            </div>
-            <?php endif; ?>
-            
-            <div class="debug-section">
-                <h2>🔗 URL Extraction Test</h2>
-                <?php if (!empty($found_urls)): ?>
-                    <div class="big-text">✅ URLS FOUND: <?php echo count($found_urls); ?></div>
-                    <?php foreach ($found_urls as $url): ?>
-                        <div class="url-found">
-                            <strong>Extracted URL:</strong><br>
-                            <?php echo htmlspecialchars($url); ?>
-                        </div>
-                    <?php endforeach; ?>
-                <?php else: ?>
-                    <div class="big-text">❌ NO URLS DETECTED</div>
-                    <p>No URLs found in the shared content.</p>
-                <?php endif; ?>
-            </div>
-            
-            <div class="debug-section">
-                <h2>� Detailed Parameter Analysis</h2>
-                <h3>All GET Parameters (Raw):</h3>
-                <pre><?php print_r($all_params); ?></pre>
-                
-                <h3>Parameter Analysis:</h3>
-                <ul>
-                    <li><strong>Total parameters:</strong> <?php echo count($all_params); ?></li>
-                    <li><strong>Parameter names:</strong> <?php echo implode(', ', array_keys($all_params)); ?></li>
-                    <?php foreach ($all_params as $key => $value): ?>
-                        <li><strong><?php echo htmlspecialchars($key); ?>:</strong> 
-                            <?php if (is_string($value)): ?>
-                                <code><?php echo htmlspecialchars(substr($value, 0, 100)) . (strlen($value) > 100 ? '...' : ''); ?></code>
-                                <small>(<?php echo strlen($value); ?> chars)</small>
-                            <?php else: ?>
-                                <code><?php echo htmlspecialchars(print_r($value, true)); ?></code>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-                
-                <h3>URL Detection in Each Parameter:</h3>
-                <?php foreach ($all_params as $key => $value): ?>
-                    <?php if (is_string($value)): ?>
-                        <?php 
-                        preg_match_all('/https?:\/\/[^\s]+/', $value, $param_matches);
-                        ?>
-                        <p><strong><?php echo htmlspecialchars($key); ?>:</strong> 
-                            <?php if (!empty($param_matches[0])): ?>
-                                <span style="color: green;">✅ Contains URLs: <?php echo implode(', ', array_map('htmlspecialchars', $param_matches[0])); ?></span>
-                            <?php else: ?>
-                                <span style="color: red;">❌ No URLs</span>
-                            <?php endif; ?>
-                        </p>
-                    <?php endif; ?>
-                <?php endforeach; ?>
-            </div>
-            
-            <div class="debug-section">
-                <h2>�📱 Raw Data</h2>
-                <pre><?php print_r($all_params); ?></pre>
-            </div>
-            
-            <div class="debug-section">
-                <h2>📝 Next Steps</h2>
-                <?php if (!$has_any_params): ?>
-                    <div class="error">
-                        <p><strong>Issue:</strong> Share target not working</p>
-                        <p><strong>Solution:</strong> Reinstall the PWA after clearing browser cache</p>
-                    </div>
-                <?php elseif (empty($found_urls)): ?>
-                    <div class="warning">
-                        <p><strong>Issue:</strong> No URLs found in shared content</p>
-                        <p><strong>Check:</strong> The app might be sending URLs in a different format</p>
-                    </div>
-                <?php else: ?>
-                    <div class="success">
-                        <p><strong>Status:</strong> Everything looks good!</p>
-                        <p><strong>Next:</strong> Ready to implement the ReBit functionality</p>
-                    </div>
-                <?php endif; ?>
-            </div>
-            
-            <div class="debug-section">
-                <a href="/bitstream/" style="background: #007cba; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">← Back to BitStream</a>
-            </div>
-        </body>
-        </html>
-        <?php
     }
 
     /**
@@ -1322,20 +1124,87 @@ class BitStream_PWA_Manager {
     }
 
     /**
+     * Hosts of the browsers' Web Push services. Subscription endpoints must be HTTPS URLs on one
+     * of these (an entry starting with "." matches any subdomain), so the server never sends
+     * requests to addresses chosen by a visitor. Filter: `bitstream_push_service_hosts`.
+     */
+    public static function push_service_hosts() {
+        return (array) apply_filters('bitstream_push_service_hosts', [
+            'fcm.googleapis.com',               // Chrome, Edge (Chromium), Opera, Samsung Internet
+            'android.googleapis.com',           // Legacy Chrome endpoints
+            'updates.push.services.mozilla.com', // Firefox
+            'push.services.mozilla.com',
+            '.notify.windows.com',              // Legacy Edge
+            'web.push.apple.com',               // Safari
+            '.push.apple.com',
+        ]);
+    }
+
+    /**
+     * Validate and normalise a push subscription (PushSubscription.toJSON()).
+     * Returns ['endpoint' => …, 'keys' => ['p256dh' => …, 'auth' => …]] or null.
+     */
+    public static function sanitize_push_subscription($data) {
+        if (!is_array($data) || empty($data['endpoint']) || !is_string($data['endpoint'])) {
+            return null;
+        }
+        $endpoint = trim($data['endpoint']);
+        if (strlen($endpoint) > 1024 || !wp_http_validate_url($endpoint)) {
+            return null;
+        }
+        $parts = wp_parse_url($endpoint);
+        if (empty($parts['scheme']) || strtolower($parts['scheme']) !== 'https' || empty($parts['host'])
+            || (isset($parts['port']) && (int) $parts['port'] !== 443) || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+        $host = strtolower($parts['host']);
+        $allowed = false;
+        foreach (self::push_service_hosts() as $service_host) {
+            $service_host = strtolower((string) $service_host);
+            if ($service_host === '') {
+                continue;
+            }
+            if ($service_host[0] === '.' ? substr($host, -strlen($service_host)) === $service_host : $host === $service_host) {
+                $allowed = true;
+                break;
+            }
+        }
+        if (!$allowed) {
+            return null;
+        }
+
+        $keys = [];
+        foreach (['p256dh', 'auth'] as $key) {
+            $value = isset($data['keys'][$key]) && is_string($data['keys'][$key]) ? $data['keys'][$key] : '';
+            if ($value !== '' && (strlen($value) > 200 || !preg_match('/^[A-Za-z0-9_\-=]+$/', $value))) {
+                return null;
+            }
+            $keys[$key] = $value;
+        }
+
+        return ['endpoint' => $endpoint, 'keys' => $keys];
+    }
+
+    /**
      * AJAX handler to save or remove push subscription
      */
     public function handle_save_push_subscription() {
-        $raw_data = file_get_contents('php://input');
+        $raw_data = file_get_contents('php://input', false, null, 0, 8 * KB_IN_BYTES);
         if (empty($raw_data)) {
             wp_send_json_error('Empty payload', 400);
         }
         
         $data = json_decode($raw_data, true);
-        if (!$data || empty($data['endpoint'])) {
+        $subscription = self::sanitize_push_subscription($data);
+        if (!$subscription) {
             wp_send_json_error('Invalid subscription data', 400);
         }
+
+        if (!BitStream_Rate_Limit::hit('push_subscription', 20, HOUR_IN_SECONDS)) {
+            wp_send_json_error('Too many requests', 429);
+        }
         
-        $endpoint = sanitize_url($data['endpoint']);
+        $endpoint = $subscription['endpoint'];
         $action = isset($data['action']) ? sanitize_key($data['action']) : 'subscribe';
         
         $subscriptions = get_option('bitstream_push_subscriptions', []);
@@ -1356,17 +1225,18 @@ class BitStream_PWA_Manager {
             $exists = false;
             foreach ($subscriptions as &$sub) {
                 if (isset($sub['endpoint']) && $sub['endpoint'] === $endpoint) {
-                    $sub = $data;
+                    $sub = $subscription;
                     $exists = true;
                     break;
                 }
             }
+            unset($sub);
             if (!$exists) {
-                $subscriptions[] = $data;
-            }
-            
-            if (count($subscriptions) > 5000) {
-                array_shift($subscriptions);
+                // Never evict existing subscribers to make room for new ones.
+                if (count($subscriptions) >= self::MAX_PUSH_SUBSCRIPTIONS) {
+                    wp_send_json_error('Subscription limit reached', 503);
+                }
+                $subscriptions[] = $subscription;
             }
             
             update_option('bitstream_push_subscriptions', $subscriptions, false);
@@ -1506,6 +1376,17 @@ class BitStream_PWA_Manager {
         if (empty($subscriptions) || !is_array($subscriptions)) {
             return;
         }
+
+        // Drop subscriptions that are not on a known push service (e.g. stored before
+        // endpoints were validated): they are never contacted.
+        $valid = array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $subscriptions)));
+        if (count($valid) !== count($subscriptions)) {
+            update_option('bitstream_push_subscriptions', $valid, false);
+        }
+        $subscriptions = $valid;
+        if (empty($subscriptions)) {
+            return;
+        }
         
         $keys = self::get_vapid_keys();
         if (!$keys || empty($keys['public_key']) || empty($keys['private_key'])) {
@@ -1589,12 +1470,13 @@ class BitStream_PWA_Manager {
         $args = [
             'headers' => $headers,
             'body' => '',
-            'timeout' => 10,
-            'redirection' => 5,
+            'timeout' => 5,
+            'redirection' => 0,
             'httpversion' => '1.1',
             'blocking' => true,
         ];
         
-        return wp_remote_post($endpoint, $args);
+        // wp_safe_remote_post() refuses private/reserved addresses.
+        return wp_safe_remote_post($endpoint, $args);
     }
 }

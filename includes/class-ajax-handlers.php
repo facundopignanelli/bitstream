@@ -11,6 +11,8 @@ if (!defined('ABSPATH'))
 
 class BitStream_Ajax_Handlers
 {
+    /** Largest share card image accepted from the browser (decoded bytes). */
+    const MAX_SHARE_IMAGE_BYTES = 8 * MB_IN_BYTES;
 
     /**
      * Keep live composer previews visually accurate while removing interactive markup
@@ -120,6 +122,8 @@ class BitStream_Ajax_Handlers
             'feed_url'           => home_url('/bitstream/'),
             'composer_url'         => class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/bitstream/'),
             'plugin_url'         => BITSTREAM_PLUGIN_URL,
+            'sw_url'             => class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::service_worker_url() : '',
+            'sw_scope'           => class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::service_worker_scope() : '/bitstream/',
             'vendor'             => [
                 'twemoji_base'  => bitstream_vendor('twemoji', 'assets_base'),
                 'emoji_data'    => bitstream_vendor_url('emoji-data', 'emoji.json'),
@@ -186,13 +190,19 @@ class BitStream_Ajax_Handlers
 
         $valid_ids = [];
         foreach ($attachment_ids as $id) {
-            $attachment_id = $this->get_valid_attachment_id($id);
+            $attachment_id = $this->get_valid_attachment_id($id, $post_id);
             if ($attachment_id > 0) {
                 $valid_ids[] = $attachment_id;
-                wp_update_post([
-                    'ID' => $attachment_id,
-                    'post_parent' => $post_id,
-                ]);
+                // Other users' media is shown but never taken over.
+                if (!$this->can_claim_attachment($attachment_id, $post_id)) {
+                    continue;
+                }
+                if ((int) get_post_field('post_parent', $attachment_id) !== (int) $post_id) {
+                    wp_update_post([
+                        'ID' => $attachment_id,
+                        'post_parent' => $post_id,
+                    ]);
+                }
                 delete_post_meta($attachment_id, '_bitstream_uploaded_via_composer');
                 delete_post_meta($attachment_id, '_bitstream_upload_created_at');
             }
@@ -279,6 +289,11 @@ class BitStream_Ajax_Handlers
 
         foreach ($attachment_ids as $attachment_id) {
             if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
+                continue;
+            }
+
+            // Only media that belongs to this bit is deleted with it, never media it borrowed.
+            if ((int) get_post_field('post_parent', $attachment_id) !== (int) $post_id) {
                 continue;
             }
 
@@ -475,15 +490,27 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('Post not found.');
             }
 
-            $data_url = $_POST['image_data'] ?? '';
-            if (empty($data_url) || strpos($data_url, 'data:image/png;base64,') !== 0) {
+            // The cached share image is shown to everyone: only people who can edit the bit store it.
+            if (!current_user_can('edit_post', $post_id)) {
+                wp_send_json_error('Insufficient permissions.', 403);
+            }
+
+            $data_url = isset($_POST['image_data']) ? (string) wp_unslash($_POST['image_data']) : '';
+            if ($data_url === '' || strpos($data_url, 'data:image/png;base64,') !== 0) {
                 wp_send_json_error('Invalid image data.');
             }
 
             $base64 = substr($data_url, strlen('data:image/png;base64,'));
-            $png    = base64_decode($base64);
-            if ($png === false || strlen($png) < 100) {
+            if (strlen($base64) > (int) ceil(self::MAX_SHARE_IMAGE_BYTES / 3) * 4) {
+                wp_send_json_error('Image is too large.');
+            }
+            $png = base64_decode($base64, true);
+            if ($png === false || strlen($png) < 100 || strncmp($png, "\x89PNG\r\n\x1a\n", 8) !== 0) {
                 wp_send_json_error('Could not decode image.');
+            }
+            $info = function_exists('getimagesizefromstring') ? @getimagesizefromstring($png) : false;
+            if (!$info || (int) $info[2] !== IMAGETYPE_PNG) {
+                wp_send_json_error('Invalid image data.');
             }
 
             $upload_dir = wp_upload_dir();
@@ -513,9 +540,16 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Normalize attachment ID and ensure it's valid
+     * Normalize an attachment ID and check the current user may show it in a bit.
+     *
+     * Like the WordPress media library, users may reference any attachment they can read;
+     * taking ownership of one (re-parenting, deleting) needs can_claim_attachment().
+     *
+     * @param mixed $attachment_id
+     * @param int   $context_post_id Bit being edited, if any.
+     * @return int The attachment ID, or 0.
      */
-    private function get_valid_attachment_id($attachment_id)
+    private function get_valid_attachment_id($attachment_id, $context_post_id = 0)
     {
         $attachment_id = intval($attachment_id);
 
@@ -528,7 +562,54 @@ class BitStream_Ajax_Handlers
             return 0;
         }
 
-        return $attachment_id;
+        if (current_user_can('read_post', $attachment_id) || $this->can_claim_attachment($attachment_id, $context_post_id)) {
+            return $attachment_id;
+        }
+
+        return 0;
+    }
+
+    /**
+     * Whether the current user may take ownership of an attachment for a bit (attach it,
+     * crop-and-replace it, let deleting the bit delete it): their own uploads (or any, for
+     * editors), or attachments already attached to that bit when they can edit the bit.
+     *
+     * @param int $attachment_id
+     * @param int $post_id Bit the attachment would belong to, if any.
+     * @return bool
+     */
+    private function can_claim_attachment($attachment_id, $post_id = 0)
+    {
+        $attachment_id = intval($attachment_id);
+        if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
+            return false;
+        }
+        if (current_user_can('edit_post', $attachment_id)) {
+            return true;
+        }
+        $post_id = intval($post_id);
+        return $post_id > 0
+            && (int) get_post_field('post_parent', $attachment_id) === $post_id
+            && current_user_can('edit_post', $post_id);
+    }
+
+    /**
+     * Parse a comma-separated attachment ID list, keeping only attachments the user may use.
+     *
+     * @param string $raw
+     * @param int    $context_post_id Bit being edited, if any.
+     * @return int[]
+     */
+    private function parse_attachment_ids($raw, $context_post_id = 0)
+    {
+        $ids = [];
+        foreach (explode(',', (string) $raw) as $id) {
+            $valid = $this->get_valid_attachment_id($id, $context_post_id);
+            if ($valid > 0 && !in_array($valid, $ids, true)) {
+                $ids[] = $valid;
+            }
+        }
+        return $ids;
     }
 
     /**
@@ -777,6 +858,23 @@ class BitStream_Ajax_Handlers
             'post_date_gmt' => $dt_gmt->format('Y-m-d H:i:s'),
             'is_scheduled' => true,
         ];
+    }
+
+    /**
+     * Stop the request when the user may not publish (or schedule) bits, e.g. Contributors.
+     *
+     * @param string $post_status Status the composer is about to save.
+     */
+    private function ensure_can_publish($post_status)
+    {
+        if (!in_array($post_status, ['publish', 'future'], true)) {
+            return;
+        }
+        $type = get_post_type_object('bit');
+        $cap = ($type && !empty($type->cap->publish_posts)) ? $type->cap->publish_posts : 'publish_posts';
+        if (!current_user_can($cap)) {
+            wp_send_json_error(__('You do not have permission to publish. Save it as a draft instead.', 'bitstream'));
+        }
     }
 
     /**
@@ -1249,7 +1347,7 @@ class BitStream_Ajax_Handlers
             // Check if we should delete the original to save space
             // Only delete if it was a temporary upload via composer and NOT used elsewhere
             $was_temp = get_post_meta($attachment_id, '_bitstream_uploaded_via_composer', true);
-            if ($was_temp && !BitStream_Content_Display::is_attachment_used($attachment_id)) {
+            if ($was_temp && current_user_can('delete_post', $attachment_id) && !BitStream_Content_Display::is_attachment_used($attachment_id)) {
                 wp_delete_attachment($attachment_id, true);
             }
 
@@ -1323,9 +1421,9 @@ class BitStream_Ajax_Handlers
                 $content = wp_kses_post($raw_content);
                 
                 $attachment_ids_raw = sanitize_text_field(wp_unslash($_POST['bit_attachment_ids'] ?? ''));
-                $attachment_ids = array_filter(array_map('intval', explode(',', $attachment_ids_raw)));
+                $attachment_ids = $this->parse_attachment_ids($attachment_ids_raw, $edit_post_id);
                 if (empty($attachment_ids)) {
-                    $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0);
+                    $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0, $edit_post_id);
                     if ($single_id > 0) {
                         $attachment_ids[] = $single_id;
                     }
@@ -1363,6 +1461,8 @@ class BitStream_Ajax_Handlers
                         wp_send_json_error('Bit content, media, or mood is required.');
                     }
                 }
+
+                $this->ensure_can_publish($schedule['post_status']);
 
                 $post_content = $this->assemble_post_content($content, $attachment_ids);
 
@@ -1429,7 +1529,7 @@ class BitStream_Ajax_Handlers
                         update_post_meta($post_id, '_bitstream_og_desc', $og_desc);
 
                         // Rebit image attachment handling
-                        $rebit_attachment_id = intval($_POST['rebit_attachment_id'] ?? 0);
+                        $rebit_attachment_id = $this->get_valid_attachment_id($_POST['rebit_attachment_id'] ?? 0, $post_id);
                         if ($og_image_removed) {
                             delete_post_meta($post_id, '_bitstream_og_image');
                             delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
@@ -1437,11 +1537,9 @@ class BitStream_Ajax_Handlers
                             update_post_meta($post_id, '_bitstream_rebit_attachment_id', $rebit_attachment_id);
                             update_post_meta($post_id, '_bitstream_og_image', wp_get_attachment_url($rebit_attachment_id));
                         } elseif (!empty($og_image)) {
+                            // Remote image, hotlinked like every other rebit image.
                             update_post_meta($post_id, '_bitstream_og_image', $og_image);
-                            $local_id = $this->create_attachment_from_url($og_image, $post_id);
-                            if ($local_id > 0) {
-                                update_post_meta($post_id, '_bitstream_rebit_attachment_id', $local_id);
-                            }
+                            delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
                         } else {
                             delete_post_meta($post_id, '_bitstream_og_image');
                             delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
@@ -1474,12 +1572,12 @@ class BitStream_Ajax_Handlers
             $manual_desc = sanitize_textarea_field(wp_unslash($_POST['rebit_og_desc'] ?? ''));
             $manual_image = esc_url_raw(wp_unslash($_POST['rebit_og_image'] ?? ''));
             $manual_image_removed = !empty($_POST['rebit_og_image_removed']) && strval($_POST['rebit_og_image_removed']) === '1';
-            $rebit_attachment_id = $this->get_valid_attachment_id($_POST['rebit_attachment_id'] ?? 0);
+            $rebit_attachment_id = $this->get_valid_attachment_id($_POST['rebit_attachment_id'] ?? 0, $edit_post_id);
             
             $attachment_ids_raw = sanitize_text_field(wp_unslash($_POST['bit_attachment_ids'] ?? ''));
-            $attachment_ids = array_filter(array_map('intval', explode(',', $attachment_ids_raw)));
+            $attachment_ids = $this->parse_attachment_ids($attachment_ids_raw, $edit_post_id);
             if (empty($attachment_ids)) {
-                $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0);
+                $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0, $edit_post_id);
                 if ($single_id > 0) {
                     $attachment_ids[] = $single_id;
                 }
@@ -1543,6 +1641,8 @@ class BitStream_Ajax_Handlers
             } else {
                 $og_image = $og_data['image'] ?? '';
             }
+
+            $this->ensure_can_publish($schedule['post_status']);
 
             $post_content = $this->assemble_post_content($commentary, $attachment_ids);
 
@@ -1984,6 +2084,10 @@ class BitStream_Ajax_Handlers
 
             $url = sanitize_url($_POST['url'] ?? '');
             $post_id = intval($_POST['post_id'] ?? 0);
+            // Only read or write link data of bits this user can edit.
+            if ($post_id > 0 && (get_post_type($post_id) !== 'bit' || !current_user_can('edit_post', $post_id))) {
+                $post_id = 0;
+            }
 
             if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
                 if (defined('WP_DEBUG') && WP_DEBUG) {
@@ -2019,7 +2123,7 @@ class BitStream_Ajax_Handlers
             // Social posts, videos, music and bits: summary of the embed card.
             $card = $embed_data['is_embeddable'] ? BitStream_Embeds::fetch_card($url) : null;
             if ($card) {
-                if ($post_id > 0 && current_user_can('edit_post', $post_id)) {
+                if ($post_id > 0) {
                     update_post_meta($post_id, 'bitstream_rebit_url', esc_url_raw($url));
                     BitStream_Embeds::attach_to_post($post_id, $url, $card);
                 }
@@ -2245,6 +2349,14 @@ class BitStream_Ajax_Handlers
             $quoted_post = get_post($quoted_bit_id);
 
             if (!$quoted_post || $quoted_post->post_type !== 'bit') {
+                wp_send_json_error('Quoted bit not found.');
+            }
+
+            // Published bits, or bits this user may read (their own drafts, private bits for editors).
+            $is_public = $quoted_post->post_status === 'publish' && $quoted_post->post_password === '';
+            // read_post ignores passwords, so password-protected bits need edit rights.
+            $needed_cap = $quoted_post->post_status === 'publish' ? 'edit_post' : 'read_post';
+            if (!$is_public && !current_user_can($needed_cap, $quoted_bit_id)) {
                 wp_send_json_error('Quoted bit not found.');
             }
 

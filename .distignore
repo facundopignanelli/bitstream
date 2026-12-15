@@ -25,6 +25,7 @@
 # Development docs
 /AGENTS.md
 /ARCHITECTURE.md
+/AUDIT.md
 /README.md
 
 # Build, vendor-sync and test tooling

@@ -2930,20 +2930,20 @@
                     });
                 }
 
+                const swScope = bitstream_ajax.sw_scope || '/bitstream/';
                 let getRegistrationPromise;
                 if (navigator.serviceWorker.controller) {
                     getRegistrationPromise = navigator.serviceWorker.getRegistration();
                 } else {
-                    getRegistrationPromise = navigator.serviceWorker.getRegistration('/bitstream/');
+                    getRegistrationPromise = navigator.serviceWorker.getRegistration(swScope);
                 }
 
                 getRegistrationPromise.then(function (registration) {
-                    if (!registration) {
-                        const baseHomeUrl = bitstream_ajax.feed_url.replace(/\/bitstream\/?$/, '/');
-                        const swUrl = baseHomeUrl + '?bitstream_sw=main';
-
-                        return navigator.serviceWorker.register(swUrl, {
-                            scope: '/bitstream/',
+                    if (!registration && bitstream_ajax.sw_url) {
+                        // Same script URL as the head registration: a different URL would
+                        // install a second worker that replaces the active one mid-navigation.
+                        return navigator.serviceWorker.register(bitstream_ajax.sw_url, {
+                            scope: swScope,
                             updateViaCache: 'none'
                         }).then(function (newReg) {
                             return newReg;

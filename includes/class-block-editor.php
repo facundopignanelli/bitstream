@@ -431,7 +431,15 @@ JS;
         // Check if we have a shared key from the login redirect
         $is_bit_post_type = isset($_GET['post_type']) && sanitize_text_field(wp_unslash($_GET['post_type'])) === 'bit';
         if (isset($_GET['shared_key']) && $is_bit_post_type) {
-            $shared_key = sanitize_text_field(wp_unslash($_GET['shared_key']));
+            // admin_init also runs for logged-out admin-ajax.php requests.
+            if (wp_doing_ajax() || !current_user_can('edit_posts')) {
+                return;
+            }
+            $shared_key = preg_replace('/[^A-Za-z0-9_]/', '', (string) wp_unslash($_GET['shared_key']));
+            // Only share hand-offs created by BitStream_PWA_Manager, never arbitrary transients.
+            if (strpos($shared_key, 'bitstream_shared_') !== 0) {
+                return;
+            }
             $shared_data = get_transient($shared_key);
             
             if ($shared_data && is_array($shared_data)) {
