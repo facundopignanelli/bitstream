@@ -141,7 +141,7 @@ class BitStream_PWA_Manager {
                         return;
                     }
 
-                    const swUrl = "'.esc_url($sw_url).'";
+                    const swUrl = '.wp_json_encode(esc_url_raw($sw_url)).';
                     let resolvedSwUrl;
                     try {
                         resolvedSwUrl = new URL(swUrl, window.location.href);
