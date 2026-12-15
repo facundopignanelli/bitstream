@@ -680,11 +680,7 @@
          * Kit icons, built server-side by BitStream_Font_Awesome::site_catalogue().
          */
         fetchSiteIconCatalogue: function () {
-            var body = new FormData();
-            body.append('action', 'bitstream_fa_icon_catalogue');
-            body.append('nonce', this.getNonce());
-            return fetch(this.getAjaxUrl(), { method: 'POST', body: body, credentials: 'same-origin' })
-                .then(function (res) { return res.json(); })
+            return window.BitStream.ajax('bitstream_fa_icon_catalogue', { nonce: this.getNonce() })
                 .then(function (json) {
                     if (!json || !json.success || !json.data || !Array.isArray(json.data.icons)) {
                         throw new Error((json && json.data && json.data.message) || 'Invalid catalogue response');
@@ -888,11 +884,7 @@
             formData.append('icon', icon);
             formData.append('original_domain', origDomain);
 
-            fetch(this.getAjaxUrl(), {
-                method: 'POST',
-                body: formData
-            })
-                .then(function (res) { return res.json(); })
+            window.BitStream.ajax(null, formData)
                 .then(function (data) {
                     if (self.drawerSaveBtn) {
                         self.drawerSaveBtn.disabled = false;
@@ -936,16 +928,8 @@
                 pillElement.classList.add('is-loading');
             }
 
-            var formData = new FormData();
-            formData.append('action', 'bitstream_add_rebit_preset');
-            formData.append('nonce', this.getNonce());
-            formData.append('preset_key', presetKey);
 
-            fetch(this.getAjaxUrl(), {
-                method: 'POST',
-                body: formData
-            })
-                .then(function (res) { return res.json(); })
+            window.BitStream.ajax('bitstream_add_rebit_preset', { nonce: this.getNonce(), preset_key: presetKey })
                 .then(function (data) {
                     if (!data || !data.success) {
                         if (pillElement) {
@@ -1056,11 +1040,7 @@
             formData.append('nonce', this.getNonce());
             formData.append('domain', domain);
 
-            fetch(this.getAjaxUrl(), {
-                method: 'POST',
-                body: formData
-            })
-                .then(function (res) { return res.json(); })
+            window.BitStream.ajax(null, formData)
                 .then(function (resData) {
                     if (!resData || !resData.success) {
                         console.warn('Failed to delete mapping on server:', resData);
@@ -1077,15 +1057,8 @@
             }
 
             var self = this;
-            var formData = new FormData();
-            formData.append('action', 'bitstream_reset_rebit_mappings');
-            formData.append('nonce', this.getNonce());
 
-            fetch(this.getAjaxUrl(), {
-                method: 'POST',
-                body: formData
-            })
-                .then(function (res) { return res.json(); })
+            window.BitStream.ajax('bitstream_reset_rebit_mappings', { nonce: this.getNonce() })
                 .then(function (data) {
                     if (!data || !data.success) {
                         alert(data && data.data && data.data.message ? data.data.message : 'Error resetting mappings.');

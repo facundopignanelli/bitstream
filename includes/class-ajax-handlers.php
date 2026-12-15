@@ -160,8 +160,6 @@ class BitStream_Ajax_Handlers
         add_action('wp_ajax_bitstream_prepare_rebit_image_for_crop', [$this, 'handle_prepare_rebit_image_for_crop']);
         add_action('wp_ajax_bitstream_crop_media', [$this, 'handle_crop_media']);
         add_action('wp_ajax_bitstream_delete_post', [$this, 'handle_delete_post']);
-        add_action('wp_ajax_bitstream_get_draft_data', [$this, 'handle_get_draft_data']);
-        add_action('wp_ajax_bitstream_get_post_data', [$this, 'handle_get_post_data']);
         add_action('wp_ajax_bitstream_get_post_edit_data', [$this, 'handle_get_post_edit_data']);
         add_action('wp_ajax_bitstream_get_quote_preview', [$this, 'handle_get_quote_preview']);
         add_action('wp_ajax_bitstream_get_attachment_data', [$this, 'handle_get_attachment_data']);
@@ -221,14 +219,6 @@ class BitStream_Ajax_Handlers
             delete_post_meta($post_id, '_bitstream_attachment_id');
             delete_post_meta($post_id, '_bitstream_attachment_ids');
         }
-    }
-
-    /**
-     * Legacy single-attachment helper for compatibility.
-     */
-    private function assign_attachment_to_bit($post_id, $attachment_id)
-    {
-        $this->assign_attachments_to_bit($post_id, [$attachment_id]);
     }
 
     /**
@@ -619,50 +609,6 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Extract a YouTube video ID from a URL.
-     */
-    private function get_youtube_video_id_from_url($url)
-    {
-        $url = trim((string)$url);
-        if ($url === '') {
-            return '';
-        }
-
-        $parts = wp_parse_url($url);
-        if (empty($parts['host'])) {
-            return '';
-        }
-
-        $host = strtolower((string)$parts['host']);
-        $path = isset($parts['path']) ? trim((string)$parts['path'], '/') : '';
-        $query = [];
-        if (!empty($parts['query'])) {
-            parse_str((string)$parts['query'], $query);
-        }
-
-        $video_id = '';
-
-        if (strpos($host, 'youtu.be') !== false) {
-            $video_id = $path;
-        }
-        elseif (strpos($host, 'youtube.com') !== false || strpos($host, 'youtube-nocookie.com') !== false) {
-            if (!empty($query['v'])) {
-                $video_id = (string)$query['v'];
-            }
-            elseif (preg_match('#^(?:embed|shorts|live)/([A-Za-z0-9_-]{11})#', $path, $m)) {
-                $video_id = $m[1];
-            }
-        }
-
-        $video_id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)$video_id);
-        if (strlen($video_id) > 11) {
-            $video_id = substr($video_id, 0, 11);
-        }
-
-        return (strlen($video_id) === 11) ? $video_id : '';
-    }
-
-    /**
      * Store the embed card for a rebit (social post, video, music, bit or article).
      * Returns the card, or null for plain links (which keep the OG link card).
      */
@@ -913,19 +859,7 @@ class BitStream_Ajax_Handlers
 
             // Ensure filename has a valid extension matching its MIME type if missing
             if (!empty($_FILES['media']['name'])) {
-                $ext = strtolower(pathinfo($_FILES['media']['name'], PATHINFO_EXTENSION));
-                if (empty($ext) && !empty($_FILES['media']['type'])) {
-                    $mime = strtolower($_FILES['media']['type']);
-                    if ($mime === 'video/mp4' || strpos($mime, 'video/') === 0) {
-                        $_FILES['media']['name'] .= '.mp4';
-                    } elseif ($mime === 'image/jpeg') {
-                        $_FILES['media']['name'] .= '.jpg';
-                    } elseif ($mime === 'image/png') {
-                        $_FILES['media']['name'] .= '.png';
-                    } elseif ($mime === 'image/webp') {
-                        $_FILES['media']['name'] .= '.webp';
-                    }
-                }
+                $_FILES['media']['name'] = self::filename_with_extension($_FILES['media']['name'], $_FILES['media']['type'] ?? '');
             }
 
             require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -1031,18 +965,7 @@ class BitStream_Ajax_Handlers
             $mime = sanitize_mime_type(wp_unslash($_POST['mime'] ?? $_POST['mime_type'] ?? ''));
 
             // Ensure filename has an extension before creating temp file and sideloading
-            $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-            if (empty($ext) && !empty($mime)) {
-                if ($mime === 'video/mp4' || strpos($mime, 'video/') === 0) {
-                    $filename .= '.mp4';
-                } elseif ($mime === 'image/jpeg') {
-                    $filename .= '.jpg';
-                } elseif ($mime === 'image/png') {
-                    $filename .= '.png';
-                } elseif ($mime === 'image/webp') {
-                    $filename .= '.webp';
-                }
-            }
+            $filename = self::filename_with_extension($filename, $mime);
 
             $assembled_path = wp_tempnam($filename);
             if (!$assembled_path) {
@@ -1462,44 +1385,21 @@ class BitStream_Ajax_Handlers
                 $composer_type = 'rebit';
             }
 
+            $mood_emoji = sanitize_text_field(wp_unslash($_POST['bit_mood_emoji'] ?? ''));
+            $mood_emotion = sanitize_text_field(wp_unslash($_POST['bit_mood_emotion'] ?? ''));
+
             if ($composer_type === 'bit') {
                 $raw_content = wp_unslash($_POST['bit_content'] ?? '');
                 $content = wp_kses_post($raw_content);
                 
-                $attachment_ids_raw = sanitize_text_field(wp_unslash($_POST['bit_attachment_ids'] ?? ''));
-                $attachment_ids = $this->parse_attachment_ids($attachment_ids_raw, $edit_post_id);
-                if (empty($attachment_ids)) {
-                    $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0, $edit_post_id);
-                    if ($single_id > 0) {
-                        $attachment_ids[] = $single_id;
-                    }
-                }
+                $attachment_ids = $this->read_attachment_ids($edit_post_id);
                 
-                $mood_emoji = wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['bit_mood_emoji'] ?? '')));
-                $mood_emotion = sanitize_text_field(wp_unslash($_POST['bit_mood_emotion'] ?? ''));
                 $rebit_url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
 
                 $quote_post_id = intval($_POST['quote_post_id'] ?? 0);
                 $schedule = $this->build_schedule_args('bit_schedule_enabled', 'bit_schedule_datetime');
 
-                if ($save_as_draft || $is_auto_draft) {
-                    $schedule['post_status'] = 'draft';
-                    $schedule['is_scheduled'] = false;
-                    if ($is_update && $editing_post) {
-                        $schedule['post_date'] = $editing_post->post_date;
-                        $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
-                    }
-                }
-                elseif (
-                $is_update
-                && $editing_post
-                && $editing_post->post_status === 'publish'
-                && !$schedule['is_scheduled']
-                ) {
-                    $schedule['post_status'] = 'publish';
-                    $schedule['post_date'] = $editing_post->post_date;
-                    $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
-                }
+                $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
                 // Allow saving empty drafts for auto-save
                 if (!$save_as_draft && !$is_auto_draft) {
@@ -1512,37 +1412,9 @@ class BitStream_Ajax_Handlers
 
                 $post_content = $this->assemble_post_content($content, $attachment_ids);
 
-                $post_args = [
-                    'post_type' => 'bit',
-                    'post_status' => $schedule['post_status'],
-                    'post_content' => $post_content,
-                    'comment_status' => 'open',
-                    'post_date' => $schedule['post_date'],
-                    'post_date_gmt' => $schedule['post_date_gmt'],
-                ];
+                $post_id = $this->save_bit_post($schedule, $post_content, $is_update ? $edit_post_id : 0, $author_id, 'Bit');
 
-                if ($is_update) {
-                    $post_args['ID'] = $edit_post_id;
-                }
-                else {
-                    $post_args['post_author'] = $author_id;
-                }
-
-                $post_id = $is_update ? wp_update_post($post_args, true) : wp_insert_post($post_args, true);
-
-                if (is_wp_error($post_id)) {
-                    wp_send_json_error($is_update ? 'Failed to update Bit.' : 'Failed to create Bit.');
-                }
-
-                if ($quote_post_id > 0) {
-                    $quoted_post = get_post($quote_post_id);
-                    if ($quoted_post && $quoted_post->post_type === 'bit' && $quoted_post->post_status === 'publish') {
-                        update_post_meta($post_id, '_bitstream_quoted_bit', $quote_post_id);
-                    }
-                }
-                else {
-                    delete_post_meta($post_id, '_bitstream_quoted_bit');
-                }
+                $this->save_quoted_bit($post_id, $quote_post_id, true);
 
                 // Save Rebit / Link Preview metadata if attached
                 if (!empty($rebit_url) && filter_var($rebit_url, FILTER_VALIDATE_URL)) {
@@ -1605,9 +1477,6 @@ class BitStream_Ajax_Handlers
 
             $is_bit_to_rebit_conversion = $is_update && empty(get_post_meta($edit_post_id, 'bitstream_rebit_url', true));
 
-            $mood_emoji = sanitize_text_field(wp_unslash($_POST['bit_mood_emoji'] ?? ''));
-            $mood_emotion = sanitize_text_field(wp_unslash($_POST['bit_mood_emotion'] ?? ''));
-
             $url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
             if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
                 wp_send_json_error('A valid URL is required for Rebit.');
@@ -1620,35 +1489,11 @@ class BitStream_Ajax_Handlers
             $manual_image_removed = !empty($_POST['rebit_og_image_removed']) && strval($_POST['rebit_og_image_removed']) === '1';
             $rebit_attachment_id = $this->get_valid_attachment_id($_POST['rebit_attachment_id'] ?? 0, $edit_post_id);
             
-            $attachment_ids_raw = sanitize_text_field(wp_unslash($_POST['bit_attachment_ids'] ?? ''));
-            $attachment_ids = $this->parse_attachment_ids($attachment_ids_raw, $edit_post_id);
-            if (empty($attachment_ids)) {
-                $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0, $edit_post_id);
-                if ($single_id > 0) {
-                    $attachment_ids[] = $single_id;
-                }
-            }
+            $attachment_ids = $this->read_attachment_ids($edit_post_id);
             
             $schedule = $this->build_schedule_args('rebit_schedule_enabled', 'rebit_schedule_datetime');
 
-            if ($save_as_draft || $is_auto_draft) {
-                $schedule['post_status'] = 'draft';
-                $schedule['is_scheduled'] = false;
-                if ($is_update && $editing_post) {
-                    $schedule['post_date'] = $editing_post->post_date;
-                    $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
-                }
-            }
-            elseif (
-            $is_update
-            && $editing_post
-            && $editing_post->post_status === 'publish'
-            && !$schedule['is_scheduled']
-            ) {
-                $schedule['post_status'] = 'publish';
-                $schedule['post_date'] = $editing_post->post_date;
-                $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
-            }
+            $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
             // Social posts, videos, music, bits and articles become an embed card (no manual overrides).
             $embed_card = class_exists('BitStream_Embeds') ? BitStream_Embeds::fetch_card($url) : null;
@@ -1692,27 +1537,7 @@ class BitStream_Ajax_Handlers
 
             $post_content = $this->assemble_post_content($commentary, $attachment_ids);
 
-            $post_args = [
-                'post_type' => 'bit',
-                'post_status' => $schedule['post_status'],
-                'post_content' => $post_content,
-                'comment_status' => 'open',
-                'post_date' => $schedule['post_date'],
-                'post_date_gmt' => $schedule['post_date_gmt'],
-            ];
-
-            if ($is_update) {
-                $post_args['ID'] = $edit_post_id;
-            }
-            else {
-                $post_args['post_author'] = $author_id;
-            }
-
-            $post_id = $is_update ? wp_update_post($post_args, true) : wp_insert_post($post_args, true);
-
-            if (is_wp_error($post_id)) {
-                wp_send_json_error($is_update ? 'Failed to update Rebit.' : 'Failed to create Rebit.');
-            }
+            $post_id = $this->save_bit_post($schedule, $post_content, $is_update ? $edit_post_id : 0, $author_id, 'Rebit');
 
             update_post_meta($post_id, 'bitstream_rebit_url', esc_url_raw($url));
             update_post_meta($post_id, '_bitstream_og_title', sanitize_text_field($og_title));
@@ -1755,15 +1580,7 @@ class BitStream_Ajax_Handlers
                 delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
             }
 
-            $quote_post_id = intval($_POST['quote_post_id'] ?? 0);
-            if ($quote_post_id > 0) {
-                $quoted_post = get_post($quote_post_id);
-                if ($quoted_post && $quoted_post->post_type === 'bit' && $quoted_post->post_status === 'publish') {
-                    update_post_meta($post_id, '_bitstream_quoted_bit', $quote_post_id);
-                }
-            } elseif ($is_bit_to_rebit_conversion) {
-                delete_post_meta($post_id, '_bitstream_quoted_bit');
-            }
+            $this->save_quoted_bit($post_id, intval($_POST['quote_post_id'] ?? 0), $is_bit_to_rebit_conversion);
 
             $this->persist_common_metadata($post_id, $author_id, $attachment_ids, $mood_emoji, $mood_emotion, $is_update);
             $this->build_composer_response($post_id, $author_id, $is_update, $save_as_draft, $is_auto_draft, $schedule, 'Rebit', [
@@ -1776,6 +1593,86 @@ class BitStream_Ajax_Handlers
         }
         catch (Exception $e) {
             wp_send_json_error($e->getMessage() ?: 'An error occurred while creating the post.');
+        }
+    }
+
+    /**
+     * Attachment IDs sent by the composer (a list, or a single ID from older clients).
+     */
+    private function read_attachment_ids($edit_post_id)
+    {
+        $attachment_ids = $this->parse_attachment_ids(sanitize_text_field(wp_unslash($_POST['bit_attachment_ids'] ?? '')), $edit_post_id);
+        if (empty($attachment_ids)) {
+            $single_id = $this->get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0, $edit_post_id);
+            if ($single_id > 0) {
+                $attachment_ids[] = $single_id;
+            }
+        }
+        return $attachment_ids;
+    }
+
+    /**
+     * Final status and date of a saved bit: drafts stay drafts (keeping their date when edited),
+     * and editing a published bit keeps it published at its original date unless it is rescheduled.
+     */
+    private function resolve_save_status(array $schedule, $as_draft, $editing_post)
+    {
+        if ($as_draft) {
+            $schedule['post_status'] = 'draft';
+            $schedule['is_scheduled'] = false;
+            if ($editing_post) {
+                $schedule['post_date'] = $editing_post->post_date;
+                $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
+            }
+        } elseif ($editing_post && $editing_post->post_status === 'publish' && !$schedule['is_scheduled']) {
+            $schedule['post_status'] = 'publish';
+            $schedule['post_date'] = $editing_post->post_date;
+            $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
+        }
+        return $schedule;
+    }
+
+    /**
+     * Insert a new bit, or update $edit_post_id. Sends a JSON error (and stops) on failure.
+     */
+    private function save_bit_post(array $schedule, $post_content, $edit_post_id, $author_id, $label)
+    {
+        $post_args = [
+            'post_type' => 'bit',
+            'post_status' => $schedule['post_status'],
+            'post_content' => $post_content,
+            'comment_status' => 'open',
+            'post_date' => $schedule['post_date'],
+            'post_date_gmt' => $schedule['post_date_gmt'],
+        ];
+
+        if ($edit_post_id > 0) {
+            $post_args['ID'] = $edit_post_id;
+            $post_id = wp_update_post($post_args, true);
+        } else {
+            $post_args['post_author'] = $author_id;
+            $post_id = wp_insert_post($post_args, true);
+        }
+
+        if (is_wp_error($post_id)) {
+            wp_send_json_error($edit_post_id > 0 ? "Failed to update {$label}." : "Failed to create {$label}.");
+        }
+        return (int) $post_id;
+    }
+
+    /**
+     * Store the bit being quoted (only a published bit can be quoted); with no quote, remove
+     * the old one when $clear_if_none.
+     */
+    private function save_quoted_bit($post_id, $quote_post_id, $clear_if_none)
+    {
+        if ($quote_post_id > 0) {
+            $quoted_post = get_post($quote_post_id);
+            if ($quoted_post && $quoted_post->post_type === 'bit' && $quoted_post->post_status === 'publish') {
+                update_post_meta($post_id, '_bitstream_quoted_bit', $quote_post_id);
+            }
+        } elseif ($clear_if_none) {
+            delete_post_meta($post_id, '_bitstream_quoted_bit');
         }
     }
 
@@ -1955,6 +1852,26 @@ class BitStream_Ajax_Handlers
         return array_filter(get_allowed_mime_types(), static function ($mime) {
             return strpos($mime, 'image/') === 0 || strpos($mime, 'video/') === 0;
         });
+    }
+
+    /**
+     * Add the extension for $mime to a file name that has none (pasted or shared files are often
+     * named "blob"), so WordPress can check the file's type. Names with an extension are kept.
+     */
+    public static function filename_with_extension($filename, $mime)
+    {
+        $filename = (string) $filename;
+        $mime = strtolower(trim((string) $mime));
+        if ($mime === '' || pathinfo($filename, PATHINFO_EXTENSION) !== '') {
+            return $filename;
+        }
+        foreach (self::allowed_media_mimes() as $extensions => $type) {
+            if ($type === $mime) {
+                return $filename . '.' . strtok($extensions, '|');
+            }
+        }
+        // Videos of a type the site does not list keep the old default.
+        return strpos($mime, 'video/') === 0 ? $filename . '.mp4' : $filename;
     }
 
     /**
@@ -2147,105 +2064,9 @@ class BitStream_Ajax_Handlers
         $page = isset($_POST['page']) ? intval($_POST['page']) : 1;
         $is_preview_mode = isset($_POST['preview_mode']) && $_POST['preview_mode'] === '1';
 
-        $requested_type = isset($_POST['filter_type']) ? sanitize_key(wp_unslash($_POST['filter_type'])) : 'all';
-        $selected_type = in_array($requested_type, ['all', 'bits', 'rebits', 'emotions'], true) ? $requested_type : 'all';
-
-        $requested_emotion = isset($_POST['filter_emotion']) ? sanitize_text_field(wp_unslash($_POST['filter_emotion'])) : '';
-        $selected_emotion = trim($requested_emotion);
-
-        $requested_month = isset($_POST['filter_month']) ? sanitize_text_field(wp_unslash($_POST['filter_month'])) : '';
-        $selected_month = preg_match('/^\d{4}-\d{2}$/', $requested_month) ? $requested_month : '';
-
-        $requested_search = isset($_POST['filter_search']) ? sanitize_text_field(wp_unslash($_POST['filter_search'])) : '';
-        $selected_search = trim($requested_search);
-
-        $query_args = [
-            'post_type' => 'bit',
-            'post_status' => 'publish',
-            'posts_per_page' => 10,
-            'paged' => $page,
-            'orderby' => 'date',
-            'order' => 'DESC'
-        ];
-
+        $filters = BitStream_Feed_Query::read_filters($_POST, 'filter_');
         $highlight_id = isset($_POST['highlight_bit']) ? intval($_POST['highlight_bit']) : 0;
-        if ($highlight_id > 0) {
-            $query_args['p'] = $highlight_id;
-        }
-
-        $meta_query = [];
-
-        if ($selected_type === 'bits') {
-            $meta_query[] = [
-                'relation' => 'OR',
-                [
-                    'key' => 'bitstream_rebit_url',
-                    'compare' => 'NOT EXISTS',
-                ],
-                [
-                    'key' => 'bitstream_rebit_url',
-                    'value' => '',
-                    'compare' => '=',
-                ],
-            ];
-        } elseif ($selected_type === 'rebits') {
-            $meta_query[] = [
-                'key' => 'bitstream_rebit_url',
-                'value' => '',
-                'compare' => '!=',
-            ];
-        } elseif ($selected_type === 'emotions') {
-            $meta_query[] = [
-                'key' => '_bitstream_mood_emotion',
-                'value' => '',
-                'compare' => '!=',
-            ];
-        }
-
-        if (!empty($selected_emotion)) {
-            $meta_query[] = [
-                'key' => '_bitstream_mood_emotion',
-                'value' => $selected_emotion,
-                'compare' => '=',
-            ];
-        }
-
-        if (!empty($meta_query)) {
-            if (count($meta_query) > 1) {
-                $meta_query['relation'] = 'AND';
-            }
-            $query_args['meta_query'] = $meta_query;
-        }
-
-        if (!empty($selected_month)) {
-            [$year, $month] = explode('-', $selected_month);
-            $query_args['date_query'] = [[
-                    'year' => intval($year),
-                    'monthnum' => intval($month),
-                ]];
-        }
-
-        if (!empty($selected_search)) {
-            $query_args['s'] = $selected_search;
-        }
-
-        $requested_hashtag = isset($_POST['filter_hashtag']) ? sanitize_text_field(wp_unslash($_POST['filter_hashtag'])) : '';
-        $selected_hashtag = preg_match('/^[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*$/u', $requested_hashtag) ? $requested_hashtag : '';
-
-        if (!empty($selected_hashtag)) {
-            // Matches the indexed hashtags (exact tag), like the sidebar counts; a content LIKE
-            // also matched longer tags (#cat → #category) and URL fragments.
-            BitStream_Content_Display::ensure_hashtags_indexed();
-            $hashtag_clause = ['key' => '_bitstream_hashtag', 'value' => $selected_hashtag, 'compare' => '='];
-            $query_args['meta_query'] = empty($query_args['meta_query'])
-                ? [$hashtag_clause]
-                : ['relation' => 'AND', $query_args['meta_query'], $hashtag_clause];
-        }
-
-        // Filtering by a hashtag or mood must not reveal which locked bit has it.
-        if (!empty($selected_hashtag) || !empty($selected_emotion) || $selected_type === 'emotions') {
-            $query_args['has_password'] = false;
-        }
+        $query_args = BitStream_Feed_Query::build_args($filters, 10, $page, $highlight_id);
 
         $q = new WP_Query($query_args);
 
@@ -2563,228 +2384,8 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Return draft post data for loading into the composer.
-     */
-    public function handle_get_draft_data()
-    {
-        try {
-            check_ajax_referer('bitstream_composer_submit_nonce', 'nonce');
-
-            if (!current_user_can('edit_posts')) {
-                wp_send_json_error('Insufficient permissions.');
-            }
-
-            $post_id = intval($_POST['post_id'] ?? 0);
-            if ($post_id <= 0) {
-                wp_send_json_error('Invalid post ID.');
-            }
-
-            $post = get_post($post_id);
-            if (!$post || $post->post_type !== 'bit' || $post->post_status !== 'draft') {
-                wp_send_json_error('Draft not found.');
-            }
-
-            if ((int) $post->post_author !== get_current_user_id()) {
-                wp_send_json_error('You do not own this draft.');
-            }
-
-            $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
-            $is_rebit = !empty($rebit_url);
-
-            $attachment_ids_str = get_post_meta($post_id, '_bitstream_attachment_ids', true);
-            $attachment_id = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
-            if ($attachment_id <= 0) {
-                $attachment_id = intval(get_post_thumbnail_id($post_id));
-            }
-            if (empty($attachment_ids_str) && $attachment_id > 0) {
-                $attachment_ids_str = strval($attachment_id);
-            }
-            $attachment_ids = !empty($attachment_ids_str) ? array_filter(array_map('intval', explode(',', $attachment_ids_str))) : [];
-
-            $attachments_data = [];
-            foreach ($attachment_ids as $id) {
-                $url = wp_get_attachment_url($id);
-                $mime = get_post_mime_type($id);
-                if ($url && $mime) {
-                    $meta = wp_get_attachment_metadata($id);
-                    $attachments_data[] = [
-                        'id' => $id,
-                        'url' => $url,
-                        'full_web_url' => $this->get_highest_res_web_url($id, $url),
-                        'preview_url' => $this->get_best_preview_url($id, $url),
-                        'width' => !empty($meta['width']) ? (int)$meta['width'] : 0,
-                        'height' => !empty($meta['height']) ? (int)$meta['height'] : 0,
-                        'mime' => $mime
-                    ];
-                }
-            }
-
-            $rebit_attachment_id = 0;
-            if ($is_rebit) {
-                $rebit_attachment_id = intval(get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
-                if ($rebit_attachment_id <= 0) {
-                    $rebit_attachment_id = $attachment_id;
-                }
-            }
-
-            // Strip media markup from the post body for textarea editing
-            $content = (string)$post->post_content;
-            $content = strip_shortcodes($content);
-            $content = preg_replace('#<div[^>]*class="[^"]*bitstream-gallery[^"]*"[^>]*>[\s\S]*?</div>#i', '', $content);
-            $content = preg_replace('#<figure[^>]*>[\s\S]*?</figure>#i', '', $content);
-            $content = preg_replace('#<(audio|video)[^>]*>[\s\S]*?</\1>#i', '', $content);
-            $content = preg_replace('#<img[^>]*>#i', '', $content);
-            $content = preg_replace('#<(p|div|br|hr)[^>]*>#i', "\n", $content);
-            $content = trim(html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8'));
-
-            $data = [
-                'post_id'       => $post_id,
-                'post_type'     => $is_rebit ? 'rebit' : 'bit',
-                'content'       => $content,
-                'is_rebit'      => $is_rebit,
-                'rebit_url'     => $is_rebit ? $rebit_url : '',
-                'og_title'      => $is_rebit ? get_post_meta($post_id, '_bitstream_og_title', true) : '',
-                'og_desc'       => $is_rebit ? get_post_meta($post_id, '_bitstream_og_desc', true) : '',
-                'og_image'      => $is_rebit ? get_post_meta($post_id, '_bitstream_og_image', true) : '',
-                'rebit_attachment_id' => $rebit_attachment_id > 0 ? $rebit_attachment_id : 0,
-                'attachment_url'    => $attachment_id > 0 ? wp_get_attachment_url($attachment_id) : '',
-                'attachment_mime'   => $attachment_id > 0 ? get_post_mime_type($attachment_id) : '',
-                'attachment_id' => $attachment_id > 0 ? $attachment_id : '',
-                'attachment_ids' => $attachment_ids_str,
-                'attachments'   => $attachments_data,
-                'mood_emoji'    => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
-                'mood_emotion'  => get_post_meta($post_id, '_bitstream_mood_emotion', true) ?: '',
-            ];
-
-            wp_send_json_success($data);
-        }
-        catch (Exception $e) {
-            wp_send_json_error($e->getMessage() ?: 'Could not load draft.');
-        }
-    }
-
-    /**
-     * Return post data for editing in the timeline modal.
-     */
-    public function handle_get_post_data()
-    {
-        try {
-            check_ajax_referer('bitstream_composer_submit_nonce', 'nonce');
-
-            if (!current_user_can('edit_posts')) {
-                wp_send_json_error('Insufficient permissions.');
-            }
-
-            $post_id = intval($_POST['post_id'] ?? 0);
-            if ($post_id <= 0) {
-                wp_send_json_error('Invalid post ID.');
-            }
-
-            $post = get_post($post_id);
-            if (!$post || $post->post_type !== 'bit') {
-                wp_send_json_error('Post not found.');
-            }
-
-            if (!current_user_can('edit_post', $post_id)) {
-                wp_send_json_error('You do not have permission to edit this post.');
-            }
-
-            $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
-            $is_rebit = !empty($rebit_url);
-
-            // Resolve attachments
-            $attachment_ids_str = get_post_meta($post_id, '_bitstream_attachment_ids', true);
-            $attachment_id = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
-            if ($attachment_id <= 0) {
-                $attachment_id = intval(get_post_thumbnail_id($post_id));
-            }
-            if (empty($attachment_ids_str) && $attachment_id > 0) {
-                $attachment_ids_str = strval($attachment_id);
-            }
-            $attachment_ids = !empty($attachment_ids_str) ? array_filter(array_map('intval', explode(',', $attachment_ids_str))) : [];
-
-            $attachments_data = [];
-            $media_preview_html = '';
-            foreach ($attachment_ids as $id) {
-                $url = wp_get_attachment_url($id);
-                $mime = get_post_mime_type($id);
-                if ($url && $mime) {
-                    $attachments_data[] = [
-                        'id' => $id,
-                        'url' => $url,
-                        'preview_url' => wp_get_attachment_image_url($id, 'medium') ?: $url,
-                        'mime' => $mime
-                    ];
-                    
-                    if (wp_attachment_is('image', $id)) {
-                        $thumb = wp_get_attachment_image_url($id, 'thumbnail');
-                        $media_preview_html .= sprintf('<img src="%s" style="max-height:80px;border-radius:4px;margin-right:5px;" />', esc_url($thumb));
-                    } elseif (wp_attachment_is('video', $id)) {
-                        $media_preview_html .= '<div style="font-size:0.9rem;color:var(--bitstream-text-muted, #666);display:inline-block;margin-right:10px;"><i class="fa-solid fa-video"></i> Video</div>';
-                    } else {
-                        $media_preview_html .= '<div style="font-size:0.9rem;color:var(--bitstream-text-muted, #666);display:inline-block;margin-right:10px;"><i class="fa-solid fa-file"></i> Media</div>';
-                    }
-                }
-            }
-
-            $schedule_enabled = '0';
-            $schedule_datetime = '';
-            $schedule_datetime_utc = '';
-            if ($post->post_status === 'future') {
-                $schedule_enabled = '1';
-                $schedule_datetime = mysql2date('Y-m-d\TH:i', $post->post_date, false);
-                $schedule_datetime_utc = mysql2date('Y-m-d\TH:i:s\Z', $post->post_date_gmt, false);
-            }
-
-            // Strip media markup from the post body for textarea editing
-            $content = (string)$post->post_content;
-            $content = strip_shortcodes($content);
-            $content = preg_replace('#<div[^>]*class="[^"]*bitstream-gallery[^"]*"[^>]*>[\s\S]*?</div>#i', '', $content);
-            $content = preg_replace('#<figure[^>]*>[\s\S]*?</figure>#i', '', $content);
-            $content = preg_replace('#<(audio|video)[^>]*>[\s\S]*?</\1>#i', '', $content);
-            $content = preg_replace('#<img[^>]*>#i', '', $content);
-            $content = preg_replace('#<(p|div|br|hr)[^>]*>#i', "\n", $content);
-            $content = trim(html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8'));
-
-            $rebit_attachment_id = 0;
-            if ($is_rebit) {
-                $rebit_attachment_id = intval(get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
-                if ($rebit_attachment_id <= 0) {
-                    $rebit_attachment_id = $attachment_id;
-                }
-            }
-
-            $data = [
-                'post_id'           => $post_id,
-                'post_type'         => $is_rebit ? 'rebit' : 'bit',
-                'content'           => $content,
-                'is_rebit'          => $is_rebit,
-                'rebit_url'         => $is_rebit ? $rebit_url : '',
-                'og_title'          => $is_rebit ? get_post_meta($post_id, '_bitstream_og_title', true) : '',
-                'og_desc'           => $is_rebit ? get_post_meta($post_id, '_bitstream_og_desc', true) : '',
-                'og_image'          => $is_rebit ? get_post_meta($post_id, '_bitstream_og_image', true) : '',
-                'rebit_attachment_id' => $rebit_attachment_id > 0 ? $rebit_attachment_id : 0,
-                'attachment_id'     => $attachment_id > 0 ? $attachment_id : '',
-                'attachment_ids'    => $attachment_ids_str,
-                'attachments'       => $attachments_data,
-                'media_preview_html'=> $media_preview_html,
-                'post_status'       => $post->post_status,
-                'schedule_enabled'  => $schedule_enabled,
-                'schedule_datetime' => $schedule_datetime,
-                'schedule_datetime_utc' => $schedule_datetime_utc,
-                'mood_emoji'        => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
-                'mood_emotion'      => get_post_meta($post_id, '_bitstream_mood_emotion', true) ?: '',
-            ];
-
-            wp_send_json_success($data);
-        }
-        catch (Exception $e) {
-            wp_send_json_error($e->getMessage() ?: 'Could not load post data.');
-        }
-    }
-
-    /**
-     * Return JSON field data for the dedicated timeline edit modal.
+     * Return the fields of a bit for editing in the composer (edit from the timeline, or open a
+     * draft or scheduled bit from its list).
      */
     public function handle_get_post_edit_data()
     {
@@ -2809,114 +2410,133 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('You do not have permission to edit this post.');
             }
 
-            $quote_post_id = intval(get_post_meta($post_id, '_bitstream_quoted_bit', true));
-            $is_quote  = ($quote_post_id > 0);
-
-            $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
-            $is_rebit  = !empty($rebit_url);
-
-            // A post is treated as a Rebit only if it has a Rebit URL and is NOT quoting another bit.
-            $effective_post_type = ($is_rebit && !$is_quote) ? 'rebit' : 'bit';
-
-            // Resolve attachments
-            $attachment_ids_str = get_post_meta($post_id, '_bitstream_attachment_ids', true);
-            $attachment_id  = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
-            if ($attachment_id <= 0) {
-                $attachment_id = intval(get_post_thumbnail_id($post_id));
-            }
-            if (empty($attachment_ids_str) && $attachment_id > 0) {
-                $attachment_ids_str = strval($attachment_id);
-            }
-            $attachment_ids = !empty($attachment_ids_str) ? array_filter(array_map('intval', explode(',', $attachment_ids_str))) : [];
-
-            $attachments_data = [];
-            foreach ($attachment_ids as $id) {
-                $url = wp_get_attachment_url($id);
-                $mime = get_post_mime_type($id);
-                if ($url && $mime) {
-                    $meta = wp_get_attachment_metadata($id);
-                    $attachments_data[] = [
-                        'id' => $id,
-                        'url' => $url,
-                        'full_web_url' => $this->get_highest_res_web_url($id, $url),
-                        'preview_url' => $this->get_best_preview_url($id, $url),
-                        'width' => !empty($meta['width']) ? (int)$meta['width'] : 0,
-                        'height' => !empty($meta['height']) ? (int)$meta['height'] : 0,
-                        'mime' => $mime
-                    ];
-                }
-            }
-
-            $attachment_url  = $attachment_id > 0 ? wp_get_attachment_url($attachment_id) : '';
-            $attachment_mime = $attachment_id > 0 ? get_post_mime_type($attachment_id) : '';
-
-            $schedule_enabled = '0';
-            $schedule_datetime = '';
-            $schedule_datetime_utc = '';
-            if ($post->post_status === 'future') {
-                $schedule_enabled = '1';
-                $schedule_datetime = mysql2date('Y-m-d\TH:i', $post->post_date, false);
-                $schedule_datetime_utc = mysql2date('Y-m-d\TH:i:s\Z', $post->post_date_gmt, false);
-            }
-
-            // Strip raw media embeds so only the text is returned for editing
-            $editable_content = preg_replace(
-                '#<div[^>]*class="[^"]*bitstream-gallery[^"]*"[^>]*>[\s\S]*?</div>#i',
-                '',
-                $post->post_content
-            );
-            $editable_content = preg_replace(
-                '#<(audio|video)[^>]*>[\s\S]*?</\1>#i',
-                '',
-                $editable_content
-            );
-            $editable_content = preg_replace('#<(p|div|br|hr)[^>]*>#i', "\n", $editable_content);
-            $editable_content = trim(html_entity_decode(wp_strip_all_tags($editable_content), ENT_QUOTES, 'UTF-8'));
-
-            $data = [
-                'post_id'         => $post_id,
-                'post_type'       => $effective_post_type,
-                'post_status'     => $post->post_status,
-                'content'         => $editable_content,
-                'attachment_id'   => $attachment_id,
-                'attachment_url'  => $attachment_url ?: '',
-                'attachment_mime' => $attachment_mime ?: '',
-                'attachment_ids'  => $attachment_ids_str,
-                'attachments'     => $attachments_data,
-                'schedule_enabled' => $schedule_enabled,
-                'schedule_datetime'=> $schedule_datetime,
-                'schedule_datetime_utc' => $schedule_datetime_utc,
-                'mood_emoji'      => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
-                'mood_emotion'    => get_post_meta($post_id, '_bitstream_mood_emotion', true) ?: '',
-            ];
-
-            if ($is_rebit) {
-                $data['rebit_url'] = esc_url($rebit_url);
-                $data['og_title']  = get_post_meta($post_id, '_bitstream_og_title', true);
-                $data['og_desc']   = get_post_meta($post_id, '_bitstream_og_desc', true);
-                $data['og_image']  = get_post_meta($post_id, '_bitstream_og_image', true);
-                
-                $rebit_attachment_id = intval(get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
-                if ($rebit_attachment_id <= 0) {
-                    $rebit_attachment_id = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
-                }
-                $data['rebit_attachment_id'] = $rebit_attachment_id > 0 ? $rebit_attachment_id : 0;
-            }
-
-            if ($is_quote) {
-                $data['quote_post_id'] = $quote_post_id;
-                if (class_exists('BitStream_Content_Display')) {
-                    $data['quote_preview_html'] = BitStream_Content_Display::render_nested_quoted_card($quote_post_id);
-                }
-            } else {
-                $data['quote_post_id'] = 0;
-            }
-
-            wp_send_json_success($data);
+            wp_send_json_success($this->build_edit_data($post));
         }
         catch (Exception $e) {
             wp_send_json_error($e->getMessage() ?: 'Could not load post data.');
         }
+    }
+
+    /**
+     * Collect everything the composer needs to edit a bit.
+     */
+    private function build_edit_data(WP_Post $post)
+    {
+        $post_id = (int) $post->ID;
+
+        $quote_post_id = intval(get_post_meta($post_id, '_bitstream_quoted_bit', true));
+        $rebit_url = (string) get_post_meta($post_id, 'bitstream_rebit_url', true);
+        $is_rebit = $rebit_url !== '';
+
+        // Attachments
+        $attachment_ids_str = (string) get_post_meta($post_id, '_bitstream_attachment_ids', true);
+        $attachment_id = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
+        if ($attachment_id <= 0) {
+            $attachment_id = intval(get_post_thumbnail_id($post_id));
+        }
+        if ($attachment_ids_str === '' && $attachment_id > 0) {
+            $attachment_ids_str = strval($attachment_id);
+        }
+        $attachment_ids = $attachment_ids_str !== '' ? array_filter(array_map('intval', explode(',', $attachment_ids_str))) : [];
+
+        $attachments = [];
+        foreach ($attachment_ids as $id) {
+            $url = wp_get_attachment_url($id);
+            $mime = get_post_mime_type($id);
+            if ($url && $mime) {
+                $meta = wp_get_attachment_metadata($id);
+                $attachments[] = [
+                    'id' => $id,
+                    'url' => $url,
+                    'full_web_url' => $this->get_highest_res_web_url($id, $url),
+                    'preview_url' => $this->get_best_preview_url($id, $url),
+                    'width' => !empty($meta['width']) ? (int) $meta['width'] : 0,
+                    'height' => !empty($meta['height']) ? (int) $meta['height'] : 0,
+                    'mime' => $mime,
+                ];
+            }
+        }
+
+        $is_scheduled = $post->post_status === 'future';
+
+        $data = [
+            'post_id' => $post_id,
+            // A bit that quotes another is edited as a bit even if it also has a link.
+            'post_type' => ($is_rebit && $quote_post_id <= 0) ? 'rebit' : 'bit',
+            'is_rebit' => $is_rebit,
+            'post_status' => $post->post_status,
+            'content' => self::editable_text($post->post_content),
+            'attachment_id' => $attachment_id > 0 ? $attachment_id : 0,
+            'attachment_url' => $attachment_id > 0 ? (string) wp_get_attachment_url($attachment_id) : '',
+            'attachment_mime' => $attachment_id > 0 ? (string) get_post_mime_type($attachment_id) : '',
+            'attachment_ids' => $attachment_ids_str,
+            'attachments' => $attachments,
+            'schedule_enabled' => $is_scheduled ? '1' : '0',
+            'schedule_datetime' => $is_scheduled ? mysql2date('Y-m-d\TH:i', $post->post_date, false) : '',
+            'schedule_datetime_utc' => $is_scheduled ? mysql2date('Y-m-d\TH:i:s\Z', $post->post_date_gmt, false) : '',
+            'mood_emoji' => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
+            'mood_emotion' => get_post_meta($post_id, '_bitstream_mood_emotion', true) ?: '',
+            'rebit_url' => '',
+            'og_title' => '',
+            'og_desc' => '',
+            'og_image' => '',
+            'rebit_attachment_id' => 0,
+            'quote_post_id' => 0,
+        ];
+
+        if ($is_rebit) {
+            $rebit_attachment_id = intval(get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
+            if ($rebit_attachment_id <= 0) {
+                $rebit_attachment_id = $attachment_id;
+            }
+            $data['rebit_url'] = esc_url_raw($rebit_url);
+            $data['og_title'] = (string) get_post_meta($post_id, '_bitstream_og_title', true);
+            $data['og_desc'] = (string) get_post_meta($post_id, '_bitstream_og_desc', true);
+            $data['og_image'] = (string) get_post_meta($post_id, '_bitstream_og_image', true);
+            $data['rebit_attachment_id'] = $rebit_attachment_id > 0 ? $rebit_attachment_id : 0;
+        }
+
+        if ($quote_post_id > 0) {
+            $data['quote_post_id'] = $quote_post_id;
+            if (class_exists('BitStream_Content_Display')) {
+                $data['quote_preview_html'] = BitStream_Content_Display::render_nested_quoted_card($quote_post_id);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Remove the media gallery blocks (nested divs, so a lazy regex would stop at the first </div>).
+     */
+    private static function remove_gallery_markup($content)
+    {
+        while (preg_match('#<div[^>]*class="[^"]*\bbitstream-gallery\b[^"]*"[^>]*>#i', $content, $m, PREG_OFFSET_CAPTURE)) {
+            $start = $m[0][1];
+            $pos = $start + strlen($m[0][0]);
+            $depth = 1;
+            while ($depth > 0 && preg_match('#<(/?)div\b[^>]*>#i', $content, $tag, PREG_OFFSET_CAPTURE, $pos)) {
+                $depth += $tag[1][0] === '/' ? -1 : 1;
+                $pos = $tag[0][1] + strlen($tag[0][0]);
+            }
+            $content = substr($content, 0, $start) . ($depth > 0 ? '' : substr($content, $pos));
+        }
+        return $content;
+    }
+
+    /**
+     * The text of a bit without its media markup, for editing.
+     */
+    public static function editable_text($content)
+    {
+        $content = strip_shortcodes((string) $content);
+        $content = self::remove_gallery_markup($content);
+        $content = preg_replace('#<figure[^>]*>[\s\S]*?</figure>#i', '', $content);
+        $content = preg_replace('#<(audio|video)[^>]*>[\s\S]*?</\1>#i', '', $content);
+        $content = preg_replace('#<img[^>]*>#i', '', $content);
+        $content = preg_replace('#<(p|div|br|hr)[^>]*>#i', "\n", $content);
+
+        return trim(html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8'));
     }
 
     /**

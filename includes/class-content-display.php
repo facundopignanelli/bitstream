@@ -224,19 +224,6 @@ class BitStream_Content_Display
         if ($quoted_id) {
             $nested_card = self::render_nested_quoted_card($quoted_id);
 
-            if (empty($nested_card)) {
-                $quoted_post = get_post($quoted_id);
-                if ($quoted_post) {
-                    $header = '<div style="color:var(--bitstream-accent, #2c6e49);font-weight:600;margin-bottom:8px;">'
-                        . $this->format_quoted_date($quoted_id) . '</div>';
-                    $quoted_content = wpautop($quoted_post->post_content);
-                    $quoted_content = preg_replace('/<!--\s*wp:.*?\/-->/s', '', $quoted_content);
-                    $quoted_content = $this->linkify_hashtags($quoted_content);
-                    $rich_preview = $this->render_og_card($quoted_id);
-                    $nested_card = $header . $quoted_content . $rich_preview;
-                }
-            }
-
             if (!empty($nested_card)) {
                 $quoted_box = '<div class="bitstream-quoted-preview" data-permalink="' . esc_url(add_query_arg('highlight_bit', $quoted_id, home_url('/bitstream/'))) . '">' . $nested_card . '</div>';
                 $GLOBALS['bitstream_is_rendering_quote'] = true;
@@ -246,52 +233,6 @@ class BitStream_Content_Display
         }
         $already_rendered[$post->ID] = true;
         return $content;
-    }
-
-    /**
-     * Format quoted date
-     */
-    private function format_quoted_date($post_id)
-    {
-        $date = get_the_date('', $post_id);
-        $time = get_the_time('', $post_id);
-        $author = get_the_author_meta('display_name', get_post_field('post_author', $post_id));
-        return sprintf(esc_html__('%s · Posted on %s at %s', 'bitstream'), esc_html($author), $date, $time);
-    }
-
-    /**
-     * Render OG card for quoted content
-     */
-    private function render_og_card($post_id)
-    {
-        $url = get_post_meta($post_id, 'bitstream_rebit_url', true);
-        $title = get_post_meta($post_id, '_bitstream_og_title', true);
-        $desc = get_post_meta($post_id, '_bitstream_og_desc', true);
-        $img = get_post_meta($post_id, '_bitstream_og_image', true);
-
-        if (!$url && !$title && !$desc && !$img)
-            return '';
-
-        $card = '<div class="bitstream-og-card">';
-
-        if ($img) {
-            $card .= '<div class="bitstream-og-thumb"><img src="' . esc_url($img) . '" alt=""></div>';
-        }
-
-        $card .= '<div class="bitstream-og-meta">';
-        if ($title) {
-            $card .= '<div class="bitstream-og-title"><a href="' . esc_url($url) . '" target="_blank">' . esc_html($title) . '</a></div>';
-        }
-        elseif ($url) {
-            $card .= '<div class="bitstream-og-title"><a href="' . esc_url($url) . '" target="_blank">' . esc_html($url) . '</a></div>';
-        }
-        if ($desc) {
-            $card .= '<div class="bitstream-og-desc">' . esc_html($desc) . '</div>';
-        }
-        $card .= '<div class="bitstream-og-url"><a href="' . esc_url($url) . '" target="_blank">' . esc_html($url) . '</a></div>';
-        $card .= '</div></div>';
-
-        return $card;
     }
 
     /**
@@ -646,66 +587,88 @@ class BitStream_Content_Display
             $post = $original_post;
         }
 
-        $timestamp = human_time_diff(get_post_time('U', true, $post_id), time()) . ' ago';
-        $posted_datetime = get_post_time('d/m/Y H:i', false, $post_id);
-        $is_edited = get_post_modified_time('U', false, $post_id) > get_post_time('U', false, $post_id);
-        $timestamp_tooltip = 'Posted: ' . $posted_datetime . ($is_edited ? ' • Edited' : '');
-        $rebit_markup = self::render_rebit_section($post_id);
+        $card = self::card_parts($post_id);
+        $card['content'] = $content;
+        $card['rebit_markup'] = self::render_rebit_section($post_id);
+        $card['quoted_markup'] = ($card['quoted_id'] > 0 && $depth < 1)
+            ? self::render_nested_quoted_card($card['quoted_id'], $depth + 1)
+            : '';
 
-        // Retrieve quoted post author and mood details
-        $author_id = get_post_field('post_author', $post_id);
-        $author_name = get_the_author_meta('display_name', $author_id);
-        $mood_emoji = get_post_meta($post_id, '_bitstream_mood_emoji', true);
-        $mood_emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
-        
-        // Check if the quoted post is a pure mood post
-        $raw_content = trim(get_post_field('post_content', $post_id));
+        return '<div id="bit-quoted-' . esc_attr($post_id) . '" class="bit-card bit-card-quoted-nested">'
+            . '<header class="bit-card-header">' . self::card_meta_html($post_id, $card, true) . '</header>'
+            . self::card_body_html($card)
+            . '</div>';
+    }
+
+    /**
+     * Data shared by full and quoted cards.
+     */
+    private static function card_parts($post_id)
+    {
+        $raw_content = trim((string) get_post_field('post_content', $post_id));
         $has_attachments = !empty(get_post_meta($post_id, '_bitstream_attachment_id', true)) || !empty(get_post_meta($post_id, '_bitstream_attachment_ids', true));
-        $quoted_id = (int)get_post_meta($post_id, '_bitstream_quoted_bit', true);
+        $quoted_id = (int) get_post_meta($post_id, '_bitstream_quoted_bit', true);
         $is_rebit_card = !empty(get_post_meta($post_id, 'bitstream_rebit_url', true));
-        $is_pure_mood = empty($raw_content) && !$has_attachments && ($quoted_id <= 0) && !$is_rebit_card && !empty($mood_emotion);
+        $mood_emotion = (string) get_post_meta($post_id, '_bitstream_mood_emotion', true);
+        $is_edited = get_post_modified_time('U', false, $post_id) > get_post_time('U', false, $post_id);
 
-        $quoted_markup = '';
-        if ($quoted_id > 0 && $depth < 1) {
-            $quoted_markup = self::render_nested_quoted_card($quoted_id, $depth + 1);
+        return [
+            'author_name' => get_the_author_meta('display_name', get_post_field('post_author', $post_id)),
+            'mood_emoji' => (string) get_post_meta($post_id, '_bitstream_mood_emoji', true),
+            'mood_emotion' => $mood_emotion,
+            'raw_content' => $raw_content,
+            'quoted_id' => $quoted_id,
+            'is_rebit_card' => $is_rebit_card,
+            'is_pure_mood' => $raw_content === '' && !$has_attachments && $quoted_id <= 0 && !$is_rebit_card && $mood_emotion !== '',
+            'timestamp' => human_time_diff(get_post_time('U', true, $post_id), time()) . ' ago',
+            'timestamp_tooltip' => 'Posted: ' . get_post_time('d/m/Y H:i', false, $post_id) . ($is_edited ? ' • Edited' : ''),
+        ];
+    }
+
+    /**
+     * Author line (with mood) and timestamp of a card.
+     */
+    private static function card_meta_html($post_id, array $card, $with_tooltip = false)
+    {
+        $mood = '';
+        if ($card['mood_emotion'] !== '' && !$card['is_pure_mood']) {
+            $mood = ' <span class="bit-mood-status">is feeling ' . esc_html($card['mood_emoji']) . ' <strong>' . esc_html($card['mood_emotion']) . '</strong></span>';
+        }
+        $title = $with_tooltip ? ' title="' . esc_attr($card['timestamp_tooltip']) . '"' : '';
+        $full_date = get_post_time(get_option('date_format') . ' ' . get_option('time_format'), false, $post_id);
+
+        return '<div class="bit-meta">'
+            . '<span class="bit-author-line">' . esc_html($card['author_name']) . $mood . '</span>'
+            . '<span class="bit-timestamp"' . $title . ' tabindex="0"><span class="bit-timestamp-relative">' . esc_html($card['timestamp']) . '</span>'
+            . '<span class="bit-timestamp-full" style="display:none;"><span class="bit-timestamp-separator"> | </span>' . esc_html($full_date) . '</span></span>'
+            . '</div>';
+    }
+
+    /**
+     * Body of a card: text (or the mood on its own), link card and quoted bit.
+     * $card['content'] is trusted HTML (filtered post content or the password form).
+     */
+    private static function card_body_html(array $card)
+    {
+        $html = '';
+        if ($card['is_pure_mood']) {
+            $html .= '<div class="bit-card-content bit-card-pure-mood">'
+                . '<span class="bit-pure-mood-emoji">' . esc_html($card['mood_emoji']) . '</span>'
+                . '<span class="bit-pure-mood-text"> is feeling <strong>' . esc_html($card['mood_emotion']) . '</strong></span>'
+                . '</div>';
+        } elseif ($card['raw_content'] !== '') {
+            $html .= '<div class="bit-card-content">' . $card['content'] . '</div>';
         }
 
-        ob_start();
-        ?>
-        <div id="bit-quoted-<?php echo esc_attr($post_id); ?>" class="bit-card bit-card-quoted-nested">
-            <header class="bit-card-header">
-                <div class="bit-meta">
-                    <span class="bit-author-line"><?php echo esc_html($author_name); ?><?php if (!empty($mood_emotion) && !$is_pure_mood): ?> <span class="bit-mood-status">is feeling <?php echo esc_html($mood_emoji); ?> <strong><?php echo esc_html($mood_emotion); ?></strong></span><?php endif; ?></span>
-                    <span class="bit-timestamp" title="<?php echo esc_attr($timestamp_tooltip); ?>" tabindex="0"><span class="bit-timestamp-relative"><?php echo esc_html($timestamp); ?></span><span class="bit-timestamp-full" style="display:none;"><span class="bit-timestamp-separator"> | </span><?php echo esc_html(get_post_time(get_option('date_format') . ' ' . get_option('time_format'), false, $post_id)); ?></span></span>
-                </div>
-            </header>
+        $html .= $card['rebit_markup'];
 
-            <?php if ($is_pure_mood): ?>
-                <div class="bit-card-content bit-card-pure-mood">
-                    <span class="bit-pure-mood-emoji"><?php echo esc_html($mood_emoji); ?></span>
-                    <span class="bit-pure-mood-text">
-                        is feeling <strong><?php echo esc_html($mood_emotion); ?></strong>
-                    </span>
-                </div>
-            <?php else: ?>
-                <?php if (!empty($raw_content)): ?>
-                    <div class="bit-card-content">
-                        <?php echo $content; ?>
-                    </div>
-                <?php endif; ?>
-            <?php endif; ?>
+        if (!empty($card['quoted_markup'])) {
+            $html .= '<div class="bitstream-quoted-preview" data-permalink="' . esc_url(add_query_arg('highlight_bit', $card['quoted_id'], home_url('/bitstream/'))) . '">'
+                . $card['quoted_markup']
+                . '</div>';
+        }
 
-            <?php echo $rebit_markup; ?>
-
-            <?php if (!empty($quoted_markup)): ?>
-                <div class="bitstream-quoted-preview" data-permalink="<?php echo esc_url(add_query_arg('highlight_bit', $quoted_id, home_url('/bitstream/'))); ?>">
-                    <?php echo $quoted_markup; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-        <?php
-
-        return ob_get_clean();
+        return $html;
     }
 
     /**
@@ -838,39 +801,26 @@ class BitStream_Content_Display
             libxml_use_internal_errors($previous_dom_state);
         }
 
-        $timestamp = human_time_diff(get_post_time('U', true, $post_id), time()) . ' ago';
-        $posted_datetime = get_post_time('d/m/Y H:i', false, $post_id);
-        $is_edited = get_post_modified_time('U', false, $post_id) > get_post_time('U', false, $post_id);
-        $timestamp_tooltip = 'Posted: ' . $posted_datetime . ($is_edited ? ' • Edited' : '');
+        $card = self::card_parts($post_id);
         $avatar = get_avatar(get_post_field('post_author', $post_id), 96, '', '', ['class' => 'bit-avatar-img', 'extra_attr' => 'style="width:100%;height:100%;object-fit:cover;"']);
-        $author_id = get_post_field('post_author', $post_id);
-        $author_name = get_the_author_meta('display_name', $author_id);
-        $mood_emoji = get_post_meta($post_id, '_bitstream_mood_emoji', true);
-        $mood_emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
         $likes = (int)get_post_meta($post_id, '_bitstream_likes', true);
         $comments = get_comments_number($post_id);
-        $quoted_id = (int)get_post_meta($post_id, '_bitstream_quoted_bit', true);
-        $is_rebit_card = !empty(get_post_meta($post_id, 'bitstream_rebit_url', true));
-        $rebit_markup = self::render_rebit_section($post_id);
-        $quoted_markup = '';
-        if ($quoted_id > 0) {
-            $quoted_markup = self::render_nested_quoted_card($quoted_id);
-        }
-        $raw_content = trim(get_post_field('post_content', $post_id));
-        $has_attachments = !empty(get_post_meta($post_id, '_bitstream_attachment_id', true)) || !empty(get_post_meta($post_id, '_bitstream_attachment_ids', true));
-        $is_pure_mood = empty($raw_content) && !$has_attachments && ($quoted_id <= 0) && !$is_rebit_card && !empty($mood_emotion);
+        $quoted_id = $card['quoted_id'];
+        $card['content'] = $content;
+        $card['rebit_markup'] = self::render_rebit_section($post_id);
+        $card['quoted_markup'] = $quoted_id > 0 ? self::render_nested_quoted_card($quoted_id) : '';
 
         // Password-protected bit the visitor has not unlocked: only the password form is shown
         // (no text, media, link card, quote or mood).
         $is_locked = post_password_required($post_id);
         if ($is_locked) {
-            $content = get_the_password_form($post_id);
-            $raw_content = 'protected';
-            $rebit_markup = '';
-            $quoted_markup = '';
-            $mood_emoji = '';
-            $mood_emotion = '';
-            $is_pure_mood = false;
+            $card['content'] = get_the_password_form($post_id);
+            $card['raw_content'] = 'protected';
+            $card['rebit_markup'] = '';
+            $card['quoted_markup'] = '';
+            $card['mood_emoji'] = '';
+            $card['mood_emotion'] = '';
+            $card['is_pure_mood'] = false;
         }
 
         ob_start(); ?>
@@ -879,35 +829,10 @@ class BitStream_Content_Display
             <div class="bit-avatar">
                 <?php echo $avatar; ?>
             </div>
-            <div class="bit-meta">
-                <span class="bit-author-line"><?php echo esc_html($author_name); ?><?php if (!empty($mood_emotion) && !$is_pure_mood): ?> <span class="bit-mood-status">is feeling <?php echo esc_html($mood_emoji); ?> <strong><?php echo esc_html($mood_emotion); ?></strong></span><?php endif; ?></span>
-                <span class="bit-timestamp" tabindex="0"><span class="bit-timestamp-relative"><?php echo esc_html($timestamp); ?></span><span class="bit-timestamp-full" style="display:none;"><span class="bit-timestamp-separator"> | </span><?php echo esc_html(get_post_time(get_option('date_format') . ' ' . get_option('time_format'), false, $post_id)); ?></span></span>
-            </div>
+            <?php echo self::card_meta_html($post_id, $card); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in card_meta_html() ?>
         </header>
 
-        <?php if ($is_pure_mood): ?>
-            <div class="bit-card-content bit-card-pure-mood">
-                <span class="bit-pure-mood-emoji"><?php echo esc_html($mood_emoji); ?></span>
-                <span class="bit-pure-mood-text">
-                    is feeling <strong><?php echo esc_html($mood_emotion); ?></strong>
-                </span>
-            </div>
-        <?php else: ?>
-            <?php if (!empty($raw_content)): ?>
-                <div class="bit-card-content">
-                    <?php echo $content; ?>
-                </div>
-            <?php endif; ?>
-        <?php endif; ?>
-
-        <?php echo $rebit_markup; ?>
-
-        <?php if (!empty($quoted_markup)): ?>
-            <div class="bitstream-quoted-preview" data-permalink="<?php echo esc_url(add_query_arg('highlight_bit', $quoted_id, home_url('/bitstream/'))); ?>">
-                <?php echo $quoted_markup; ?>
-            </div>
-        <?php
-        endif; ?>
+        <?php echo self::card_body_html($card); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in card_body_html() ?>
 
         <?php
         $is_nightly = class_exists('BitStream_PWA_Manager') && BitStream_PWA_Manager::is_nightly_instance();
@@ -964,7 +889,7 @@ class BitStream_Content_Display
                     <?php
             endif; ?>
                     <?php if ($can_edit): ?>
-                    <button class="bit-edit bit-action" data-post-id="<?php echo esc_attr($post_id); ?>" data-post-type="<?php echo esc_attr(($is_rebit_card && $quoted_id <= 0) ? 'rebit' : 'bit'); ?>" title="Edit this bit">
+                    <button class="bit-edit bit-action" data-post-id="<?php echo esc_attr($post_id); ?>" data-post-type="<?php echo esc_attr(($card['is_rebit_card'] && $quoted_id <= 0) ? 'rebit' : 'bit'); ?>" title="Edit this bit">
                         <i class="fa-solid fa-pencil"></i>
                     </button>
                     <?php

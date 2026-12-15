@@ -787,19 +787,13 @@ class BitStream_PWA_Manager {
         }
         
         // Ensure file has a valid extension matching its MIME type if missing
-        $orig_filename = isset($file['name']) ? $file['name'] : '';
-        $ext = strtolower(pathinfo($orig_filename, PATHINFO_EXTENSION));
-        if (empty($ext) && !empty($file['type'])) {
-            $mime = strtolower($file['type']);
-            if ($mime === 'video/mp4' || strpos($mime, 'video/') === 0) {
-                $file['name'] = (empty($orig_filename) || $orig_filename === 'blob' ? 'shared-video-' . time() : $orig_filename) . '.mp4';
-            } elseif ($mime === 'image/jpeg') {
-                $file['name'] = (empty($orig_filename) || $orig_filename === 'blob' ? 'shared-image-' . time() : $orig_filename) . '.jpg';
-            } elseif ($mime === 'image/png') {
-                $file['name'] = (empty($orig_filename) || $orig_filename === 'blob' ? 'shared-image-' . time() : $orig_filename) . '.png';
-            } elseif ($mime === 'image/webp') {
-                $file['name'] = (empty($orig_filename) || $orig_filename === 'blob' ? 'shared-image-' . time() : $orig_filename) . '.webp';
+        $orig_filename = isset($file['name']) ? (string) $file['name'] : '';
+        $mime = isset($file['type']) ? (string) $file['type'] : '';
+        if ($mime !== '' && pathinfo($orig_filename, PATHINFO_EXTENSION) === '') {
+            if ($orig_filename === '' || $orig_filename === 'blob') {
+                $orig_filename = (strpos($mime, 'video/') === 0 ? 'shared-video-' : 'shared-image-') . time();
             }
+            $file['name'] = BitStream_Ajax_Handlers::filename_with_extension($orig_filename, $mime);
         }
 
         // wp_handle_upload() checks the file's real type against the site's allowed upload types.

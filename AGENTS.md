@@ -87,8 +87,6 @@ Use `bitstream-composer-modal-dialog-wide` on the dialog div for wider modals (e
 | Cancel button | `border: 1.5px solid var(--bitstream-border)`, `border-radius: 10px` |
 | Animation | `0.25s cubic-bezier(0.16, 1, 0.3, 1)` spring, from `scale(0.96) translateY(12px)` |
 
-The timeline edit modal (`.bs-edit-modal-*`) follows the same visual tokens but uses its own prefixed classes. Its forms contain an inner `.bs-edit-modal-body` (scrollable) and `.bs-edit-modal-footer` (sticky) matching the pattern above.
-
 ## Mobile: Screen vs Modal
 
 On mobile (`< 1024px`) BitStream has two distinct UI metaphors. **Always pick the right one** when adding new UI.
@@ -107,7 +105,7 @@ Used when the UI is a destination the user navigates *to*, not a quick picker la
 - Takes over the entire viewport — no visible page behind it.
 - No rounded corners, no backdrop, no shadow.
 - Entry animation: `bitstreamMobileModalIn` (slide up from bottom, `0.28s cubic-bezier(0.32, 0.94, 0.6, 1)`).
-- Current screens: **Composer**, **Edit Bit**, **Cropper**, **Drafts list**, **Scheduled list**.
+- Current screens: **Composer** (also used to edit a bit), **Cropper**, **Drafts list**, **Scheduled list**.
 
 ### Modal popup (centred, blurred backdrop)
 Used when the UI is a configuration step within an already-active task (e.g. picking a schedule time while composing).
@@ -135,7 +133,6 @@ Keep the comment block in `bitstream.css` (`/* Z-INDEX LADDER */`) up to date. C
 | 100 004 | `.bitstream-compose-fab` (mobile compose floating action button) |
 | 100 001 | Composer sub-modal popup (mobile) |
 | 100 000 | `.bitstream-composer` (mobile host) |
-| 99 990 | `.bs-edit-modal` |
 | 99 997 | `.bitstream-bottom-sheet` (More sheet drawer) |
 | 99 996 | `.bitstream-mobile-screen` (Search screen — full-height above nav) |
 |         | `.bitstream-bottom-sheet-backdrop` (More sheet backdrop) |

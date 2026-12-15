@@ -316,10 +316,7 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
 
 - [ ] Monoliths: `bitstream.css` (9.7k lines), `bitstream-composer.js` (4.2k), `bitstream-timeline.js`
   (3.7k), `class-ajax-handlers.php` (3k), `class-shortcodes.php` (2.8k, mostly HTML-in-PHP).
-- [ ] Duplication: three near-identical edit-data handlers (`get_draft_data`, `get_post_data`,
-  `get_post_edit_data`); media-stripping regex ×3; bit/rebit save branches; extension guessing ×3.
-- [ ] Dead code: `get_youtube_video_id_from_url`, `assign_attachment_to_bit`,
-  `render_timeline_edit_modal`, `render_settings_moods`.
+- [ ] Duplicated and dead code: moved to section 5b.
 - [ ] Project rules not followed in older code: 177 hex colours in PHP, 46 in `bitstream.css`
   (e.g. `#dc3545`), 168 inline `style=` in PHP, 10 inline `<script>` blocks.
 - [ ] Debug noise: 47 `error_log`, 80 `console.log`.
@@ -329,6 +326,73 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
   attachment (`posts_per_page => -1`); synchronous push sending.
 - [ ] Minor DOM-XSS hardening: mood names via `innerHTML` (`bitstream-composer.js`) → `textContent`.
 - [ ] `bit` post type uses the `post` capability type; give it its own capabilities.
+
+## 5b. Duplicated & dead code (audit 2026-12-15)
+
+Found with a duplicate-block scan of all PHP and JS, then read by hand. The aim is one copy of each
+piece of logic, so a fix lands everywhere at once. Line numbers are as of commit `686cf10`.
+**All done 2026-12-15** (`bitstream-timeline.js` 3,689 → ~2,100 lines). Backend 361/361 (12 new
+tests in the `Duplicate code cleanup` section), desktop E2E 54/54 (new `21-open-quoting-draft`),
+mobile 2/2.
+
+### Dead code
+
+- [x] **Old timeline edit modal**: `initTimelineEditModal()` (~1,560 lines), its stubs and exports,
+  every `.bs-edit-*` rule in `bitstream.css` and the `.bs-edit-modal` notes in AGENTS.md,
+  ARCHITECTURE.md and the z-index ladder removed.
+- [x] `handle_get_draft_data` and `handle_get_post_data` (and their AJAX actions) removed: the
+  composer uses `bitstream_get_post_edit_data` for everything.
+- [x] `render_media_modals()`, `render_media_field()`, `get_primary_attachment_id()`,
+  `get_editable_text_content()`, `render_quote_preview_card()` (`class-shortcodes.php`) removed.
+- [x] `render_og_card()`, `format_quoted_date()` and the unreachable fallback in
+  `display_quoted_content()` removed.
+- [x] `get_youtube_video_id_from_url`, `assign_attachment_to_bit`, `render_settings_moods`,
+  `render_timeline_edit_modal` removed.
+- [x] Also found: `scaleAndCompressImage` (uploader, unused; so the "image downscaling" duplicate
+  below was dead code), `renderComposerMediaPreview` (timeline) and the `.bs-edit-*` selector
+  fallbacks in the uploader.
+
+### Backend (PHP)
+
+- [x] **Edit data**: one `build_edit_data($post)` behind `handle_get_post_edit_data`.
+- [x] **Removing images from bit text**: `BitStream_Ajax_Handlers::editable_text()` with a
+  nesting-aware gallery remover.
+- [x] **Bit vs rebit save**: `read_attachment_ids()`, `resolve_save_status()`, `save_bit_post()`,
+  `save_quoted_bit()`; the mood is read once.
+- [x] **Feed query**: `BitStream_Feed_Query::read_filters()` + `build_args()`
+  (`includes/class-feed-query.php`), used by `render_feed` and `handle_load_more`.
+- [x] **Feed sidebar markup**: `BitStream_Feed_Sidebar` (`includes/class-feed-sidebar.php`): types,
+  search, archive, hashtags, moods and filter-chip URLs.
+- [x] **Card markup**: `card_parts()`, `card_meta_html()`, `card_body_html()` shared by
+  `render_card` and `render_nested_quoted_card`.
+- [x] **File type from extension**: `BitStream_Ajax_Handlers::filename_with_extension()` (uploads and
+  PWA share target).
+
+### Frontend (JS)
+
+- [x] **AJAX calls**: `assets/js/bitstream-ajax.js` → `BitStream.ajax(action, fields, options)`,
+  used by composer, timeline, cropper and settings. Raw `fetch` is kept where the reply is not JSON
+  (load more), the body is JSON (push subscription) or the URL is not admin-ajax.
+- [x] **Rebit fields**: `clearRebitFields()` and `appendRebitFields(fd, url)`.
+- [x] **Mood creator toggle**: `showMoodView('creator' | 'reactions')`; also `makeEmojiButton()`.
+- [x] **Paste-media handler**: `BitStream.Editor.getClipboardMedia()`.
+- [x] **Lightbox list from a preview grid**: `BitStream.Lightbox.openFromPreviewItem()`.
+- [x] **Bottom-nav "unsaved composer" check**: `leaveComposer()` (it also read `.value` of the
+  contenteditable text box, which threw).
+- [x] **After-save redirect**: went away with the dead modal.
+- [x] Also merged: `readComposerState()` (5 "is the composer empty?" checks), `applyEditData()`
+  (Edit and opening drafts/scheduled bits), `showComposer()`, `showConfirmDialog()` (delete and
+  discard dialogs), `pulseIcon()`, `isProtectedImage()`, `mergeAttachments()` (uploader).
+
+### Bugs found while merging (fixed)
+
+- Opening a draft or scheduled bit that quotes another bit from the Drafts/Scheduled list dropped
+  the quote when it was saved (the old draft endpoint did not return it).
+- A rebit draft opened from the list lost its chosen image (wrong field).
+- The rebit URL in the edit data was HTML-escaped (`&` → `&#038;`).
+- Editing a bit with 5+ images put the gallery's "+N" overlay text into the text box.
+- Feed filter links broke when the search contained `&` or `#` (values were not encoded).
+- The Edit button showed an alert while the page was already navigating to the editor.
 
 ---
 

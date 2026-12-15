@@ -131,7 +131,6 @@
                 if (typeof customMoods === 'object' && !Array.isArray(customMoods)) {
                     customMoods = Object.values(customMoods);
                 }
-                let activeEditMoodForm = null;
                 const previewDraft = null;
                 const previewDraftLabel = null;
 
@@ -264,11 +263,6 @@
                     const modal = composerRoot.querySelector('.bitstream-composer-modal-' + name);
                     if (modal) {
                         modal.hidden = false;
-                        if (activeEditMoodForm) {
-                            composerRoot.dataset.fromEditModal = 'true';
-                        } else {
-                            delete composerRoot.dataset.fromEditModal;
-                        }
                         const isMobile = window.innerWidth < 1024;
                         if (isMobile) {
                             composerRoot.hidden = false;
@@ -352,12 +346,21 @@
                 }
                 let stashedDraft = null;
 
+                // Bring the composer into view: highlight it on desktop, open its screen on mobile.
+                function showComposer() {
+                    if (window.innerWidth >= 1024) {
+                        composerRoot.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        composerRoot.classList.remove('pulse-highlight');
+                        void composerRoot.offsetWidth;
+                        composerRoot.classList.add('pulse-highlight');
+                        setTimeout(() => composerRoot.classList.remove('pulse-highlight'), 1000);
+                    } else {
+                        openModal('composer');
+                    }
+                }
+
                 function enterEditMode(postId, postType = 'bit') {
-                    const currentContent = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                    const hasMedia = hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0;
-                    const hasMood = hMoodEmotion && hMoodEmotion.value.trim();
-                    const hasRebit = hRebitUrl && hRebitUrl.value.trim();
-                    const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
+                    const { content: currentContent, hasMedia, hasMood, hasRebit, hasQuote } = readComposerState();
 
                     if (!hEditPostId || parseInt(hEditPostId.value || '0', 10) <= 0) {
                         if (currentContent || hasMedia || hasMood || hasRebit || hasQuote) {
@@ -394,15 +397,7 @@
                     if (submitBtn) submitBtn.textContent = postType === 'rebit' ? 'Update Rebit' : 'Update Bit';
                     if (composerSaveDraftActionBtn) composerSaveDraftActionBtn.style.display = 'none';
 
-                    if (window.innerWidth >= 1024) {
-                        composerRoot.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        composerRoot.classList.remove('pulse-highlight');
-                        void composerRoot.offsetWidth;
-                        composerRoot.classList.add('pulse-highlight');
-                        setTimeout(() => composerRoot.classList.remove('pulse-highlight'), 1000);
-                    } else {
-                        openModal('composer');
-                    }
+                    showComposer();
                 }
 
                 function exitEditMode() {
@@ -459,6 +454,108 @@
                     syncPreviewArea();
                 }
 
+                // Empty the hidden link-preview (rebit) fields and hide the rebit preview.
+                function clearRebitFields() {
+                    if (hRebitUrl) hRebitUrl.value = '';
+                    if (hRebitOgTitle) hRebitOgTitle.value = '';
+                    if (hRebitOgDesc) hRebitOgDesc.value = '';
+                    if (hRebitOgImage) hRebitOgImage.value = '';
+                    if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
+                    if (hRebitAttachmentId) hRebitAttachmentId.value = '';
+                    if (previewRebitCard) previewRebitCard.innerHTML = '';
+                    if (previewRebit) previewRebit.hidden = true;
+                }
+
+                // What the composer currently holds (used to decide whether there is a draft to keep).
+                function readComposerState() {
+                    const editor = window.BitStream && window.BitStream.Editor;
+                    return {
+                        content: textarea ? (editor ? editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '',
+                        hasRebit: hRebitUrl ? hRebitUrl.value.trim() : '',
+                        hasMedia: !!hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0,
+                        hasMood: hMoodEmotion ? hMoodEmotion.value.trim() : '',
+                        hasQuote: !!hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0
+                    };
+                }
+
+                // Copy the link-preview (rebit) fields into a save request.
+                function appendRebitFields(fd, url) {
+                    fd.set('rebit_url', url);
+                    if (hRebitOgTitle) fd.set('rebit_og_title', hRebitOgTitle.value);
+                    if (hRebitOgDesc) fd.set('rebit_og_desc', hRebitOgDesc.value);
+                    if (hRebitOgImage) fd.set('rebit_og_image', hRebitOgImage.value);
+                    if (hRebitOgImageRemoved) fd.set('rebit_og_image_removed', hRebitOgImageRemoved.value);
+                    if (hRebitAttachmentId) fd.set('rebit_attachment_id', hRebitAttachmentId.value);
+                }
+
+                // Fill the composer fields from bitstream_get_post_edit_data (shared by editing from
+                // the timeline and opening a draft or scheduled bit from its list).
+                function applyEditData(d) {
+                    if (textarea) {
+                        if (window.BitStream && window.BitStream.Editor) {
+                            window.BitStream.Editor.setEditorValue(textarea, d.content || '');
+                        } else {
+                            textarea.value = d.content || '';
+                        }
+                    }
+
+                    if (hMoodEmoji) hMoodEmoji.value = d.mood_emoji || '';
+                    if (hMoodEmotion) hMoodEmotion.value = d.mood_emotion || '';
+                    setPreviewMoodDisplay(d.mood_emoji || '', d.mood_emotion || '');
+
+                    if (d.rebit_url) {
+                        if (hRebitUrl) hRebitUrl.value = d.rebit_url;
+                        if (hRebitOgTitle) hRebitOgTitle.value = d.og_title || '';
+                        if (hRebitOgDesc) hRebitOgDesc.value = d.og_desc || '';
+                        if (hRebitOgImage) hRebitOgImage.value = d.og_image || '';
+                        if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
+                        if (hRebitAttachmentId) hRebitAttachmentId.value = d.rebit_attachment_id ? String(d.rebit_attachment_id) : '0';
+                        if (inlineRebitTitle) inlineRebitTitle.value = d.og_title || '';
+                        if (inlineRebitDesc) inlineRebitDesc.value = d.og_desc || '';
+
+                        const mRebitUrl = composerRoot.querySelector('#bitstream-composer-modal-rebit-url');
+                        const mRebitTitle = composerRoot.querySelector('#bitstream-composer-modal-rebit-og-title');
+                        const mRebitDesc = composerRoot.querySelector('#bitstream-composer-modal-rebit-og-desc');
+                        const mRebitFetch = composerRoot.querySelector('.bitstream-composer-rebit-fetch');
+                        if (mRebitUrl) mRebitUrl.value = d.rebit_url;
+                        if (mRebitTitle) mRebitTitle.value = d.og_title || '';
+                        if (mRebitDesc) mRebitDesc.value = d.og_desc || '';
+                        if (mRebitFetch) {
+                            mRebitFetch.classList.add('is-edit-mode');
+                            mRebitFetch.textContent = 'Edit metadata';
+                        }
+
+                        if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
+                        if (previewRebitCard) previewRebitCard.replaceChildren(bsRebitUrlNote(d.rebit_url));
+                        if (previewRebit) previewRebit.hidden = false;
+                        if (typeof renderRebitLivePreview === 'function') renderRebitLivePreview(d.rebit_url);
+                    } else {
+                        clearRebitFields();
+                    }
+
+                    if (d.quote_post_id > 0 && d.quote_preview_html) {
+                        if (hQuotePostId) hQuotePostId.value = String(d.quote_post_id);
+                        if (previewQuoteCard) previewQuoteCard.innerHTML = d.quote_preview_html;
+                        if (previewQuote) previewQuote.hidden = false;
+                    } else {
+                        if (hQuotePostId) hQuotePostId.value = '0';
+                        if (previewQuoteCard) previewQuoteCard.innerHTML = '';
+                        if (previewQuote) previewQuote.hidden = true;
+                    }
+
+                    const attachments = Array.isArray(d.attachments) ? d.attachments : [];
+                    if (hAttachmentIds) hAttachmentIds.value = attachments.length ? (d.attachment_ids || '') : '';
+                    if (hAttachmentId) hAttachmentId.value = attachments.length ? String(d.attachment_id || attachments[0].id) : '';
+                    if (typeof window.updateAttachmentsList === 'function' && previewMediaThumb) {
+                        window.updateAttachmentsList(previewMediaThumb, attachments);
+                    }
+                    if (previewMedia) previewMedia.hidden = attachments.length === 0;
+
+                    const isRebit = d.post_type === 'rebit';
+                    form.dataset.composerType = isRebit ? 'rebit' : 'bit';
+                    if (textarea) textarea.required = !(isRebit || attachments.length || d.mood_emotion || d.quote_post_id > 0);
+                }
+
                 function loadEditPostData(postId, postType = 'bit') {
                     enterEditMode(postId, postType);
                     setStatus('Loading post data…');
@@ -468,8 +565,7 @@
                     fd.append('nonce', submitNonce);
                     fd.append('post_id', postId);
 
-                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                        .then(r => r.json())
+                    window.BitStream.ajax(null, fd)
                         .then(res => {
                             if (!res.success || !res.data) throw new Error(res.data || 'Could not load post data.');
                             if (hEditPostId && hEditPostId.value !== String(postId)) {
@@ -484,46 +580,7 @@
                             if (editBannerTitle) editBannerTitle.textContent = actualPostType === 'rebit' ? `Editing Rebit #${postId}` : `Editing Bit #${postId}`;
                             if (submitBtn) submitBtn.textContent = actualPostType === 'rebit' ? 'Update Rebit' : 'Update Bit';
 
-                            if (textarea) {
-                                if (window.BitStream && window.BitStream.Editor) {
-                                    window.BitStream.Editor.setEditorValue(textarea, data.content || '');
-                                } else {
-                                    textarea.value = data.content || '';
-                                }
-                            }
-                            if (hMoodEmoji) hMoodEmoji.value = data.mood_emoji || '';
-                            if (hMoodEmotion) hMoodEmotion.value = data.mood_emotion || '';
-                            setPreviewMoodDisplay(data.mood_emoji || '', data.mood_emotion || '');
-
-                            if (data.rebit_url) {
-                                if (hRebitUrl) hRebitUrl.value = data.rebit_url;
-                                if (hRebitOgTitle) hRebitOgTitle.value = data.og_title || '';
-                                if (hRebitOgDesc) hRebitOgDesc.value = data.og_desc || '';
-                                if (hRebitOgImage) hRebitOgImage.value = data.og_image || '';
-                                if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
-                                if (hRebitAttachmentId) hRebitAttachmentId.value = data.rebit_attachment_id || '0';
-                                if (inlineRebitTitle) inlineRebitTitle.value = data.og_title || '';
-                                if (inlineRebitDesc) inlineRebitDesc.value = data.og_desc || '';
-                                if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
-                                if (previewRebit) previewRebit.hidden = false;
-                                if (renderRebitLivePreview) renderRebitLivePreview(data.rebit_url);
-                            }
-
-                            if (data.quote_post_id > 0 && data.quote_preview_html) {
-                                if (hQuotePostId) hQuotePostId.value = String(data.quote_post_id);
-                                if (previewQuoteCard) previewQuoteCard.innerHTML = data.quote_preview_html;
-                                if (previewQuote) previewQuote.hidden = false;
-                            }
-
-                            if (data.attachments && data.attachments.length > 0) {
-                                if (hAttachmentIds) hAttachmentIds.value = data.attachment_ids || '';
-                                if (hAttachmentId) hAttachmentId.value = String(data.attachment_id || data.attachments[0].id);
-                                if (typeof window.updateAttachmentsList === 'function' && previewMediaThumb) {
-                                    window.updateAttachmentsList(previewMediaThumb, data.attachments);
-                                } else if (previewMedia) {
-                                    previewMedia.hidden = false;
-                                }
-                            }
+                            applyEditData(data);
 
                             if (data.post_status === 'publish') {
                                 if (scheduleBtn) {
@@ -561,14 +618,7 @@
                     if (composerSaveDraftActionBtn) composerSaveDraftActionBtn.style.display = 'block';
 
                     // Clear any previous Rebit state
-                    if (hRebitUrl) hRebitUrl.value = '';
-                    if (hRebitOgTitle) hRebitOgTitle.value = '';
-                    if (hRebitOgDesc) hRebitOgDesc.value = '';
-                    if (hRebitOgImage) hRebitOgImage.value = '';
-                    if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
-                    if (hRebitAttachmentId) hRebitAttachmentId.value = '';
-                    if (previewRebitCard) previewRebitCard.innerHTML = '';
-                    if (previewRebit) previewRebit.hidden = true;
+                    clearRebitFields();
                     if (inlineRebitMeta) inlineRebitMeta.hidden = true;
                     if (inlineRebitTitle) inlineRebitTitle.value = '';
                     if (inlineRebitDesc) inlineRebitDesc.value = '';
@@ -577,26 +627,11 @@
                     setStatus('Loading quote preview…');
 
                     // Immediately open / focus composer so user gets instant visual response
-                    if (window.innerWidth >= 1024) {
-                        composerRoot.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        composerRoot.classList.remove('pulse-highlight');
-                        void composerRoot.offsetWidth;
-                        composerRoot.classList.add('pulse-highlight');
-                        setTimeout(() => composerRoot.classList.remove('pulse-highlight'), 1000);
-                        if (textarea) textarea.focus();
-                    } else {
-                        openModal('composer');
-                        if (textarea) textarea.focus();
-                    }
+                    showComposer();
+                    if (textarea) textarea.focus();
 
-                    const fd = new FormData();
-                    fd.append('action', 'bitstream_get_quote_preview');
-                    fd.append('nonce', submitNonce);
-                    fd.append('post_id', quotePostId);
-                    fd.append('quote_post_id', quotePostId);
 
-                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                        .then(r => r.json())
+                    window.BitStream.ajax('bitstream_get_quote_preview', { nonce: submitNonce, post_id: quotePostId, quote_post_id: quotePostId })
                         .then(res => {
                             if (!res.success || !res.data) throw new Error(res.data || 'Could not load quote preview.');
                             if (hQuotePostId && hQuotePostId.value !== String(quotePostId)) {
@@ -631,14 +666,7 @@
                     if (hAttachmentIds) hAttachmentIds.value = '';
                     if (previewMediaThumb) previewMediaThumb.innerHTML = '';
                     if (previewMedia) previewMedia.hidden = true;
-                    if (hRebitUrl) hRebitUrl.value = '';
-                    if (hRebitOgTitle) hRebitOgTitle.value = '';
-                    if (hRebitOgDesc) hRebitOgDesc.value = '';
-                    if (hRebitOgImage) hRebitOgImage.value = '';
-                    if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
-                    if (hRebitAttachmentId) hRebitAttachmentId.value = '';
-                    if (previewRebitCard) previewRebitCard.innerHTML = '';
-                    if (previewRebit) previewRebit.hidden = true;
+                    clearRebitFields();
                     if (previewArea) previewArea.hidden = true;
                     if (textarea) {
                         if (window.BitStream && window.BitStream.Editor) {
@@ -678,7 +706,6 @@
                     const fileInput = form.querySelector('#bitstream-composer-file-input');
                     if (fileInput) fileInput.value = '';
                     if (typeof closeAllPopovers === 'function') closeAllPopovers();
-                    activeEditMoodForm = null;
                     if (hEditPostId) hEditPostId.value = '0';
                     form.dataset.composerType = 'bit';
                     if (textarea) textarea.required = true;
@@ -696,11 +723,7 @@
                         window.closeAllBsEmojiPickers();
                     }
                     if (name === 'composer') {
-                        const content = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                        const hasRebit = hRebitUrl && hRebitUrl.value.trim();
-                        const hasMedia = hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0;
-                        const hasMood = hMoodEmotion && hMoodEmotion.value.trim();
-                        const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
+                        const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                         if (content || hasRebit || hasMedia || hasMood || hasQuote) {
                             if (typeof window.showDiscardConfirmation === 'function') {
                                 window.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
@@ -729,12 +752,6 @@
                         const modal = composerRoot.querySelector('.bitstream-composer-modal-' + name);
                         if (modal) {
                             const isMobile = window.innerWidth < 1024;
-                            const isFromEditModal = composerRoot.dataset.fromEditModal === 'true';
-
-                            if (name === 'mood') {
-                                activeEditMoodForm = null;
-                            }
-
                             if (name === 'rebit') {
                                 const mRebitUrl = modal.querySelector('#bitstream-composer-modal-rebit-url');
                                 const urlVal = mRebitUrl ? mRebitUrl.value.trim() : '';
@@ -756,22 +773,15 @@
                             }
                             modal.hidden = true;
 
-                            if (isFromEditModal) {
-                                if (isMobile) {
-                                    composerRoot.hidden = true;
-                                }
-                                delete composerRoot.dataset.fromEditModal;
-                            } else {
-                                const quickActionSource = composerRoot.dataset.quickActionSource || '';
-                                const shouldCloseComposer = isMobile && !keepPosterOpen && (
-                                    name === 'settings'
-                                    || name === 'about'
-                                    || (name === 'rebit' && quickActionSource === 'new-rebit')
-                                );
-                                if (shouldCloseComposer) {
-                                    composerRoot.hidden = true;
-                                    delete composerRoot.dataset.quickActionSource;
-                                }
+                            const quickActionSource = composerRoot.dataset.quickActionSource || '';
+                            const shouldCloseComposer = isMobile && !keepPosterOpen && (
+                                name === 'settings'
+                                || name === 'about'
+                                || (name === 'rebit' && quickActionSource === 'new-rebit')
+                            );
+                            if (shouldCloseComposer) {
+                                composerRoot.hidden = true;
+                                delete composerRoot.dataset.quickActionSource;
                             }
 
                             if (name === 'settings') {
@@ -824,7 +834,6 @@
                             const schedBtn = composerRoot.querySelector('[data-composer-popover-trigger="schedule"]');
                             if (typeof togglePopover === 'function') togglePopover('schedule', schedBtn);
                         } else if (editType === 'mood') {
-                            activeEditMoodForm = null;
                             const moodBtn = composerRoot.querySelector('[data-composer-popover-trigger="mood"]');
                             if (typeof togglePopover === 'function') togglePopover('mood', moodBtn);
                         } else if (editType === 'media') {
@@ -873,14 +882,7 @@
                     btn.addEventListener('click', () => {
                         const type = btn.dataset.composerRemove;
                         if (type === 'rebit') {
-                            if (hRebitUrl) hRebitUrl.value = '';
-                            if (hRebitOgTitle) hRebitOgTitle.value = '';
-                            if (hRebitOgDesc) hRebitOgDesc.value = '';
-                            if (hRebitOgImage) hRebitOgImage.value = '';
-                            if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
-                            if (hRebitAttachmentId) hRebitAttachmentId.value = '';
-                            if (previewRebit) previewRebit.hidden = true;
-                            if (previewRebitCard) previewRebitCard.innerHTML = '';
+                            clearRebitFields();
                             const inlineRebitMeta = form.querySelector('#bitstream-composer-rebit-inline-meta');
                             if (inlineRebitMeta) inlineRebitMeta.hidden = true;
                             const rInput = composerRoot.querySelector('#bitstream-composer-rebit-popover-input, .bitstream-rebit-popover-input');
@@ -927,7 +929,6 @@
                             if (hMoodEmoji) hMoodEmoji.value = '';
                             if (hMoodEmotion) hMoodEmotion.value = '';
                             if (previewMood) previewMood.hidden = true;
-                            activeEditMoodForm = null;
                         }
                         if (type === 'quote') {
                             if (hQuotePostId) hQuotePostId.value = '0';
@@ -1178,22 +1179,24 @@
                             gridEl.className = 'bs-emoji-grid';
                             gridEl.hidden = true;
 
-                            entries.forEach(entry => {
-                                const char = unifiedToChar(entry.unified);
-                                const btn = document.createElement('button');
-                                btn.type = 'button';
-                                btn.className = 'bs-emoji-btn';
-                                btn.dataset.unified = entry.unified;
-                                btn.dataset.emoji = char;
-                                btn.title = entry.short_name.replace(/_/g, ' ');
-                                if (entry.skin_variations && Object.keys(entry.skin_variations).length) {
-                                    btn.dataset.hasTones = '1';
-                                }
-                                btn.appendChild(createEmojiImg(entry.unified, char));
-                                gridEl.appendChild(btn);
-                            });
+                            entries.forEach(entry => gridEl.appendChild(makeEmojiButton(entry)));
 
                             return gridEl;
+                        }
+
+                        function makeEmojiButton(entry) {
+                            const char = unifiedToChar(entry.unified);
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'bs-emoji-btn';
+                            btn.dataset.unified = entry.unified;
+                            btn.dataset.emoji = char;
+                            btn.title = entry.short_name.replace(/_/g, ' ');
+                            if (entry.skin_variations && Object.keys(entry.skin_variations).length) {
+                                btn.dataset.hasTones = '1';
+                            }
+                            btn.appendChild(createEmojiImg(entry.unified, char));
+                            return btn;
                         }
 
                         function renderCategory(category) {
@@ -1270,20 +1273,7 @@
                             });
 
                             searchGrid.innerHTML = '';
-                            results.forEach(entry => {
-                                const char = unifiedToChar(entry.unified);
-                                const btn = document.createElement('button');
-                                btn.type = 'button';
-                                btn.className = 'bs-emoji-btn';
-                                btn.dataset.unified = entry.unified;
-                                btn.dataset.emoji = char;
-                                btn.title = entry.short_name.replace(/_/g, ' ');
-                                if (entry.skin_variations && Object.keys(entry.skin_variations).length) {
-                                    btn.dataset.hasTones = '1';
-                                }
-                                btn.appendChild(createEmojiImg(entry.unified, char));
-                                searchGrid.appendChild(btn);
-                            });
+                            results.forEach(entry => searchGrid.appendChild(makeEmojiButton(entry)));
 
                             const visibleCount = searchGrid.querySelectorAll('.bs-emoji-btn:not([style*="display: none"])').length;
                             if (visibleCount === 0) {
@@ -1473,36 +1463,14 @@
                 }
 
                 function applyMoodSelection(emoji, emotion) {
-                    if (activeEditMoodForm) {
-                        const editEmojiInput = activeEditMoodForm.querySelector('.bs-edit-mood-emoji');
-                        const editEmotionInput = activeEditMoodForm.querySelector('.bs-edit-mood-emotion');
-                        const editMoodLabel = activeEditMoodForm.querySelector('.bs-edit-mood-label');
-                        const editMoodRemove = activeEditMoodForm.querySelector('.bs-edit-mood-remove');
-
-                        if (editEmojiInput) editEmojiInput.value = emoji;
-                        if (editEmotionInput) editEmotionInput.value = emotion;
-
-                        if (editMoodLabel && editMoodRemove) {
-                            if (emotion) {
-                                editMoodLabel.textContent = `${emoji} Feeling ${emotion}`;
-                                if (typeof window.parseEmojis === 'function') window.parseEmojis(editMoodLabel);
-                                editMoodRemove.style.display = 'inline-block';
-                            } else {
-                                editMoodLabel.textContent = 'Add Mood';
-                                editMoodRemove.style.display = 'none';
-                            }
-                        }
-                        activeEditMoodForm = null;
-                    } else {
-                        if (hMoodEmoji) hMoodEmoji.value = emoji;
-                        if (hMoodEmotion) hMoodEmotion.value = emotion;
-                        setPreviewMoodDisplay(emoji, emotion);
-                        syncPreviewArea();
-                        if (emotion && previewMood && previewCarousel && window.innerWidth < 1024) {
-                            requestAnimationFrame(() => {
-                                previewCarousel.scrollTo({ left: previewMood.offsetLeft, behavior: 'smooth' });
-                            });
-                        }
+                    if (hMoodEmoji) hMoodEmoji.value = emoji;
+                    if (hMoodEmotion) hMoodEmotion.value = emotion;
+                    setPreviewMoodDisplay(emoji, emotion);
+                    syncPreviewArea();
+                    if (emotion && previewMood && previewCarousel && window.innerWidth < 1024) {
+                        requestAnimationFrame(() => {
+                            previewCarousel.scrollTo({ left: previewMood.offsetLeft, behavior: 'smooth' });
+                        });
                     }
                 }
 
@@ -1510,18 +1478,24 @@
                 let moodEditMode = false;
                 let moodEditingIndex = null; // index in getAllMoods() being edited via creator
 
+                // Switch the mood popover between the reactions list and the mood creator.
+                function showMoodView(view) {
+                    const creator = view === 'creator';
+                    if (moodCreator) {
+                        moodCreator.hidden = !creator;
+                        moodCreator.style.display = creator ? 'flex' : 'none';
+                    }
+                    if (moodReactionsBar) {
+                        moodReactionsBar.hidden = creator;
+                        moodReactionsBar.style.display = creator ? 'none' : 'flex';
+                    }
+                }
+
                 function exitMoodEditMode() {
                     moodEditMode = false;
                     moodEditingIndex = null;
                     hideUndoToast();
-                    if (moodCreator) {
-                        moodCreator.hidden = true;
-                        moodCreator.style.display = 'none';
-                    }
-                    if (moodReactionsBar) {
-                        moodReactionsBar.hidden = false;
-                        moodReactionsBar.style.display = 'flex';
-                    }
+                    showMoodView('reactions');
                     if (moodModal) {
                         const reactionsList = moodModal.querySelector('#bitstream-mood-reactions-list');
                         const editBtn = moodModal.querySelector('#bitstream-mood-edit-trigger');
@@ -1545,15 +1519,7 @@
 
                 function saveMoodsToServer(moodsArray) {
                     if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !submitNonce) return;
-                    const fd = new FormData();
-                    fd.append('action', 'bitstream_save_custom_moods');
-                    fd.append('nonce', submitNonce);
-                    fd.append('moods', JSON.stringify(moodsArray));
-                    fetch(bitstream_ajax.ajax_url, {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        body: fd
-                    }).catch(err => console.error('BitStream: Error saving moods:', err));
+                    window.BitStream.ajax('bitstream_save_custom_moods', { nonce: submitNonce, moods: JSON.stringify(moodsArray) }).catch(err => console.error('BitStream: Error saving moods:', err));
                 }
 
                 function showUndoToast(label) {
@@ -1917,12 +1883,7 @@
                         moodEditMode = !moodEditMode;
                         // If exiting edit mode while creator is open, go back to list
                         if (!moodEditMode && moodCreator && !moodCreator.hidden) {
-                            moodCreator.hidden = true;
-                            moodCreator.style.display = 'none';
-                            if (moodReactionsBar) {
-                                moodReactionsBar.hidden = false;
-                                moodReactionsBar.style.display = 'flex';
-                            }
+                            showMoodView('reactions');
                         }
                         renderMoodReactions();
                     });
@@ -1931,14 +1892,7 @@
                 // Open creator pre-filled for editing an existing mood
                 function openMoodEditorFor(idx, mood) {
                     moodEditingIndex = idx;
-                    if (moodReactionsBar) {
-                        moodReactionsBar.hidden = true;
-                        moodReactionsBar.style.display = 'none';
-                    }
-                    if (moodCreator) {
-                        moodCreator.hidden = false;
-                        moodCreator.style.display = 'flex';
-                    }
+                    showMoodView('creator');
                     if (creatorEmojiInput) creatorEmojiInput.value = mood.emoji;
                     if (creatorEmojiTrigger) {
                         creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${mood.emoji}</span>`;
@@ -1967,13 +1921,8 @@
                         e.preventDefault();
                         e.stopPropagation();
                         moodEditingIndex = null;
-                        if (moodReactionsBar) {
-                            moodReactionsBar.hidden = true;
-                            moodReactionsBar.style.display = 'none';
-                        }
+                        showMoodView('creator');
                         if (moodCreator) {
-                            moodCreator.hidden = false;
-                            moodCreator.style.display = 'flex';
                             if (creatorEmotionInput) {
                                 creatorEmotionInput.value = '';
                                 creatorEmotionInput.style.width = '14ch';
@@ -1993,14 +1942,7 @@
                         e.preventDefault();
                         e.stopPropagation();
                         moodEditingIndex = null;
-                        if (moodCreator) {
-                            moodCreator.hidden = true;
-                            moodCreator.style.display = 'none';
-                        }
-                        if (moodReactionsBar) {
-                            moodReactionsBar.hidden = false;
-                            moodReactionsBar.style.display = 'flex';
-                        }
+                        showMoodView('reactions');
                     });
                 }
 
@@ -2044,14 +1986,7 @@
                         moodEditingIndex = null;
                         saveMoodsToServer(customMoods);
                         // Return to reaction bar, stay in edit mode
-                        if (moodCreator) {
-                            moodCreator.hidden = true;
-                            moodCreator.style.display = 'none';
-                        }
-                        if (moodReactionsBar) {
-                            moodReactionsBar.hidden = false;
-                            moodReactionsBar.style.display = 'flex';
-                        }
+                        showMoodView('reactions');
                         renderMoodReactions();
                     } else {
                         // Adding a new mood
@@ -2136,36 +2071,6 @@
                     }
                 }
 
-                const wireTimelineEditMoodButtons = (editForm) => {
-                    const editMoodBtn = editForm.querySelector('.bs-edit-mood-btn');
-                    const editMoodRemove = editForm.querySelector('.bs-edit-mood-remove');
-
-                    if (editMoodBtn) {
-                        editMoodBtn.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            activeEditMoodForm = editForm;
-                            openModal('mood');
-                        });
-                    }
-
-                    if (editMoodRemove) {
-                        editMoodRemove.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            const editEmojiInput = editForm.querySelector('.bs-edit-mood-emoji');
-                            const editEmotionInput = editForm.querySelector('.bs-edit-mood-emotion');
-                            const editMoodLabel = editForm.querySelector('.bs-edit-mood-label');
-
-                            if (editEmojiInput) editEmojiInput.value = '';
-                            if (editEmotionInput) editEmotionInput.value = '';
-                            if (editMoodLabel) editMoodLabel.textContent = 'Add Mood';
-                            editMoodRemove.style.display = 'none';
-                        });
-                    }
-                };
-
-                const editForm = document.querySelector('.bs-edit-form-unified') || document.querySelector('.bs-edit-form-bit') || document.querySelector('.bs-edit-form');
-                if (editForm) wireTimelineEditMoodButtons(editForm);
-
                 function loadPostIntoComposer(postId) {
                     composerRoot.hidden = false;
                     if (!window.bitstream_ajax) return;
@@ -2174,125 +2079,15 @@
                     setStatus('Loading post...');
                     if (submitBtn) submitBtn.disabled = true;
 
-                    const fd = new FormData();
-                    fd.append('action', 'bitstream_get_post_data');
-                    fd.append('nonce', submitNonce);
-                    fd.append('post_id', String(postId));
 
-                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                        .then(r => r.json())
+                    window.BitStream.ajax('bitstream_get_post_edit_data', { nonce: submitNonce, post_id: String(postId) })
                         .then(data => {
                             if (!data.success) throw new Error(data.data || 'Could not load post data.');
                             const d = data.data || {};
                             form.dataset.editPostStatus = d.post_status || '';
 
-                            if (textarea) {
-                                if (window.BitStream && window.BitStream.Editor) {
-                                    window.BitStream.Editor.setEditorValue(textarea, d.content || '');
-                                } else {
-                                    textarea.value = d.content || '';
-                                }
-                            }
                             if (hEditPostId) hEditPostId.value = String(postId);
-
-                            if (d.is_rebit && d.rebit_url) {
-                                if (hRebitUrl) hRebitUrl.value = d.rebit_url;
-                                if (hRebitOgTitle) hRebitOgTitle.value = d.og_title || '';
-                                if (hRebitOgDesc) hRebitOgDesc.value = d.og_desc || '';
-                                if (hRebitOgImage) hRebitOgImage.value = d.og_image || '';
-                                if (hRebitAttachmentId && d.attachment_id) hRebitAttachmentId.value = String(d.attachment_id);
-                                if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
-                                if (inlineRebitTitle) inlineRebitTitle.value = d.og_title || '';
-                                if (inlineRebitDesc) inlineRebitDesc.value = d.og_desc || '';
-                                if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
-                                form.dataset.composerType = 'rebit';
-                                if (textarea) textarea.required = false;
-                                if (previewRebitCard) {
-                                    if (d.media_preview_html) {
-                                        previewRebitCard.innerHTML = d.media_preview_html;
-                                    } else {
-                                        previewRebitCard.replaceChildren(bsRebitUrlNote(d.rebit_url));
-                                    }
-                                }
-                                if (previewRebit) previewRebit.hidden = false;
-
-                                const mRebitUrl = composerRoot.querySelector('#bitstream-composer-modal-rebit-url');
-                                const mRebitTitle = composerRoot.querySelector('#bitstream-composer-modal-rebit-og-title');
-                                const mRebitDesc = composerRoot.querySelector('#bitstream-composer-modal-rebit-og-desc');
-                                const mRebitFetch = composerRoot.querySelector('.bitstream-composer-rebit-fetch');
-
-                                if (mRebitUrl) mRebitUrl.value = d.rebit_url;
-                                if (mRebitTitle) mRebitTitle.value = d.og_title || '';
-                                if (mRebitDesc) mRebitDesc.value = d.og_desc || '';
-
-                                if (mRebitFetch) {
-                                    mRebitFetch.classList.add('is-edit-mode');
-                                    mRebitFetch.textContent = 'Edit metadata';
-                                }
-
-                                if (typeof renderRebitLivePreview === 'function') {
-                                    renderRebitLivePreview(d.rebit_url);
-                                }
-                            } else {
-                                form.dataset.composerType = 'bit';
-                                if (hRebitUrl) hRebitUrl.value = '';
-                                if (hRebitOgTitle) hRebitOgTitle.value = '';
-                                if (hRebitOgDesc) hRebitOgDesc.value = '';
-                                if (hRebitOgImage) hRebitOgImage.value = '';
-                                if (hRebitAttachmentId) hRebitAttachmentId.value = '';
-                                if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
-                                if (previewRebit) previewRebit.hidden = true;
-                                if (previewRebitCard) previewRebitCard.innerHTML = '';
-                                if (textarea) textarea.required = true;
-                            }
-
-                            const previewEl = previewMediaThumb || form.querySelector('.bitstream-media-preview');
-                            const hAttachmentIds = form.querySelector('#bitstream-composer-attachment-ids');
-                            if (d.attachment_id && parseInt(d.attachment_id, 10) > 0) {
-                                if (hAttachmentId) hAttachmentId.value = String(d.attachment_id);
-                                if (hAttachmentIds && d.attachment_ids) hAttachmentIds.value = d.attachment_ids;
-                                if (previewEl) {
-                                    if (d.attachments && d.attachments.length > 0) {
-                                        if (typeof window.updateAttachmentsList === 'function') {
-                                            window.updateAttachmentsList(previewEl, d.attachments);
-                                        }
-                                    } else if (d.attachment_url && d.attachment_mime) {
-                                        const singleAtt = {
-                                            id: parseInt(d.attachment_id, 10),
-                                            url: d.attachment_url,
-                                            preview_url: d.attachment_url,
-                                            mime: d.attachment_mime
-                                        };
-                                        if (typeof window.updateAttachmentsList === 'function') {
-                                            window.updateAttachmentsList(previewEl, [singleAtt]);
-                                        }
-                                    } else {
-                                        previewEl.innerHTML = d.media_preview_html || '<span>Media attached (ID: ' + d.attachment_id + ')</span>';
-                                    }
-                                }
-                                if (previewMedia) previewMedia.hidden = false;
-                            } else {
-                                if (hAttachmentId) hAttachmentId.value = '';
-                                if (hAttachmentIds) hAttachmentIds.value = '';
-                                if (previewEl) {
-                                    if (typeof window.updateAttachmentsList === 'function') {
-                                        window.updateAttachmentsList(previewEl, []);
-                                    }
-                                }
-                                if (previewMedia) previewMedia.hidden = true;
-                            }
-
-                            if (d.mood_emotion) {
-                                if (hMoodEmoji) hMoodEmoji.value = d.mood_emoji || '';
-                                if (hMoodEmotion) hMoodEmotion.value = d.mood_emotion || '';
-                                setPreviewMoodDisplay(d.mood_emoji || '', d.mood_emotion);
-                            } else {
-                                if (hMoodEmoji) hMoodEmoji.value = '';
-                                if (hMoodEmotion) hMoodEmotion.value = '';
-                                setPreviewMoodDisplay('', '');
-                            }
-
-                            if (textarea) textarea.required = !(d.is_rebit || (d.attachment_id && parseInt(d.attachment_id, 10) > 0) || d.mood_emotion);
+                            applyEditData(d);
 
                             if (d.schedule_enabled === '1' && d.schedule_datetime) {
                                 if (hScheduleEnabled) hScheduleEnabled.value = '1';
@@ -2310,7 +2105,7 @@
                             const isPublished = d.post_status === 'publish';
                             if (previewDraftLabel) {
                                 if (isPublished) {
-                                    previewDraftLabel.textContent = d.is_rebit ? 'Editing Rebit #' + postId : 'Editing Bit #' + postId;
+                                    previewDraftLabel.textContent = d.post_type === 'rebit' ? 'Editing Rebit #' + postId : 'Editing Bit #' + postId;
                                 } else {
                                     previewDraftLabel.textContent = isScheduled ? 'Editing Scheduled #' + postId : 'Editing Draft #' + postId;
                                 }
@@ -2319,7 +2114,7 @@
 
                             if (submitBtn) {
                                 if (isPublished) {
-                                    submitBtn.textContent = d.is_rebit ? 'Update Rebit' : 'Update Bit';
+                                    submitBtn.textContent = d.post_type === 'rebit' ? 'Update Rebit' : 'Update Bit';
                                 } else {
                                     submitBtn.textContent = isScheduled ? 'Update Scheduled Post' : 'Publish Draft';
                                 }
@@ -2393,7 +2188,6 @@
                                 }, 50);
                             }
                         } else if (popoverName === 'mood') {
-                            activeEditMoodForm = null;
                             if (typeof exitMoodEditMode === 'function') exitMoodEditMode();
                             renderMoodReactions();
                         }
@@ -2622,8 +2416,7 @@
                     fd.append('rebit_og_image_removed', hRebitOgImageRemoved ? hRebitOgImageRemoved.value : '0');
                     fd.append('rebit_attachment_id', hRebitAttachmentId ? hRebitAttachmentId.value : '');
 
-                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                        .then(r => r.json())
+                    window.BitStream.ajax(null, fd)
                         .then(data => {
                             if (data.success && data.data && previewRebitCard) {
                                 previewRebitCard.innerHTML = data.data.rendered_html || '';
@@ -2655,14 +2448,8 @@
                     }
                     setRebitStatus('Fetching link preview...');
 
-                    const fd = new FormData();
-                    fd.append('action', 'bitstream_fetch_og_data');
-                    fd.append('nonce', bitstream_ajax.og_fetch_nonce);
-                    fd.append('url', url);
-                    fd.append('post_id', '0');
 
-                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                        .then(r => r.json())
+                    window.BitStream.ajax('bitstream_fetch_og_data', { nonce: bitstream_ajax.og_fetch_nonce, url: url, post_id: '0' })
                         .then(data => {
                             if (!data.success) throw new Error(data.data || 'Fetch failed.');
                             const meta = data.data || {};
@@ -2795,17 +2582,8 @@
                             inlineRebitImgCrop.disabled = true;
                             setStatus('Preparing image for crop...');
 
-                            const payload = new FormData();
-                            payload.append('action', 'bitstream_prepare_rebit_image_for_crop');
-                            payload.append('nonce', bitstream_ajax.media_upload_nonce);
-                            payload.append('image_url', imageUrl);
 
-                            fetch(bitstream_ajax.ajax_url, {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                body: payload
-                            })
-                                .then(r => r.json())
+                            window.BitStream.ajax('bitstream_prepare_rebit_image_for_crop', { nonce: bitstream_ajax.media_upload_nonce, image_url: imageUrl })
                                 .then(data => {
                                     if (!data.success) {
                                         throw new Error(data.data || 'Could not prepare image for crop.');
@@ -3052,24 +2830,9 @@
                     const clipboardData = e.clipboardData || window.clipboardData;
                     if (!clipboardData) return;
 
-                    const mediaFiles = [];
-                    if (clipboardData.files && clipboardData.files.length > 0) {
-                        for (let i = 0; i < clipboardData.files.length; i++) {
-                            const f = clipboardData.files[i];
-                            if (f.type && (f.type.startsWith('image/') || f.type.startsWith('video/'))) {
-                                mediaFiles.push(f);
-                            }
-                        }
-                    }
-                    if (mediaFiles.length === 0 && clipboardData.items && clipboardData.items.length > 0) {
-                        for (let i = 0; i < clipboardData.items.length; i++) {
-                            const item = clipboardData.items[i];
-                            if (item.type && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
-                                const f = item.getAsFile();
-                                if (f) mediaFiles.push(f);
-                            }
-                        }
-                    }
+                    const mediaFiles = (window.BitStream && window.BitStream.Editor && window.BitStream.Editor.getClipboardMedia)
+                        ? window.BitStream.Editor.getClipboardMedia(clipboardData)
+                        : [];
 
                     if (mediaFiles.length > 0) {
                         e.preventDefault();
@@ -3121,8 +2884,7 @@
                                     fd.append('nonce', bitstream_ajax.delete_post_nonce);
                                     fd.append('post_id', postId);
 
-                                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                                        .then(r => r.json())
+                                    window.BitStream.ajax(null, fd)
                                         .then(data => {
                                             if (!data.success) throw new Error(data.data || 'Delete failed.');
                                             const item = btn.closest('.bitstream-composer-draft-item');
@@ -3155,11 +2917,7 @@
                             closeRebitMetaEditor(true, true);
                         }
 
-                        const content = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                        const hasRebit = hRebitUrl && hRebitUrl.value.trim();
-                        const hasMedia = hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0;
-                        const hasMood = hMoodEmotion && hMoodEmotion.value.trim();
-                        const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
+                        const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                         if (!content && !hasRebit && !hasMedia && !hasMood && !hasQuote) { setStatus('Nothing to save.', true); return; }
 
                         composerSaveDraftActionBtn.disabled = true;
@@ -3177,16 +2935,10 @@
                             fd.set('bit_content', content);
                         }
                         if (hasRebit) {
-                            fd.set('rebit_url', hasRebit);
-                            if (hRebitOgTitle) fd.set('rebit_og_title', hRebitOgTitle.value);
-                            if (hRebitOgDesc) fd.set('rebit_og_desc', hRebitOgDesc.value);
-                            if (hRebitOgImage) fd.set('rebit_og_image', hRebitOgImage.value);
-                            if (hRebitOgImageRemoved) fd.set('rebit_og_image_removed', hRebitOgImageRemoved.value);
-                            if (hRebitAttachmentId) fd.set('rebit_attachment_id', hRebitAttachmentId.value);
+                            appendRebitFields(fd, hasRebit);
                         }
 
-                        fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                            .then(r => r.json())
+                        window.BitStream.ajax(null, fd)
                             .then(data => {
                                 if (!data.success) throw new Error(data.data || 'Save failed.');
                                 setStatus(data.data?.message || 'Saved as draft.');
@@ -3296,13 +3048,8 @@
                             if (typeof window.showDeleteConfirmation === 'function') {
                                 window.showDeleteConfirmation('Delete this scheduled post?', () => {
                                     btn.disabled = true;
-                                    const fd = new FormData();
-                                    fd.append('action', 'bitstream_delete_post');
-                                    fd.append('nonce', bitstream_ajax.delete_post_nonce);
-                                    fd.append('post_id', postId);
 
-                                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                                        .then(r => r.json())
+                                    window.BitStream.ajax('bitstream_delete_post', { nonce: bitstream_ajax.delete_post_nonce, post_id: postId })
                                         .then(data => {
                                             if (!data.success) throw new Error(data.data || 'Delete failed.');
                                             const item = btn.closest('.bitstream-composer-scheduled-item');
@@ -3808,11 +3555,7 @@
                             fd.append('action', 'bitstream_get_attachment_data');
                             fd.append('nonce', bitstream_ajax.media_upload_nonce);
                             fd.append('attachment_id', String(id));
-                            return fetch(bitstream_ajax.ajax_url, {
-                                method: 'POST',
-                                body: fd,
-                                credentials: 'same-origin'
-                            }).then(res => res.json()).then(data => data.success ? data.data : null).catch(() => null);
+                            return window.BitStream.ajax(null, fd).then(data => data.success ? data.data : null).catch(() => null);
                         });
 
                         Promise.all(fetchPromises).then(results => {
@@ -3862,11 +3605,7 @@
                         closeRebitMetaEditor(true, true);
                     }
 
-                    const content = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                    const hasRebit = hRebitUrl && hRebitUrl.value.trim();
-                    const hasMedia = hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0;
-                    const hasMood = hMoodEmotion && hMoodEmotion.value.trim();
-                    const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
+                    const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                     if (!content && !hasRebit && !hasMedia && !hasMood && !hasQuote) return;
 
                     const effectiveBeaconType = hasQuote ? 'bit' : (hasRebit ? 'rebit' : (form.dataset.composerType === 'rebit' ? 'rebit' : 'bit'));
@@ -3880,12 +3619,7 @@
                         fd.set('bit_content', content);
                     }
                     if (hasRebit) {
-                        fd.set('rebit_url', hasRebit);
-                        if (hRebitOgTitle) fd.set('rebit_og_title', hRebitOgTitle.value);
-                        if (hRebitOgDesc) fd.set('rebit_og_desc', hRebitOgDesc.value);
-                        if (hRebitOgImage) fd.set('rebit_og_image', hRebitOgImage.value);
-                        if (hRebitOgImageRemoved) fd.set('rebit_og_image_removed', hRebitOgImageRemoved.value);
-                        if (hRebitAttachmentId) fd.set('rebit_attachment_id', hRebitAttachmentId.value);
+                        appendRebitFields(fd, hasRebit);
                     }
 
                     navigator.sendBeacon(bitstream_ajax.ajax_url, fd);
@@ -3927,11 +3661,7 @@
                     }
 
                     const composerType = form.dataset.composerType || 'bit';
-                    const content = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                    const hasMedia = hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0;
-                    const hasRebit = hRebitUrl && hRebitUrl.value.trim();
-                    const hasMood = hMoodEmotion && hMoodEmotion.value.trim();
-                    const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
+                    const { content, hasMedia, hasRebit, hasMood, hasQuote } = readComposerState();
                     const isUpdate = (hEditPostId && parseInt(hEditPostId.value || '0', 10) > 0);
 
                     let effectiveType = hasQuote ? 'bit' : (hasRebit ? 'rebit' : (composerType === 'rebit' ? 'rebit' : 'bit'));
@@ -3970,19 +3700,13 @@
                     }
 
                     if (hasRebit) {
-                        fd.set('rebit_url', hasRebit);
-                        if (hRebitOgTitle) fd.set('rebit_og_title', hRebitOgTitle.value);
-                        if (hRebitOgDesc) fd.set('rebit_og_desc', hRebitOgDesc.value);
-                        if (hRebitOgImage) fd.set('rebit_og_image', hRebitOgImage.value);
-                        if (hRebitOgImageRemoved) fd.set('rebit_og_image_removed', hRebitOgImageRemoved.value);
-                        if (hRebitAttachmentId) fd.set('rebit_attachment_id', hRebitAttachmentId.value);
+                        appendRebitFields(fd, hasRebit);
                     } else if (effectiveType === 'rebit' && content) {
                         fd.set('rebit_url', content);
                         fd.delete('bit_content');
                     }
 
-                    fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                        .then(r => r.json())
+                    window.BitStream.ajax(null, fd)
                         .then(data => {
                             if (!data.success) throw new Error(data.data || 'Post failed.');
 

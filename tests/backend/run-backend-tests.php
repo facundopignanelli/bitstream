@@ -1676,6 +1676,85 @@ wp_set_current_user(0);
 echo "\n";
 
 // -----------------------------------------------------------------------------
+// Duplicate code cleanup (AUDIT.md 5b)
+// -----------------------------------------------------------------------------
+echo "Duplicate code cleanup:\n";
+$d5_suffix = strtolower(wp_generate_password(6, false, false));
+$d5_author = wp_insert_user(['user_login' => 'bs_d5_' . $d5_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'd5' . $d5_suffix . '@example.com', 'role' => 'author', 'display_name' => 'D5 Author']);
+$d5_posts = [];
+$d5_bit = static function ($args = []) use (&$d5_posts, $d5_author) {
+    $id = wp_insert_post(array_merge(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $d5_author, 'post_content' => 'Cleanup bit'], $args));
+    $d5_posts[] = $id;
+    return $id;
+};
+
+// One edit-data endpoint for every way of opening a bit in the composer.
+assert_test("Cleanup: the unused and duplicate edit-data endpoints are gone", !has_action('wp_ajax_bitstream_get_post_data') && !has_action('wp_ajax_bitstream_get_draft_data') && has_action('wp_ajax_bitstream_get_post_edit_data'));
+
+$d5_quoted = $d5_bit(['post_content' => 'Quoted original ' . $d5_suffix]);
+$d5_draft = $d5_bit(['post_status' => 'draft', 'post_content' => 'Draft that quotes']);
+update_post_meta($d5_draft, '_bitstream_quoted_bit', $d5_quoted);
+wp_set_current_user($d5_author);
+$d5_nonce = wp_create_nonce('bitstream_composer_submit_nonce');
+$d5_res = bs_sec_ajax([$ajax, 'handle_get_post_edit_data'], ['nonce' => $d5_nonce, 'post_id' => $d5_draft], $d5_author);
+$d5_data = $d5_res['data'] ?? [];
+assert_test("Cleanup: opening a draft that quotes a bit returns its quote (saving no longer drops it)", !empty($d5_res['success']) && (int) ($d5_data['quote_post_id'] ?? 0) === $d5_quoted && strpos((string) ($d5_data['quote_preview_html'] ?? ''), 'Quoted original ' . $d5_suffix) !== false, wp_json_encode($d5_res));
+
+$d5_rebit = $d5_bit(['post_status' => 'draft', 'post_content' => '']);
+update_post_meta($d5_rebit, 'bitstream_rebit_url', 'https://example.com/page?a=1&b=2');
+update_post_meta($d5_rebit, '_bitstream_rebit_attachment_id', 987654);
+update_post_meta($d5_rebit, '_bitstream_attachment_id', 123456);
+$d5_res = bs_sec_ajax([$ajax, 'handle_get_post_edit_data'], ['nonce' => $d5_nonce, 'post_id' => $d5_rebit], $d5_author);
+$d5_data = $d5_res['data'] ?? [];
+assert_test("Cleanup: a rebit opens with its own image and an unescaped link", ($d5_data['post_type'] ?? '') === 'rebit' && (int) ($d5_data['rebit_attachment_id'] ?? 0) === 987654 && ($d5_data['rebit_url'] ?? '') === 'https://example.com/page?a=1&b=2', wp_json_encode($d5_data));
+
+$d5_gallery = 'Hello there<div class="bitstream-gallery bitstream-gallery-4" data-attachment-ids="1,2,3,4,5"><div class="bitstream-gallery-item"><img src="a.jpg"></div><div class="bitstream-gallery-item bitstream-gallery-item-has-overlay"><img src="b.jpg"><div class="bitstream-gallery-overlay"><span>+2</span></div></div></div>';
+assert_test("Cleanup: the text to edit leaves out whole media galleries (no '+2' overlay text)", BitStream_Ajax_Handlers::editable_text($d5_gallery) === 'Hello there', BitStream_Ajax_Handlers::editable_text($d5_gallery));
+
+// Feed filters are read and queried in one place.
+$d5_filters = BitStream_Feed_Query::read_filters(['bitstream_type' => 'evil', 'bitstream_month' => '2024-1', 'bitstream_hashtag' => '#bad tag', 'bitstream_search' => '  hi  ', 'bitstream_emotion' => 'happy'], 'bitstream_');
+assert_test("Cleanup: feed filters are sanitised the same way for the page and load more", $d5_filters === ['type' => 'all', 'emotion' => 'happy', 'month' => '', 'search' => 'hi', 'hashtag' => ''], wp_json_encode($d5_filters));
+$d5_args = BitStream_Feed_Query::build_args(['type' => 'rebits', 'emotion' => '', 'month' => '2024-03', 'search' => '', 'hashtag' => 'tag'], 10, 2);
+assert_test("Cleanup: the feed query combines type, hashtag and month and hides locked bits for hashtags", ($d5_args['meta_query']['relation'] ?? '') === 'AND' && count($d5_args['meta_query']) === 3 && $d5_args['date_query'][0]['monthnum'] === 3 && $d5_args['has_password'] === false && $d5_args['paged'] === 2, wp_json_encode($d5_args));
+
+$d5_sidebar = new BitStream_Feed_Sidebar(['type' => 'bits', 'month' => '', 'search' => 'Tom & Jerry #1', 'hashtag' => '', 'emotion' => ''], 'https://example.com/bitstream/');
+parse_str((string) wp_parse_url($d5_sidebar->url(), PHP_URL_QUERY), $d5_q);
+assert_test("Cleanup: filter links keep a search with '&' and '#'", ($d5_q['bitstream_search'] ?? '') === 'Tom & Jerry #1' && ($d5_q['bitstream_type'] ?? '') === 'bits', $d5_sidebar->url());
+assert_test("Cleanup: the archive, type, hashtag and mood blocks render from one place", substr_count($d5_sidebar->type_links(), 'bitstream-filter-link') === 4 && strpos($d5_sidebar->archive_list([(object) ['y' => 2024, 'm' => 3, 'c' => 5]], 'open'), '<details class="bitstream-archive-year" open>') !== false);
+
+// File names without an extension.
+assert_test("Cleanup: pasted or shared files get the extension of their type", BitStream_Ajax_Handlers::filename_with_extension('blob', 'image/png') === 'blob.png' && BitStream_Ajax_Handlers::filename_with_extension('photo.jpg', 'image/png') === 'photo.jpg' && BitStream_Ajax_Handlers::filename_with_extension('clip', 'video/x-unknown') === 'clip.mp4' && BitStream_Ajax_Handlers::filename_with_extension('anim', 'image/gif') === 'anim.gif');
+
+// Cards share one header and body.
+$d5_mood = $d5_bit(['post_content' => '']);
+update_post_meta($d5_mood, '_bitstream_mood_emoji', '🙂');
+update_post_meta($d5_mood, '_bitstream_mood_emotion', 'calm');
+$d5_quoter = $d5_bit(['post_content' => 'Quoting a mood']);
+update_post_meta($d5_quoter, '_bitstream_quoted_bit', $d5_mood);
+wp_set_current_user(0);
+$d5_card = BitStream_Content_Display::render_card($d5_quoter);
+$d5_nested = BitStream_Content_Display::render_nested_quoted_card($d5_mood);
+assert_test("Cleanup: full and quoted cards render the same author line and mood", strpos($d5_card, '<span class="bit-author-line">D5 Author</span>') !== false && strpos($d5_nested, 'bit-card-pure-mood') !== false && strpos($d5_nested, '<strong>calm</strong>') !== false && strpos($d5_card, 'id="bit-quoted-' . $d5_mood . '"') !== false);
+
+// Saving: bit and rebit share the status rules.
+wp_set_current_user($d5_author);
+$d5_nonce = wp_create_nonce('bitstream_composer_submit_nonce');
+$d5_pub = $d5_bit(['post_content' => 'Published earlier', 'post_date' => '2020-01-02 03:04:05', 'post_date_gmt' => '2020-01-02 03:04:05']);
+$d5_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => $d5_nonce, 'composer_type' => 'bit', 'edit_post_id' => $d5_pub, 'bit_content' => 'Published earlier, edited'], $d5_author);
+assert_test("Cleanup: editing a published bit keeps it published at its original date", !empty($d5_res['success']) && get_post_status($d5_pub) === 'publish' && get_post_field('post_date', $d5_pub) === '2020-01-02 03:04:05', wp_json_encode($d5_res));
+$d5_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => $d5_nonce, 'composer_type' => 'bit', 'edit_post_id' => $d5_draft, 'bit_content' => 'Draft that quotes, edited', 'quote_post_id' => $d5_quoted, 'save_as_draft' => '1'], $d5_author);
+assert_test("Cleanup: saving a quoting draft keeps it a draft and keeps the quote", !empty($d5_res['success']) && get_post_status($d5_draft) === 'draft' && (int) get_post_meta($d5_draft, '_bitstream_quoted_bit', true) === $d5_quoted, wp_json_encode($d5_res));
+
+foreach ($d5_posts as $d5_pid) {
+    if ($d5_pid && get_post($d5_pid)) {
+        wp_delete_post($d5_pid, true);
+    }
+}
+wp_delete_user($d5_author);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 echo "=======================================================\n";

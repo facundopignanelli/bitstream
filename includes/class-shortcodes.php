@@ -15,41 +15,6 @@ class BitStream_Shortcodes
     const DEFAULT_INTRO_TEXT = 'BitStream is a lightweight microblog where you can post Bits, share Rebits, and follow updates in one place.';
 
     /**
-     * Resolve a primary attachment id used by a Bit post.
-     */
-    private function get_primary_attachment_id($post_id)
-    {
-        $post_id = intval($post_id);
-        if ($post_id <= 0) {
-            return 0;
-        }
-
-        $tracked_id = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
-        if ($tracked_id > 0) {
-            return $tracked_id;
-        }
-
-        $thumb_id = intval(get_post_thumbnail_id($post_id));
-        if ($thumb_id > 0) {
-            return $thumb_id;
-        }
-
-        $children = get_children([
-            'post_parent' => $post_id,
-            'post_type' => 'attachment',
-            'post_status' => 'inherit',
-            'fields' => 'ids',
-            'numberposts' => 1,
-        ]);
-
-        if (!empty($children)) {
-            return intval(reset($children));
-        }
-
-        return 0;
-    }
-
-    /**
      * Render preview content and meta badges for an item in Drafts or Scheduled list.
      */
     private static function render_composer_item_preview($post_id, $context = 'draft')
@@ -147,42 +112,6 @@ class BitStream_Shortcodes
         }
     }
 
-
-    /**
-     * Strip media markup from a Bit body for textarea editing.
-     */
-    private function get_editable_text_content($content)
-    {
-        $content = (string) $content;
-        if ($content === '') {
-            return '';
-        }
-
-        $content = strip_shortcodes($content);
-        $content = preg_replace('#<figure[^>]*>[\s\S]*?</figure>#i', '', $content);
-        $content = preg_replace('#<(audio|video)[^>]*>[\s\S]*?</\1>#i', '', $content);
-        $content = preg_replace('#<img[^>]*>#i', '', $content);
-        $content = preg_replace('#<(p|div|br|hr)[^>]*>#i', "\n", $content);
-
-        return trim(html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8'));
-    }
-
-    /**
-     * Render a compact quote preview card without interactive controls/forms
-     */
-    private function render_quote_preview_card($post_id)
-    {
-        $post = get_post($post_id);
-        if (!($post instanceof WP_Post) || $post->post_type !== 'bit' || $post->post_status !== 'publish') {
-            return '';
-        }
-
-        if (class_exists('BitStream_Content_Display')) {
-            return BitStream_Content_Display::render_nested_quoted_card($post_id);
-        }
-
-        return wpautop(get_post_field('post_content', $post_id));
-    }
 
     /**
      * Resolve the frontend composer page URL
@@ -427,118 +356,6 @@ class BitStream_Shortcodes
                 <i class="fa-solid fa-bell" aria-hidden="true"></i>
                 <span>Get Notifications</span>
             </a>
-        </div>
-        <?php
-        return ob_get_clean();
-    }
-
-    /**
-     * Render the shared media field used by the composer and composer cards.
-     */
-    private static function render_media_field($attachment_input_id, $preview_id, $edit_post_id = 0)
-    {
-        $attachment_id = 0;
-        $attachment_ids = '';
-        if ($edit_post_id > 0) {
-            $attachment_id = intval(get_post_meta($edit_post_id, '_bitstream_attachment_id', true));
-            if ($attachment_id <= 0) {
-                $attachment_id = intval(get_post_thumbnail_id($edit_post_id));
-            }
-            if ($attachment_id <= 0) {
-                $children = get_children([
-                    'post_parent' => $edit_post_id,
-                    'post_type' => 'attachment',
-                    'post_status' => 'inherit',
-                    'fields' => 'ids',
-                    'numberposts' => 1,
-                ]);
-                if (!empty($children)) {
-                    $attachment_id = intval(reset($children));
-                }
-            }
-            $attachment_ids = get_post_meta($edit_post_id, '_bitstream_attachment_ids', true);
-            if (empty($attachment_ids) && $attachment_id > 0) {
-                $attachment_ids = (string) $attachment_id;
-            }
-        }
-
-        ob_start();
-        ?>
-        <div class="bitstream-media-field">
-            <?php if ($edit_post_id > 0): ?>
-                <input type="hidden" name="edit_post_id" value="<?php echo esc_attr($edit_post_id); ?>">
-            <?php endif; ?>
-            <input type="hidden" id="<?php echo esc_attr($attachment_input_id); ?>" class="bs-edit-attachment-id"
-                name="bit_attachment_id" value="<?php echo $attachment_id > 0 ? esc_attr($attachment_id) : ''; ?>">
-            <input type="hidden" id="<?php echo esc_attr($attachment_input_id); ?>s" class="bs-edit-attachment-ids"
-                name="bit_attachment_ids" value="<?php echo esc_attr($attachment_ids); ?>">
-            <div class="bitstream-media-dropzone" data-target-input="<?php echo esc_attr($attachment_input_id); ?>"
-                data-target-preview="<?php echo esc_attr($preview_id); ?>" data-accept="image/*,video/*">
-                <i class="fa-solid fa-photo-film bitstream-media-dropzone-icon" aria-hidden="true"></i>
-                <span>Drag and drop media here, or click to upload</span>
-                <div class="bitstream-media-preview" id="<?php echo esc_attr($preview_id); ?>"></div>
-                <input type="file" class="bitstream-media-file" accept="image/*,video/*" multiple>
-            </div>
-            <div class="bitstream-media-progress is-hidden" data-progress-bar="<?php echo esc_attr($attachment_input_id); ?>">
-                <div class="bitstream-media-progress-track">
-                    <div class="bitstream-media-progress-bar"></div>
-                </div>
-                <span class="bitstream-media-progress-text">Uploading...</span>
-            </div>
-            <div class="bitstream-media-controls">
-                <button type="button" class="bitstream-media-control-icon bitstream-media-paste"
-                    data-target-input="<?php echo esc_attr($attachment_input_id); ?>"
-                    data-target-preview="<?php echo esc_attr($preview_id); ?>" title="Paste from clipboard"
-                    aria-label="Paste from clipboard"><i class="fa-solid fa-paste" aria-hidden="true"></i></button>
-                <button type="button" class="bitstream-media-control-icon bitstream-media-library"
-                    data-target-input="<?php echo esc_attr($attachment_input_id); ?>"
-                    data-target-preview="<?php echo esc_attr($preview_id); ?>" title="Media Library"
-                    aria-label="Media Library"><i class="fa-solid fa-images" aria-hidden="true"></i></button>
-            </div>
-        </div>
-        <?php
-        return ob_get_clean();
-    }
-
-    /**
-     * Render the shared cropper dialog used by composer-style media controls.
-     */
-    private static function render_media_modals()
-    {
-        ob_start();
-        ?>
-        <div class="bitstream-cropper-modal" hidden>
-            <div class="bitstream-cropper-backdrop" data-cropper-close="true"></div>
-            <div class="bitstream-cropper-dialog" role="dialog" aria-modal="true" aria-label="Crop Image">
-                <div class="bitstream-cropper-header">
-                    <h3>Crop Image</h3>
-                    <button type="button" class="bitstream-cropper-close" data-cropper-close="true"
-                        aria-label="Close">&times;</button>
-                </div>
-                <div class="bitstream-cropper-body">
-                    <div class="bitstream-cropper-stage">
-                        <img class="bitstream-cropper-image" src="" alt="">
-                        <div class="bitstream-cropper-selection" aria-hidden="true">
-                            <span class="bitstream-cropper-handle handle-nw" data-handle="nw"></span>
-                            <span class="bitstream-cropper-handle handle-ne" data-handle="ne"></span>
-                            <span class="bitstream-cropper-handle handle-n" data-handle="n"></span>
-                            <span class="bitstream-cropper-handle handle-e" data-handle="e"></span>
-                            <span class="bitstream-cropper-handle handle-s" data-handle="s"></span>
-                            <span class="bitstream-cropper-handle handle-w" data-handle="w"></span>
-                            <span class="bitstream-cropper-handle handle-sw" data-handle="sw"></span>
-                            <span class="bitstream-cropper-handle handle-se" data-handle="se"></span>
-                        </div>
-                    </div>
-                    <div class="bitstream-cropper-meta">
-                        <p class="bitstream-cropper-help"><i class="fa-solid fa-circle-info"></i> Drag to select or resize the
-                            crop area.</p>
-                    </div>
-                </div>
-                <div class="bitstream-cropper-footer">
-                    <button type="button" class="bitstream-cropper-cancel" data-cropper-close="true">Cancel</button>
-                    <button type="button" class="bitstream-cropper-apply">Crop &amp; Use Image</button>
-                </div>
-            </div>
         </div>
         <?php
         return ob_get_clean();
@@ -1397,20 +1214,12 @@ class BitStream_Shortcodes
             return $this->render_feed_preview($atts);
         }
 
-        $requested_type = isset($_GET['bitstream_type']) ? sanitize_key(wp_unslash($_GET['bitstream_type'])) : 'all';
-        $selected_type = in_array($requested_type, ['all', 'bits', 'rebits', 'emotions'], true) ? $requested_type : 'all';
-
-        $requested_emotion = isset($_GET['bitstream_emotion']) ? sanitize_text_field(wp_unslash($_GET['bitstream_emotion'])) : '';
-        $selected_emotion = trim($requested_emotion);
-
-        $requested_month = isset($_GET['bitstream_month']) ? sanitize_text_field(wp_unslash($_GET['bitstream_month'])) : '';
-        $selected_month = preg_match('/^\d{4}-\d{2}$/', $requested_month) ? $requested_month : '';
-
-        $requested_search = isset($_GET['bitstream_search']) ? sanitize_text_field(wp_unslash($_GET['bitstream_search'])) : '';
-        $selected_search = trim($requested_search);
-
-        $requested_hashtag = isset($_GET['bitstream_hashtag']) ? sanitize_text_field(wp_unslash($_GET['bitstream_hashtag'])) : '';
-        $selected_hashtag = preg_match('/^[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*$/u', $requested_hashtag) ? $requested_hashtag : '';
+        $filters = BitStream_Feed_Query::read_filters($_GET, 'bitstream_');
+        $selected_type = $filters['type'];
+        $selected_emotion = $filters['emotion'];
+        $selected_month = $filters['month'];
+        $selected_search = $filters['search'];
+        $selected_hashtag = $filters['hashtag'];
 
         $intro_title = get_option('bitstream_feed_intro_title', self::DEFAULT_INTRO_TITLE);
         $intro_text = get_option('bitstream_feed_intro_text', self::DEFAULT_INTRO_TEXT);
@@ -1419,92 +1228,8 @@ class BitStream_Shortcodes
         $posts_per_page = !empty($atts['limit']) ? intval($atts['limit']) : intval($atts['posts_per_page']);
         $paged = !empty($atts['limit']) ? 1 : intval($atts['paged']);
 
-        $query_args = [
-            'post_type' => 'bit',
-            'post_status' => 'publish',
-            'posts_per_page' => $posts_per_page,
-            'paged' => $paged,
-            'orderby' => 'date',
-            'order' => 'DESC'
-        ];
-
-        $meta_query = [];
-
-        if ($selected_type === 'bits') {
-            $meta_query[] = [
-                'relation' => 'OR',
-                [
-                    'key' => 'bitstream_rebit_url',
-                    'compare' => 'NOT EXISTS',
-                ],
-                [
-                    'key' => 'bitstream_rebit_url',
-                    'value' => '',
-                    'compare' => '=',
-                ],
-            ];
-        } elseif ($selected_type === 'rebits') {
-            $meta_query[] = [
-                'key' => 'bitstream_rebit_url',
-                'value' => '',
-                'compare' => '!=',
-            ];
-        } elseif ($selected_type === 'emotions') {
-            $meta_query[] = [
-                'key' => '_bitstream_mood_emotion',
-                'value' => '',
-                'compare' => '!=',
-            ];
-        }
-
-        if (!empty($selected_emotion)) {
-            $meta_query[] = [
-                'key' => '_bitstream_mood_emotion',
-                'value' => $selected_emotion,
-                'compare' => '=',
-            ];
-        }
-
-        if (!empty($meta_query)) {
-            if (count($meta_query) > 1) {
-                $meta_query['relation'] = 'AND';
-            }
-            $query_args['meta_query'] = $meta_query;
-        }
-
-        if (!empty($selected_month)) {
-            [$year, $month] = explode('-', $selected_month);
-            $query_args['date_query'] = [
-                [
-                    'year' => intval($year),
-                    'monthnum' => intval($month),
-                ]
-            ];
-        }
-
-        if (!empty($selected_search)) {
-            $query_args['s'] = $selected_search;
-        }
-
         $highlight_id = isset($_GET['highlight_bit']) ? intval($_GET['highlight_bit']) : 0;
-        if ($highlight_id > 0) {
-            $query_args['p'] = $highlight_id;
-        }
-
-        if (!empty($selected_hashtag)) {
-            // Matches the indexed hashtags (exact tag), like the sidebar counts; a content LIKE
-            // also matched longer tags (#cat → #category) and URL fragments.
-            BitStream_Content_Display::ensure_hashtags_indexed();
-            $hashtag_clause = ['key' => '_bitstream_hashtag', 'value' => $selected_hashtag, 'compare' => '='];
-            $query_args['meta_query'] = empty($query_args['meta_query'])
-                ? [$hashtag_clause]
-                : ['relation' => 'AND', $query_args['meta_query'], $hashtag_clause];
-        }
-
-        // Filtering by a hashtag or mood must not reveal which locked bit has it.
-        if (!empty($selected_hashtag) || !empty($selected_emotion) || $selected_type === 'emotions') {
-            $query_args['has_password'] = false;
-        }
+        $query_args = BitStream_Feed_Query::build_args($filters, $posts_per_page, $paged, $highlight_id);
 
         $q = new WP_Query($query_args);
 
@@ -1546,25 +1271,7 @@ class BitStream_Shortcodes
             'share_target',
             'shared_id'
         ]);
-        $build_filter_url = static function ($base_url, $type, $month, $search, $hashtag = '', $emotion = '') {
-            $params = [];
-            if (!empty($type) && $type !== 'all') {
-                $params['bitstream_type'] = $type;
-            }
-            if (!empty($month)) {
-                $params['bitstream_month'] = $month;
-            }
-            if (!empty($search)) {
-                $params['bitstream_search'] = $search;
-            }
-            if (!empty($hashtag)) {
-                $params['bitstream_hashtag'] = $hashtag;
-            }
-            if (!empty($emotion)) {
-                $params['bitstream_emotion'] = $emotion;
-            }
-            return empty($params) ? $base_url : add_query_arg($params, $base_url);
-        };
+        $sidebar = new BitStream_Feed_Sidebar($filters, $base_filter_url);
 
         ob_start();
         $current_page = intval($paged);
@@ -1611,19 +1318,7 @@ class BitStream_Shortcodes
         // Search Panel
         echo '<div class="bitstream-feed-sidebar-panel bitstream-feed-sidebar-panel-search" data-panel-id="search">';
         echo '<div class="bitstream-feed-sidebar">';
-        echo '<form class="bitstream-filter-search" method="get" action="' . esc_url($base_filter_url) . '">';
-        if ($selected_type !== 'all') {
-            echo '<input type="hidden" name="bitstream_type" value="' . esc_attr($selected_type) . '">';
-        }
-        if (!empty($selected_month)) {
-            echo '<input type="hidden" name="bitstream_month" value="' . esc_attr($selected_month) . '">';
-        }
-        if (!empty($selected_emotion)) {
-            echo '<input type="hidden" name="bitstream_emotion" value="' . esc_attr($selected_emotion) . '">';
-        }
-        echo '<input type="search" name="bitstream_search" value="' . esc_attr($selected_search) . '" placeholder="Search posts...">';
-        echo '<button type="submit">Search</button>';
-        echo '</form>';
+        echo $sidebar->search_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Sidebar
         echo '</div>';
         echo '</div>';
 
@@ -1644,59 +1339,11 @@ class BitStream_Shortcodes
         // Filters Panel
         echo '<div class="bitstream-feed-sidebar-panel bitstream-feed-sidebar-panel-filters hide-on-desktop" data-panel-id="filters">';
         echo '<div class="bitstream-feed-sidebar">';
-        echo '<a class="bitstream-filter-link ' . (empty($selected_month) ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, $selected_type, '', $selected_search, $selected_hashtag, $selected_emotion)) . '">All dates</a>';
-        if (!empty($archive_rows)) {
-            $archive_by_year = [];
-            foreach ($archive_rows as $row) {
-                $year = intval($row->y);
-                if (!isset($archive_by_year[$year])) {
-                    $archive_by_year[$year] = [
-                        'total' => 0,
-                        'months' => [],
-                    ];
-                }
-
-                $archive_by_year[$year]['total'] += intval($row->c);
-                $archive_by_year[$year]['months'][] = [
-                    'm' => intval($row->m),
-                    'c' => intval($row->c),
-                ];
-            }
-
-            $selected_year = !empty($selected_month) ? substr($selected_month, 0, 4) : '';
-            $year_index = 0;
-
-            foreach ($archive_by_year as $year => $year_data) {
-                $is_open = ($selected_year === strval($year)) || (empty($selected_year) && $year_index === 0);
-                echo '<details class="bitstream-archive-year"' . ($is_open ? ' data-default-open="1"' : '') . '>';
-                echo '<summary class="bitstream-archive-year-summary">';
-                echo '<span class="bitstream-archive-year-label">' . esc_html(strval($year)) . '</span>';
-                echo '<span class="bitstream-archive-year-count">(' . intval($year_data['total']) . ')</span>';
-                echo '</summary>';
-                echo '<div class="bitstream-archive-months">';
-
-                foreach ($year_data['months'] as $month_data) {
-                    $month_value = sprintf('%04d-%02d', intval($year), intval($month_data['m']));
-                    $is_active = ($selected_month === $month_value) ? ' is-active' : '';
-                    $label = date_i18n('F', mktime(0, 0, 0, intval($month_data['m']), 1, intval($year)));
-                    echo '<a class="bitstream-filter-link' . $is_active . '" href="' . esc_url($build_filter_url($base_filter_url, $selected_type, $month_value, $selected_search, $selected_hashtag, $selected_emotion)) . '">';
-                    echo '<strong class="bitstream-archive-label">' . esc_html($label) . '</strong> <span class="bitstream-archive-count">(' . intval($month_data['c']) . ')</span>';
-                    echo '</a>';
-                }
-
-                echo '</div>';
-                echo '</details>';
-                $year_index++;
-            }
-
-        }
+        echo $sidebar->archive_list($archive_rows); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
 
         echo '<div class="bitstream-feed-sidebar" style="margin-top: 0.75rem;">';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'all' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'all', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">All</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'bits' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'bits', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Bits</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'rebits' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'rebits', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Rebits</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'emotions' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'emotions', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Emotions</a>';
+        echo $sidebar->type_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '</div>'; // End filters panel
 
@@ -1704,15 +1351,7 @@ class BitStream_Shortcodes
         if (!empty($hashtag_counts)) {
             echo '<div class="bitstream-feed-sidebar-panel bitstream-feed-sidebar-panel-hashtags" data-panel-id="hashtags">';
             echo '<div class="bitstream-feed-sidebar bitstream-hashtag-list">';
-            foreach ($hashtag_counts as $tag => $count) {
-                $is_active_tag = (mb_strtolower($selected_hashtag, 'UTF-8') === mb_strtolower($tag, 'UTF-8')) ? ' is-active' : '';
-                // Keep selected type, month, and search when adding a hashtag filter
-                $tag_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, $tag, $selected_emotion);
-                echo '<a class="bitstream-filter-link bitstream-hashtag-sidebar-link' . $is_active_tag . '" href="' . esc_url($tag_url) . '">';
-                echo '<span class="bitstream-hashtag-sidebar-tag">#' . esc_html($tag) . '</span>';
-                echo '<span class="bitstream-archive-count">(' . intval($count) . ')</span>';
-                echo '</a>';
-            }
+            echo $sidebar->hashtag_links($hashtag_counts); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             echo '</div>';
             echo '</div>';
         }
@@ -1721,14 +1360,7 @@ class BitStream_Shortcodes
         if (!empty($emotion_counts)) {
             echo '<div class="bitstream-feed-sidebar-panel bitstream-feed-sidebar-panel-emotions" data-panel-id="emotions">';
             echo '<div class="bitstream-feed-sidebar bitstream-emotion-list">';
-            foreach ($emotion_counts as $key => $data) {
-                $is_active_emotion = (mb_strtolower($selected_emotion, 'UTF-8') === $key) ? ' is-active' : '';
-                $emotion_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, $selected_hashtag, $data['emotion']);
-                echo '<a class="bitstream-filter-link bitstream-emotion-sidebar-link' . $is_active_emotion . '" href="' . esc_url($emotion_url) . '">';
-                echo '<span class="bitstream-emotion-sidebar-tag">' . esc_html(trim($data['emoji'] . ' ' . $data['emotion'])) . '</span>';
-                echo '<span class="bitstream-archive-count">(' . intval($data['count']) . ')</span>';
-                echo '</a>';
-            }
+            echo $sidebar->emotion_links($emotion_counts); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             echo '</div>';
             echo '</div>';
         }
@@ -1749,7 +1381,7 @@ class BitStream_Shortcodes
         if ($has_active_filters) {
             echo '<div class="bitstream-active-filters" aria-label="Active filters">';
             if ($highlight_id > 0) {
-                $remove_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, $selected_hashtag, $selected_emotion);
+                $remove_url = $sidebar->url();
                 echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip bitstream-filter-chip-back" title="Go back to timeline"><i class="fa-solid fa-arrow-left" aria-hidden="true" style="margin-right: 6px;"></i> Go back</a>';
             } else {
                 if ($selected_type !== 'all') {
@@ -1760,23 +1392,23 @@ class BitStream_Shortcodes
                     } else {
                         $type_label = 'Bits';
                     }
-                    $remove_url = $build_filter_url($base_filter_url, 'all', $selected_month, $selected_search, $selected_hashtag, $selected_emotion);
+                    $remove_url = $sidebar->url(['type' => 'all']);
                     echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">' . esc_html($type_label) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
                 }
                 if (!empty($selected_month_label)) {
-                    $remove_url = $build_filter_url($base_filter_url, $selected_type, '', $selected_search, $selected_hashtag, $selected_emotion);
+                    $remove_url = $sidebar->url(['month' => '']);
                     echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">' . esc_html($selected_month_label) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
                 }
                 if (!empty($selected_search)) {
-                    $remove_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, '', $selected_hashtag, $selected_emotion);
+                    $remove_url = $sidebar->url(['search' => '']);
                     echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">Search: ' . esc_html($selected_search) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
                 }
                 if (!empty($selected_hashtag)) {
-                    $remove_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, '', $selected_emotion);
+                    $remove_url = $sidebar->url(['hashtag' => '']);
                     echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">#' . esc_html($selected_hashtag) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
                 }
                 if (!empty($selected_emotion)) {
-                    $remove_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, $selected_hashtag, '');
+                    $remove_url = $sidebar->url(['emotion' => '']);
                     echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">Emotion: ' . esc_html($selected_emotion) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
                 }
                 echo '<a class="bitstream-filter-chip bitstream-filter-chip-clear" href="' . esc_url($base_filter_url) . '">Clear all</a>';
@@ -1812,61 +1444,13 @@ class BitStream_Shortcodes
 
         echo '<aside class="hide-on-mobile">';
         echo '<div class="bitstream-feed-sidebar">';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'all' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'all', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">All</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'bits' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'bits', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Bits</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'rebits' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'rebits', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Rebits</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'emotions' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'emotions', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Emotions</a>';
+        echo $sidebar->type_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '</aside>';
 
         echo '<aside class="hide-on-mobile">';
         echo '<div class="bitstream-feed-sidebar">';
-        echo '<a class="bitstream-filter-link ' . (empty($selected_month) ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, $selected_type, '', $selected_search, $selected_hashtag, $selected_emotion)) . '">All dates</a>';
-        if (!empty($archive_rows)) {
-            $archive_by_year = [];
-            foreach ($archive_rows as $row) {
-                $year = intval($row->y);
-                if (!isset($archive_by_year[$year])) {
-                    $archive_by_year[$year] = [
-                        'total' => 0,
-                        'months' => [],
-                    ];
-                }
-
-                $archive_by_year[$year]['total'] += intval($row->c);
-                $archive_by_year[$year]['months'][] = [
-                    'm' => intval($row->m),
-                    'c' => intval($row->c),
-                ];
-            }
-
-            $selected_year = !empty($selected_month) ? substr($selected_month, 0, 4) : '';
-            $year_index = 0;
-
-            foreach ($archive_by_year as $year => $year_data) {
-                $is_open = ($selected_year === strval($year)) || (empty($selected_year) && $year_index === 0);
-                echo '<details class="bitstream-archive-year"' . ($is_open ? ' data-default-open="1"' : '') . '>';
-                echo '<summary class="bitstream-archive-year-summary">';
-                echo '<span class="bitstream-archive-year-label">' . esc_html(strval($year)) . '</span>';
-                echo '<span class="bitstream-archive-year-count">(' . intval($year_data['total']) . ')</span>';
-                echo '</summary>';
-                echo '<div class="bitstream-archive-months">';
-
-                foreach ($year_data['months'] as $month_data) {
-                    $month_value = sprintf('%04d-%02d', intval($year), intval($month_data['m']));
-                    $is_active = ($selected_month === $month_value) ? ' is-active' : '';
-                    $label = date_i18n('F', mktime(0, 0, 0, intval($month_data['m']), 1, intval($year)));
-                    echo '<a class="bitstream-filter-link' . $is_active . '" href="' . esc_url($build_filter_url($base_filter_url, $selected_type, $month_value, $selected_search, $selected_hashtag, $selected_emotion)) . '">';
-                    echo '<strong class="bitstream-archive-label">' . esc_html($label) . '</strong> <span class="bitstream-archive-count">(' . intval($month_data['c']) . ')</span>';
-                    echo '</a>';
-                }
-
-                echo '</div>';
-                echo '</details>';
-                $year_index++;
-            }
-
-        }
+        echo $sidebar->archive_list($archive_rows); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '</aside>';
 
@@ -1938,29 +1522,14 @@ class BitStream_Shortcodes
         // Search form
         echo '<div class="bs-search-section">';
         echo '<p class="bs-search-section-title">Search</p>';
-        echo '<form class="bitstream-filter-search" method="get" action="' . esc_url($base_filter_url) . '">';
-        if ($selected_type !== 'all') {
-            echo '<input type="hidden" name="bitstream_type" value="' . esc_attr($selected_type) . '">';
-        }
-        if (!empty($selected_month)) {
-            echo '<input type="hidden" name="bitstream_month" value="' . esc_attr($selected_month) . '">';
-        }
-        if (!empty($selected_emotion)) {
-            echo '<input type="hidden" name="bitstream_emotion" value="' . esc_attr($selected_emotion) . '">';
-        }
-        echo '<input type="search" name="bitstream_search" value="' . esc_attr($selected_search) . '" placeholder="Search posts...">';
-        echo '<button type="submit">Search</button>';
-        echo '</form>';
+        echo $sidebar->search_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Sidebar
         echo '</div>';
 
         // Content type filter
         echo '<div class="bs-search-section">';
         echo '<p class="bs-search-section-title">Content type</p>';
         echo '<div class="bitstream-feed-sidebar">';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'all' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'all', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">All</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'bits' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'bits', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Bits</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'rebits' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'rebits', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Rebits</a>';
-        echo '<a class="bitstream-filter-link ' . ($selected_type === 'emotions' ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, 'emotions', $selected_month, $selected_search, $selected_hashtag, $selected_emotion)) . '">Emotions</a>';
+        echo $sidebar->type_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '</div>';
 
@@ -1968,38 +1537,7 @@ class BitStream_Shortcodes
         echo '<div class="bs-search-section">';
         echo '<p class="bs-search-section-title">Date</p>';
         echo '<div class="bitstream-feed-sidebar">';
-        echo '<a class="bitstream-filter-link ' . (empty($selected_month) ? 'is-active' : '') . '" href="' . esc_url($build_filter_url($base_filter_url, $selected_type, '', $selected_search, $selected_hashtag, $selected_emotion)) . '">All dates</a>';
-        if (!empty($archive_rows)) {
-            $archive_by_year_search = [];
-            foreach ($archive_rows as $row) {
-                $year = intval($row->y);
-                if (!isset($archive_by_year_search[$year])) {
-                    $archive_by_year_search[$year] = ['total' => 0, 'months' => []];
-                }
-                $archive_by_year_search[$year]['total'] += intval($row->c);
-                $archive_by_year_search[$year]['months'][] = ['m' => intval($row->m), 'c' => intval($row->c)];
-            }
-            $sel_year_s = !empty($selected_month) ? substr($selected_month, 0, 4) : '';
-            $yr_idx_s = 0;
-            foreach ($archive_by_year_search as $year => $year_data) {
-                $is_open = ($sel_year_s === strval($year)) || (empty($sel_year_s) && $yr_idx_s === 0);
-                echo '<details class="bitstream-archive-year"' . ($is_open ? ' open' : '') . '>';
-                echo '<summary class="bitstream-archive-year-summary">';
-                echo '<span class="bitstream-archive-year-label">' . esc_html(strval($year)) . '</span>';
-                echo '<span class="bitstream-archive-year-count">(' . intval($year_data['total']) . ')</span>';
-                echo '</summary><div class="bitstream-archive-months">';
-                foreach ($year_data['months'] as $month_data) {
-                    $month_value = sprintf('%04d-%02d', intval($year), intval($month_data['m']));
-                    $is_active = ($selected_month === $month_value) ? ' is-active' : '';
-                    $label = date_i18n('F', mktime(0, 0, 0, intval($month_data['m']), 1, intval($year)));
-                    echo '<a class="bitstream-filter-link' . $is_active . '" href="' . esc_url($build_filter_url($base_filter_url, $selected_type, $month_value, $selected_search, $selected_hashtag, $selected_emotion)) . '">';
-                    echo '<strong class="bitstream-archive-label">' . esc_html($label) . '</strong> <span class="bitstream-archive-count">(' . intval($month_data['c']) . ')</span>';
-                    echo '</a>';
-                }
-                echo '</div></details>';
-                $yr_idx_s++;
-            }
-        }
+        echo $sidebar->archive_list($archive_rows, 'open'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div></div>';
 
         // Hashtags
@@ -2007,14 +1545,7 @@ class BitStream_Shortcodes
             echo '<div class="bs-search-section">';
             echo '<p class="bs-search-section-title">Hashtags</p>';
             echo '<div class="bitstream-feed-sidebar bitstream-hashtag-list">';
-            foreach ($hashtag_counts as $tag => $count) {
-                $is_active_tag = (mb_strtolower($selected_hashtag, 'UTF-8') === mb_strtolower($tag, 'UTF-8')) ? ' is-active' : '';
-                $tag_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, $tag, $selected_emotion);
-                echo '<a class="bitstream-filter-link bitstream-hashtag-sidebar-link' . $is_active_tag . '" href="' . esc_url($tag_url) . '">';
-                echo '<span class="bitstream-hashtag-sidebar-tag">#' . esc_html($tag) . '</span>';
-                echo '<span class="bitstream-archive-count">(' . intval($count) . ')</span>';
-                echo '</a>';
-            }
+            echo $sidebar->hashtag_links($hashtag_counts); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             echo '</div></div>';
         }
 
@@ -2023,14 +1554,7 @@ class BitStream_Shortcodes
             echo '<div class="bs-search-section">';
             echo '<p class="bs-search-section-title">Emotions</p>';
             echo '<div class="bitstream-feed-sidebar bitstream-emotion-list">';
-            foreach ($emotion_counts as $key => $data) {
-                $is_active_emotion = (mb_strtolower($selected_emotion, 'UTF-8') === $key) ? ' is-active' : '';
-                $emotion_url = $build_filter_url($base_filter_url, $selected_type, $selected_month, $selected_search, $selected_hashtag, $data['emotion']);
-                echo '<a class="bitstream-filter-link bitstream-emotion-sidebar-link' . $is_active_emotion . '" href="' . esc_url($emotion_url) . '">';
-                echo '<span class="bitstream-emotion-sidebar-tag">' . esc_html(trim($data['emoji'] . ' ' . $data['emotion'])) . '</span>';
-                echo '<span class="bitstream-archive-count">(' . intval($data['count']) . ')</span>';
-                echo '</a>';
-            }
+            echo $sidebar->emotion_links($emotion_counts); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             echo '</div></div>';
         }
 
@@ -2246,57 +1770,6 @@ class BitStream_Shortcodes
         </section>
         <?php
         return ob_get_clean();
-    }
-
-    /**
-     * Settings Tab: Custom Moods
-     */
-    private function render_settings_moods()
-    {
-        echo '<h2 style="margin-top: 0;">Custom Moods</h2>';
-        echo '<p>Manage your custom moods. Any edits to existing mood labels or emojis will automatically propagate to all matching past posts in the background when saved.</p>';
-
-        ?>
-        <div class="bitstream-settings-moods-container" style="display: flex; flex-direction: column; gap: 20px; width: 100%;">
-            <!-- Saved Moods Edit List -->
-            <div id="bitstream-settings-saved-moods-list" style="display: flex; flex-direction: column; gap: 10px; border: 1.5px solid var(--bitstream-border, #e2e8f0); border-radius: 12px; padding: 15px; background: var(--bitstream-surface-alt, #f8fafc); max-height: 240px; overflow-y: auto;">
-                <!-- Dynamically populated by JS -->
-            </div>
-
-            <!-- Custom Mood Input Form -->
-            <div class="bitstream-settings-custom-mood-form-container" style="border: 1.5px solid var(--bitstream-border, #e2e8f0); border-radius: 12px; padding: 15px; background: var(--bitstream-surface, #fff);">
-                <h4 style="margin: 0 0 15px 0; font-size: 0.95rem; font-weight: 600; color: var(--bitstream-text-secondary, #475569);">Add New Custom Mood</h4>
-                <div class="bitstream-settings-custom-mood-fields" style="display: flex; gap: 10px; align-items: flex-end;">
-                    <div style="flex: 0 0 80px;">
-                        <label style="font-size:0.85rem; font-weight:600; color:var(--bitstream-text-secondary, #475569); display:block; margin-bottom:5px;">Emoji</label>
-                        <button type="button" id="bitstream-settings-mood-emoji-trigger" class="bs-emoji-trigger"
-                            style="width: 100%; height: 46px; border: 1.5px solid var(--bitstream-border, #e2e8f0); border-radius: 12px; background: var(--bitstream-surface-alt, #f8fafc); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--bitstream-text-subtle, #94a3b8); box-sizing: border-box;">
-                            <i class="fa-solid fa-plus" style="font-size: 1rem;"></i>
-                        </button>
-                        <input type="hidden" id="bitstream-settings-mood-custom-emoji" value="">
-                    </div>
-                    <div style="flex: 1;">
-                        <label for="bitstream-settings-mood-custom-emotion" style="font-size:0.85rem; font-weight:600; color:var(--bitstream-text-secondary, #475569); display:block; margin-bottom:5px;">Mood Name</label>
-                        <input type="text" id="bitstream-settings-mood-custom-emotion" placeholder="e.g. productive, nostalgic..."
-                            style="width: 100%; height: 46px; border: 1.5px solid var(--bitstream-border, #e2e8f0); border-radius: 12px; padding: 0 12px; background: var(--bitstream-surface-alt, #f8fafc); box-sizing: border-box; font-size: 0.95rem;">
-                    </div>
-                    <div>
-                        <button type="button" id="bitstream-settings-add-mood-btn" style="height: 46px; background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 12px; padding: 0 1.5rem; cursor: pointer; font-weight: 600; font-size: 0.95rem; box-sizing: border-box; display: flex; align-items: center; gap: 6px;">
-                            <i class="fa-solid fa-plus"></i> Add
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Save Action -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-                <button type="button" id="bitstream-settings-save-moods-btn" style="background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 10px; padding: 0.75rem 2rem; cursor: pointer; font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
-                    <i class="fa-solid fa-floppy-disk"></i> Save Custom Moods
-                </button>
-                <span id="bitstream-settings-moods-status" style="font-size: 0.9rem; font-weight: 500;"></span>
-            </div>
-        </div>
-        <?php
     }
 
     /**
@@ -2615,14 +2088,6 @@ class BitStream_Shortcodes
         echo '</form>';
         echo '</div>';
         echo '</div>';
-    }
-
-    /**
-     * Render the timeline post edit modal in the footer (Deprecated: edits & quotes now use the main composer).
-     */
-    public function render_timeline_edit_modal()
-    {
-        return;
     }
 
     /**

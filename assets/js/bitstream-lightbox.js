@@ -227,6 +227,24 @@
     }
 
     // Export namespace
+    // Open the lightbox on a composer preview grid, at the item that was clicked.
+    function openFromPreviewItem(previewItem) {
+        const grid = previewItem && previewItem.closest('.bitstream-media-preview-grid');
+        if (!grid) return;
+        const mediaItems = Array.from(grid.querySelectorAll('.bitstream-media-preview-item'))
+            .filter(item => item.querySelector('img, video'));
+        const index = mediaItems.indexOf(previewItem);
+        if (index === -1) return;
+        const mediaList = mediaItems.map(item => {
+            const el = item.querySelector('img, video');
+            return {
+                url: el.src || el.getAttribute('src'),
+                mime: el.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg'
+            };
+        });
+        openLightbox(mediaList, index);
+    }
+
     window.BitStream = window.BitStream || {};
     window.BitStream.Lightbox = {
         init: function () {
@@ -301,30 +319,16 @@
                 // 2. Composer/Modal Preview item clicks
                 const previewItem = e.target.closest('.bitstream-media-preview-item');
                 if (previewItem && !e.target.closest('.bitstream-media-preview-remove-item') && !e.target.closest('.bitstream-media-preview-crop-item')) {
-                    const grid = previewItem.closest('.bitstream-media-preview-grid');
-                    if (grid) {
+                    if (previewItem.closest('.bitstream-media-preview-grid')) {
                         e.preventDefault();
                         e.stopPropagation();
-
-                        const allItems = Array.from(grid.querySelectorAll('.bitstream-media-preview-item'));
-                        const mediaItems = allItems.filter(item => item.querySelector('img, video'));
-                        if (!mediaItems.includes(previewItem)) return;
-
-                        const mediaList = mediaItems.map(item => {
-                            const el = item.querySelector('img, video');
-                            return {
-                                url: el.src || el.getAttribute('src'),
-                                mime: el.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg'
-                            };
-                        });
-
-                        const clickIndex = mediaItems.indexOf(previewItem);
-                        openLightbox(mediaList, clickIndex);
+                        openFromPreviewItem(previewItem);
                     }
                 }
             });
         },
         open: openLightbox,
+        openFromPreviewItem: openFromPreviewItem,
         close: closeLightbox,
         openWithVideo: openLightboxWithVideo
     };

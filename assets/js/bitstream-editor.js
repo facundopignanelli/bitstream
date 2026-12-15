@@ -499,24 +499,7 @@
             const clipboardData = e.clipboardData || window.clipboardData;
             if (!clipboardData) return;
 
-            const mediaFiles = [];
-            if (clipboardData.files && clipboardData.files.length > 0) {
-                for (let i = 0; i < clipboardData.files.length; i++) {
-                    const f = clipboardData.files[i];
-                    if (f.type && (f.type.startsWith('image/') || f.type.startsWith('video/'))) {
-                        mediaFiles.push(f);
-                    }
-                }
-            }
-            if (mediaFiles.length === 0 && clipboardData.items && clipboardData.items.length > 0) {
-                for (let i = 0; i < clipboardData.items.length; i++) {
-                    const item = clipboardData.items[i];
-                    if (item.type && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
-                        const f = item.getAsFile();
-                        if (f) mediaFiles.push(f);
-                    }
-                }
-            }
+            const mediaFiles = getClipboardMedia(clipboardData);
 
             if (mediaFiles.length > 0) {
                 e.preventDefault();
@@ -553,6 +536,17 @@
         syncHiddenInput(editor);
     }
 
+    // Images and videos on the clipboard (files first; some browsers only list them as items).
+    function getClipboardMedia(clipboardData) {
+        const isMedia = (type) => !!type && (type.startsWith('image/') || type.startsWith('video/'));
+        const files = Array.from((clipboardData && clipboardData.files) || []).filter(f => isMedia(f.type));
+        if (files.length > 0) return files;
+        return Array.from((clipboardData && clipboardData.items) || [])
+            .filter(item => isMedia(item.type))
+            .map(item => item.getAsFile())
+            .filter(Boolean);
+    }
+
     function getEditorValue(el) {
         if (!el) return '';
         if (el.hasAttribute && (el.hasAttribute('contenteditable') || el.getAttribute('role') === 'textbox')) {
@@ -582,6 +576,7 @@
         setTextContent: setTextContent,
         insertAtCaret: insertAtCaret,
         getEditorValue: getEditorValue,
-        setEditorValue: setEditorValue
+        setEditorValue: setEditorValue,
+        getClipboardMedia: getClipboardMedia
     };
 })();

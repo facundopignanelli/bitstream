@@ -18,12 +18,20 @@
     }
 
     // ═══ TIMELINE & EDIT MODAL STATE ═══
-    let openTimelineEditModal = () => false;
-    let openTimelineQuoteModal = () => false;
     let _htmlToImageLoaded = false;
     let activeMediaElement = null;
     let mediaSessionHandlersBound = false;
     let loading = false;
+
+    // Short "pulse" animation on a button's icon.
+    function pulseIcon(button) {
+        const icon = bsFindIcon(button);
+        if (!icon) return;
+        icon.classList.remove('pulse');
+        void icon.offsetWidth;
+        icon.classList.add('pulse');
+        setTimeout(() => icon.classList.remove('pulse'), 300);
+    }
 
     function setStatus(msg, isError = false) {
         const statusEl = document.querySelector('.bitstream-sidebar-composer-status');
@@ -32,153 +40,84 @@
         statusEl.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
     }
 
-    function showDeleteConfirmation(message, onConfirm) {
-        let confirmModal = document.querySelector('.bitstream-composer-modal-delete-confirm');
+    // One confirmation dialog per kind (delete, discard), built on first use with the modal design system.
+    function showConfirmDialog(kind, title, confirmLabel, message, onConfirm, onSaveDraft) {
+        const name = kind + '-confirm';
+        let confirmModal = document.querySelector('.bitstream-composer-modal-' + name);
+        const close = () => {
+            confirmModal.hidden = true;
+            document.body.style.overflow = '';
+        };
+
         if (!confirmModal) {
             confirmModal = document.createElement('div');
-            confirmModal.className = 'bitstream-composer-modal bitstream-composer-modal-delete-confirm';
+            confirmModal.className = 'bitstream-composer-modal bitstream-composer-modal-' + name;
             confirmModal.hidden = true;
             confirmModal.innerHTML = `
-                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="delete-confirm"></div>
-                <div class="bitstream-composer-modal-dialog" role="dialog" aria-modal="true" aria-label="Confirm Delete">
+                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="${name}"></div>
+                <div class="bitstream-composer-modal-dialog" role="dialog" aria-modal="true">
                     <header class="bitstream-composer-modal-header">
-                        <h3>Confirm Delete</h3>
-                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="delete-confirm" aria-label="Close">
+                        <h3></h3>
+                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="${name}" aria-label="Close">
                             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                         </button>
                     </header>
                     <div class="bitstream-composer-modal-body">
-                        <p class="bitstream-delete-confirm-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
+                        <p class="bitstream-${name}-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
                     </div>
                     <footer class="bitstream-composer-modal-footer">
-                        <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="delete-confirm">Cancel</button>
-                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-delete-confirm-btn is-delete">Delete</button>
+                        <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="${name}">Cancel</button>
+                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-${name}-btn is-${kind}"></button>
+                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-save-draft-action" style="display:none; background: var(--bitstream-text-muted, #64748b); box-shadow:none;">Save Draft</button>
                     </footer>
                 </div>
             `;
+            confirmModal.querySelector('h3').textContent = title;
+            confirmModal.querySelector('.bitstream-composer-modal-dialog').setAttribute('aria-label', title);
+            confirmModal.querySelector('.bitstream-composer-' + name + '-btn').textContent = confirmLabel;
             document.body.appendChild(confirmModal);
 
-            const closeModalFunc = () => {
-                confirmModal.hidden = true;
-                document.body.style.overflow = '';
-            };
-
-            // Bind close events
-            confirmModal.querySelectorAll('[data-composer-modal-close="delete-confirm"]').forEach(el => {
-                el.addEventListener('click', closeModalFunc);
+            confirmModal.querySelectorAll('[data-composer-modal-close="' + name + '"]').forEach(el => {
+                el.addEventListener('click', close);
             });
-
-            // ESC key support
             document.addEventListener('keydown', (event) => {
                 if (event.key === 'Escape' && !confirmModal.hidden) {
-                    closeModalFunc();
+                    close();
                 }
             });
         }
 
-        // Set the message
-        const msgEl = confirmModal.querySelector('.bitstream-delete-confirm-message');
-        if (msgEl) {
-            msgEl.textContent = message;
+        confirmModal.querySelector('.bitstream-' + name + '-message').textContent = message;
+
+        // Replace the buttons so handlers from an earlier call do not run again.
+        const rebind = (selector, handler) => {
+            const oldBtn = confirmModal.querySelector(selector);
+            const btn = oldBtn.cloneNode(true);
+            oldBtn.parentNode.replaceChild(btn, oldBtn);
+            btn.addEventListener('click', () => {
+                close();
+                handler();
+            });
+            return btn;
+        };
+        rebind('.bitstream-composer-' + name + '-btn', onConfirm);
+        if (onSaveDraft) {
+            rebind('.bitstream-composer-save-draft-action', onSaveDraft).style.display = 'inline-block';
+        } else {
+            confirmModal.querySelector('.bitstream-composer-save-draft-action').style.display = 'none';
         }
 
-        // Bind confirm button
-        const confirmBtn = confirmModal.querySelector('.bitstream-composer-delete-confirm-btn');
-        const newConfirmBtn = confirmBtn.cloneNode(true);
-        confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
-
-        newConfirmBtn.addEventListener('click', () => {
-            confirmModal.hidden = true;
-            document.body.style.overflow = '';
-            onConfirm();
-        });
-
-        // Show modal and disable scroll
         confirmModal.hidden = false;
         document.body.style.overflow = 'hidden';
+    }
+
+    function showDeleteConfirmation(message, onConfirm) {
+        showConfirmDialog('delete', 'Confirm Delete', 'Delete', message, onConfirm, null);
     }
     window.showDeleteConfirmation = showDeleteConfirmation;
 
     function showDiscardConfirmation(message, onConfirm, onSaveDraft = null) {
-        let confirmModal = document.querySelector('.bitstream-composer-modal-discard-confirm');
-        if (!confirmModal) {
-            confirmModal = document.createElement('div');
-            confirmModal.className = 'bitstream-composer-modal bitstream-composer-modal-discard-confirm';
-            confirmModal.hidden = true;
-            confirmModal.innerHTML = `
-                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="discard-confirm"></div>
-                <div class="bitstream-composer-modal-dialog" role="dialog" aria-modal="true" aria-label="Discard Changes">
-                    <header class="bitstream-composer-modal-header">
-                        <h3>Discard Changes?</h3>
-                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="discard-confirm" aria-label="Close">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
-                    </header>
-                    <div class="bitstream-composer-modal-body">
-                        <p class="bitstream-discard-confirm-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
-                    </div>
-                    <footer class="bitstream-composer-modal-footer">
-                        <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="discard-confirm">Cancel</button>
-                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-discard-confirm-btn is-discard">Discard</button>
-                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-save-draft-action" style="display:none; background: #64748b; box-shadow:none;">Save Draft</button>
-                    </footer>
-                </div>
-            `;
-            document.body.appendChild(confirmModal);
-
-            const closeModalFunc = () => {
-                confirmModal.hidden = true;
-                document.body.style.overflow = '';
-            };
-
-            // Bind close events
-            confirmModal.querySelectorAll('[data-composer-modal-close="discard-confirm"]').forEach(el => {
-                el.addEventListener('click', closeModalFunc);
-            });
-
-            // ESC key support
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && !confirmModal.hidden) {
-                    closeModalFunc();
-                }
-            });
-        }
-
-        // Set the message
-        const msgEl = confirmModal.querySelector('.bitstream-discard-confirm-message');
-        if (msgEl) {
-            msgEl.textContent = message;
-        }
-
-        // Bind discard button
-        const confirmBtn = confirmModal.querySelector('.bitstream-composer-discard-confirm-btn');
-        const newConfirmBtn = confirmBtn.cloneNode(true);
-        confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
-
-        newConfirmBtn.addEventListener('click', () => {
-            confirmModal.hidden = true;
-            document.body.style.overflow = '';
-            onConfirm();
-        });
-
-        // Optional save draft action support
-        const saveDraftBtn = confirmModal.querySelector('.bitstream-composer-save-draft-action');
-        if (onSaveDraft) {
-            saveDraftBtn.style.display = 'inline-block';
-            const newSaveDraftBtn = saveDraftBtn.cloneNode(true);
-            saveDraftBtn.parentNode.replaceChild(newSaveDraftBtn, saveDraftBtn);
-            newSaveDraftBtn.addEventListener('click', () => {
-                confirmModal.hidden = true;
-                document.body.style.overflow = '';
-                onSaveDraft();
-            });
-        } else {
-            saveDraftBtn.style.display = 'none';
-        }
-
-        // Show modal and disable scroll
-        confirmModal.hidden = false;
-        document.body.style.overflow = 'hidden';
+        showConfirmDialog('discard', 'Discard Changes?', 'Discard', message, onConfirm, onSaveDraft);
     }
     window.showDiscardConfirmation = showDiscardConfirmation;
 
@@ -217,1573 +156,6 @@
                 scheduledRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }
-    }
-
-    function initTimelineEditModal() {
-        const modal = document.getElementById('bs-edit-modal');
-        if (!modal) {
-            return;
-        }
-
-        const modalTitle = modal.querySelector('#bs-edit-modal-title');
-        const loadingState = modal.querySelector('.bs-edit-modal-loading');
-        const loadingMessage = loadingState ? loadingState.querySelector('p') : null;
-        const errorState = modal.querySelector('.bs-edit-modal-error');
-        const errorMessage = modal.querySelector('.bs-edit-modal-error-msg');
-        const bitForm = modal.querySelector('.bs-edit-form-unified') || modal.querySelector('.bs-edit-form-bit') || modal.querySelector('.bs-edit-form');
-        const linkMetaModal = modal.querySelector('.bs-edit-link-meta-modal');
-        const closeButtons = modal.querySelectorAll('[data-bs-edit-modal-close="true"]');
-        const submitNonce = modal.dataset.submitNonce || (window.bitstream_ajax && bitstream_ajax.composer_submit_nonce) || '';
-        let ogImageFrame = null;
-        let editFormIsDirty = false;
-        let isPopulating = false;
-        let activeLinkMetaForm = null;
-        let clearBitFormRebit = () => {};
-        let renderBitFormRebitPreview = () => {};
-        let syncEditPreviewArea = () => {};
-        let _editCarouselScrollHandler = null;
-
-        syncEditPreviewArea = function() {
-            const hasRebit = !bitForm.querySelector('.bs-edit-rebit-preview-container').hidden && bitForm.querySelector('.bs-edit-rebit-url-hidden').value;
-            const hasQuote = !bitForm.querySelector('.bs-edit-quote-preview').hidden && parseInt(bitForm.querySelector('.bs-edit-quote-post-id').value || '0', 10) > 0;
-            const mediaPreviewContainer = bitForm.querySelector('.bs-edit-media-preview-container');
-            const hasMedia = mediaPreviewContainer && !mediaPreviewContainer.hidden && (bitForm.querySelector('.bs-edit-attachment-id').value || bitForm.querySelector('.bs-edit-attachment-ids').value);
-            
-            const previewArea = bitForm.querySelector('.bs-edit-preview-area');
-            const previewCarousel = bitForm.querySelector('.bs-edit-preview-carousel');
-            const previewDotsEl = bitForm.querySelector('.bs-edit-preview-dots');
-            
-            const activeCards = [];
-            const activeLabels = [];
-            
-            if (hasRebit) {
-                const card = bitForm.querySelector('.bs-edit-rebit-preview-container');
-                if (card) {
-                    activeCards.push(card);
-                    activeLabels.push('Link');
-                }
-            }
-            if (hasQuote) {
-                const card = bitForm.querySelector('.bs-edit-quote-preview');
-                if (card) {
-                    activeCards.push(card);
-                    activeLabels.push('Quote');
-                }
-            }
-            if (hasMedia) {
-                if (mediaPreviewContainer) {
-                    activeCards.push(mediaPreviewContainer);
-                    activeLabels.push('Media');
-                }
-            }
-
-            const anyCardsPresent = activeCards.length > 0;
-            if (previewArea) {
-                previewArea.hidden = !anyCardsPresent;
-            }
-
-            if (!previewCarousel || !previewDotsEl) return;
-
-            if (_editCarouselScrollHandler) {
-                previewCarousel.removeEventListener('scroll', _editCarouselScrollHandler);
-                _editCarouselScrollHandler = null;
-            }
-
-            const isMobileCarousel = window.innerWidth < 1024;
-            const multiplePresent = activeCards.length > 1;
-
-            if (!isMobileCarousel || !multiplePresent) {
-                previewDotsEl.hidden = true;
-                previewDotsEl.innerHTML = '';
-                return;
-            }
-
-            previewDotsEl.innerHTML = '';
-            previewDotsEl.hidden = false;
-            previewDotsEl.setAttribute('aria-hidden', 'true');
-
-            activeCards.forEach(function (card, i) {
-                const dot = document.createElement('button');
-                dot.type = 'button';
-                dot.className = 'bitstream-composer-preview-dot' + (i === 0 ? ' is-active' : '');
-                dot.setAttribute('aria-label', 'Go to ' + activeLabels[i]);
-                dot.addEventListener('click', function () {
-                    previewCarousel.scrollTo({ left: card.offsetLeft, behavior: 'smooth' });
-                });
-                previewDotsEl.appendChild(dot);
-            });
-
-            const dots = previewDotsEl.querySelectorAll('.bitstream-composer-preview-dot');
-            let _rafId = null;
-            _editCarouselScrollHandler = function () {
-                if (_rafId) return;
-                _rafId = requestAnimationFrame(function () {
-                    _rafId = null;
-                    const scrollLeft = previewCarousel.scrollLeft;
-                    const width = previewCarousel.offsetWidth;
-                    const activeIndex = width > 0 ? Math.round(scrollLeft / width) : 0;
-                    dots.forEach(function (d, i) {
-                        d.classList.toggle('is-active', i === activeIndex);
-                    });
-                });
-            };
-            previewCarousel.addEventListener('scroll', _editCarouselScrollHandler, { passive: true });
-        };
-        window.syncEditPreviewArea = syncEditPreviewArea;
-
-        clearBitFormRebit = function() {
-            const fields = getRebitMetaFields(bitForm);
-            if (fields.urlInput) fields.urlInput.value = '';
-            if (fields.titleInput) fields.titleInput.value = '';
-            if (fields.descInput) fields.descInput.value = '';
-            if (fields.imageInput) fields.imageInput.value = '';
-            if (fields.imageRemovedInput) fields.imageRemovedInput.value = '0';
-            if (fields.attachmentInput) fields.attachmentInput.value = '';
-
-            const urlInputModal = modal.querySelector('#bs-edit-rebit-url-input');
-            if (urlInputModal) urlInputModal.value = '';
-            
-            const previewContainer = bitForm.querySelector('.bs-edit-rebit-preview-container');
-            if (previewContainer) previewContainer.hidden = true;
-            
-            const previewCard = bitForm.querySelector('.bs-edit-rebit-preview-card');
-            if (previewCard) previewCard.innerHTML = '';
-
-            const toggleBtn = bitForm.querySelector('.bs-edit-rebit-toggle-btn');
-            if (toggleBtn) toggleBtn.style.display = '';
-
-            syncEditPreviewArea();
-        };
-
-        renderBitFormRebitPreview = function() {
-            const urlInput = bitForm.querySelector('.bs-edit-rebit-url-hidden');
-            const url = urlInput ? urlInput.value.trim() : '';
-            const previewContainer = bitForm.querySelector('.bs-edit-rebit-preview-container');
-            const previewCard = bitForm.querySelector('.bs-edit-rebit-preview-card');
-            
-            if (!url) {
-                if (previewContainer) previewContainer.hidden = true;
-                if (previewCard) previewCard.innerHTML = '';
-                syncEditPreviewArea();
-                return;
-            }
-
-            if (previewContainer) previewContainer.hidden = false;
-            syncEditPreviewArea();
-
-            if (previewCard) {
-                previewCard.innerHTML = '<div style="padding: 1rem; text-align: center; color: var(--bitstream-text-subtle, #94a3b8);"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading preview...</div>';
-            }
-
-            const fd = new FormData();
-            fd.append('action', 'bitstream_render_rebit_preview');
-            fd.append('nonce', bitstream_ajax.og_fetch_nonce);
-            fd.append('rebit_url', url);
-            
-            const titleInput = bitForm.querySelector('.bs-edit-rebit-og-title');
-            const descInput = bitForm.querySelector('.bs-edit-rebit-og-desc');
-            const imageInput = bitForm.querySelector('.bs-edit-rebit-og-image');
-            const imageRemovedInput = bitForm.querySelector('.bs-edit-rebit-og-image-removed');
-            const attachmentInput = bitForm.querySelector('.bs-edit-rebit-attachment-id');
-            
-            fd.append('rebit_og_title', titleInput ? titleInput.value : '');
-            fd.append('rebit_og_desc', descInput ? descInput.value : '');
-            fd.append('rebit_og_image', imageInput ? imageInput.value : '');
-            fd.append('rebit_og_image_removed', imageRemovedInput ? imageRemovedInput.value : '0');
-            fd.append('rebit_attachment_id', attachmentInput ? attachmentInput.value : '');
-
-            fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                .then(r => r.json())
-                .then(data => {
-                    if (!data.success) throw new Error(data.data || 'Preview failed.');
-                    const resp = data.data || {};
-                    if (previewCard) {
-                        previewCard.innerHTML = resp.rendered_html || '';
-                        if (typeof window.applyMediaDeterrents === 'function') {
-                            window.applyMediaDeterrents(previewCard);
-                        }
-                    }
-                    syncEditPreviewArea();
-                })
-                .catch(() => {
-                    if (previewCard) {
-                        previewCard.innerHTML = '<div style="padding: 1rem; color: var(--bitstream-danger, #ef4444);"><i class="fa-solid fa-triangle-exclamation"></i> Failed to load link preview.</div>';
-                    }
-                    syncEditPreviewArea();
-                });
-        };
-
-        function fetchOgMetadataForBitForm(url) {
-            if (!url || !window.bitstream_ajax || !bitstream_ajax.og_fetch_nonce) {
-                return;
-            }
-            
-            const previewCard = bitForm.querySelector('.bs-edit-rebit-preview-card');
-            const previewContainer = bitForm.querySelector('.bs-edit-rebit-preview-container');
-            if (previewContainer) previewContainer.hidden = false;
-            syncEditPreviewArea();
-
-            if (previewCard) {
-                previewCard.innerHTML = '<div style="padding: 1rem; text-align: center; color: var(--bitstream-text-subtle, #94a3b8);"><i class="fa-solid fa-circle-notch fa-spin"></i> Fetching link preview...</div>';
-            }
-
-            const fd = new FormData();
-            fd.append('action', 'bitstream_fetch_og_data');
-            fd.append('nonce', bitstream_ajax.og_fetch_nonce);
-            fd.append('url', url);
-            fd.append('post_id', '0');
-
-            fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                .then(r => r.json())
-                .then(data => {
-                    if (!data.success) throw new Error(data.data || 'Fetch failed.');
-                    const og = data.data || {};
-                    const fields = getRebitMetaFields(bitForm);
-                    if (fields.titleInput) fields.titleInput.value = og.title || '';
-                    if (fields.descInput) fields.descInput.value = og.description || '';
-                    if (fields.imageInput) fields.imageInput.value = og.image || '';
-                    if (fields.imageRemovedInput) fields.imageRemovedInput.value = og.image ? '0' : '1';
-                    if (fields.attachmentInput) fields.attachmentInput.value = '';
-                    
-                    renderBitFormRebitPreview();
-                })
-                .catch(() => {
-                    if (previewCard) {
-                        previewCard.innerHTML = '<div style="padding: 1rem; color: var(--bitstream-danger, #ef4444);"><i class="fa-solid fa-triangle-exclamation"></i> Link preview failed.</div>';
-                    }
-                    syncEditPreviewArea();
-                });
-        }
-
-        function getRebitMetaForm() {
-            return activeLinkMetaForm || bitForm;
-        }
-
-        function getRebitMetaFields(form) {
-            return {
-                urlInput: bitForm.querySelector('#bs-edit-rebit-url') || bitForm.querySelector('.bs-edit-rebit-url-hidden'),
-                attachmentInput: bitForm.querySelector('input[name="rebit_attachment_id"]') || bitForm.querySelector('.bs-edit-rebit-attachment-id'),
-                titleInput: bitForm.querySelector('input[name="rebit_og_title"]') || bitForm.querySelector('.bs-edit-rebit-og-title'),
-                descInput: bitForm.querySelector('input[name="rebit_og_desc"]') || bitForm.querySelector('.bs-edit-rebit-og-desc'),
-                imageInput: bitForm.querySelector('input[name="rebit_og_image"]') || bitForm.querySelector('.bs-edit-og-image'),
-                imageRemovedInput: bitForm.querySelector('input[name="rebit_og_image_removed"]') || bitForm.querySelector('.bs-edit-og-image-removed')
-            };
-        }
-
-        function attemptCloseEditModal() {
-            if (editFormIsDirty) {
-                showDiscardConfirmation('Are you sure you want to discard your changes?', () => {
-                    editFormIsDirty = false;
-                    closeLinkMetaModal();
-                    modal.hidden = true;
-                    document.body.style.overflow = '';
-                });
-            } else {
-                closeLinkMetaModal();
-                modal.hidden = true;
-                document.body.style.overflow = '';
-            }
-        }
-
-        function setModalVisible(isVisible) {
-            modal.hidden = !isVisible;
-            document.body.style.overflow = isVisible ? 'hidden' : '';
-        }
-
-        function setLoadingState(isLoading, message) {
-            if (loadingState) {
-                loadingState.hidden = !isLoading;
-            }
-            if (loadingMessage) {
-                loadingMessage.textContent = message || 'Loading post…';
-            }
-            if (errorState) {
-                errorState.hidden = true;
-            }
-        }
-
-        function setErrorState(message) {
-            if (loadingState) {
-                loadingState.hidden = true;
-            }
-            if (errorState) {
-                errorState.hidden = false;
-            }
-            if (errorMessage) {
-                errorMessage.textContent = message || 'Could not load post.';
-            }
-        }
-
-        function clearFormFeedback() {
-            if (loadingState) {
-                loadingState.hidden = true;
-            }
-            if (errorState) {
-                errorState.hidden = true;
-            }
-            if (errorMessage) {
-                errorMessage.textContent = '';
-            }
-        }
-
-        function showForm(form) {
-            if (bitForm) {
-                bitForm.hidden = form !== bitForm;
-            }
-        }
-
-        function setAttachmentPreview(form, attachmentId, attachmentUrl, attachmentMime, attachments) {
-            if (!form) {
-                return;
-            }
-            if (!isPopulating) {
-                editFormIsDirty = true;
-            }
-
-            const previewEl = form.querySelector('.bs-edit-media-preview-thumb') || form.querySelector('.bitstream-media-preview') || form.querySelector('.bitstream-composer-preview-media-thumb');
-            if (!previewEl) {
-                return;
-            }
-
-            if (Array.isArray(attachments)) {
-                if (typeof window.updateAttachmentsList === 'function') {
-                    window.updateAttachmentsList(previewEl, attachments);
-                }
-            } else if (attachmentId > 0 && attachmentUrl) {
-                const singleAtt = {
-                    id: attachmentId,
-                    url: attachmentUrl,
-                    preview_url: attachmentUrl,
-                    mime: attachmentMime
-                };
-                if (typeof window.updateAttachmentsList === 'function') {
-                    window.updateAttachmentsList(previewEl, [singleAtt]);
-                }
-            } else {
-                if (typeof window.updateAttachmentsList === 'function') {
-                    window.updateAttachmentsList(previewEl, []);
-                }
-            }
-        }
-
-        function setLinkMetaPreview() {
-            const metaForm = getRebitMetaForm();
-            if (!metaForm || !linkMetaModal) {
-                return;
-            }
-
-            const fields = getRebitMetaFields(metaForm);
-            const urlInput = fields.urlInput;
-            const attachmentInput = fields.attachmentInput;
-            const titleInput = fields.titleInput;
-            const descInput = fields.descInput;
-            const imageInput = fields.imageInput;
-
-            const modalUrlInput = linkMetaModal.querySelector('#bs-edit-link-meta-url-input');
-            const visibleTitleInput = linkMetaModal.querySelector('#bs-edit-link-meta-title-input');
-            const visibleDescInput = linkMetaModal.querySelector('#bs-edit-link-meta-desc-input');
-            const previewImage = linkMetaModal.querySelector('.bs-edit-og-preview-img');
-            const previewTitle = linkMetaModal.querySelector('.bs-edit-og-preview-title');
-            const previewUrl = linkMetaModal.querySelector('.bs-edit-og-preview-url');
-            const cropImageButton = linkMetaModal.querySelector('.bs-edit-og-image-crop');
-
-            if (modalUrlInput && urlInput) {
-                modalUrlInput.value = urlInput.value || '';
-            }
-            if (visibleTitleInput && titleInput) {
-                visibleTitleInput.value = titleInput.value || '';
-            }
-            if (visibleDescInput && descInput) {
-                visibleDescInput.value = descInput.value || '';
-            }
-
-            const imageUrl = imageInput ? (imageInput.value || '') : '';
-            if (previewImage) {
-                if (imageUrl) {
-                    previewImage.src = imageUrl;
-                    previewImage.hidden = false;
-                } else {
-                    previewImage.src = '';
-                    previewImage.hidden = true;
-                }
-            }
-            if (previewTitle) {
-                previewTitle.textContent = (titleInput && titleInput.value) ? titleInput.value : 'No title yet';
-            }
-            if (previewUrl) {
-                previewUrl.textContent = (urlInput && urlInput.value) ? urlInput.value : '';
-            }
-            if (cropImageButton) {
-                const hasImage = !!imageUrl || (attachmentInput && parseInt(attachmentInput.value || '0', 10) > 0);
-                cropImageButton.classList.toggle('is-hidden', !hasImage);
-            }
-        }
-
-        function syncLinkMetaFields() {
-            const metaForm = getRebitMetaForm();
-            if (!metaForm || !linkMetaModal) {
-                return;
-            }
-
-            const fields = getRebitMetaFields(metaForm);
-            const urlInput = fields.urlInput;
-            const titleInput = fields.titleInput;
-            const descInput = fields.descInput;
-            const imageInput = fields.imageInput;
-            const imageRemovedInput = fields.imageRemovedInput;
-
-            const modalUrlInput = linkMetaModal.querySelector('#bs-edit-link-meta-url-input');
-            const visibleTitleInput = linkMetaModal.querySelector('#bs-edit-link-meta-title-input');
-            const visibleDescInput = linkMetaModal.querySelector('#bs-edit-link-meta-desc-input');
-
-            if (urlInput && modalUrlInput) {
-                urlInput.value = modalUrlInput.value || '';
-            }
-            if (titleInput && visibleTitleInput) {
-                titleInput.value = visibleTitleInput.value || '';
-            }
-            if (descInput && visibleDescInput) {
-                descInput.value = visibleDescInput.value || '';
-            }
-            if (imageInput && imageRemovedInput) {
-                imageRemovedInput.value = imageInput.value ? '0' : '1';
-            }
-
-            setLinkMetaPreview();
-        }
-
-        function openLinkMetaModal(sourceForm) {
-            if (!linkMetaModal) {
-                return;
-            }
-
-            activeLinkMetaForm = sourceForm || bitForm;
-            setLinkMetaPreview();
-
-            const editPostInput = activeLinkMetaForm.querySelector('input[name="edit_post_id"]');
-            const editPostId = editPostInput ? parseInt(editPostInput.value || '0', 10) : 0;
-            const modalUrlInput = linkMetaModal.querySelector('#bs-edit-link-meta-url-input');
-            if (modalUrlInput) {
-                if (editPostId === 0) {
-                    modalUrlInput.removeAttribute('readonly');
-                } else {
-                    modalUrlInput.setAttribute('readonly', 'readonly');
-                }
-            }
-
-            linkMetaModal.hidden = false;
-        }
-
-        function closeLinkMetaModal() {
-            if (linkMetaModal) {
-                linkMetaModal.hidden = true;
-            }
-            activeLinkMetaForm = null;
-        }
-
-        function setQuotePreview(form, quotePostId, quotePreviewHtml) {
-            if (!form) {
-                return;
-            }
-            if (!isPopulating) {
-                editFormIsDirty = true;
-            }
-
-            const quoteInput = form.querySelector('.bs-edit-quote-post-id');
-            const quoteWrap = form.querySelector('.bs-edit-quote-preview');
-            const quoteCard = form.querySelector('.bs-edit-quote-preview-card');
-
-            if (quoteInput) {
-                quoteInput.value = quotePostId > 0 ? String(quotePostId) : '0';
-            }
-
-            if (!quoteWrap || !quoteCard) {
-                return;
-            }
-
-            quoteCard.innerHTML = quotePreviewHtml || '';
-            quoteWrap.hidden = !quotePreviewHtml;
-            if (quotePreviewHtml) {
-                if (typeof window.applyMediaDeterrents === 'function') {
-                    window.applyMediaDeterrents(quoteCard);
-                }
-                parseTimelineCards(quoteCard);
-            }
-            if (form === bitForm && typeof syncEditPreviewArea === 'function') {
-                syncEditPreviewArea();
-            }
-        }
-
-        function setScheduleState(form, scheduleKey, enabled, datetimeValue) {
-            if (!form) {
-                return;
-            }
-            if (!isPopulating) {
-                editFormIsDirty = true;
-            }
-
-            const modeNow = form.querySelector('input[name="' + scheduleKey + '_schedule_mode"][value="now"]');
-            const modeLater = form.querySelector('input[name="' + scheduleKey + '_schedule_mode"][value="later"]');
-            const datetimeInput = form.querySelector('input[name="' + scheduleKey + '_schedule_datetime"]');
-            const enabledInput = form.querySelector('input[name="' + scheduleKey + '_schedule_enabled"]');
-
-            if (modeNow) {
-                modeNow.checked = !enabled;
-            }
-            if (modeLater) {
-                modeLater.checked = !!enabled;
-            }
-            if (datetimeInput) {
-                datetimeInput.disabled = !enabled;
-                datetimeInput.value = enabled ? (datetimeValue || '') : '';
-            }
-            if (enabledInput) {
-                enabledInput.value = enabled ? '1' : '0';
-            }
-        }
-
-        function bindScheduleControls(form) {
-            const composerType = form.dataset.composerType || 'bit';
-            const radios = form.querySelectorAll('input[name="' + composerType + '_schedule_mode"]');
-            const datetimeInput = form.querySelector('input[name="' + composerType + '_schedule_datetime"]');
-            const enabledInput = form.querySelector('input[name="' + composerType + '_schedule_enabled"]');
-
-            if (!radios.length || !datetimeInput) {
-                return;
-            }
-
-            radios.forEach(radio => {
-                radio.addEventListener('change', () => {
-                    const enabled = radio.value === 'later' && radio.checked;
-                    datetimeInput.disabled = !enabled;
-                    if (enabledInput) {
-                        enabledInput.value = enabled ? '1' : '0';
-                    }
-                    if (!enabled) {
-                        datetimeInput.value = '';
-                    }
-                });
-            });
-        }
-
-        function bindMediaControls(form) {
-            const dropzone = form.querySelector('.bitstream-media-dropzone');
-            const fileInput = form.querySelector('.bitstream-media-file');
-            const removeButton = form.querySelector('.bitstream-media-remove');
-            const cropButton = form.querySelector('.bitstream-media-crop');
-            const libraryButton = form.querySelector('.bitstream-media-library');
-            const pasteButton = form.querySelector('.bitstream-media-paste');
-            const targetInput = form.querySelector('.bs-edit-attachment-id');
-            const previewEl = form.querySelector('.bitstream-media-preview');
-
-            if (!targetInput || !previewEl) {
-                return;
-            }
-
-            const targetInputId = targetInput.id || 'bs-edit-bit-attachment-id';
-            const targetPreviewId = previewEl.id || 'bs-edit-bit-media-preview';
-
-            const uploadFiles = (files) => {
-                if (typeof window.uploadMultipleFiles === 'function') {
-                    window.uploadMultipleFiles(files, targetInputId, targetPreviewId, {
-                        setStatus: (msg, isError) => {
-                            if (isError) {
-                                setErrorState(msg);
-                            } else {
-                                clearFormFeedback();
-                            }
-                        }
-                    });
-                }
-            };
-
-            const pasteImage = () => {
-                if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
-                    setErrorState('Clipboard paste is unavailable in this browser.');
-                    return;
-                }
-
-                navigator.clipboard.read()
-                    .then(items => {
-                        if (!items || !items.length) {
-                            throw new Error('Clipboard is empty.');
-                        }
-
-                        const imageItem = items.find(item => item.types && item.types.some(type => type.indexOf('image/') === 0));
-                        if (!imageItem) {
-                            throw new Error('Clipboard does not contain an image.');
-                        }
-
-                        const imageType = imageItem.types.find(type => type.indexOf('image/') === 0) || 'image/png';
-                        return imageItem.getType(imageType).then(blob => {
-                            const extension = imageType.indexOf('jpeg') !== -1 ? 'jpg' : (imageType.split('/')[1] || 'png');
-                            const filename = 'pasted-image-' + Date.now() + '.' + extension;
-                            const file = new File([blob], filename, { type: imageType });
-                            uploadFiles([file]);
-                        });
-                    })
-                    .catch(error => {
-                        setErrorState(error.message || 'Clipboard permission denied.');
-                    });
-            };
-
-            if (dropzone && fileInput) {
-                dropzone.addEventListener('click', (event) => {
-                    if (event.target === fileInput) return;
-                    if (event.target.closest('.bitstream-media-preview-item') ||
-                        event.target.closest('.bitstream-media-preview-remove-item')) {
-                        return;
-                    }
-                    fileInput.click();
-                });
-
-                dropzone.addEventListener('dragover', (event) => {
-                    event.preventDefault();
-                    dropzone.classList.add('is-dragover');
-                });
-
-                dropzone.addEventListener('dragleave', () => {
-                    dropzone.classList.remove('is-dragover');
-                });
-
-                dropzone.addEventListener('drop', (event) => {
-                    event.preventDefault();
-                    dropzone.classList.remove('is-dragover');
-
-                    const files = event.dataTransfer.files;
-                    if (files && files.length > 0) {
-                        uploadFiles(Array.from(files));
-                    }
-                });
-
-                fileInput.addEventListener('change', () => {
-                    const files = fileInput.files;
-                    if (files && files.length > 0) {
-                        uploadFiles(Array.from(files));
-                    }
-                    fileInput.value = '';
-                });
-            }
-
-            if (removeButton) {
-                removeButton.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    setAttachmentPreview(form, 0, '', '', []);
-                });
-            }
-
-            if (cropButton) {
-                cropButton.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (cropButton.classList.contains('is-hidden')) return;
-
-                    const openCropperFn = window.bitstreamOpenCropper;
-                    if (openCropperFn) {
-                        openCropperFn(targetInputId, targetPreviewId, {
-                            onComplete: (croppedMedia) => {
-                                setAttachmentPreview(form, croppedMedia.id, croppedMedia.url, croppedMedia.mime);
-                            }
-                        });
-                    } else {
-                        setErrorState('Image cropper is unavailable.');
-                    }
-                });
-            }
-
-            if (libraryButton) {
-                libraryButton.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (!window.wp || !wp.media) {
-                        setErrorState('The media library is unavailable.');
-                        return;
-                    }
-
-                    const isRebit = targetInputId && (targetInputId.indexOf('rebit') !== -1);
-
-                    const frame = wp.media({
-                        title: 'Select media',
-                        button: { text: 'Use media' },
-                        multiple: !isRebit,
-                        library: { type: ['image', 'video'] }
-                    });
-
-                    frame.on('select', () => {
-                        const selections = frame.state().get('selection').models;
-                        const loadedAttachments = [];
-                        selections.forEach(selection => {
-                            const data = selection.toJSON();
-                            const mime = data.mime || data.type || '';
-                            if (mime.startsWith('image/') || mime.startsWith('video/')) {
-                                loadedAttachments.push({
-                                    id: data.id,
-                                    url: data.url,
-                                    preview_url: data.preview_url || (data.sizes && ((data.sizes.large && data.sizes.large.url) || (data.sizes.medium_large && data.sizes.medium_large.url) || (data.sizes.medium && data.sizes.medium.url))) || data.url,
-                                    mime: mime,
-                                    filename: data.filename || data.title || ''
-                                });
-                            }
-                        });
-
-                        const previewEl = getPreviewElement(targetPreviewId);
-                        const existingAttachments = typeof window.getExistingAttachments === 'function' ? window.getExistingAttachments(previewEl) : [];
-                        let finalAttachments = [];
-                        if (isRebit) {
-                            finalAttachments = loadedAttachments.slice(0, 1);
-                        } else {
-                            finalAttachments = [...existingAttachments, ...loadedAttachments].slice(0, 10);
-                        }
-
-                        if (typeof window.updateAttachmentsList === 'function') {
-                            window.updateAttachmentsList(previewEl, finalAttachments);
-                        }
-                    });
-
-                    frame.open();
-                });
-            }
-
-            if (pasteButton) {
-                pasteButton.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    pasteImage();
-                });
-            }
-
-            const textarea = form.querySelector('.bs-edit-textarea');
-            if (textarea) {
-                textarea.addEventListener('paste', (event) => {
-                    const editPostInput = form.querySelector('input[name="edit_post_id"]');
-                    const isEditMode = editPostInput && parseInt(editPostInput.value || '0', 10) > 0;
-                    if (isEditMode) {
-                        return;
-                    }
-                    const clipboardData = event.clipboardData || window.clipboardData;
-                    if (!clipboardData) {
-                        return;
-                    }
-
-                    const validFiles = [];
-                    if (clipboardData.files && clipboardData.files.length > 0) {
-                        for (let i = 0; i < clipboardData.files.length; i++) {
-                            const f = clipboardData.files[i];
-                            if (f.type && (f.type.startsWith('image/') || f.type.startsWith('video/'))) {
-                                validFiles.push(f);
-                            }
-                        }
-                    }
-                    if (validFiles.length === 0 && clipboardData.items && clipboardData.items.length > 0) {
-                        for (let i = 0; i < clipboardData.items.length; i++) {
-                            const item = clipboardData.items[i];
-                            if (item.type && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
-                                const f = item.getAsFile();
-                                if (f) validFiles.push(f);
-                            }
-                        }
-                    }
-
-                    if (validFiles.length > 0) {
-                        event.preventDefault();
-                        uploadFiles(validFiles);
-                    }
-                });
-
-                textarea.addEventListener('input', () => {
-                    if (window.matchMedia('(max-width: 1023px)').matches) {
-                        if (typeof window.bsMobileAutoResize === 'function') {
-                            window.bsMobileAutoResize(textarea);
-                        }
-                    } else {
-                        const flexItem = textarea.closest('.bs-edit-field') || textarea;
-                        flexItem.style.removeProperty('flex-basis');
-                    }
-                });
-            }
-        }
-
-        function bindLinkMetaControls() {
-            if (!bitForm || !linkMetaModal || linkMetaModal.dataset.timelineMetaBound === '1') {
-                return;
-            }
-
-            linkMetaModal.dataset.timelineMetaBound = '1';
-
-            const refetchButton = linkMetaModal.querySelector('.bs-edit-link-meta-refetch');
-            const closeButtons = linkMetaModal.querySelectorAll('[data-bs-edit-link-meta-close="true"]');
-            const saveButton = linkMetaModal.querySelector('.bs-edit-link-meta-save');
-            const modalUrlInput = linkMetaModal.querySelector('#bs-edit-link-meta-url-input');
-            const visibleTitleInput = linkMetaModal.querySelector('#bs-edit-link-meta-title-input');
-            const visibleDescInput = linkMetaModal.querySelector('#bs-edit-link-meta-desc-input');
-            const chooseImageButton = linkMetaModal.querySelector('.bs-edit-og-image-select');
-            const cropImageButton = linkMetaModal.querySelector('.bs-edit-og-image-crop');
-            const clearImageButton = linkMetaModal.querySelector('.bs-edit-og-image-clear');
-
-            const rebitOpenBtn = bitForm ? bitForm.querySelector('.bs-edit-link-meta-open') : null;
-            if (rebitOpenBtn) {
-                rebitOpenBtn.addEventListener('click', () => {
-                    const fields = getRebitMetaFields(bitForm);
-                    if (modalUrlInput && fields.urlInput) {
-                        modalUrlInput.value = fields.urlInput.value || '';
-                    }
-                    openLinkMetaModal(bitForm);
-                });
-            }
-
-            const bitOpenBtn = bitForm ? bitForm.querySelector('.bs-edit-bit-link-meta-open') : null;
-            if (bitOpenBtn) {
-                bitOpenBtn.addEventListener('click', () => {
-                    const fields = getRebitMetaFields(bitForm);
-                    if (modalUrlInput && fields.urlInput) {
-                        modalUrlInput.value = fields.urlInput.value || '';
-                    }
-                    openLinkMetaModal(bitForm);
-                });
-            }
-
-            closeButtons.forEach(button => {
-                button.addEventListener('click', closeLinkMetaModal);
-            });
-
-            if (saveButton) {
-                saveButton.addEventListener('click', () => {
-                    syncLinkMetaFields();
-                    closeLinkMetaModal();
-                    const activeForm = getRebitMetaForm();
-                    if (activeForm === bitForm) {
-                        renderBitFormRebitPreview();
-                    }
-                });
-            }
-
-            if (refetchButton) {
-                refetchButton.addEventListener('click', () => {
-                    const activeForm = getRebitMetaForm();
-                    const fields = getRebitMetaFields(activeForm);
-                    const targetUrl = (modalUrlInput && modalUrlInput.value ? modalUrlInput.value : (fields.urlInput ? fields.urlInput.value : '')).trim();
-                    const editPostInput = activeForm ? activeForm.querySelector('input[name="edit_post_id"]') : null;
-
-                    if (!targetUrl) {
-                        setErrorState('Add a link URL first.');
-                        return;
-                    }
-
-                    if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !bitstream_ajax.og_fetch_nonce) {
-                        setErrorState('Metadata fetch is unavailable.');
-                        return;
-                    }
-
-                    refetchButton.disabled = true;
-                    if (!refetchButton.dataset.origHtml) {
-                        refetchButton.dataset.origHtml = refetchButton.innerHTML;
-                    }
-                    refetchButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Fetching...';
-
-                    const payload = new FormData();
-                    payload.append('action', 'bitstream_fetch_og_data');
-                    payload.append('nonce', bitstream_ajax.og_fetch_nonce);
-                    payload.append('url', targetUrl);
-                    payload.append('post_id', editPostInput ? (editPostInput.value || '0') : '0');
-
-                    fetch(bitstream_ajax.ajax_url, {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        body: payload
-                    })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (!data.success) {
-                                throw new Error(data.data || 'Could not fetch metadata.');
-                            }
-
-                            const og = data.data || {};
-                            const activeFields = getRebitMetaFields(getRebitMetaForm());
-
-                            if (activeFields.urlInput) {
-                                activeFields.urlInput.value = targetUrl;
-                            }
-                            if (activeFields.titleInput) {
-                                activeFields.titleInput.value = og.title || '';
-                            }
-                            if (activeFields.descInput) {
-                                activeFields.descInput.value = og.description || '';
-                            }
-                            if (activeFields.imageInput) {
-                                activeFields.imageInput.value = og.image || '';
-                            }
-                            if (activeFields.imageRemovedInput) {
-                                activeFields.imageRemovedInput.value = og.image ? '0' : '1';
-                            }
-                            if (activeFields.attachmentInput) {
-                                activeFields.attachmentInput.value = '';
-                            }
-
-                            setLinkMetaPreview();
-                            const currentActiveForm = getRebitMetaForm();
-                            if (currentActiveForm === bitForm) {
-                                renderBitFormRebitPreview();
-                            }
-                            clearFormFeedback();
-                        })
-                        .catch(error => {
-                            setErrorState(error.message || 'Could not fetch metadata.');
-                        })
-                        .finally(() => {
-                            if (refetchButton.dataset.origHtml) {
-                                refetchButton.innerHTML = refetchButton.dataset.origHtml;
-                                delete refetchButton.dataset.origHtml;
-                            }
-                            refetchButton.disabled = false;
-                        });
-                });
-            }
-
-            if (visibleTitleInput) {
-                visibleTitleInput.addEventListener('input', syncLinkMetaFields);
-            }
-
-            if (visibleDescInput) {
-                visibleDescInput.addEventListener('input', syncLinkMetaFields);
-            }
-
-            if (chooseImageButton) {
-                chooseImageButton.addEventListener('click', () => {
-                    if (!window.wp || !wp.media) {
-                        setErrorState('The media library is unavailable.');
-                        return;
-                    }
-
-                    if (!ogImageFrame) {
-                        ogImageFrame = wp.media({
-                            title: 'Select link image',
-                            button: { text: 'Use this image' },
-                            multiple: false,
-                            library: { type: 'image' }
-                        });
-
-                        ogImageFrame.on('select', () => {
-                            const selection = ogImageFrame.state().get('selection').first();
-                            if (!selection) {
-                                return;
-                            }
-
-                            const attachment = selection.toJSON();
-                            const activeForm = getRebitMetaForm();
-                            const activeFields = getRebitMetaFields(activeForm);
-
-                            if (activeFields.attachmentInput) {
-                                activeFields.attachmentInput.value = attachment.id || '';
-                            }
-                            if (activeFields.imageInput) {
-                                activeFields.imageInput.value = attachment.url || '';
-                            }
-                            if (activeFields.imageRemovedInput) {
-                                activeFields.imageRemovedInput.value = '0';
-                            }
-
-                            setLinkMetaPreview();
-                            if (activeForm === bitForm) {
-                                renderBitFormRebitPreview();
-                            }
-                        });
-                    }
-
-                    ogImageFrame.open();
-                });
-            }
-
-            if (cropImageButton) {
-                cropImageButton.addEventListener('click', () => {
-                    const activeForm = getRebitMetaForm();
-                    const activeFields = getRebitMetaFields(activeForm);
-                    const attachmentId = activeFields.attachmentInput ? parseInt(activeFields.attachmentInput.value || '0', 10) : 0;
-                    const imageUrl = activeFields.imageInput ? (activeFields.imageInput.value || '').trim() : '';
-
-                    const openCropperForAttachment = (preparedAttachmentId) => {
-                        if (!preparedAttachmentId) {
-                            setErrorState('Select an image first.');
-                            return;
-                        }
-
-                        const cropperOpener = (typeof window.bitstreamOpenCropper === 'function')
-                            ? window.bitstreamOpenCropper
-                            : null;
-
-                        if (window.bitstream_ajax && bitstream_ajax.media_crop_nonce && cropperOpener) {
-                            cropperOpener('bitstream-rebit-attachment-id', '', {
-                                attachmentId: preparedAttachmentId,
-                                onComplete: (croppedMedia, croppedUrl) => {
-                                    const currentForm = getRebitMetaForm();
-                                    const currentFields = getRebitMetaFields(currentForm);
-
-                                    if (croppedMedia && croppedMedia.id) {
-                                        if (currentFields.attachmentInput) {
-                                            currentFields.attachmentInput.value = croppedMedia.id;
-                                        }
-                                    }
-                                    if (currentFields.imageInput) {
-                                        currentFields.imageInput.value = croppedUrl || (croppedMedia && croppedMedia.url) || '';
-                                    }
-                                    if (currentFields.imageRemovedInput) {
-                                        currentFields.imageRemovedInput.value = '0';
-                                    }
-
-                                    setLinkMetaPreview();
-                                    if (currentForm === bitForm) {
-                                        renderBitFormRebitPreview();
-                                    }
-                                }
-                            });
-                        } else {
-                            setErrorState('Image cropper is unavailable.');
-                        }
-                    };
-
-                    if (attachmentId > 0) {
-                        openCropperForAttachment(attachmentId);
-                        return;
-                    }
-
-                    if (!imageUrl) {
-                        setErrorState('Select an image first.');
-                        return;
-                    }
-
-                    if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !bitstream_ajax.media_upload_nonce) {
-                        setErrorState('Image cropper is unavailable.');
-                        return;
-                    }
-
-                    cropImageButton.disabled = true;
-                    setStatus('Preparing image for crop...');
-
-                    const payload = new FormData();
-                    payload.append('action', 'bitstream_prepare_rebit_image_for_crop');
-                    payload.append('nonce', bitstream_ajax.media_upload_nonce);
-                    payload.append('image_url', imageUrl);
-
-                    fetch(bitstream_ajax.ajax_url, {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        body: payload
-                    })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (!data.success) {
-                                throw new Error(data.data || 'Could not prepare image for crop.');
-                            }
-
-                            const prepared = data.data || {};
-                            const currentForm = getRebitMetaForm();
-                            const currentFields = getRebitMetaFields(currentForm);
-
-                            if (currentFields.attachmentInput) {
-                                currentFields.attachmentInput.value = prepared.id || '';
-                            }
-                            if (currentFields.imageInput) {
-                                currentFields.imageInput.value = prepared.url || imageUrl;
-                            }
-                            if (currentFields.imageRemovedInput) {
-                                currentFields.imageRemovedInput.value = '0';
-                            }
-                            openCropperForAttachment(prepared.id || 0);
-                        })
-                        .catch(error => {
-                            setErrorState(error.message || 'Could not prepare image for crop.');
-                        })
-                        .finally(() => {
-                            cropImageButton.disabled = false;
-                        });
-                });
-            }
-
-            if (clearImageButton) {
-                const clearLinkImage = () => {
-                    const activeForm = getRebitMetaForm();
-                    const activeFields = getRebitMetaFields(activeForm);
-
-                    if (activeFields.attachmentInput) {
-                        activeFields.attachmentInput.value = '';
-                    }
-                    if (activeFields.imageInput) {
-                        activeFields.imageInput.value = '';
-                    }
-                    if (activeFields.imageRemovedInput) {
-                        activeFields.imageRemovedInput.value = '1';
-                    }
-
-                    setLinkMetaPreview();
-                    if (activeForm === bitForm) {
-                        renderBitFormRebitPreview();
-                    }
-                };
-
-                clearImageButton.addEventListener('click', clearLinkImage);
-            }
-        }
-
-        function bindFormOnce(form) {
-            if (!form || form.dataset.timelineModalBound === '1') {
-                return;
-            }
-
-            form.dataset.timelineModalBound = '1';
-            bindScheduleControls(form);
-            bindMediaControls(form);
-            if (form === bitForm) {
-                bindLinkMetaControls();
-
-                const editMediaToggleBtn = bitForm.querySelector('.bs-edit-media-toggle-btn');
-                if (editMediaToggleBtn) {
-                    editMediaToggleBtn.addEventListener('click', () => {
-                        const editMedia = bitForm.querySelector('.bs-edit-media');
-                        if (editMedia) {
-                            const mediaField = editMedia.querySelector('.bitstream-media-field');
-                            if (editMedia.hidden) {
-                                editMedia.hidden = false;
-                                if (mediaField) {
-                                    mediaField.classList.add('media-uploader-open');
-                                }
-                            } else {
-                                if (mediaField && !mediaField.classList.contains('media-uploader-open')) {
-                                    mediaField.classList.add('media-uploader-open');
-                                } else {
-                                    editMedia.hidden = true;
-                                    if (mediaField) {
-                                        mediaField.classList.remove('media-uploader-open');
-                                    }
-                                }
-                            }
-                        }
-                    });
-                }
-
-                const editRebitToggleBtn = bitForm.querySelector('.bs-edit-rebit-toggle-btn');
-                if (editRebitToggleBtn) {
-                    editRebitToggleBtn.addEventListener('click', () => {
-                        const fields = getRebitMetaFields(bitForm);
-                        const modalUrlInput = linkMetaModal ? linkMetaModal.querySelector('#bs-edit-link-meta-url-input') : null;
-                        if (modalUrlInput && fields.urlInput) {
-                            modalUrlInput.value = fields.urlInput.value || '';
-                        }
-                        openLinkMetaModal(bitForm);
-                    });
-                }
-            }
-
-            const removeBtn = bitForm ? bitForm.querySelector('.bs-edit-rebit-remove-btn') : null;
-            if (removeBtn) {
-                removeBtn.addEventListener('click', () => {
-                    clearBitFormRebit();
-                });
-            }
-
-            const quoteRemoveBtn = form.querySelector('.bs-edit-quote-remove-btn');
-            if (quoteRemoveBtn) {
-                quoteRemoveBtn.addEventListener('click', () => {
-                    setQuotePreview(form, 0, '');
-                });
-            }
-
-            const editMediaRemoveBtn = form.querySelector('.bs-edit-media-remove-btn');
-            if (editMediaRemoveBtn) {
-                editMediaRemoveBtn.addEventListener('click', () => {
-                    setAttachmentPreview(form, 0, '', '', []);
-                });
-            }
-        }
-
-        function populateEditForm(data, isQuoteMode) {
-            if (!bitForm) {
-                return;
-            }
-
-            bindFormOnce(bitForm);
-            showForm(bitForm);
-
-            const editMediaWrap = bitForm.querySelector('.bs-edit-media');
-
-            const isRebit = (data.post_type === 'rebit');
-            const postId = parseInt(data.post_id || '0', 10);
-            const editPostInput = bitForm.querySelector('input[name="edit_post_id"]');
-            const composerTypeInput = bitForm.querySelector('.bs-edit-composer-type');
-            const contentInput = bitForm.querySelector('#bs-edit-bit-content');
-            const contentLabel = bitForm.querySelector('#bs-edit-content-label');
-            const submitButton = bitForm.querySelector('.bs-edit-submit');
-            const draftButton = bitForm.querySelector('.bs-edit-save-draft');
-            const urlField = bitForm.querySelector('.bs-edit-url-field');
-            const urlInput = bitForm.querySelector('#bs-edit-rebit-url');
-            
-            const attachmentId = parseInt(data.attachment_id || '0', 10);
-            const attachmentUrl = data.attachment_url || '';
-            const attachmentMime = data.attachment_mime || '';
-            const quotePostId = parseInt(data.quote_post_id || (isQuoteMode ? postId : 0), 10);
-            const quotePreviewHtml = isQuoteMode ? (data.quote_preview_html || '') : (data.quote_preview_html || '');
-            const scheduleEnabled = (data.post_status === 'future' || data.schedule_enabled === '1');
-            const scheduleDatetime = data.schedule_datetime || '';
-
-            if (composerTypeInput) {
-                composerTypeInput.value = isRebit ? 'rebit' : 'bit';
-            }
-
-            if (modalTitle) {
-                modalTitle.textContent = isRebit ? 'Edit Rebit' : (isQuoteMode ? 'Quote Bit' : 'Edit Bit');
-            }
-
-            if (editPostInput) {
-                editPostInput.value = isQuoteMode ? '0' : String(postId || 0);
-            }
-
-            if (contentInput) {
-                const val = isQuoteMode ? '' : (data.content || '');
-                if (window.BitStream && window.BitStream.Editor) {
-                    window.BitStream.Editor.init(contentInput);
-                    window.BitStream.Editor.setTextContent(contentInput, val);
-                } else {
-                    contentInput.textContent = val;
-                }
-                if (window.matchMedia('(max-width: 1023px)').matches) {
-                    if (typeof window.bsMobileAutoResize === 'function') {
-                        window.bsMobileAutoResize(contentInput);
-                    }
-                }
-            }
-
-            if (contentLabel) {
-                contentLabel.textContent = isRebit ? 'Commentary' : 'Content';
-            }
-
-            if (urlField) {
-                urlField.hidden = true;
-            }
-
-            if (urlInput) {
-                urlInput.value = isRebit ? (data.rebit_url || '') : '';
-            }
-
-            setQuotePreview(bitForm, quotePostId, quotePreviewHtml);
-
-            const quoteRemoveBtn = bitForm.querySelector('.bs-edit-quote-remove-btn');
-            if (quoteRemoveBtn) {
-                quoteRemoveBtn.style.display = isQuoteMode ? 'none' : '';
-            }
-            
-            const hasAttachments = data.attachments && data.attachments.length > 0;
-            if (editMediaWrap) {
-                editMediaWrap.hidden = !hasAttachments;
-                const mediaField = editMediaWrap.querySelector('.bitstream-media-field');
-                if (mediaField) {
-                    mediaField.classList.remove('media-uploader-open');
-                }
-            }
-            setAttachmentPreview(bitForm, isQuoteMode ? 0 : attachmentId, isQuoteMode ? '' : attachmentUrl, isQuoteMode ? '' : attachmentMime, isQuoteMode ? [] : (data.attachments || []));
-            setScheduleState(bitForm, 'bit', scheduleEnabled && !isQuoteMode, isQuoteMode ? '' : scheduleDatetime);
-
-            // Populate Rebit fields
-            const rebitUrl = isQuoteMode ? '' : (data.rebit_url || '');
-            const fields = getRebitMetaFields(bitForm);
-            if (fields.urlInput) fields.urlInput.value = rebitUrl;
-            if (fields.titleInput) fields.titleInput.value = isQuoteMode ? '' : (data.og_title || '');
-            if (fields.descInput) fields.descInput.value = isQuoteMode ? '' : (data.og_desc || '');
-            if (fields.imageInput) fields.imageInput.value = isQuoteMode ? '' : (data.og_image || '');
-            if (fields.imageRemovedInput) fields.imageRemovedInput.value = '0';
-            if (fields.attachmentInput) fields.attachmentInput.value = isQuoteMode ? '' : (data.rebit_attachment_id || '');
-
-            if (rebitUrl) {
-                const previewContainer = bitForm.querySelector('.bs-edit-rebit-preview-container');
-                if (previewContainer) previewContainer.hidden = false;
-                renderBitFormRebitPreview();
-            } else {
-                const previewContainer = bitForm.querySelector('.bs-edit-rebit-preview-container');
-                if (previewContainer) previewContainer.hidden = true;
-                const previewCard = bitForm.querySelector('.bs-edit-rebit-preview-card');
-                if (previewCard) previewCard.innerHTML = '';
-                syncEditPreviewArea();
-            }
-
-            const rebitRemoveBtn = bitForm.querySelector('.bs-edit-rebit-remove-btn');
-            if (rebitRemoveBtn) {
-                rebitRemoveBtn.style.display = isRebit ? 'none' : '';
-            }
-
-            // Mood integration
-            const moodEmojiInput = bitForm.querySelector('.bs-edit-mood-emoji');
-            const moodEmotionInput = bitForm.querySelector('.bs-edit-mood-emotion');
-            const moodBtn = bitForm.querySelector('.bs-edit-mood-btn');
-            const moodLabel = bitForm.querySelector('.bs-edit-mood-label');
-            const moodRemove = bitForm.querySelector('.bs-edit-mood-remove');
-
-            const moodEmoji = isQuoteMode ? '' : (data.mood_emoji || '');
-            const moodEmotion = isQuoteMode ? '' : (data.mood_emotion || '');
-
-            if (moodEmojiInput) moodEmojiInput.value = moodEmoji;
-            if (moodEmotionInput) moodEmotionInput.value = moodEmotion;
-
-            if (moodBtn && moodLabel && moodRemove) {
-                if (moodEmotion) {
-                    moodLabel.textContent = `${moodEmoji} Feeling ${moodEmotion}`;
-                    if (typeof window.parseEmojis === 'function') window.parseEmojis(moodLabel);
-                    moodRemove.style.display = 'inline-block';
-                } else {
-                    moodLabel.textContent = 'Add Mood';
-                    moodRemove.style.display = 'none';
-                }
-            }
-
-            const actionsRow = bitForm.querySelector('.bs-edit-actions-row');
-            if (actionsRow) {
-                actionsRow.style.display = isQuoteMode ? 'flex' : 'none';
-            }
-
-            if (submitButton) {
-                submitButton.textContent = isRebit ? 'Update Rebit' : (isQuoteMode ? 'Post Bit' : 'Update Bit');
-            }
-            if (draftButton) {
-                draftButton.textContent = data.post_status === 'draft' && !isQuoteMode ? 'Update Draft' : 'Save to Drafts';
-            }
-
-            setLoadingState(false);
-            clearFormFeedback();
-            setModalVisible(true);
-        }
-
-        function submitModalForm(form, saveAsDraft) {
-            if (!form || !window.bitstream_ajax || !bitstream_ajax.ajax_url) {
-                setErrorState('Poster submit endpoint is unavailable.');
-                return;
-            }
-
-            if (!submitNonce) {
-                setErrorState('Security token missing. Refresh and try again.');
-                return;
-            }
-
-            const composerTypeInput = form.querySelector('.bs-edit-composer-type');
-            const composerType = composerTypeInput ? composerTypeInput.value : (form.dataset.composerType || 'bit');
-            const editPostInput = form.querySelector('input[name="edit_post_id"]');
-            const submitButton = form.querySelector('.bs-edit-submit');
-            const draftButton = form.querySelector('.bs-edit-save-draft');
-            const scheduleDatetimeInput = form.querySelector('input[name="' + composerType + '_schedule_datetime"]');
-            const scheduleLater = form.querySelector('input[name="' + composerType + '_schedule_mode"][value="later"]');
-
-            if (scheduleLater && scheduleLater.checked && scheduleDatetimeInput && !scheduleDatetimeInput.value) {
-                setErrorState('Please choose a date and time for the schedule.');
-                return;
-            }
-
-            let effectiveType = composerType;
-            if (composerType === 'bit') {
-                const textarea = form.querySelector('#bs-edit-bit-content');
-                const attachmentInput = form.querySelector('.bs-edit-attachment-id');
-                const quoteInput = form.querySelector('.bs-edit-quote-post-id');
-                const moodInput = form.querySelector('.bs-edit-mood-emotion');
-                const rebitUrlInput = form.querySelector('.bs-edit-rebit-url-hidden');
-                const content = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                const hasMedia = attachmentInput && parseInt(attachmentInput.value || '0', 10) > 0;
-                const hasQuote = quoteInput && parseInt(quoteInput.value || '0', 10) > 0;
-                const hasMood = moodInput && moodInput.value.trim();
-                const hasRebit = rebitUrlInput && rebitUrlInput.value.trim();
-
-                if (!saveAsDraft && !content && !hasMedia && !hasQuote && !hasMood && !hasRebit) {
-                    setErrorState('Write something, attach media, or add a link.');
-                    return;
-                }
-
-                if (!saveAsDraft && !hasMedia && !hasQuote && content) {
-                    try {
-                        const url = new URL(content);
-                        if (url.protocol === 'http:' || url.protocol === 'https:') {
-                            effectiveType = 'rebit';
-                        }
-                    } catch {
-                        // Keep it as a Bit.
-                    }
-                }
-            } else {
-                const urlInput = form.querySelector('#bs-edit-rebit-url');
-                const rebitUrl = urlInput ? urlInput.value.trim() : '';
-                if (!saveAsDraft && !rebitUrl) {
-                    setErrorState('Add a link URL.');
-                    return;
-                }
-            }
-
-            clearFormFeedback();
-            const isUpdate = parseInt(editPostInput ? (editPostInput.value || '0') : '0', 10) > 0;
-            const actionText = saveAsDraft
-                ? (isUpdate ? 'Updating draft...' : 'Saving draft...')
-                : (isUpdate ? 'Updating...' : 'Publishing...');
-
-            const activeBtn = saveAsDraft ? draftButton : submitButton;
-            if (activeBtn) {
-                if (!activeBtn.dataset.origHtml) {
-                    activeBtn.dataset.origHtml = activeBtn.innerHTML;
-                }
-                activeBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> ' + actionText;
-            }
-            if (submitButton) submitButton.disabled = true;
-            if (draftButton) draftButton.disabled = true;
-
-            const restoreSubmitButtons = () => {
-                if (submitButton) {
-                    if (submitButton.dataset.origHtml) {
-                        submitButton.innerHTML = submitButton.dataset.origHtml;
-                        delete submitButton.dataset.origHtml;
-                    }
-                    submitButton.disabled = false;
-                }
-                if (draftButton) {
-                    if (draftButton.dataset.origHtml) {
-                        draftButton.innerHTML = draftButton.dataset.origHtml;
-                        delete draftButton.dataset.origHtml;
-                    }
-                    draftButton.disabled = false;
-                }
-            };
-
-            const payload = new FormData(form);
-            payload.append('action', 'bitstream_submit_composer');
-            payload.append('nonce', submitNonce);
-            payload.append('composer_type', effectiveType);
-            payload.set('edit_post_id', editPostInput ? (editPostInput.value || '0') : '0');
-
-            if (saveAsDraft) {
-                payload.append('save_as_draft', '1');
-            }
-
-            if (effectiveType === 'rebit' && composerType === 'bit') {
-                const textarea = form.querySelector('#bs-edit-bit-content');
-                const content = textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '';
-                if (content) {
-                    payload.set('rebit_url', content);
-                    payload.delete('bit_content');
-                }
-            }
-
-            fetch(bitstream_ajax.ajax_url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body: payload
-            })
-                .then(response => response.json())
-                .then(data => {
-                    if (!data.success) {
-                        throw new Error(data.data || 'Could not save post.');
-                    }
-
-                    const responseData = data.data || {};
-                    const createdPostId = parseInt(responseData.post_id || '0', 10);
-                    const isScheduled = !!responseData.is_scheduled;
-
-                    editFormIsDirty = false;
-
-                    if (saveAsDraft) {
-                        const composerBaseUrl = (window.bitstream_ajax && bitstream_ajax.composer_url)
-                            ? bitstream_ajax.composer_url
-                            : window.location.href;
-                        const redirectUrl = new URL(composerBaseUrl, window.location.origin);
-                        redirectUrl.searchParams.set('composer_tab', 'drafts');
-                        if (createdPostId > 0) {
-                            redirectUrl.searchParams.set('highlight_draft', String(createdPostId));
-                        }
-                        window.location.href = redirectUrl.toString();
-                        return;
-                    }
-
-                    if (isScheduled) {
-                        const composerBaseUrl = (window.bitstream_ajax && bitstream_ajax.composer_url)
-                            ? bitstream_ajax.composer_url
-                            : window.location.href;
-                        const redirectUrl = new URL(composerBaseUrl, window.location.origin);
-                        redirectUrl.searchParams.set('composer_tab', 'scheduled');
-                        if (createdPostId > 0) {
-                            redirectUrl.searchParams.set('highlight_scheduled', String(createdPostId));
-                        }
-                        window.location.href = redirectUrl.toString();
-                        return;
-                    }
-
-                    const feedBaseUrl = (window.bitstream_ajax && bitstream_ajax.feed_url)
-                        ? bitstream_ajax.feed_url
-                        : (window.location.origin + '/bitstream/');
-                    const feedUrl = new URL(feedBaseUrl, window.location.origin);
-                    if (createdPostId > 0) {
-                        feedUrl.searchParams.set('highlight_bit', String(createdPostId));
-                    }
-                    window.location.href = feedUrl.toString();
-                })
-                .catch(error => {
-                    restoreSubmitButtons();
-                    setErrorState(error.message || 'Could not save post.');
-                });
-        }
-
-        openTimelineEditModal = function (postId, postType) {
-            if (window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openEdit === 'function') {
-                window.BitStream.Composer.openEdit(postId, postType);
-                return true;
-            }
-            return false;
-        };
-        window.openTimelineEditModal = openTimelineEditModal;
-
-        openTimelineQuoteModal = function (postId) {
-            if (window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openQuote === 'function') {
-                window.BitStream.Composer.openQuote(postId);
-                return true;
-            }
-            return false;
-        };
-        window.openTimelineQuoteModal = openTimelineQuoteModal;
-
-        closeButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                attemptCloseEditModal();
-            });
-        });
-
-        modal.addEventListener('click', (event) => {
-            if (event.target === modal) {
-                attemptCloseEditModal();
-            }
-        });
-
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !modal.hidden) {
-                attemptCloseEditModal();
-            }
-        });
-
-        modal.querySelectorAll('.bs-edit-save-draft').forEach(button => {
-            button.addEventListener('click', () => {
-                const form = button.closest('.bs-edit-form');
-                if (form) {
-                    submitModalForm(form, true);
-                }
-            });
-        });
-
-        modal.querySelectorAll('.bs-edit-form').forEach(form => {
-            bindFormOnce(form);
-            form.addEventListener('submit', (event) => {
-                event.preventDefault();
-                submitModalForm(form, false);
-            });
-        });
-
-        // Track dirty fields for the edit modal
-        modal.querySelectorAll('textarea, input[type="text"], input[type="url"]').forEach(input => {
-            input.addEventListener('input', () => {
-                if (!isPopulating) {
-                    editFormIsDirty = true;
-                }
-            });
-        });
-        modal.querySelectorAll('input[type="radio"], input[type="datetime-local"]').forEach(input => {
-            input.addEventListener('change', () => {
-                if (!isPopulating) {
-                    editFormIsDirty = true;
-                }
-            });
-        });
     }
 
     function syncLikeButtonState(scope = document) {
@@ -2125,13 +497,11 @@
                 if (window.bitstream_ajax && window.bitstream_ajax.ajax_url) {
                     const reader = new FileReader();
                     reader.onload = () => {
-                        const fd = new FormData();
-                        fd.append('action', 'bitstream_save_share_image');
-                        fd.append('nonce', bitstream_ajax.save_share_image_nonce);
-                        fd.append('post_id', shareButton.dataset.postId || '');
-                        fd.append('image_data', reader.result);
-                        fetch(bitstream_ajax.ajax_url, { method: 'POST', body: fd })
-                            .then(r => r.json())
+                        window.BitStream.ajax('bitstream_save_share_image', {
+                            nonce: bitstream_ajax.save_share_image_nonce,
+                            post_id: shareButton.dataset.postId || '',
+                            image_data: reader.result
+                        })
                             .then(json => {
                                 if (json.success && json.data && json.data.url) {
                                     shareButton.dataset.shareImage = json.data.url;
@@ -2183,13 +553,7 @@
             const postId = quoteButton.dataset.postId;
             if (postId && window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openQuote === 'function') {
                 window.BitStream.Composer.openQuote(postId);
-                const icon = bsFindIcon(quoteButton);
-                if (icon) {
-                    icon.classList.remove('pulse');
-                    void icon.offsetWidth;
-                    icon.classList.add('pulse');
-                    setTimeout(() => icon.classList.remove('pulse'), 300);
-                }
+                pulseIcon(quoteButton);
                 return;
             }
 
@@ -2201,14 +565,6 @@
             quoteUrl.searchParams.set('quote_post_id', postId);
 
             window.location.href = quoteUrl.toString();
-
-            const icon = bsFindIcon(quoteButton);
-            if (icon) {
-                icon.classList.remove('pulse');
-                void icon.offsetWidth;
-                icon.classList.add('pulse');
-                setTimeout(() => icon.classList.remove('pulse'), 300);
-            }
         }
     });
 
@@ -2226,13 +582,7 @@
 
         if (postId && window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openEdit === 'function') {
             window.BitStream.Composer.openEdit(postId, postType);
-            const icon = bsFindIcon(button);
-            if (icon) {
-                icon.classList.remove('pulse');
-                void icon.offsetWidth;
-                icon.classList.add('pulse');
-                setTimeout(() => icon.classList.remove('pulse'), 300);
-            }
+            pulseIcon(button);
             return;
         }
 
@@ -2243,21 +593,6 @@
         editUrl.searchParams.set('edit_post_id', postId);
 
         window.location.href = editUrl.toString();
-
-        const composer = document.querySelector('.bitstream-composer');
-        if (composer && typeof composer.bitstreamLoadPostIntoComposer === 'function') {
-            composer.bitstreamLoadPostIntoComposer(postId);
-            const icon = bsFindIcon(button);
-            if (icon) {
-                icon.classList.remove('pulse');
-                void icon.offsetWidth;
-                icon.classList.add('pulse');
-                setTimeout(() => icon.classList.remove('pulse'), 300);
-            }
-            return;
-        }
-
-        window.alert('The BitStream editor is unavailable on this page. Refresh and try again.');
     });
 
     // Delete button functionality (delegated for dynamically loaded cards)
@@ -2282,17 +617,8 @@
         showDeleteConfirmation('Delete this Bit? It will be moved to the Trash, where it can be restored from WP Admin.', () => {
             button.classList.add('is-active');
 
-            const payload = new FormData();
-            payload.append('action', 'bitstream_delete_post');
-            payload.append('post_id', postId);
-            payload.append('nonce', bitstream_ajax.delete_post_nonce);
 
-            fetch(bitstream_ajax.ajax_url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body: payload
-            })
-                .then(response => response.json())
+            window.BitStream.ajax('bitstream_delete_post', { post_id: postId, nonce: bitstream_ajax.delete_post_nonce })
                 .then(data => {
                     if (!data.success) {
                         throw new Error(data.data || 'Could not delete post.');
@@ -2747,43 +1073,6 @@
             });
     }
 
-    function renderComposerMediaPreview(previewEl, attachment) {
-        if (!previewEl) return;
-
-        const dropzone = previewEl.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            dropzone.classList.toggle('has-media', !!attachment);
-        }
-
-        if (!attachment) {
-            previewEl.innerHTML = '';
-            previewEl.removeAttribute('data-attachment-id');
-            previewEl.removeAttribute('data-attachment-url');
-            previewEl.removeAttribute('data-attachment-mime');
-            return;
-        }
-
-        const mimeType = attachment.mime || '';
-        const previewUrl = attachment.preview_url || attachment.url || '';
-
-        if (attachment.id) previewEl.dataset.attachmentId = attachment.id;
-        if (previewUrl) previewEl.dataset.attachmentUrl = previewUrl;
-        if (mimeType) previewEl.dataset.attachmentMime = mimeType;
-
-        if (mimeType.startsWith('image/')) {
-            previewEl.innerHTML = '<img src="' + previewUrl + '" alt="">';
-            return;
-        }
-
-        if (mimeType.startsWith('video/')) {
-            previewEl.innerHTML = '<video src="' + previewUrl + '" controls controlsList="nodownload noplaybackrate" disablepictureinpicture></video>';
-            return;
-        }
-
-        previewEl.innerHTML = '<p>Selected: ' + (attachment.filename || attachment.title || 'media') + '</p>';
-    }
-    window.renderComposerMediaPreview = renderComposerMediaPreview;
-
     function applyCommentStyles() {
         const styles = {
             authorName: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-right: 0.25em !important; color: var(--bitstream-accent, #2c6e49) !important;',
@@ -2898,18 +1187,12 @@
 
             button.disabled = true;
 
-            const fd = new FormData();
-            fd.append('action', 'bitstream_like');
-            fd.append('nonce', bitstream_ajax.like_nonce);
-            fd.append('post_id', postId);
-            fd.append('type', isCurrentlyLiked ? 'unlike' : 'like');
 
-            fetch(bitstream_ajax.ajax_url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body: fd
+            window.BitStream.ajax('bitstream_like', {
+                nonce: bitstream_ajax.like_nonce,
+                post_id: postId,
+                type: isCurrentlyLiked ? 'unlike' : 'like'
             })
-                .then(r => r.json())
                 .then(data => {
                     if (data.success) {
                         const newLikedState = (data.data && typeof data.data.liked === 'boolean') ? data.data.liked : !isCurrentlyLiked;
@@ -2926,13 +1209,7 @@
                             span.textContent = data.data.likes;
                         }
 
-                        const icon = bsFindIcon(button);
-                        if (icon) {
-                            icon.classList.remove('pulse');
-                            void icon.offsetWidth;
-                            icon.classList.add('pulse');
-                            setTimeout(() => icon.classList.remove('pulse'), 300);
-                        }
+                        pulseIcon(button);
                     } else {
                         console.error('BitStream like error:', data.data || 'Failed to update like status.');
                     }
@@ -3198,6 +1475,44 @@
         const moreBackdrop  = document.getElementById('bs-more-backdrop');
         const moreClose     = document.getElementById('bs-more-sheet-close');
 
+        // Before the bottom nav leaves an open composer: ask to discard (or save) a draft that has
+        // content, then run onDiscard. Returns false when the question was asked (stop here).
+        function leaveComposer(e, onDiscard) {
+            const composerEl = document.querySelector('.bitstream-composer');
+            if (!composerEl || composerEl.hidden) return true;
+
+            const value = (selector) => {
+                const el = composerEl.querySelector(selector);
+                return el ? String(el.value || '').trim() : '';
+            };
+            const hasDraft = value('#bitstream-quick-bit-content-value') !== ''
+                || value('#bitstream-composer-rebit-url') !== ''
+                || parseInt(value('#bitstream-composer-attachment-id') || '0', 10) > 0
+                || value('#bitstream-composer-mood-emotion') !== ''
+                || parseInt(value('#bitstream-composer-quote-post-id') || '0', 10) > 0;
+
+            const closeComposer = () => {
+                composerEl.hidden = true;
+                composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
+            };
+
+            if (!hasDraft) {
+                closeComposer();
+                return true;
+            }
+
+            e.preventDefault();
+            showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
+                closeComposer();
+                if (window.bitstreamClearComposer) window.bitstreamClearComposer();
+                onDiscard();
+            }, () => {
+                const saveBtn = composerEl.querySelector('.bitstream-composer-save-draft-action');
+                if (saveBtn) saveBtn.click();
+            });
+            return false;
+        }
+
         function syncBottomNav() {
             const composerEl = document.querySelector('.bitstream-composer');
             const isComposerOpen = composerEl && !composerEl.hidden;
@@ -3262,42 +1577,13 @@
             const isOnFeed = feedUrl && window.location.pathname === new URL(feedUrl, window.location.origin).pathname;
 
             navHome.addEventListener('click', (e) => {
-                const composerEl = document.querySelector('.bitstream-composer');
-                if (composerEl && !composerEl.hidden) {
-                    const content = composerEl.querySelector('#bitstream-quick-bit-content');
-                    const hasRebit = composerEl.querySelector('#bitstream-composer-rebit-url');
-                    const hasMedia = composerEl.querySelector('#bitstream-composer-attachment-id');
-                    const hasMood = composerEl.querySelector('#bitstream-composer-mood-emotion');
-                    const hasQuote = composerEl.querySelector('#bitstream-composer-quote-post-id');
-                    
-                    const contentVal = content ? content.value.trim() : '';
-                    const rebitVal = hasRebit ? hasRebit.value.trim() : '';
-                    const mediaVal = hasMedia && parseInt(hasMedia.value || '0', 10) > 0;
-                    const moodVal = hasMood ? hasMood.value.trim() : '';
-                    const quoteVal = hasQuote && parseInt(hasQuote.value || '0', 10) > 0;
-                    
-                    if (contentVal || rebitVal || mediaVal || moodVal || quoteVal) {
-                        e.preventDefault();
-                        showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
-                            composerEl.hidden = true;
-                            composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                            const clearFn = window.bitstreamClearComposer;
-                            if (clearFn) clearFn();
-                            if (isOnFeed) {
-                                executeHomeClick();
-                            } else if (feedUrl) {
-                                window.location.href = feedUrl;
-                            }
-                        }, () => {
-                            const saveBtn = composerEl.querySelector('.bitstream-composer-save-draft-action');
-                            if (saveBtn) saveBtn.click();
-                        });
-                        return;
-                    } else {
-                        composerEl.hidden = true;
-                        composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
+                if (!leaveComposer(e, () => {
+                    if (isOnFeed) {
+                        executeHomeClick();
+                    } else if (feedUrl) {
+                        window.location.href = feedUrl;
                     }
-                }
+                })) return;
 
                 e.preventDefault();
                 if (isOnFeed) {
@@ -3376,38 +1662,7 @@
 
         if (navSearch) {
             navSearch.addEventListener('click', (e) => {
-                const composerEl = document.querySelector('.bitstream-composer');
-                if (composerEl && !composerEl.hidden) {
-                    const content = composerEl.querySelector('#bitstream-quick-bit-content');
-                    const hasRebit = composerEl.querySelector('#bitstream-composer-rebit-url');
-                    const hasMedia = composerEl.querySelector('#bitstream-composer-attachment-id');
-                    const hasMood = composerEl.querySelector('#bitstream-composer-mood-emotion');
-                    const hasQuote = composerEl.querySelector('#bitstream-composer-quote-post-id');
-                    
-                    const contentVal = content ? content.value.trim() : '';
-                    const rebitVal = hasRebit ? hasRebit.value.trim() : '';
-                    const mediaVal = hasMedia && parseInt(hasMedia.value || '0', 10) > 0;
-                    const moodVal = hasMood ? hasMood.value.trim() : '';
-                    const quoteVal = hasQuote && parseInt(hasQuote.value || '0', 10) > 0;
-                    
-                    if (contentVal || rebitVal || mediaVal || moodVal || quoteVal) {
-                        e.preventDefault();
-                        showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
-                            composerEl.hidden = true;
-                            composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                            const clearFn = window.bitstreamClearComposer;
-                            if (clearFn) clearFn();
-                            toggleSearch();
-                        }, () => {
-                            const saveBtn = composerEl.querySelector('.bitstream-composer-save-draft-action');
-                            if (saveBtn) saveBtn.click();
-                        });
-                        return;
-                    } else {
-                        composerEl.hidden = true;
-                        composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                    }
-                }
+                if (!leaveComposer(e, toggleSearch)) return;
                 toggleSearch();
             });
         }
@@ -3482,38 +1737,7 @@
                     return;
                 }
 
-                const composerEl = document.querySelector('.bitstream-composer');
-                if (composerEl && !composerEl.hidden) {
-                    const content = composerEl.querySelector('#bitstream-quick-bit-content');
-                    const hasRebit = composerEl.querySelector('#bitstream-composer-rebit-url');
-                    const hasMedia = composerEl.querySelector('#bitstream-composer-attachment-id');
-                    const hasMood = composerEl.querySelector('#bitstream-composer-mood-emotion');
-                    const hasQuote = composerEl.querySelector('#bitstream-composer-quote-post-id');
-                    
-                    const contentVal = content ? content.value.trim() : '';
-                    const rebitVal = hasRebit ? hasRebit.value.trim() : '';
-                    const mediaVal = hasMedia && parseInt(hasMedia.value || '0', 10) > 0;
-                    const moodVal = hasMood ? hasMood.value.trim() : '';
-                    const quoteVal = hasQuote && parseInt(hasQuote.value || '0', 10) > 0;
-                    
-                    if (contentVal || rebitVal || mediaVal || moodVal || quoteVal) {
-                        e.preventDefault();
-                        showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
-                            composerEl.hidden = true;
-                            composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                            const clearFn = window.bitstreamClearComposer;
-                            if (clearFn) clearFn();
-                            openMore();
-                        }, () => {
-                            const saveBtn = composerEl.querySelector('.bitstream-composer-save-draft-action');
-                            if (saveBtn) saveBtn.click();
-                        });
-                        return;
-                    } else {
-                        composerEl.hidden = true;
-                        composerEl.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                    }
-                }
+                if (!leaveComposer(e, openMore)) return;
 
                 openMore();
             });
@@ -3569,32 +1793,22 @@
         return allTags;
     }
 
+    const PROTECTED_IMAGE_AREAS = '.bitstream-lightbox, .bit-card-content, .bitstream-gallery, .bitstream-quoted-preview, .bit-rebit-preview, .bitstream-media-preview-item';
+
+    function isProtectedImage(target) {
+        return !!target && target.tagName === 'IMG' && !!target.closest(PROTECTED_IMAGE_AREAS);
+    }
+
     function initImageDownloadProtection() {
         document.addEventListener('contextmenu', function (e) {
-            const target = e.target;
-            if (target && target.tagName === 'IMG') {
-                if (target.closest('.bitstream-lightbox') || 
-                    target.closest('.bit-card-content') || 
-                    target.closest('.bitstream-gallery') ||
-                    target.closest('.bitstream-quoted-preview') ||
-                    target.closest('.bit-rebit-preview') ||
-                    target.closest('.bitstream-media-preview-item')) {
-                    e.preventDefault();
-                }
+            if (isProtectedImage(e.target)) {
+                e.preventDefault();
             }
         });
 
         document.addEventListener('dragstart', function (e) {
-            const target = e.target;
-            if (target && target.tagName === 'IMG') {
-                if (target.closest('.bitstream-lightbox') || 
-                    target.closest('.bit-card-content') || 
-                    target.closest('.bitstream-gallery') ||
-                    target.closest('.bitstream-quoted-preview') ||
-                    target.closest('.bit-rebit-preview') ||
-                    target.closest('.bitstream-media-preview-item')) {
-                    e.preventDefault();
-                }
+            if (isProtectedImage(e.target)) {
+                e.preventDefault();
             }
         });
     }
@@ -3655,7 +1869,6 @@
     window.BitStream = window.BitStream || {};
     window.BitStream.Timeline = {
         init: function () {
-            initTimelineEditModal();
             highlightFromQueryParams();
             if (typeof window.applyMediaDeterrents === 'function') {
                 window.applyMediaDeterrents(document);
@@ -3675,15 +1888,8 @@
                 document.querySelectorAll('.bitstream-emotion-list, .bitstream-feed-sidebar-panel-emotions, .bs-search-section').forEach(el => parseEmojis(el));
             }
         },
-        syncEditPreviewArea: function () {
-            if (typeof window.syncEditPreviewArea === 'function') {
-                window.syncEditPreviewArea();
-            }
-        },
         showDeleteConfirmation: showDeleteConfirmation,
         showDiscardConfirmation: showDiscardConfirmation,
-        initTimelineEditModal: initTimelineEditModal,
-        openTimelineQuoteModal: openTimelineQuoteModal,
         getHashtags: getHashtags
     };
 })();

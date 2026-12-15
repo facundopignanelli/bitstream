@@ -120,12 +120,7 @@
         if (!attachmentId || !url) {
             if (attachmentId > 0 && window.bitstream_ajax && bitstream_ajax.ajax_url && bitstream_ajax.media_upload_nonce) {
                 setStatus('Loading image...');
-                const fd = new FormData();
-                fd.append('action', 'bitstream_get_attachment_data');
-                fd.append('nonce', bitstream_ajax.media_upload_nonce);
-                fd.append('attachment_id', attachmentId);
-                fetch(bitstream_ajax.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd })
-                    .then(r => r.json())
+                window.BitStream.ajax('bitstream_get_attachment_data', { nonce: bitstream_ajax.media_upload_nonce, attachment_id: attachmentId })
                     .then(res => {
                         if (res.success && res.data) {
                             const d = res.data;
@@ -400,12 +395,7 @@
 
         setStatus('Cropping image...');
 
-        fetch(bitstream_ajax.ajax_url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            body: payload
-        })
-            .then(response => response.json())
+        window.BitStream.ajax(null, payload)
             .then(data => {
                 if (!data.success) {
                     throw new Error(data.data || 'Crop failed.');

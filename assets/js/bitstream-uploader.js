@@ -137,8 +137,8 @@
         const form = previewEl.closest('form, .bitstream-media-field, .bitstream-composer');
         if (!form) return;
 
-        const targetInput = form.querySelector('.bs-edit-attachment-id') || form.querySelector('#bitstream-composer-attachment-id');
-        const targetInputs = form.querySelector('.bs-edit-attachment-ids') || form.querySelector('#bitstream-composer-attachment-ids');
+        const targetInput = form.querySelector('#bitstream-composer-attachment-id');
+        const targetInputs = form.querySelector('#bitstream-composer-attachment-ids');
         const removeButton = form.querySelector('.bitstream-media-remove') || form.querySelector('.bitstream-composer-preview-remove[data-composer-remove="media"]');
         const cropButton = form.querySelector('.bitstream-media-crop') || form.querySelector('.bitstream-composer-preview-edit[data-composer-edit="media"]');
 
@@ -184,15 +184,6 @@
             previewArea.hidden = !hasVisiblePreviews;
         }
 
-        if (previewEl.id === 'bs-edit-bit-media-preview' || previewEl.classList.contains('bs-edit-media-preview-thumb')) {
-            const editMediaWrap = previewEl.closest('.bs-edit-media');
-            if (editMediaWrap) {
-                editMediaWrap.hidden = attachments.length === 0;
-            }
-            if (typeof window.syncEditPreviewArea === 'function') {
-                window.syncEditPreviewArea();
-            }
-        }
     }
     window.updateAttachmentsList = updateAttachmentsList;
 
@@ -207,24 +198,9 @@
                     e.stopPropagation();
                     e.preventDefault();
 
-                    const grid = previewItem.closest('.bitstream-media-preview-grid');
-                    if (grid) {
-                        const allItems = Array.from(grid.querySelectorAll('.bitstream-media-preview-item'));
-                        const mediaItems = allItems.filter(item => item.querySelector('img, video'));
-                        if (!mediaItems.includes(previewItem)) return;
-
-                        const mediaList = mediaItems.map(item => {
-                            const el = item.querySelector('img, video');
-                            return {
-                                url: el.src || el.getAttribute('src'),
-                                mime: el.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg'
-                            };
-                        });
-
-                        const clickIndex = mediaItems.indexOf(previewItem);
-                        if (typeof window.bitstreamOpenLightbox === 'function') {
-                            window.bitstreamOpenLightbox(mediaList, clickIndex);
-                        }
+                    const lightbox = window.BitStream && window.BitStream.Lightbox;
+                    if (lightbox && typeof lightbox.openFromPreviewItem === 'function') {
+                        lightbox.openFromPreviewItem(previewItem);
                     }
                 }
             });
@@ -268,7 +244,7 @@
                     e.preventDefault();
                     const openCropperFn = window.bitstreamOpenCropper || (window.BitStream && window.BitStream.UI && window.BitStream.UI.openCropper);
                     if (openCropperFn) {
-                        const targetInput = previewEl.closest('form') ? (previewEl.closest('form').querySelector('.bs-edit-attachment-id, #bitstream-composer-attachment-id')) : null;
+                        const targetInput = previewEl.closest('form') ? (previewEl.closest('form').querySelector('#bitstream-composer-attachment-id')) : null;
                         const targetInputId = targetInput ? targetInput.id : 'bitstream-composer-attachment-id';
                         const isWeb = isWebImage(item.url);
                         const cropperUrl = isWeb ? item.url : (item.full_web_url || item.preview_url || item.url);
@@ -322,46 +298,6 @@
         previewEl.appendChild(grid);
     }
     window.renderMultiplePreviews = renderMultiplePreviews;
-
-    async function scaleAndCompressImage(file, mimeType) {
-        try {
-            const image = await loadImageFile(file);
-            const sourceWidth = image.naturalWidth || image.width;
-            const sourceHeight = image.naturalHeight || image.height;
-            const scale = Math.min(1, BITSTREAM_IMAGE_UPLOAD_MAX_DIMENSION / Math.max(sourceWidth, sourceHeight));
-            const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
-            const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
-
-            const canvas = document.createElement('canvas');
-            canvas.width = targetWidth;
-            canvas.height = targetHeight;
-
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                return file;
-            }
-
-            ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
-            if (typeof image.close === 'function') {
-                image.close();
-            }
-
-            const outputType = mimeType === 'image/png' && file.size <= (6 * 1024 * 1024) ? 'image/png' : 'image/jpeg';
-            const blob = await canvasToBlob(canvas, outputType, outputType === 'image/jpeg' ? BITSTREAM_IMAGE_UPLOAD_QUALITY : undefined);
-            if (!blob || blob.size <= 0 || blob.size >= file.size) {
-                return file;
-            }
-
-            const baseName = String(file.name || 'mobile-upload').replace(/\.[^.]+$/, '');
-            const extension = outputType === 'image/png' ? 'png' : 'jpg';
-            return new File([blob], baseName + '.' + extension, {
-                type: outputType,
-                lastModified: Date.now()
-            });
-        } catch (error) {
-            return file;
-        }
-    }
 
     function sendAjaxFormData(formData, onProgress) {
         return new Promise((resolve, reject) => {
@@ -611,6 +547,14 @@
 
         previewEl.innerHTML = '<p>Selected: ' + (attachment.filename || attachment.title || 'media') + '</p>';
     }
+    // A rebit has one image; a bit adds the new files to the ones already attached (up to 10).
+    function mergeAttachments(previewEl, loadedAttachments, isRebit) {
+        if (isRebit) {
+            return loadedAttachments.slice(0, 1);
+        }
+        return [...getExistingAttachments(previewEl), ...loadedAttachments].slice(0, 10);
+    }
+
     async function prepareMediaFileForUpload(file) {
         const mimeType = getUploadMimeType(file);
         if (!mimeType.startsWith('image/') || mimeType === 'image/gif') {
@@ -756,13 +700,7 @@
             updateProgress(100, 'Upload complete!');
 
             const previewEl = getPreviewElement(targetPreviewId);
-            const existingAttachments = getExistingAttachments(previewEl);
-            let finalAttachments = [];
-            if (isRebit) {
-                finalAttachments = loadedAttachments.slice(0, 1);
-            } else {
-                finalAttachments = [...existingAttachments, ...loadedAttachments].slice(0, 10);
-            }
+            const finalAttachments = mergeAttachments(previewEl, loadedAttachments, isRebit);
 
             updateAttachmentsList(previewEl, finalAttachments);
             setStatusFn('', false);
@@ -818,13 +756,7 @@
             });
 
             const previewEl = getPreviewElement(targetPreviewId);
-            const existingAttachments = getExistingAttachments(previewEl);
-            let finalAttachments = [];
-            if (isRebit) {
-                finalAttachments = loadedAttachments.slice(0, 1);
-            } else {
-                finalAttachments = [...existingAttachments, ...loadedAttachments].slice(0, 10);
-            }
+            const finalAttachments = mergeAttachments(previewEl, loadedAttachments, isRebit);
 
             updateAttachmentsList(previewEl, finalAttachments);
         });
