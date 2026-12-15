@@ -1429,6 +1429,10 @@ class BitStream_PWA_Manager {
             if (get_option('bitstream_enable_push_notifications', '1') !== '1') {
                 return;
             }
+            // Password-protected bits are not announced: the notification would reveal their text.
+            if ($post->post_password !== '') {
+                return;
+            }
             
             wp_schedule_single_event(time(), 'bitstream_send_push_notifications_job', [$post->ID]);
         }
@@ -1438,6 +1442,12 @@ class BitStream_PWA_Manager {
      * WP Cron job to send push notifications
      */
     public function send_push_notifications_cron($post_id) {
+        // Re-checked at send time: the bit may have been unpublished or protected since.
+        $bit = $post_id ? get_post($post_id) : null;
+        if ($bit && ($bit->post_status !== 'publish' || $bit->post_password !== '')) {
+            return;
+        }
+
         $subscriptions = get_option('bitstream_push_subscriptions', []);
         if (empty($subscriptions) || !is_array($subscriptions)) {
             return;

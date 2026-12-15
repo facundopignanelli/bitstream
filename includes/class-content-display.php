@@ -150,52 +150,45 @@ class BitStream_Content_Display
             return;
         }
 
-        // Social posts, videos, music, bits and articles get an embed card (includes/embeds/).
-        if (class_exists('BitStream_Embeds')) {
-            $card = BitStream_Embeds::get_post_card($post_id);
-            if ($card && ($card['source_url'] ?? '') === $rebit_url) {
-                return;
-            }
-            if (BitStream_Embeds::attach_to_post($post_id, $rebit_url)) {
-                return;
-            }
+        $card = class_exists('BitStream_Embeds') ? BitStream_Embeds::get_post_card($post_id) : null;
+        if ($card && ($card['source_url'] ?? '') === $rebit_url) {
+            return;
         }
 
-        // Check if we already have OG data for this URL
+        // Link-card data is only filled in when it was never set (e.g. a rebit created in WP
+        // Admin). Once a title exists the author's edits are final: later saves — publishing a
+        // scheduled rebit, admin edits — never refetch, overwrite the description or bring back a
+        // removed image. (Older rebits a provider can now handle are converted in the background
+        // by render_rebit_section().)
         $existing_title = get_post_meta($post_id, '_bitstream_og_title', true);
-        $existing_img = get_post_meta($post_id, '_bitstream_og_image', true);
         $is_placeholder = in_array($existing_title, ['Instagram Reel', 'Instagram Post', 'Instagram Story'], true);
-        if (!empty($existing_title) && !$is_placeholder && !empty($existing_img)) {
-            return; // Already has full OG data
+        if (!empty($existing_title) && !$is_placeholder && !$card) {
+            return;
         }
 
-        // If we reach here, it means we have a ReBit URL but incomplete OG data.
-        // Fetch OG data synchronously without fake AJAX or process termination.
+        // Social posts, videos, music, bits and articles get an embed card (includes/embeds/).
+        if (class_exists('BitStream_Embeds') && BitStream_Embeds::attach_to_post($post_id, $rebit_url)) {
+            return;
+        }
+
         if (class_exists('BitStream_OG_Fetcher')) {
             $fetcher = new BitStream_OG_Fetcher();
             $og_data = $fetcher->fetch_og_data($rebit_url);
             if (is_array($og_data)) {
-                if (!empty($og_data['title']) && (empty($existing_title) || $is_placeholder)) {
+                $fill = static function ($key, $value) use ($post_id) {
+                    if ($value !== '' && $value !== null && (string) get_post_meta($post_id, $key, true) === '') {
+                        update_post_meta($post_id, $key, $value);
+                    }
+                };
+                if (!empty($og_data['title'])) {
                     update_post_meta($post_id, '_bitstream_og_title', sanitize_text_field($og_data['title']));
                 }
-                if (!empty($og_data['description'])) {
-                    update_post_meta($post_id, '_bitstream_og_desc', sanitize_textarea_field($og_data['description']));
-                }
-                if (!empty($og_data['image'])) {
-                    update_post_meta($post_id, '_bitstream_og_image', esc_url_raw($og_data['image']));
-                }
-                if (!empty($og_data['avatar'])) {
-                    update_post_meta($post_id, '_bitstream_og_avatar', esc_url_raw($og_data['avatar']));
-                }
-                if (!empty($og_data['image_width'])) {
-                    update_post_meta($post_id, '_bitstream_og_img_width', intval($og_data['image_width']));
-                }
-                if (!empty($og_data['image_height'])) {
-                    update_post_meta($post_id, '_bitstream_og_img_height', intval($og_data['image_height']));
-                }
-                if (!empty($og_data['embed_html'])) {
-                    update_post_meta($post_id, '_bitstream_rebit_embed_html', $og_data['embed_html']);
-                }
+                $fill('_bitstream_og_desc', sanitize_textarea_field($og_data['description'] ?? ''));
+                $fill('_bitstream_og_image', esc_url_raw($og_data['image'] ?? ''));
+                $fill('_bitstream_og_avatar', esc_url_raw($og_data['avatar'] ?? ''));
+                $fill('_bitstream_og_img_width', !empty($og_data['image_width']) ? intval($og_data['image_width']) : '');
+                $fill('_bitstream_og_img_height', !empty($og_data['image_height']) ? intval($og_data['image_height']) : '');
+                $fill('_bitstream_rebit_embed_html', $og_data['embed_html'] ?? '');
                 update_post_meta($post_id, '_bitstream_og_fetched', time());
             }
         }
@@ -609,12 +602,14 @@ class BitStream_Content_Display
     public static function render_nested_quoted_card($post_id, $depth = 0)
     {
         $quoted_post = get_post($post_id);
-        if (!($quoted_post instanceof WP_Post) || $quoted_post->post_type !== 'bit' || $quoted_post->post_status !== 'publish') {
+        $is_protected = $quoted_post instanceof WP_Post && post_password_required($quoted_post);
+        if (!($quoted_post instanceof WP_Post) || $quoted_post->post_type !== 'bit' || $quoted_post->post_status !== 'publish' || $is_protected) {
+            $unavailable_text = $is_protected ? __('This bit is password protected.', 'bitstream') : __('Original Bit unavailable.', 'bitstream');
             ob_start();
         ?>
             <div id="bit-quoted-missing-<?php echo esc_attr($post_id); ?>" class="bit-card bit-card-quoted-nested bit-card-quoted-unavailable" style="margin:0;padding:1rem;width:100%;max-width:none;box-sizing:border-box;border:1px solid var(--bitstream-border, #ddd);border-radius:15px;background:var(--bitstream-surface, #fff);">
                 <div class="bit-card-content" style="font-size:0.95rem;line-height:1.5;margin:0;">
-                    <p style="margin:0;color:var(--wp--preset--color--secondary,#666);">Original Bit unavailable.</p>
+                    <p style="margin:0;color:var(--bitstream-text-secondary, #666);"><?php echo esc_html($unavailable_text); ?></p>
                 </div>
             </div>
             <?php
@@ -846,6 +841,18 @@ class BitStream_Content_Display
         $has_attachments = !empty(get_post_meta($post_id, '_bitstream_attachment_id', true)) || !empty(get_post_meta($post_id, '_bitstream_attachment_ids', true));
         $is_pure_mood = empty($raw_content) && !$has_attachments && ($quoted_id <= 0) && !$is_rebit_card && !empty($mood_emotion);
 
+        // Password-protected bit the visitor has not unlocked: only the password form is shown
+        // (no text, media, link card, quote or mood).
+        if (post_password_required($post_id)) {
+            $content = get_the_password_form($post_id);
+            $raw_content = 'protected';
+            $rebit_markup = '';
+            $quoted_markup = '';
+            $mood_emoji = '';
+            $mood_emotion = '';
+            $is_pure_mood = false;
+        }
+
         ob_start(); ?>
     <article id="bit-<?php echo esc_attr($post_id); ?>" class="bit-card">
         <header class="bit-card-header">
@@ -912,7 +919,8 @@ class BitStream_Content_Display
                     <i class="fas fa-comment-dots"></i> <?php echo esc_html($comments); ?>
                 </button>
                 <?php endif; ?>
-                <button class="bit-like bit-action" data-post-id="<?php echo esc_attr($post_id); ?>" title="Like this bit">
+                <?php $user_liked = is_user_logged_in() && in_array('user_' . get_current_user_id(), (array) get_post_meta($post_id, '_bitstream_like_voter', false), true); ?>
+                <button class="bit-like bit-action<?php echo $user_liked ? ' liked' : ''; ?>" data-post-id="<?php echo esc_attr($post_id); ?>" data-liked="<?php echo $user_liked ? '1' : '0'; ?>" title="Like this bit">
                     <i class="fas fa-heart"></i> <span class="bit-like-count"><?php echo esc_html($likes); ?></span>
                 </button>
 
@@ -999,7 +1007,8 @@ class BitStream_Content_Display
         $parent_id = intval($attachment->post_parent);
         if ($parent_id > 0 && !in_array($parent_id, $exclude_post_ids, true)) {
             $parent = get_post($parent_id);
-            if ($parent && !in_array($parent->post_status, ['trash', 'auto-draft'], true)) {
+            // A bit in the Trash can still be restored, so its media stays until the Trash is emptied.
+            if ($parent && $parent->post_status !== 'auto-draft') {
                 return true;
             }
         }
@@ -1012,7 +1021,7 @@ class BitStream_Content_Display
              INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
              WHERE pm.meta_value = %s
                AND pm.post_id NOT IN ({$excluded_placeholders})
-               AND p.post_status NOT IN ('trash','auto-draft')
+               AND p.post_status <> 'auto-draft'
              LIMIT 1",
             array_merge([strval($attachment_id)], $exclude_post_ids)
         );
@@ -1043,7 +1052,7 @@ class BitStream_Content_Display
         
         $query = "SELECT ID FROM {$wpdb->posts} 
                   WHERE ID NOT IN ({$placeholders}) 
-                    AND post_status NOT IN ('trash','auto-draft','inherit') 
+                    AND post_status NOT IN ('auto-draft','inherit') 
                     AND ({$clauses_str}) 
                   LIMIT 1";
 

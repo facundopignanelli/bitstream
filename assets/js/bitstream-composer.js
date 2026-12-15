@@ -1,4 +1,13 @@
 (function () {
+    // Plain-text "Rebit: <url>" note for the preview card (the URL is never parsed as HTML).
+    function bsRebitUrlNote(url) {
+        const note = document.createElement('p');
+        note.style.fontSize = '0.85rem';
+        note.style.color = 'var(--bitstream-text-secondary, #555)';
+        note.textContent = 'Rebit: ' + (url || '');
+        return note;
+    }
+
     // Export namespace
     window.BitStream = window.BitStream || {};
     window.BitStream.Composer = {
@@ -382,6 +391,7 @@
 
                 function exitEditMode() {
                     if (hEditPostId) hEditPostId.value = '0';
+                    delete form.dataset.editPostStatus;
                     if (editBanner) editBanner.hidden = true;
                     if (submitBtn) submitBtn.textContent = 'Post Bit';
                     if (composerSaveDraftActionBtn) composerSaveDraftActionBtn.style.display = 'block';
@@ -450,6 +460,7 @@
                                 return;
                             }
                             const data = res.data;
+                            form.dataset.editPostStatus = data.post_status || '';
 
                             const actualPostType = data.post_type || postType;
                             form.dataset.composerType = actualPostType === 'rebit' ? 'rebit' : 'bit';
@@ -2157,6 +2168,7 @@
                         .then(data => {
                             if (!data.success) throw new Error(data.data || 'Could not load post data.');
                             const d = data.data || {};
+                            form.dataset.editPostStatus = d.post_status || '';
 
                             if (textarea) {
                                 if (window.BitStream && window.BitStream.Editor) {
@@ -2179,7 +2191,13 @@
                                 if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
                                 form.dataset.composerType = 'rebit';
                                 if (textarea) textarea.required = false;
-                                if (previewRebitCard) previewRebitCard.innerHTML = d.media_preview_html || '<p style="font-size:0.85rem;color:var(--bitstream-text-secondary, #555);">Rebit: ' + d.rebit_url + '</p>';
+                                if (previewRebitCard) {
+                                    if (d.media_preview_html) {
+                                        previewRebitCard.innerHTML = d.media_preview_html;
+                                    } else {
+                                        previewRebitCard.replaceChildren(bsRebitUrlNote(d.rebit_url));
+                                    }
+                                }
                                 if (previewRebit) previewRebit.hidden = false;
 
                                 const mRebitUrl = composerRoot.querySelector('#bitstream-composer-modal-rebit-url');
@@ -3810,9 +3828,18 @@
                 if (textarea) {
                     textarea.addEventListener('input', () => { composerFormIsDirty = true; });
                 }
-                window.addEventListener('beforeunload', () => {
+                window.addEventListener('beforeunload', (event) => {
                     if (!composerFormIsDirty) return;
                     if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !submitNonce) return;
+
+                    // Editing a published or scheduled bit: never auto-save over it (that would
+                    // unpublish it); ask the browser to confirm leaving instead.
+                    const editingId = hEditPostId ? parseInt(hEditPostId.value || '0', 10) : 0;
+                    if (editingId > 0 && form.dataset.editPostStatus !== 'draft') {
+                        event.preventDefault();
+                        event.returnValue = '';
+                        return;
+                    }
 
                     if (inlineRebitMeta && !inlineRebitMeta.hidden && typeof closeRebitMetaEditor === 'function') {
                         closeRebitMetaEditor(true, true);
@@ -3851,7 +3878,7 @@
                 const initialRebitUrl = hRebitUrl ? hRebitUrl.value.trim() : '';
                 if (initialRebitUrl) {
                     if (previewRebitCard) {
-                        previewRebitCard.innerHTML = '<p style="font-size:0.85rem;color:var(--bitstream-text-secondary, #555);">Rebit: ' + initialRebitUrl + '</p>';
+                        previewRebitCard.replaceChildren(bsRebitUrlNote(initialRebitUrl));
                     }
                     if (previewRebit) previewRebit.hidden = false;
                     form.dataset.composerType = 'rebit';

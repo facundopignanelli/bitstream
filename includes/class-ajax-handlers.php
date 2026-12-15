@@ -124,6 +124,8 @@ class BitStream_Ajax_Handlers
             'plugin_url'         => BITSTREAM_PLUGIN_URL,
             'sw_url'             => class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::service_worker_url() : '',
             'sw_scope'           => class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::service_worker_scope() : '/bitstream/',
+            'max_upload_bytes'   => self::max_upload_bytes(),
+            'is_logged_in'       => is_user_logged_in(),
             'vendor'             => [
                 'twemoji_base'  => bitstream_vendor('twemoji', 'assets_base'),
                 'emoji_data'    => bitstream_vendor_url('emoji-data', 'emoji.json'),
@@ -918,8 +920,14 @@ class BitStream_Ajax_Handlers
             require_once ABSPATH . 'wp-admin/includes/media.php';
             require_once ABSPATH . 'wp-admin/includes/image.php';
 
+            if (!empty($_FILES['media']['size']) && (int) $_FILES['media']['size'] > self::max_upload_bytes()) {
+                wp_send_json_error(self::upload_too_large_message());
+            }
+
             $upload_overrides = [
                 'test_form' => false,
+                // The composer takes photos and videos only.
+                'mimes' => self::allowed_media_mimes(),
             ];
 
             $uploaded_file = wp_handle_upload($_FILES['media'], $upload_overrides);
@@ -977,6 +985,19 @@ class BitStream_Ajax_Handlers
             $chunk_path = trailingslashit($chunk_dir) . sprintf('%06d.part', $chunk_index);
             if (!move_uploaded_file($chunk_file['tmp_name'], $chunk_path)) {
                 wp_send_json_error('Could not save upload chunk.');
+            }
+
+            // Chunks get around PHP's per-request limit, so the total size is checked here.
+            $received = 0;
+            foreach ((array) glob(trailingslashit($chunk_dir) . '*.part') as $part) {
+                $received += (int) @filesize($part);
+            }
+            if ($received > self::max_upload_bytes()) {
+                foreach ((array) glob(trailingslashit($chunk_dir) . '*.part') as $part) {
+                    @unlink($part);
+                }
+                @rmdir($chunk_dir);
+                wp_send_json_error(self::upload_too_large_message());
             }
 
             for ($index = 0; $index < $total_chunks; $index++) {
@@ -1047,6 +1068,7 @@ class BitStream_Ajax_Handlers
 
             $uploaded_file = wp_handle_sideload($file_array, [
                 'test_form' => false,
+                'mimes' => self::allowed_media_mimes(),
             ]);
 
             if (isset($uploaded_file['error'])) {
@@ -1076,6 +1098,9 @@ class BitStream_Ajax_Handlers
             $attachment_id = isset($_POST['attachment_id']) ? intval($_POST['attachment_id']) : 0;
             if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
                 wp_send_json_error('Invalid attachment ID.');
+            }
+            if (!current_user_can('read_post', $attachment_id)) {
+                wp_send_json_error('Insufficient permissions.');
             }
 
             $file_url = wp_get_attachment_url($attachment_id);
@@ -1401,6 +1426,12 @@ class BitStream_Ajax_Handlers
 
                 if (!current_user_can('edit_post', $edit_post_id)) {
                     wp_send_json_error('Insufficient permissions to edit this post.');
+                }
+
+                // The page's auto-save on leave only ever updates drafts: it must never turn a
+                // published or scheduled bit back into a draft or save half-finished edits to it.
+                if ($is_auto_draft && $editing_post->post_status !== 'draft') {
+                    wp_send_json_error('Auto-save only applies to drafts.');
                 }
 
                 $is_update = true;
@@ -1785,7 +1816,13 @@ class BitStream_Ajax_Handlers
         }
 
         if (class_exists('BitStream_Shortcodes')) {
-            BitStream_Shortcodes::flush_user_post_counts($author_id);
+            // $author_id is the user saving; when an editor edits someone else's bit,
+            // the counts that change are the bit author's.
+            $post_author = (int) get_post_field('post_author', $post_id);
+            BitStream_Shortcodes::flush_user_post_counts($post_author ?: $author_id);
+            if ($post_author && $post_author !== (int) $author_id) {
+                BitStream_Shortcodes::flush_user_post_counts($author_id);
+            }
         }
     }
 
@@ -1842,6 +1879,36 @@ class BitStream_Ajax_Handlers
      * Likes allowed per hour from one logged-out client (IP address).
      */
     const ANON_LIKES_PER_HOUR = 60;
+
+    /**
+     * Largest file the composer accepts (bytes). Chunked uploads exist so phones can send videos
+     * bigger than PHP's per-request limit, so the default is the larger of the site's upload limit
+     * and 256 MB. Filter: `bitstream_max_upload_size`.
+     *
+     * @return int
+     */
+    public static function max_upload_bytes()
+    {
+        return (int) apply_filters('bitstream_max_upload_size', max((int) wp_max_upload_size(), 256 * MB_IN_BYTES));
+    }
+
+    private static function upload_too_large_message()
+    {
+        /* translators: %s: maximum upload size, e.g. "256 MB" */
+        return sprintf(__('This file is larger than the maximum upload size (%s).', 'bitstream'), size_format(self::max_upload_bytes()));
+    }
+
+    /**
+     * The site's allowed upload types, limited to images and videos (what the composer can show).
+     *
+     * @return array
+     */
+    public static function allowed_media_mimes()
+    {
+        return array_filter(get_allowed_mime_types(), static function ($mime) {
+            return strpos($mime, 'image/') === 0 || strpos($mime, 'video/') === 0;
+        });
+    }
 
     /**
      * Handle like/unlike AJAX requests.
@@ -2652,6 +2719,7 @@ class BitStream_Ajax_Handlers
                 'attachment_ids'    => $attachment_ids_str,
                 'attachments'       => $attachments_data,
                 'media_preview_html'=> $media_preview_html,
+                'post_status'       => $post->post_status,
                 'schedule_enabled'  => $schedule_enabled,
                 'schedule_datetime' => $schedule_datetime,
                 'mood_emoji'        => get_post_meta($post_id, '_bitstream_mood_emoji', true) ?: '',
@@ -2933,6 +3001,8 @@ class BitStream_Ajax_Handlers
                         foreach ($matched_post_ids as $pid) {
                             clean_post_cache($pid);
                         }
+                        // The meta was changed directly, so no save hook cleared the mood counts.
+                        delete_transient('bitstream_emotion_counts');
                     }
                 }
             }

@@ -1792,6 +1792,11 @@
                 return;
             }
 
+            // Logged-in users: the server renders the liked state, which follows them across devices.
+            // Visitors: pages may be cached, so their own likes are remembered in this browser.
+            if (window.bitstream_ajax && bitstream_ajax.is_logged_in) {
+                return;
+            }
             const storageKey = 'bitstream-liked-' + postId;
             button.classList.toggle('liked', !!localStorage.getItem(storageKey));
         });
@@ -2862,7 +2867,8 @@
             }
 
             const storageKey = 'bitstream-liked-' + postId;
-            const isCurrentlyLiked = button.classList.contains('liked') || !!localStorage.getItem(storageKey);
+            const isLoggedIn = !!bitstream_ajax.is_logged_in;
+            const isCurrentlyLiked = button.classList.contains('liked') || (!isLoggedIn && !!localStorage.getItem(storageKey));
             const span = button.querySelector('.bit-like-count') || button.querySelector('span');
 
             button.disabled = true;
@@ -2881,11 +2887,14 @@
                 .then(r => r.json())
                 .then(data => {
                     if (data.success) {
-                        const newLikedState = !isCurrentlyLiked;
-                        if (newLikedState) {
-                            localStorage.setItem(storageKey, '1');
-                        } else {
-                            localStorage.removeItem(storageKey);
+                        const newLikedState = (data.data && typeof data.data.liked === 'boolean') ? data.data.liked : !isCurrentlyLiked;
+                        // Signed-in users' likes are stored on the server; visitors' in this browser.
+                        if (!isLoggedIn) {
+                            if (newLikedState) {
+                                localStorage.setItem(storageKey, '1');
+                            } else {
+                                localStorage.removeItem(storageKey);
+                            }
                         }
                         button.classList.toggle('liked', newLikedState);
                         if (span && data.data && typeof data.data.likes !== 'undefined') {

@@ -116,6 +116,89 @@ Status legend: `[ ]` open · `[x]` fixed (with the date) · `[~]` partly fixed /
   break the title regex. *(Fixed: numbered only when published/scheduled/private; next number =
   highest used that day + 1 under a named lock; 1000+ accepted.)*
 
+## 3b. Second audit (2026-12-15) — bugs found after phase 1 and section 3
+
+Found by probing the running site (restricted bits vs. every public endpoint, browser sweep for JS
+errors, reproductions in Playwright/PHP) plus code review. Release packaging is out of scope here.
+
+**Fix plan** (by importance; each phase tested before the next):
+
+1. **Phase A — High** (data loss, content leaks): leave-edit guard, password gating, rebit link-card
+   edits, Trash media. Backend tests "Second audit, phase A"; E2E `18-edit-leave-guard`.
+2. **Phase B — Medium**: child pages under `/bitstream/`, upload size cap and media-only types,
+   server-side like state, author counts on others' edits, no push for protected bits. Backend tests
+   "Second audit, phases B and C"; E2E `19-like-state`.
+3. **Phase C — Low**: attachment read check, mood-rename cache flush, `textContent` for the rebit note.
+
+All three phases are done: backend 329/329, desktop E2E 52/52, mobile 2/2.
+
+### High — data loss or content leaks (all reproduced)
+
+- [x] **Leaving the page while editing a published bit unpublishes it.** The composer's auto-save
+  beacon (`bitstream-composer.js`, `beforeunload`) sends the whole form, including `edit_post_id`,
+  with `is_auto_draft=1`; `handle_submit_composer` then updates that bit with status `draft` and the
+  unfinished text. Reproduced: published bit → `draft` with " unsaved change" appended. Scheduled
+  bits lose their schedule the same way.
+  *Fixed:* the beacon is only sent for drafts (other edits ask before leaving), and the server refuses
+  auto-saves to anything but a draft.
+- [x] **Password-protected bits are shown in full** in the feed, `?highlight_bit=`, hashtag pages,
+  "load more", and inside the quote card of any bit quoting them (which also reaches the core RSS feed
+  and the WP REST list). `render_card()` / `render_nested_quoted_card()` never call
+  `post_password_required()`. (Private, scheduled and draft bits did not leak anywhere probed.)
+  *Fixed:* cards show the password form only; quotes of them show "This bit is password protected."
+- [x] **Re-saving a rebit overwrites the author's link-card edits.** `save_rebit_og_data()`
+  (`save_post_bit`) refetches link data whenever the rebit has no image, replacing the edited
+  description and restoring a removed image — e.g. when a scheduled rebit publishes (reproduced with
+  `wp_publish_post`), on WP Admin edits, quick edit. It also makes a blocking HTTP request inside
+  every such save.
+  *Fixed:* link data is only fetched when missing or when the URL changed, and only fills empty fields.
+- [x] **Media of trashed bits is deleted by the weekly cleanup** (regression from section 3, which
+  moved deletes to the Trash): `is_attachment_used()` treats a trashed parent as unused, so restoring
+  the bit from the Trash brings back broken images.
+  *Fixed:* a trashed bit's media counts as used; it is removed when the Trash is emptied.
+
+### Medium
+
+- [x] **Pages under the feed's address return 404** (e.g. `/bitstream/settings/`): the `bit` post
+  type's rewrite (`slug => bitstream`) claims `bitstream/<anything>`. Found by the browser sweep.
+  *Fixed:* `BitStream_Post_Type::resolve_child_pages()` serves the page when no bit has that slug.
+- [x] **Uploads have no size limit**: chunked uploads (`handle_upload_media_chunk`, up to 1000 × 5 MB)
+  bypass `upload_max_filesize` and `wp_max_upload_size()`; neither upload handler restricts types to
+  images/videos (the composer accepts PDFs, documents… if WordPress allows them).
+  *Fixed:* both handlers cap the size (`max(wp_max_upload_size(), 256 MB)`, filter
+  `bitstream_max_upload_size`; also checked in the browser) and accept image/video types only.
+  Duplicate uploader functions in `bitstream-uploader.js` were removed.
+- [x] **Like state is per browser, not per user**: kept only in `localStorage`, so a shared device shows
+  another person's likes and a new device shows nothing liked; the server never renders the liked
+  state and the client assumes the toggle succeeded instead of using the returned `liked`.
+  *Fixed:* signed-in users' liked state is rendered by the server and the client uses the returned
+  `liked`; logged-out visitors keep `localStorage` (their pages may be cached).
+- [x] **Editing someone else's bit acts on the editor**: `persist_common_metadata()` receives the
+  current user, so the mood is added to the editor's mood list and post counts are refreshed for the
+  editor instead of the author.
+  *Fixed:* counts are refreshed for the bit's author (and the editor). A new mood still goes to the
+  editor's own mood list, since it is the editor's picker.
+- [x] **Publishing a password-protected bit sends a push notification** (which now shows another bit).
+  *Fixed:* not scheduled for protected bits, and re-checked when the job runs.
+
+### Low
+
+- [x] `handle_get_attachment_data` returns URLs/size of any attachment to any `edit_posts` user (no
+  `read_post` check, e.g. media of private posts). *Fixed:* requires `read_post`.
+- [x] Renaming a mood does not flush `bitstream_emotion_counts` (sidebar stale up to an hour). *Fixed.*
+- [x] Rebit preview text is built with `innerHTML` from the URL input (`bitstream-composer.js` ~2182,
+  ~3854); safe only because `esc_url_raw` strips `<>"` — use `textContent`. *Fixed.*
+
+### Checked and fine
+
+- Every AJAX action checks a nonce (except the documented public ones) and a capability; all SQL with
+  input is prepared; stored embed HTML goes through `wp_kses` allow-lists.
+- Private, scheduled and draft bits: not exposed by the feed, highlight, search, hashtags, month
+  archive, BitStream and core feeds, WP and BitStream REST, load more, notifications or sitemaps.
+- No JS errors or failed requests on 11 pages × logged in/out × desktop/mobile (except the 404 above).
+- No PHP warnings from current code; every literal regex compiles.
+- Feed page: ~0.3 s, 103 queries (57 ms).
+
 ## 4. Release blockers (packaging & WordPress.org)
 
 - [ ] No `readme.txt`, no `LICENSE`, no `License:` header in `bitstream.php`; `README.md` is excluded

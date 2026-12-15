@@ -412,6 +412,12 @@
         const mimeType = getUploadMimeType(file);
         const effectiveName = ensureFileExtension(file.name, mimeType);
 
+        // Same limit the server enforces (BitStream_Ajax_Handlers::max_upload_bytes()).
+        const maxBytes = window.bitstream_ajax ? parseInt(bitstream_ajax.max_upload_bytes || '0', 10) : 0;
+        if (maxBytes > 0 && file.size > maxBytes) {
+            throw new Error(`This file is larger than the maximum upload size (${Math.round(maxBytes / 1048576)} MB).`);
+        }
+
         if (file.size <= BITSTREAM_CHUNKED_UPLOAD_THRESHOLD) {
             const formData = new FormData();
             formData.append('action', 'bitstream_upload_media');
@@ -444,7 +450,6 @@
             formData.append('mime', mimeType);
             formData.append('mime_type', mimeType);
             formData.append('chunk', chunk, `${effectiveName}.part${index}`);
-            formData.append('chunk_data', chunk, `${effectiveName}.part${index}`);
 
             const response = await sendAjaxFormData(formData, event => {
                 if (!event.lengthComputable || typeof updateProgress !== 'function') {
@@ -606,109 +611,6 @@
 
         previewEl.innerHTML = '<p>Selected: ' + (attachment.filename || attachment.title || 'media') + '</p>';
     }
-    function createUploadId() {
-        if (window.crypto && crypto.randomUUID) {
-            return crypto.randomUUID();
-        }
-        return 'upload-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
-    }
-
-    function sendAjaxFormData(formData, onProgress) {
-        return new Promise((resolve, reject) => {
-            if (!window.bitstream_ajax || !bitstream_ajax.ajax_url) {
-                reject(new Error('AJAX endpoint unavailable.'));
-                return;
-            }
-            const xhr = new XMLHttpRequest();
-            xhr.open('POST', bitstream_ajax.ajax_url, true);
-            xhr.withCredentials = true;
-
-            if (typeof onProgress === 'function') {
-                xhr.upload.addEventListener('progress', onProgress);
-            }
-
-            xhr.onreadystatechange = () => {
-                if (xhr.readyState !== 4) {
-                    return;
-                }
-
-                if (xhr.status < 200 || xhr.status >= 300) {
-                    reject(new Error('Upload failed.'));
-                    return;
-                }
-
-                try {
-                    const response = JSON.parse(xhr.responseText || '{}');
-                    if (!response.success) {
-                        reject(new Error(response.data || 'Upload failed.'));
-                        return;
-                    }
-                    resolve(response.data || {});
-                } catch (error) {
-                    reject(new Error('Upload failed.'));
-                }
-            };
-
-            xhr.onerror = () => reject(new Error('Upload failed.'));
-            xhr.send(formData);
-        });
-    }
-
-    async function uploadMediaRequest(file, updateProgress) {
-        if (file.size <= BITSTREAM_CHUNKED_UPLOAD_THRESHOLD) {
-            const formData = new FormData();
-            formData.append('action', 'bitstream_upload_media');
-            formData.append('nonce', bitstream_ajax.media_upload_nonce);
-            formData.append('media', file);
-
-            return sendAjaxFormData(formData, event => {
-                if (!event.lengthComputable || typeof updateProgress !== 'function') {
-                    return;
-                }
-                const percent = Math.max(1, Math.round((event.loaded / event.total) * 100));
-                updateProgress(percent, 'Uploading... ' + percent + '%');
-            });
-        }
-
-        const totalChunks = Math.ceil(file.size / BITSTREAM_UPLOAD_CHUNK_SIZE);
-        const uploadId = createUploadId();
-        const mimeType = getUploadMimeType(file);
-
-        for (let index = 0; index < totalChunks; index++) {
-            const start = index * BITSTREAM_UPLOAD_CHUNK_SIZE;
-            const end = Math.min(file.size, start + BITSTREAM_UPLOAD_CHUNK_SIZE);
-            const chunk = file.slice(start, end);
-            const formData = new FormData();
-            formData.append('action', 'bitstream_upload_media_chunk');
-            formData.append('nonce', bitstream_ajax.media_upload_nonce);
-            formData.append('upload_id', uploadId);
-            formData.append('chunk_index', String(index));
-            formData.append('total_chunks', String(totalChunks));
-            formData.append('filename', file.name || 'bitstream-upload');
-            formData.append('mime', mimeType);
-            formData.append('chunk', chunk, (file.name || 'bitstream-upload') + '.part');
-
-            const chunkBasePercent = Math.round((index / totalChunks) * 100);
-            const response = await sendAjaxFormData(formData, event => {
-                if (!event.lengthComputable || typeof updateProgress !== 'function') {
-                    return;
-                }
-                const chunkPercent = event.loaded / event.total;
-                const overallPercent = Math.max(1, Math.min(99, Math.round(((index + chunkPercent) / totalChunks) * 100)));
-                updateProgress(overallPercent, 'Uploading... ' + overallPercent + '%');
-            });
-
-            if (response && !response.partial) {
-                if (typeof updateProgress === 'function') {
-                    updateProgress(100, 'Upload complete!');
-                }
-                return response;
-            }
-        }
-
-        throw new Error('Upload did not finish.');
-    }
-
     async function prepareMediaFileForUpload(file) {
         const mimeType = getUploadMimeType(file);
         if (!mimeType.startsWith('image/') || mimeType === 'image/gif') {
