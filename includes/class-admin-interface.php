@@ -567,8 +567,8 @@ class BitStream_Admin_Interface
             wp_die(__('You do not have sufficient permissions to access this page.'));
         }
 
-        wp_enqueue_style('font-awesome');
-        wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', ['font-awesome'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
+        wp_enqueue_style('bitstream-font-awesome');
+        wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', ['bitstream-font-awesome'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
         wp_enqueue_script('bitstream-js');
 
         // Handle form submission for saving/editing mappings
@@ -704,7 +704,7 @@ class BitStream_Admin_Interface
                 if (strpos($content, '<p>') === false && strpos($content, '<p ') === false) {
                     $content = wpautop($content);
                 }
-                echo '<div class="bitstream-quoted-preview" style="border-radius:13px; box-shadow:0 2px 12px rgba(0,0,0,0.10); padding:16px; background:#fafafa; margin-bottom:20px;">';
+                echo '<div class="bitstream-quoted-preview" style="border-radius:13px; box-shadow:0 2px 12px rgba(0,0,0,0.10); padding:16px; background:var(--bitstream-surface-alt, #fafafa); margin-bottom:20px;">';
                 echo '<strong>Quoting Bit #' . $quoted_id . '</strong><br>' . $content;
                 echo '</div>';
                 echo '<input type="hidden" name="bitstream_quoted_bit" value="' . $quoted_id . '">';

@@ -25,7 +25,7 @@ foreach ($mappings as $m) {
 $rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
 ?>
 
-<div class="bitstream-rebit-manager" data-nonce="<?php echo esc_attr($rebit_nonce); ?>" data-json-url="<?php echo esc_url(BITSTREAM_PLUGIN_URL . 'assets/json/fontawesome6_free.json'); ?>">
+<div class="bitstream-rebit-manager" data-nonce="<?php echo esc_attr($rebit_nonce); ?>" data-json-url="<?php echo esc_url(bitstream_vendor_url('fontawesome', 'icons.json')); ?>">
     <!-- Header & Action Bar -->
     <div class="bitstream-rebit-manager-header">
         <div class="bitstream-rebit-manager-intro">
@@ -223,7 +223,7 @@ $rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
             </div>
             <div class="bitstream-composer-modal-body bitstream-icon-picker-body" id="bitstream-rebit-icon-body">
                 <div class="bitstream-icon-grid" id="bitstream-rebit-icon-grid">
-                    <!-- Populated dynamically from fontawesome6_free.json -->
+                    <!-- Populated dynamically from assets/vendor/fontawesome/icons.json -->
                 </div>
             </div>
             <footer class="bitstream-composer-modal-footer bitstream-icon-picker-footer">

@@ -1,3 +1,14 @@
+/* Font Awesome 7 renders every icon fixed-width (1.25em) by default; BitStream's layout is designed for
+   natural-width icons (the Font Awesome 6 behaviour). Restore that inside BitStream UI only — the custom
+   property inherits to icons, so other icons on the site are unaffected. Icons that opt in with .fa-fw keep
+   a fixed width. */
+[class^="bitstream"], [class*=" bitstream"],
+[class^="bit-"], [class*=" bit-"],
+[class^="bs-"], [class*=" bs-"],
+[class^="quickbit"], [class*=" quickbit"] {
+    --fa-width: auto;
+}
+
 /* Consolidated responsive image rules for all BitStream content */
 .bitstream-feed-layout,
 .bitstream-feed-layout button,
@@ -36,6 +47,28 @@
 .bitstream-composer small,
 .bitstream-composer strong {
     font-family: inherit;
+}
+
+/* BitStream surfaces set their own text colour so they stay readable whatever the theme's text colour is
+   (e.g. dark BitStream cards on a light theme, see Settings → Personalisation → Appearance). */
+.bitstream-feed-layout,
+.bitstream-composer,
+.bitstream-composer-modal,
+.bs-edit-modal,
+.bitstream-settings,
+.bit-card,
+.bitstream-bottom-sheet,
+.bitstream-mobile-screen,
+.bitstream-share-popover,
+.bs-embed {
+    color: var(--bitstream-text);
+}
+
+/* Default for form fields without their own BitStream styling (zero specificity, so any explicit rule wins);
+   keeps them readable when BitStream is dark and the browser would otherwise use its own field colours. */
+:where(.bitstream-feed-layout, .bitstream-composer, .bitstream-composer-modal, .bs-edit-modal, .bitstream-settings, .bitstream-mobile-screen, .bitstream-bottom-sheet) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]), textarea, select) {
+    background-color: var(--bitstream-surface);
+    color: var(--bitstream-text);
 }
 
 @media (max-width: 782px) {
@@ -88,37 +121,6 @@
 }
 
 /* Twitter & Instagram Rebit card image resets (prevent general card img rules from inflating avatars or forcing min-height) */
-.bit-tweet-card img,
-.bit-instagram-card img {
-    max-width: 100% !important;
-    min-height: unset !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-}
-
-.bit-tweet-avatar,
-.bit-instagram-avatar {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    max-width: 40px !important;
-    min-height: 40px !important;
-    max-height: 40px !important;
-    border-radius: 50% !important;
-    object-fit: cover !important;
-    flex-shrink: 0 !important;
-    display: block !important;
-    box-shadow: none !important;
-}
-
-.bit-instagram-avatar {
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    max-width: 36px !important;
-    min-height: 36px !important;
-    max-height: 36px !important;
-}
 
 /* Constrain video/mediaelement output inside cards */
 .bit-card-content video,
@@ -159,7 +161,7 @@
 .bit-rebit-preview video:not(.bitstream-gallery-media)::-webkit-media-controls-panel,
 .bitstream-quoted-preview video:not(.bitstream-gallery-media)::-webkit-media-controls-panel {
     background-image: none !important;
-    background: rgba(44, 110, 73, 0.07) !important;
+    background: color-mix(in srgb, var(--bitstream-accent) 7%, transparent) !important;
 }
 
 /* Landscape/Square images: same width as card content area */
@@ -273,9 +275,9 @@
     max-width: none;
     margin: 0;
     padding: 0.9rem;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
-    background: #fff;
+    background: var(--bitstream-surface);
     box-sizing: border-box;
 }
 
@@ -292,7 +294,7 @@
 .bitstream-composer-textarea {
     width: 100%;
     box-sizing: border-box;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 12px;
     padding: 0.55rem 0.65rem;
     font-size: 0.92rem;
@@ -302,9 +304,9 @@
 }
 
 .bitstream-composer-textarea:focus {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
+    border-color: var(--bitstream-accent);
     outline: none;
-    box-shadow: 0 0 0 2px rgba(44, 110, 73, 0.15);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
 }
 
 /* Contenteditable Micro-Editor Styles */
@@ -321,13 +323,13 @@
 .bitstream-composer-textarea[contenteditable]:empty::before,
 .bs-edit-textarea[contenteditable]:empty::before {
     content: attr(data-placeholder);
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     pointer-events: none;
     display: block;
 }
 
 .bs-editor-hashtag {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-weight: 500;
 }
 
@@ -339,8 +341,8 @@
 .bs-editor-autocomplete-popup {
     position: absolute;
     z-index: 100001;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1px solid var(--bitstream-border);
     border-radius: 12px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
     max-height: 200px;
@@ -357,14 +359,14 @@
     font-size: 0.88rem;
     border-radius: 8px;
     cursor: pointer;
-    color: #1a202c;
+    color: var(--bitstream-text);
     transition: background 0.12s ease;
 }
 
 .bs-editor-autocomplete-item:hover,
 .bs-editor-autocomplete-item.is-active {
-    background: #f1f5f9;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-accent);
 }
 
 .bs-editor-autocomplete-item .bs-tag-name {
@@ -373,8 +375,8 @@
 
 .bs-editor-autocomplete-item .bs-tag-count {
     font-size: 0.78rem;
-    color: #94a3b8;
-    background: #f8fafc;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
     padding: 2px 6px;
     border-radius: 10px;
 }
@@ -399,17 +401,17 @@
     padding: 0 0.55rem !important;
     gap: 0.35rem !important;
     border-radius: 9999px !important;
-    background: #f1f5f9 !important;
-    border: 1px solid #e2e8f0 !important;
-    color: #475569 !important;
+    background: var(--bitstream-surface-muted) !important;
+    border: 1px solid var(--bitstream-border) !important;
+    color: var(--bitstream-text-secondary) !important;
     text-decoration: none !important;
     font-size: 0.85rem !important;
 }
 
 .bitstream-composer-count-btn:hover {
-    background: rgba(44, 110, 73, 0.08) !important;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
+    border-color: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent) !important;
     transform: translateY(-1px);
 }
 
@@ -417,27 +419,14 @@
     transform: translateY(0);
 }
 
-.bitstream-composer-count-btn i {
+.bitstream-composer-count-btn i,
+.bitstream-composer-count-btn svg.svg-inline--fa {
     font-size: 0.95rem;
     color: inherit;
 }
 
 .bitstream-composer-count-btn[hidden] {
     display: none !important;
-}
-
-body.dark-mode .bitstream-composer-count-btn,
-.dark-theme .bitstream-composer-count-btn {
-    background: #1e293b !important;
-    border-color: #334155 !important;
-    color: #94a3b8 !important;
-}
-
-body.dark-mode .bitstream-composer-count-btn:hover,
-.dark-theme .bitstream-composer-count-btn:hover {
-    background: rgba(74, 222, 128, 0.12) !important;
-    border-color: #4ade80 !important;
-    color: #4ade80 !important;
 }
 
 .bitstream-composer-action-btn {
@@ -449,35 +438,35 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-size: 1.1rem;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
 .bitstream-composer-action-btn:hover {
-    background: rgba(44, 110, 73, 0.08);
-    color: #1e4d33;
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent-strong);
     transform: scale(1.1);
 }
 
 .bitstream-composer-action-btn:active {
     transform: scale(0.95);
-    background: rgba(44, 110, 73, 0.15);
+    background: color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
 }
 
 .bitstream-composer-action-btn.is-active {
-    background: rgba(44, 110, 73, 0.15);
-    color: #1e4d33;
+    background: color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+    color: var(--bitstream-accent-strong);
 }
 
 .bitstream-composer-action-btn.is-danger {
-    color: #c81e1e;
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-composer-action-btn.is-danger:hover {
     background: rgba(200, 30, 30, 0.08);
-    color: #a81818;
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-composer-action-btn.is-danger:active {
@@ -490,7 +479,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     cursor: not-allowed !important;
     transform: none !important;
     background: transparent !important;
-    color: #94a3b8 !important;
+    color: var(--bitstream-text-subtle) !important;
 }
 
 /* Drag & Drop Visual Cue on Composer */
@@ -504,7 +493,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    border: 2px dashed var(--wp--preset--color--accent-1, #2c6e49);
+    border: 2px dashed var(--bitstream-accent);
     border-radius: 16px;
     display: flex;
     align-items: center;
@@ -515,7 +504,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     pointer-events: none;
     transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     transform: scale(0.98);
-    box-shadow: 0 12px 32px rgba(44, 110, 73, 0.14);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--bitstream-accent) 14%, transparent);
 }
 
 .bitstream-sidebar-composer-form.bitstream-composer-dragover .bitstream-composer-drop-overlay,
@@ -543,7 +532,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-drop-icon {
     font-size: 2.4rem;
     line-height: 1;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     margin-bottom: 0.6rem;
     animation: bitstreamDropBounce 1.2s infinite ease-in-out;
 }
@@ -551,14 +540,14 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-drop-title {
     font-size: 1.05rem;
     font-weight: 600;
-    color: #1e293b;
+    color: var(--bitstream-text);
     margin-bottom: 0.25rem;
     line-height: 1.3;
 }
 
 .bitstream-composer-drop-subtitle {
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     line-height: 1.2;
 }
 
@@ -575,8 +564,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 /* Inline Rebit Metadata Editor */
 .bitstream-composer-rebit-inline-meta {
     margin-top: 0.75rem;
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 14px;
     padding: 0.85rem 1rem;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -591,13 +580,13 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     align-items: center;
     justify-content: space-between;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid #edf2f7;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-rebit-inline-meta-title {
     font-size: 0.82rem;
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -623,22 +612,22 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-rebit-inline-meta-save {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: rgba(44, 110, 73, 0.1);
+    color: var(--bitstream-accent);
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
 }
 
 .bitstream-rebit-inline-meta-save:hover {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #ffffff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
 }
 
 .bitstream-rebit-inline-meta-close {
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
 }
 
 .bitstream-rebit-inline-meta-close:hover {
-    color: #ef4444;
-    background-color: #fee2e2;
+    color: var(--bitstream-danger);
+    background-color: var(--bitstream-danger-soft);
 }
 
 .bitstream-rebit-inline-meta-body {
@@ -655,34 +644,35 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     margin-bottom: 0.25rem;
 }
 
-.bitstream-rebit-inline-meta-field label i {
+.bitstream-rebit-inline-meta-field label i,
+.bitstream-rebit-inline-meta-field label svg.svg-inline--fa {
     font-size: 0.75rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
 }
 
 .bitstream-rebit-inline-meta-field input,
 .bitstream-rebit-inline-meta-field textarea {
     width: 100%;
     box-sizing: border-box;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 8px;
     padding: 0.45rem 0.65rem;
     font-size: 0.82rem;
-    color: #334155;
-    background: #ffffff;
+    color: var(--bitstream-text-secondary);
+    background: var(--bitstream-surface);
     font-family: inherit;
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .bitstream-rebit-inline-meta-field input:focus,
 .bitstream-rebit-inline-meta-field textarea:focus {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.12);
-    background: #ffffff;
+    border-color: var(--bitstream-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
+    background: var(--bitstream-surface);
     outline: none;
 }
 
@@ -690,8 +680,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     display: flex;
     align-items: center;
     gap: 0.85rem;
-    background: #ffffff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 10px;
     padding: 0.55rem 0.75rem;
 }
@@ -701,8 +691,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     height: 54px;
     border-radius: 8px;
     overflow: hidden;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
+    background: var(--bitstream-surface-muted);
+    border: 1px solid var(--bitstream-border);
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -727,9 +717,9 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     align-items: center;
     justify-content: center;
     gap: 3px;
-    color: #94a3b8;
-    background: #f8fafc;
-    border: 1.5px dashed #cbd5e1;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
+    border: 1.5px dashed var(--bitstream-border-strong);
     border-radius: 7px;
     font-size: 0.62rem;
     font-weight: 600;
@@ -745,9 +735,10 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     display: none !important;
 }
 
-.bitstream-rebit-inline-img-empty i {
+.bitstream-rebit-inline-img-empty i,
+.bitstream-rebit-inline-img-empty svg.svg-inline--fa {
     font-size: 1.1rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
 }
 
 .bitstream-rebit-inline-img-actions {
@@ -765,27 +756,27 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     font-size: 0.75rem;
     font-weight: 600;
     border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    color: #475569;
+    border: 1px solid var(--bitstream-border);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-text-secondary);
     cursor: pointer;
     transition: all 0.12s;
 }
 
 .bitstream-rebit-inline-img-btn:hover {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: rgba(44, 110, 73, 0.08);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
 }
 
 .bitstream-rebit-inline-img-btn.is-danger {
-    color: #dc2626;
+    color: var(--bitstream-danger);
 }
 
 .bitstream-rebit-inline-img-btn.is-danger:hover {
-    border-color: #fca5a5;
-    background: #fef2f2;
-    color: #ef4444;
+    border-color: var(--bitstream-danger-border);
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger);
 }
 
 /* Anchored Popovers */
@@ -804,8 +795,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     bottom: calc(100% + 8px);
     left: 0;
     z-index: 100010;
-    background: #ffffff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 14px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.04);
     padding: 0.75rem;
@@ -832,22 +823,23 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     border-radius: 8px;
     font-size: 0.85rem;
     font-weight: 500;
-    color: #334155;
+    color: var(--bitstream-text-secondary);
     cursor: pointer;
     text-align: left;
     transition: background 0.12s, color 0.12s;
 }
 
-.bitstream-composer-popover-option i {
+.bitstream-composer-popover-option i,
+.bitstream-composer-popover-option svg.svg-inline--fa {
     font-size: 1rem;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     width: 18px;
     text-align: center;
 }
 
 .bitstream-composer-popover-option:hover {
-    background: rgba(44, 110, 73, 0.08);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-composer-popover-rebit {
@@ -864,8 +856,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     padding: 10px 12px;
     border-radius: 20px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
-    background: #ffffff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     overflow: visible;
     display: block;
     box-sizing: border-box;
@@ -877,14 +869,14 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     justify-content: space-between;
     margin-bottom: 0.6rem;
     padding-bottom: 0.4rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-composer-popover-header h4 {
     margin: 0;
     font-size: 0.88rem;
     font-weight: 600;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-composer-popover-close {
@@ -892,38 +884,38 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     border: none;
     font-size: 1.1rem;
     line-height: 1;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     cursor: pointer;
     padding: 0 4px;
 }
 
 .bitstream-composer-popover-close:hover {
-    color: #ef4444;
+    color: var(--bitstream-danger);
 }
 
 .bitstream-schedule-custom-row label {
     display: block;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     margin-bottom: 0.25rem;
 }
 
 .bitstream-schedule-custom-row input {
     width: 100%;
     box-sizing: border-box;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--bitstream-border);
     border-radius: 8px;
     padding: 0.35rem 0.5rem;
     font-size: 0.82rem;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
 }
 
 .bitstream-rebit-popover-row label {
     display: block;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     margin-bottom: 0.25rem;
 }
 
@@ -931,21 +923,21 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 8px;
     padding: 0.4rem 0.6rem;
     transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
 
 .bitstream-rebit-popover-input-wrap:focus-within {
-    background: #fff;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.12);
+    background: var(--bitstream-surface);
+    border-color: var(--bitstream-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
 }
 
 .bitstream-rebit-popover-icon {
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     font-size: 0.85rem;
     flex-shrink: 0;
 }
@@ -956,7 +948,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     background: transparent !important;
     padding: 0 !important;
     font-size: 0.82rem !important;
-    color: #1e293b !important;
+    color: var(--bitstream-text) !important;
     outline: none !important;
     box-shadow: none !important;
 }
@@ -964,11 +956,11 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-rebit-popover-status {
     font-size: 0.75rem;
     margin-top: 0.4rem;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
 }
 
 .bitstream-rebit-popover-status.is-error {
-    color: #ef4444;
+    color: var(--bitstream-danger);
 }
 
 .bitstream-composer-popover-footer {
@@ -977,35 +969,35 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     gap: 0.5rem;
     margin-top: 0.65rem;
     padding-top: 0.5rem;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-composer-popover-btn-clear {
     padding: 0.3rem 0.65rem;
     font-size: 0.78rem;
     font-weight: 500;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1px solid var(--bitstream-border);
     border-radius: 8px;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     cursor: pointer;
 }
 
 .bitstream-composer-popover-btn-clear:hover {
-    color: #ef4444;
-    border-color: #fca5a5;
+    color: var(--bitstream-danger);
+    border-color: var(--bitstream-danger-border);
 }
 
 .bitstream-composer-popover-btn-confirm {
     padding: 0.3rem 0.75rem;
     font-size: 0.78rem;
     font-weight: 600;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent);
     border: none;
     border-radius: 8px;
-    color: #fff;
+    color: var(--bitstream-accent-contrast);
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(44, 110, 73, 0.2);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
 }
 
 .bitstream-composer-popover-btn-confirm:hover {
@@ -1056,7 +1048,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #cdd5d0;
+    background: var(--bitstream-accent-border-strong);
     border: none;
     padding: 0;
     cursor: pointer;
@@ -1065,7 +1057,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-composer-preview-dot.is-active {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent);
     transform: scale(1.35);
 }
 
@@ -1073,9 +1065,9 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-preview-media,
 .bitstream-composer-preview-schedule,
 .bitstream-composer-preview-draft {
-    border: 1px solid #e2e8e4;
+    border: 1px solid var(--bitstream-accent-border);
     border-radius: 10px;
-    background: #fbfdfc;
+    background: var(--bitstream-accent-faint);
     padding: 0.55rem;
 }
 
@@ -1111,15 +1103,15 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     border: none;
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.05);
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     font-size: 0.85rem;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .bitstream-composer-preview-quote .bitstream-composer-quote-remove:hover {
-    background: #fee2e2;
-    color: #ef4444;
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger);
     transform: scale(1.1);
 }
 
@@ -1128,8 +1120,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
+    background: var(--bitstream-accent-soft);
+    border: 1px solid var(--bitstream-accent-border);
     border-radius: 10px;
     padding: 0.5rem 0.75rem;
     margin-bottom: 0.65rem;
@@ -1146,7 +1138,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     gap: 0.5rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-composer-edit-cancel-btn {
@@ -1154,7 +1146,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     align-items: center;
     gap: 0.3rem;
     background: rgba(200, 30, 30, 0.08);
-    color: #c81e1e;
+    color: var(--bitstream-danger-strong);
     border: 1px solid rgba(200, 30, 30, 0.2);
     border-radius: 16px;
     padding: 0.2rem 0.6rem;
@@ -1185,13 +1177,14 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-preview-label {
     font-size: 0.8rem;
     font-weight: 600;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     display: flex;
     align-items: center;
     gap: 0.35rem;
 }
 
-.bitstream-composer-preview-label i {
+.bitstream-composer-preview-label i,
+.bitstream-composer-preview-label svg.svg-inline--fa {
     font-size: 0.85rem;
 }
 
@@ -1216,7 +1209,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 
 .bitstream-composer-preview-remove {
     background: rgba(200, 30, 30, 0.1);
-    color: #c81e1e;
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-composer-preview-remove:hover {
@@ -1224,12 +1217,12 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-composer-preview-edit {
-    background: rgba(44, 110, 73, 0.1);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-composer-preview-edit:hover {
-    background: rgba(44, 110, 73, 0.2);
+    background: color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
 }
 
 .bitstream-composer-preview-rebit-card {
@@ -1240,14 +1233,6 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 
 .bitstream-composer-preview-rebit-card .bitstream-og-card {
     margin: 0;
-}
-
-.bitstream-composer-preview-rebit-card .bit-rebit-embed,
-.bitstream-composer-rebit-live-preview-card .bit-rebit-embed {
-    max-width: 380px;
-    margin: 0.5rem 0;
-    border-radius: 8px;
-    overflow: hidden;
 }
 
 .bitstream-composer-preview-media-thumb {
@@ -1302,13 +1287,10 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     mask-image: none !important;
 }
 
-
-
-
 .bitstream-composer-preview-media-thumb span {
     display: block;
     font-size: 0.82rem;
-    color: #4f5d55;
+    color: var(--bitstream-accent-ink-muted);
     margin-top: 0.25rem;
     word-break: break-word;
 }
@@ -1317,7 +1299,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-preview-draft-label {
     display: block;
     font-size: 0.82rem;
-    color: #3d4a43;
+    color: var(--bitstream-accent-ink);
     font-weight: 500;
 }
 
@@ -1329,14 +1311,14 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     font-weight: 600;
     border: none;
     border-radius: 12px;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     cursor: pointer;
     transition: background 0.15s ease;
 }
 
 .bitstream-composer-submit:hover {
-    background: #235c3e;
+    background: var(--bitstream-accent-hover);
 }
 
 .bitstream-composer-submit:disabled {
@@ -1397,7 +1379,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     width: 100%;
     max-width: 520px;
     max-height: 90vh;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 20px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
     display: flex;
@@ -1427,10 +1409,10 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     align-items: center;
     justify-content: space-between;
     padding: 1rem 1.4rem;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
     position: sticky;
     top: 0;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 20px 20px 0 0;
     z-index: 1;
     flex-shrink: 0;
@@ -1440,7 +1422,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-composer-modal-close {
@@ -1452,7 +1434,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #888;
+    color: var(--bitstream-text-subtle);
     font-size: 1rem;
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease;
@@ -1460,8 +1442,8 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-composer-modal-close:hover {
-    color: #333;
-    background: #f3f4f6;
+    color: var(--bitstream-text);
+    background: var(--bitstream-surface-muted);
 }
 
 .bitstream-composer-modal-body {
@@ -1477,7 +1459,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     margin-bottom: 0.3rem;
     font-size: 0.82rem;
     font-weight: 600;
-    color: #444;
+    color: var(--bitstream-text-secondary);
 }
 
 .bitstream-composer-modal-body input[type="text"],
@@ -1485,23 +1467,23 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-modal-body textarea,
 .bitstream-composer-modal-body input[type="datetime-local"] {
     width: 100%;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.65rem 0.85rem;
     font-size: 0.9rem;
     font-family: inherit;
     box-sizing: border-box;
-    background: #f8fafc;
-    color: #1a202c;
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-text);
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .bitstream-composer-modal-body input:focus,
 .bitstream-composer-modal-body textarea:focus {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
+    border-color: var(--bitstream-accent);
     outline: none;
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
 .bitstream-composer-rebit-image-controls {
@@ -1516,15 +1498,15 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     justify-content: flex-end;
     gap: 0.5rem;
     padding: 0.75rem 1.4rem;
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--bitstream-border-subtle);
     flex-shrink: 0;
 }
 
 .bitstream-composer-modal-cancel {
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 10px;
-    background: #fff;
-    color: #444;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary);
     padding: 0.5rem 1rem;
     font-size: 0.88rem;
     font-weight: 600;
@@ -1534,33 +1516,33 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-composer-modal-cancel:hover {
-    background: #f3f4f6;
-    border-color: #d0d7e0;
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-composer-modal-confirm {
     border: none;
     border-radius: 10px;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     padding: 0.5rem 1.1rem;
     font-size: 0.88rem;
     font-weight: 700;
     cursor: pointer;
     font-family: inherit;
-    box-shadow: 0 4px 14px rgba(44, 110, 73, 0.22);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
     transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
 .bitstream-composer-modal-confirm:hover {
-    background: #205035;
-    box-shadow: 0 6px 18px rgba(44, 110, 73, 0.32);
+    background: var(--bitstream-accent-hover);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 32%, transparent);
     transform: translateY(-1px);
 }
 
 .bitstream-composer-modal-confirm:active {
     transform: translateY(1px);
-    box-shadow: 0 2px 8px rgba(44, 110, 73, 0.18);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--bitstream-accent) 18%, transparent);
 }
 
 .bitstream-composer-modal-confirm:disabled {
@@ -1573,22 +1555,22 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 /* Rebit modal live preview */
 .bitstream-composer-rebit-live-preview {
     margin-top: 0.75rem;
-    border: 1px solid #e2e8e4;
+    border: 1px solid var(--bitstream-accent-border);
     border-radius: 10px;
     padding: 0.55rem;
-    background: #fbfdfc;
+    background: var(--bitstream-accent-faint);
 }
 
 .bitstream-composer-rebit-fetch.is-edit-mode {
     background: transparent !important;
-    border: 1.5px solid var(--wp--preset--color--accent-1, #2c6e49) !important;
-    color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    border: 1.5px solid var(--bitstream-accent) !important;
+    color: var(--bitstream-accent) !important;
     box-shadow: none !important;
 }
 
 .bitstream-composer-rebit-fetch.is-edit-mode:hover {
-    background: rgba(44, 110, 73, 0.05) !important;
-    color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    background: color-mix(in srgb, var(--bitstream-accent) 5%, transparent) !important;
+    color: var(--bitstream-accent) !important;
 }
 
 /* Ensure metadata submodal stacks on top of the main Rebit modal */
@@ -1598,10 +1580,10 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 
 .bitstream-composer-rebit-image-preview-wrapper {
     margin-top: 0.75rem;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.35rem;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     display: inline-block;
     max-width: 100%;
 }
@@ -1623,10 +1605,10 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    border: 1px dashed #c6d1cb;
+    border: 1px dashed var(--bitstream-accent-border-strong);
     border-radius: 8px;
-    background: #f7faf8;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent-faint);
+    color: var(--bitstream-accent);
     font-size: 0.85rem;
     font-weight: 600;
     padding: 0.4rem 0.75rem;
@@ -1637,7 +1619,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-composer-save-draft-btn:hover {
-    background: #eef6f1;
+    background: var(--bitstream-accent-soft);
 }
 
 .bitstream-composer-drafts-filter {
@@ -1660,7 +1642,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-scheduled-info p {
     margin: 0.15rem 0;
     font-size: 0.85rem;
-    color: #444;
+    color: var(--bitstream-text-secondary);
     overflow-wrap: anywhere;
     word-break: break-word;
     white-space: normal;
@@ -1669,7 +1651,7 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 .bitstream-composer-draft-info small,
 .bitstream-composer-scheduled-info small {
     font-size: 0.78rem;
-    color: #888;
+    color: var(--bitstream-text-subtle);
     display: block;
     margin-top: 0.2rem;
 }
@@ -1680,18 +1662,19 @@ body.dark-mode .bitstream-composer-count-btn:hover,
     gap: 0.4rem;
     padding: 0.25rem 0.6rem;
     margin: 0.2rem 0 0.35rem 0;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
+    background: var(--bitstream-surface-muted);
+    border: 1px solid var(--bitstream-border);
     border-radius: 8px;
     font-size: 0.8rem;
     font-weight: 500;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     width: fit-content;
     max-width: 100%;
     box-sizing: border-box;
 }
 
-.bitstream-composer-item-rebit-preview i {
+.bitstream-composer-item-rebit-preview i,
+.bitstream-composer-item-rebit-preview svg.svg-inline--fa {
     font-size: 0.75rem;
     flex-shrink: 0;
 }
@@ -1724,9 +1707,9 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-item-badge-mood {
-    background: #fef3c7;
-    color: #92400e;
-    border: 1px solid #fde68a;
+    background: var(--bitstream-badge-mood-bg);
+    color: var(--bitstream-badge-mood-fg);
+    border: 1px solid var(--bitstream-badge-mood-border);
 }
 
 .bitstream-item-badge-mood img.emoji,
@@ -1737,63 +1720,15 @@ body.dark-mode .bitstream-composer-count-btn:hover,
 }
 
 .bitstream-item-badge-media {
-    background: #e0f2fe;
-    color: #0369a1;
-    border: 1px solid #bae6fd;
+    background: var(--bitstream-badge-media-bg);
+    color: var(--bitstream-badge-media-fg);
+    border: 1px solid var(--bitstream-badge-media-border);
 }
 
 .bitstream-item-badge-quote {
-    background: #f3e8ff;
-    color: #6b21a8;
-    border: 1px solid #e9d5ff;
-}
-
-@media (prefers-color-scheme: dark) {
-    .bitstream-composer-item-rebit-preview {
-        background: #1e293b;
-        border-color: #334155;
-        color: #4ade80;
-    }
-    .bitstream-item-badge-mood {
-        background: #451a03;
-        color: #fde68a;
-        border-color: #78350f;
-    }
-    .bitstream-item-badge-media {
-        background: #0c4a6e;
-        color: #bae6fd;
-        border-color: #0284c7;
-    }
-    .bitstream-item-badge-quote {
-        background: #3b0764;
-        color: #e9d5ff;
-        border-color: #7e22ce;
-    }
-}
-
-body.dark-mode .bitstream-composer-item-rebit-preview,
-.dark-theme .bitstream-composer-item-rebit-preview {
-    background: #1e293b;
-    border-color: #334155;
-    color: #4ade80;
-}
-body.dark-mode .bitstream-item-badge-mood,
-.dark-theme .bitstream-item-badge-mood {
-    background: #451a03;
-    color: #fde68a;
-    border-color: #78350f;
-}
-body.dark-mode .bitstream-item-badge-media,
-.dark-theme .bitstream-item-badge-media {
-    background: #0c4a6e;
-    color: #bae6fd;
-    border-color: #0284c7;
-}
-body.dark-mode .bitstream-item-badge-quote,
-.dark-theme .bitstream-item-badge-quote {
-    background: #3b0764;
-    color: #e9d5ff;
-    border-color: #7e22ce;
+    background: var(--bitstream-badge-quote-bg);
+    color: var(--bitstream-badge-quote-fg);
+    border: 1px solid var(--bitstream-badge-quote-border);
 }
 
 .bitstream-composer-draft-actions {
@@ -1805,7 +1740,7 @@ body.dark-mode .bitstream-item-badge-quote,
 
 .bitstream-composer-drafts-empty {
     text-align: center;
-    color: #888;
+    color: var(--bitstream-text-subtle);
     font-size: 0.88rem;
     padding: 1rem 0;
 }
@@ -1833,7 +1768,7 @@ body.dark-mode .bitstream-item-badge-quote,
 
 .bitstream-composer-scheduled-empty {
     text-align: center;
-    color: #888;
+    color: var(--bitstream-text-subtle);
     font-size: 0.88rem;
     padding: 1rem 0;
 }
@@ -1888,55 +1823,55 @@ body.dark-mode .bitstream-item-badge-quote,
     flex-wrap: wrap;
     gap: 0.45rem;
     margin: 0 0 0.65rem;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
-    background: #fff;
+    background: var(--bitstream-surface);
     padding: 0.55rem;
 }
 
 .bitstream-filter-chip {
     display: inline-flex;
     align-items: center;
-    border: 1px solid #d5e1da;
+    border: 1px solid var(--bitstream-accent-border);
     border-radius: 999px;
     padding: 0.26rem 0.6rem;
     font-size: 0.8rem;
-    color: #2f3b34;
-    background: #f7faf8;
+    color: var(--bitstream-accent-ink);
+    background: var(--bitstream-accent-faint);
     text-decoration: none;
     transition: all 0.2s ease;
 }
 
 a.bitstream-filter-chip:hover {
-    background: #eef6f1;
-    border-color: #c6d1cb;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent-soft);
+    border-color: var(--bitstream-accent-border-strong);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-filter-chip-clear {
     border-style: dashed;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-feed-sidebar {
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
-    background: #fff;
+    background: var(--bitstream-surface);
     padding: 0.75rem;
     height: fit-content;
 }
 
 .bitstream-intro-text {
     margin: 0;
-    color: #3d4a43;
+    color: var(--bitstream-accent-ink);
     line-height: 1.45;
     font-size: 0.9rem;
 }
 
 .bitstream-filter-box {
-    border: 1px solid #e2e6e3;
+    border: 1px solid var(--bitstream-border);
     border-radius: 12px;
-    background: #fff;
+    background: var(--bitstream-surface);
     padding: 0.6rem;
 }
 
@@ -1995,8 +1930,8 @@ a.bitstream-filter-chip:hover {
         right: 0;
         height: 56px;
         padding-bottom: env(safe-area-inset-bottom);
-        background: #fff;
-        border-top: 1px solid #eef0f2;
+        background: var(--bitstream-surface);
+        border-top: 1px solid var(--bitstream-border-subtle);
         z-index: 100005;
         grid-template-columns: repeat(3, 1fr);
         box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
@@ -2022,7 +1957,7 @@ a.bitstream-filter-chip:hover {
         border: none;
         padding: 0;
         cursor: pointer;
-        color: #6b7280;
+        color: var(--bitstream-text-muted);
         font-size: 0.65rem;
         font-weight: 500;
         letter-spacing: 0.01em;
@@ -2031,14 +1966,15 @@ a.bitstream-filter-chip:hover {
         position: relative;
     }
 
-    .bitstream-bottom-nav-btn i {
+    .bitstream-bottom-nav-btn i,
+    .bitstream-bottom-nav-btn svg.svg-inline--fa {
         font-size: 1.2rem;
         line-height: 1;
     }
 
     .bitstream-bottom-nav-btn:hover,
     .bitstream-bottom-nav-btn.is-active {
-        color: var(--wp--preset--color--accent-1, #2c6e49);
+        color: var(--bitstream-accent);
     }
 
     .bitstream-bottom-nav-btn:focus,
@@ -2058,9 +1994,9 @@ a.bitstream-filter-chip:hover {
         right: calc(50% - 14px);
         width: 7px;
         height: 7px;
-        background: var(--wp--preset--color--accent-1, #2c6e49);
+        background: var(--bitstream-accent);
         border-radius: 50%;
-        border: 1.5px solid #fff;
+        border: 1.5px solid var(--bitstream-surface);
     }
 
     /* Compose Floating Action Button (FAB) */
@@ -2071,10 +2007,10 @@ a.bitstream-filter-chip:hover {
         width: 52px;
         height: 52px;
         border-radius: 50%;
-        background: var(--wp--preset--color--accent-1, #2c6e49);
-        color: #fff;
+        background: var(--bitstream-accent);
+        color: var(--bitstream-accent-contrast);
         border: none;
-        box-shadow: 0 4px 14px rgba(44, 110, 73, 0.35);
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 35%, transparent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2084,7 +2020,8 @@ a.bitstream-filter-chip:hover {
         -webkit-tap-highlight-color: transparent;
     }
 
-    .bitstream-compose-fab i {
+    .bitstream-compose-fab i,
+    .bitstream-compose-fab svg.svg-inline--fa {
         font-size: 1.25rem;
         line-height: 1;
         margin: 0;
@@ -2094,12 +2031,12 @@ a.bitstream-filter-chip:hover {
 
     .bitstream-compose-fab:hover {
         transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(44, 110, 73, 0.45);
+        box-shadow: 0 6px 20px color-mix(in srgb, var(--bitstream-accent) 45%, transparent);
     }
 
     .bitstream-compose-fab:active {
         transform: scale(0.92);
-        box-shadow: 0 2px 8px rgba(44, 110, 73, 0.3);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--bitstream-accent) 30%, transparent);
     }
 
     /* Hide FAB when composer screen, search screen, or more sheet are active */
@@ -2128,7 +2065,7 @@ a.bitstream-filter-chip:hover {
         left: 0;
         right: 0;
         bottom: calc(56px + env(safe-area-inset-bottom));
-        background: #fff;
+        background: var(--bitstream-surface);
         z-index: 99996;
         display: flex;
         flex-direction: column;
@@ -2145,7 +2082,7 @@ a.bitstream-filter-chip:hover {
         align-items: center;
         justify-content: space-between;
         padding: 1rem 1.25rem;
-        border-bottom: 1px solid #eef0f2;
+        border-bottom: 1px solid var(--bitstream-border-subtle);
         flex-shrink: 0;
     }
 
@@ -2153,14 +2090,14 @@ a.bitstream-filter-chip:hover {
         margin: 0;
         font-size: 1.1rem;
         font-weight: 700;
-        color: var(--wp--preset--color--accent-1, #2c6e49);
+        color: var(--bitstream-accent);
     }
 
     .bitstream-mobile-screen-close {
         background: none;
         border: none;
         cursor: pointer;
-        color: #6b7280;
+        color: var(--bitstream-text-muted);
         font-size: 1.2rem;
         padding: 0.25rem;
         display: flex;
@@ -2200,7 +2137,7 @@ a.bitstream-filter-chip:hover {
         right: 0;
         bottom: calc(56px + env(safe-area-inset-bottom));
         max-height: 62vh;
-        background: #fff;
+        background: var(--bitstream-surface);
         border-radius: 20px 20px 0 0;
         box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.12);
         z-index: 99997;
@@ -2217,7 +2154,7 @@ a.bitstream-filter-chip:hover {
     .bitstream-bottom-sheet-handle {
         width: 36px;
         height: 4px;
-        background: #d1d5db;
+        background: var(--bitstream-surface-strong);
         border-radius: 2px;
         margin: 0.65rem auto 0;
         flex-shrink: 0;
@@ -2228,7 +2165,7 @@ a.bitstream-filter-chip:hover {
         align-items: center;
         justify-content: space-between;
         padding: 0.65rem 1.25rem 0.65rem;
-        border-bottom: 1px solid #eef0f2;
+        border-bottom: 1px solid var(--bitstream-border-subtle);
         flex-shrink: 0;
     }
 
@@ -2236,14 +2173,14 @@ a.bitstream-filter-chip:hover {
         margin: 0;
         font-size: 1rem;
         font-weight: 700;
-        color: var(--wp--preset--color--accent-1, #2c6e49);
+        color: var(--bitstream-accent);
     }
 
     .bitstream-bottom-sheet-close {
         background: none;
         border: none;
         cursor: pointer;
-        color: #6b7280;
+        color: var(--bitstream-text-muted);
         font-size: 1.2rem;
         padding: 0.25rem;
         display: flex;
@@ -2266,10 +2203,10 @@ a.bitstream-filter-chip:hover {
         align-items: center;
         gap: 0.75rem;
         padding: 0.8rem 0;
-        color: #374151;
+        color: var(--bitstream-text-secondary);
         text-decoration: none;
         font-size: 0.95rem;
-        border-bottom: 1px solid #f3f4f6;
+        border-bottom: 1px solid var(--bitstream-border-subtle);
         -webkit-tap-highlight-color: transparent;
     }
 
@@ -2277,10 +2214,11 @@ a.bitstream-filter-chip:hover {
         border-bottom: none;
     }
 
-    .bs-more-row i {
+    .bs-more-row i,
+    .bs-more-row svg.svg-inline--fa {
         width: 1.25rem;
         text-align: center;
-        color: var(--wp--preset--color--accent-1, #2c6e49);
+        color: var(--bitstream-accent);
         font-size: 1rem;
     }
 
@@ -2297,7 +2235,7 @@ a.bitstream-filter-chip:hover {
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.06em;
-        color: #9ca3af;
+        color: var(--bitstream-text-subtle);
         margin: 0 0 0.5rem;
     }
 
@@ -2318,11 +2256,10 @@ a.bitstream-filter-chip:hover {
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.06em;
-        color: #9ca3af;
+        color: var(--bitstream-text-subtle);
         margin: 0 0 0.6rem;
     }
 }
-
 
 .bitstream-filter-search {
     display: grid;
@@ -2333,7 +2270,7 @@ a.bitstream-filter-chip:hover {
 
 .bitstream-filter-search input[type="search"] {
     width: 100%;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 12px;
     padding: 0.5rem 0.65rem;
     box-sizing: border-box;
@@ -2346,8 +2283,8 @@ a.bitstream-filter-chip:hover {
     border-radius: 12px;
     padding: 0.45rem 0.7rem;
     margin-top: 0.1rem;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     font-weight: 600;
     cursor: pointer;
 }
@@ -2358,26 +2295,26 @@ a.bitstream-filter-chip:hover {
     justify-content: space-between;
     gap: 0.55rem;
     text-decoration: none;
-    color: #2f3b34;
+    color: var(--bitstream-accent-ink);
     font-size: 0.88rem;
     padding: 0.4rem 0.5rem;
     border-radius: 10px;
 }
 
 .bitstream-filter-link:hover {
-    background: #f4f7f5;
+    background: var(--bitstream-accent-faint);
 }
 
 .bitstream-filter-link.is-active {
-    background: #eef6f1;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent-soft);
+    color: var(--bitstream-accent);
     font-weight: 600;
 }
 
 .bitstream-filter-link.bitstream-filter-clear {
     margin-top: 0.55rem;
-    border: 1px dashed #c6d1cb;
-    color: #4f5d55;
+    border: 1px dashed var(--bitstream-accent-border-strong);
+    color: var(--bitstream-accent-ink-muted);
 }
 
 .bitstream-quick-action-link {
@@ -2385,27 +2322,28 @@ a.bitstream-filter-chip:hover {
     gap: 0.5rem;
 }
 
-.bitstream-quick-action-link i {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+.bitstream-quick-action-link i,
+.bitstream-quick-action-link svg.svg-inline--fa {
+    color: var(--bitstream-accent);
     width: 1rem;
     text-align: center;
 }
 
 .bitstream-archive-label {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-weight: 700;
 }
 
 .bitstream-archive-count {
-    color: #8a938e;
+    color: var(--bitstream-accent-ink-subtle);
     font-weight: 500;
 }
 
 .bitstream-archive-year {
     margin-top: 0.45rem;
-    border: 1px solid #e2e8e4;
+    border: 1px solid var(--bitstream-accent-border);
     border-radius: 10px;
-    background: #fbfdfc;
+    background: var(--bitstream-accent-faint);
     overflow: hidden;
 }
 
@@ -2416,14 +2354,14 @@ a.bitstream-filter-chip:hover {
     gap: 0.5rem;
     padding: 0.38rem 0.5rem;
     cursor: pointer;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-size: 0.87rem;
     font-weight: 700;
 }
 
 .bitstream-archive-year-summary::after {
     content: "▾";
-    color: #7b8780;
+    color: var(--bitstream-text-muted);
     font-size: 0.78rem;
     line-height: 1;
     transition: transform 0.2s ease;
@@ -2442,7 +2380,7 @@ a.bitstream-filter-chip:hover {
 }
 
 .bitstream-archive-year-count {
-    color: #8a938e;
+    color: var(--bitstream-accent-ink-subtle);
     font-size: 0.82rem;
     font-weight: 600;
 }
@@ -2585,8 +2523,6 @@ a.bitstream-filter-chip:hover {
         display: none !important;
     }
 
-
-
     .hide-on-mobile {
         display: block !important;
     }
@@ -2615,7 +2551,7 @@ a.bitstream-filter-chip:hover {
     margin: 0;
     height: auto;
     align-self: start;
-    border: 1px solid #ddd !important;
+    border: 1px solid var(--bitstream-border) !important;
     max-width: none !important;
     box-sizing: border-box;
     z-index: 2;
@@ -2643,7 +2579,7 @@ a.bitstream-filter-chip:hover {
     justify-content: center;
     text-align: center;
     font-weight: 600;
-    color: #2c6e49;
+    color: var(--bitstream-accent);
     border: none;
     border-radius: 0;
     padding: 0.9rem 1rem;
@@ -2664,7 +2600,7 @@ a.bitstream-filter-chip:hover {
 
 /* Date and Edit link: italic, secondary color, clickable, smaller */
 .bit-comment-meta a {
-    color: var(--wp--preset--color--accent-2, #044389) !important;
+    color: var(--bitstream-accent-2) !important;
     font-style: italic !important;
     font-size: 0.8em !important;
     text-decoration: none !important;
@@ -2672,7 +2608,7 @@ a.bitstream-filter-chip:hover {
 
 /* Nested replies separator: top border on nested comments */
 .comment .children .bit-comment {
-    border-top: 1px solid var(--wp--preset--color--accent-3, #ccc) !important;
+    border-top: 1px solid var(--wp--preset--color--accent-3, var(--bitstream-border-strong)) !important;
     padding-top: 1em !important;
     margin-top: 0.5em !important;
 }
@@ -2681,9 +2617,6 @@ a.bitstream-filter-chip:hover {
 .bit-comment-header .bit-comment-author-name {
     font-size: 0.85em !important;
 }
-
-
-
 
 /* ==========================================================================
    ACTION BUTTONS
@@ -2704,56 +2637,71 @@ a.bitstream-filter-chip:hover {
     background: rgba(0, 0, 0, 0.18);
 }
 
-.bit-action i {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+.bit-action i,
+.bit-action svg.svg-inline--fa {
+    color: var(--bitstream-accent);
     transition: color 0.2s ease;
 }
 
 @media (hover: hover) {
-    .bit-action:hover i {
-        color: var(--wp--preset--color--accent-2, #044389);
+    .bit-action:hover i,
+    .bit-action:hover svg.svg-inline--fa {
+        color: var(--bitstream-accent-2);
     }
 }
 
-.bit-action:active i {
-    color: var(--wp--preset--color--accent-2, #044389);
+.bit-action:active i,
+.bit-action:active svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
 }
 
 .bit-like .bit-like-count {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
-.bit-delete i {
-    color: #c0392b;
+.bit-delete i,
+.bit-delete svg.svg-inline--fa {
+    color: var(--bitstream-danger-strong);
 }
 
 .bit-delete:hover i,
 .bit-delete:focus i,
-.bit-delete.is-active i {
-    color: #e74c3c;
+.bit-delete.is-active i,
+.bit-delete:hover svg.svg-inline--fa,
+.bit-delete:focus svg.svg-inline--fa,
+.bit-delete.is-active svg.svg-inline--fa {
+    color: var(--bitstream-danger);
 }
 
-.bit-edit i {
-    color: #044389;
+.bit-edit i,
+.bit-edit svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
 }
 
 .bit-edit:hover i,
-.bit-edit:focus i {
-    color: #044389;
+.bit-edit:focus i,
+.bit-edit:hover svg.svg-inline--fa,
+.bit-edit:focus svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
 }
 
-.bit-quote i {
-    color: #044389;
+.bit-quote i,
+.bit-quote svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
 }
 
 .bit-quote:hover i,
-.bit-quote:focus i {
-    color: #044389;
+.bit-quote:focus i,
+.bit-quote:hover svg.svg-inline--fa,
+.bit-quote:focus svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
 }
 
 /* Liked state */
-.bit-like.liked i {
-    color: var(--wp--preset--color--accent-2, #044389);
+.bit-like.liked i,
+/* Liked state */
+.bit-like.liked svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
 }
 
 /* Pulse animation - single definition */
@@ -2774,11 +2722,12 @@ a.bitstream-filter-chip:hover {
 .bit-like.pulse,
 .bit-permalink i.pulse,
 .bit-share i.pulse,
-.bit-edit i.pulse {
+.bit-edit i.pulse,
+.bit-permalink svg.svg-inline--fa.pulse,
+.bit-share svg.svg-inline--fa.pulse,
+.bit-edit svg.svg-inline--fa.pulse {
     animation: bitstream-pulse 0.3s ease-in-out;
 }
-
-
 
 .bit-timestamp {
     position: relative;
@@ -2822,9 +2771,6 @@ a.bitstream-filter-chip:hover {
     transition: opacity 0.16s ease, visibility 0.16s ease;
 }
 
-
-
-
 /* Like button animation and active state */
 .bit-like.liked {
     color: var(--wp--preset--color--primary, #c00);
@@ -2844,7 +2790,7 @@ a.bitstream-filter-chip:hover {
 
 .bit-permalink:focus,
 .bit-permalink:hover {
-    color: var(--wp--preset--color--primary, #000);
+    color: var(--wp--preset--color--primary, var(--bitstream-heading));
 }
 
 /* Share button hover effect */
@@ -2854,15 +2800,15 @@ a.bitstream-filter-chip:hover {
 
 .bit-share:focus,
 .bit-share:hover {
-    color: var(--wp--preset--color--primary, #000);
+    color: var(--wp--preset--color--primary, var(--bitstream-heading));
 }
 
 /* Load More Button Styling */
 .bitstream-load-more {
     display: block;
     margin: 2rem auto;
-    background-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: white;
+    background-color: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     padding: 0.6rem 1.2rem;
     font-size: 1rem;
@@ -2879,13 +2825,13 @@ a.bitstream-filter-chip:hover {
 
 .bitstream-load-more:hover,
 .bit-comment-form input[type="submit"]:hover {
-    background-color: var(--wp--preset--color--accent-2, #044389);
+    background-color: var(--bitstream-accent-2);
 }
 
 .bit-comment-form input[type="submit"],
 #respond input[type="submit"] {
-    background-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: white;
+    background-color: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     padding: 0.4rem 1rem;
     font-size: 0.9rem;
@@ -2908,7 +2854,7 @@ a.bitstream-filter-chip:hover {
     box-sizing: border-box;
     border-radius: 10px;
     padding: 0.8rem;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     font-family: inherit;
     font-size: 1rem;
     margin-bottom: 0.5rem;
@@ -2923,7 +2869,7 @@ a.bitstream-filter-chip:hover {
 #respond .comment-reply-title {
     font-size: 1.5rem;
     font-weight: 800;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     margin-bottom: 1rem;
     display: flex;
     align-items: center;
@@ -2933,30 +2879,30 @@ a.bitstream-filter-chip:hover {
 #cancel-comment-reply-link {
     font-size: 0.85rem;
     font-weight: 500;
-    color: #444;
+    color: var(--bitstream-text-secondary);
     text-decoration: none;
     padding: 0.3rem 0.8rem;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 15px;
-    background-color: #f8f9fa;
+    background-color: var(--bitstream-surface-alt);
     transition: all 0.2s ease;
     white-space: nowrap;
     display: inline-block;
 }
 
 #cancel-comment-reply-link:hover {
-    background-color: #eee;
-    color: #000;
+    background-color: var(--bitstream-surface-muted);
+    color: var(--bitstream-heading);
 }
 
 .akismet_comment_form_privacy_notice {
     font-size: 0.75rem !important;
-    color: #888 !important;
+    color: var(--bitstream-text-subtle) !important;
     margin-top: 1rem;
 }
 
 .akismet_comment_form_privacy_notice a {
-    color: #888 !important;
+    color: var(--bitstream-text-subtle) !important;
     text-decoration: underline;
 }
 
@@ -2971,7 +2917,7 @@ a.bitstream-filter-chip:hover {
 /* Modern Comment Styling */
 .comment-list .children {
     margin-left: 15px;
-    border-left: 1px solid #ccc;
+    border-left: 1px solid var(--bitstream-border-strong);
     padding-left: 15px;
 }
 
@@ -2990,7 +2936,7 @@ a.bitstream-filter-chip:hover {
 .comment-list>li {
     padding-bottom: 25px;
     margin-bottom: 25px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .comment-list>li:last-child {
@@ -3036,7 +2982,7 @@ a.bitstream-filter-chip:hover {
 .bit-modern-comment-author,
 .bit-modern-comment-author a {
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-size: 1.05rem;
     font-style: normal;
     text-decoration: none;
@@ -3048,7 +2994,7 @@ a.bitstream-filter-chip:hover {
 
 .bit-modern-comment-date,
 .bit-modern-comment-date a {
-    color: var(--wp--preset--color--accent-2, #044389);
+    color: var(--bitstream-accent-2);
     font-size: 0.9rem;
     text-decoration: none;
 }
@@ -3060,7 +3006,7 @@ a.bitstream-filter-chip:hover {
 .bit-modern-comment-text {
     font-size: 1rem;
     line-height: 1.5;
-    color: #222;
+    color: var(--bitstream-text);
     margin-bottom: 12px;
 }
 
@@ -3079,12 +3025,12 @@ a.bitstream-filter-chip:hover {
 }
 
 .bit-modern-comment-actions a {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     text-decoration: underline;
 }
 
 .bit-modern-comment-actions a:hover {
-    color: var(--wp--preset--color--accent-2, #044389);
+    color: var(--bitstream-accent-2);
 }
 
 /* Infinite scroll trigger styling */
@@ -3113,9 +3059,9 @@ a.bitstream-filter-chip:hover {
     max-height: 2000px;
     opacity: 1;
     margin-top: 1rem;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 15px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
     padding: 1.5rem;
     z-index: 15;
@@ -3198,18 +3144,6 @@ a.bitstream-filter-chip:hover {
 }
 
 /* Ensure embedded content works properly in feed cards */
-.bit-rebit-embed {
-    width: 100% !important;
-    max-width: 100% !important;
-    border-radius: 15px;
-    overflow: hidden;
-    transform: translate3d(0, 0, 0);
-    /* Safari clip bug fix */
-}
-
-.bit-rebit-embed iframe {
-    border-radius: 15px;
-}
 
 /* Responsive iframe and embed handling */
 iframe,
@@ -3225,9 +3159,9 @@ video {
     max-width: 100%;
     margin: 0 auto;
     padding: 1rem;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
-    background: #fff;
+    background: var(--bitstream-surface);
     box-sizing: border-box;
 }
 
@@ -3240,19 +3174,19 @@ video {
 }
 
 .bitstream-composer-tab {
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 15px;
-    background: #fff;
-    color: #222;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text);
     padding: 0.7rem 0.9rem;
     cursor: pointer;
     font-weight: 600;
 }
 
 .bitstream-composer-tab.is-active {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
 }
 
 .bitstream-composer-panel {
@@ -3287,11 +3221,11 @@ video {
 .bitstream-composer-quote-preview-link {
     flex-shrink: 0;
     font-size: 0.8rem;
-    color: var(--wp--preset--color--secondary, #666);
+    color: var(--wp--preset--color--secondary, var(--bitstream-text-muted));
 }
 
 .bitstream-composer-quote-preview-link {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-weight: 600;
     text-decoration: none;
 }
@@ -3302,7 +3236,7 @@ video {
 
 .bitstream-composer-quote-preview-excerpt {
     margin: 0;
-    color: #30363d;
+    color: var(--bitstream-text);
     font-size: 0.95rem;
     line-height: 1.45;
     display: -webkit-box;
@@ -3323,7 +3257,7 @@ video {
     font-family: inherit;
     font-size: 0.95rem;
     line-height: 1.5;
-    color: #1e293b;
+    color: var(--bitstream-text);
     box-sizing: border-box;
 }
 
@@ -3337,7 +3271,7 @@ video {
 .bitstream-settings h2,
 .bitstream-settings h3 {
     font-weight: 700;
-    color: #0f172a;
+    color: var(--bitstream-heading);
     line-height: 1.3;
 }
 
@@ -3348,7 +3282,7 @@ video {
 
 .bitstream-settings p {
     font-weight: 400;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     margin: 0 0 1rem;
 }
 
@@ -3356,7 +3290,7 @@ video {
 .bitstream-settings-tabs {
     display: flex;
     flex-wrap: nowrap;
-    border-bottom: 2px solid #e2e8f0;
+    border-bottom: 2px solid var(--bitstream-border);
     gap: 0.2rem;
     margin-bottom: 1.5rem;
     padding-bottom: 0px;
@@ -3373,7 +3307,7 @@ video {
     border-bottom: 3px solid transparent !important;
     border-radius: 0 !important;
     background: transparent !important;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     padding: 0.6rem 0.1rem;
     cursor: pointer;
     font-weight: 600;
@@ -3392,15 +3326,15 @@ video {
 }
 
 .bitstream-settings-tab:hover {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
-    border-bottom-color: rgba(44, 110, 73, 0.3) !important;
+    color: var(--bitstream-accent);
+    border-bottom-color: color-mix(in srgb, var(--bitstream-accent) 30%, transparent) !important;
     background: transparent !important;
 }
 
 .bitstream-settings-tab.is-active {
-    color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    color: var(--bitstream-accent) !important;
     border: none !important;
-    border-bottom: 3px solid var(--wp--preset--color--accent-1, #2c6e49) !important;
+    border-bottom: 3px solid var(--bitstream-accent) !important;
     background: transparent !important;
     outline: none !important;
     box-shadow: none !important;
@@ -3421,7 +3355,7 @@ video {
 .bitstream-settings-tab.is-active:focus-visible {
     outline: none !important;
     border: none !important;
-    border-bottom: 3px solid var(--wp--preset--color--accent-1, #2c6e49) !important;
+    border-bottom: 3px solid var(--bitstream-accent) !important;
     box-shadow: none !important;
     background: transparent !important;
 }
@@ -3437,7 +3371,7 @@ video {
 .bitstream-settings-section {
     margin-bottom: 1.5rem;
     padding-bottom: 1.5rem;
-    border-bottom: 1.5px solid #e2e8f0;
+    border-bottom: 1.5px solid var(--bitstream-border);
 }
 
 .bitstream-settings-section:last-child {
@@ -3454,7 +3388,7 @@ video {
 
 .bitstream-settings-section p {
     margin: 0 0 1rem;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     font-size: 0.9rem;
 }
 
@@ -3466,13 +3400,13 @@ video {
 .bitstream-settings select {
     width: 100%;
     padding: 0.65rem 0.85rem;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     font-size: 0.95rem;
     font-family: inherit;
     line-height: 1.5;
-    background: #f8fafc;
-    color: #0f172a;
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-heading);
     box-sizing: border-box;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -3481,10 +3415,10 @@ video {
 .bitstream-settings input[type="url"]:focus,
 .bitstream-settings textarea:focus,
 .bitstream-settings select:focus {
-    background: #fff;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-surface);
+    border-color: var(--bitstream-accent);
     outline: none;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
 .bitstream-settings-field {
@@ -3497,10 +3431,122 @@ video {
 .bitstream-settings-field label {
     font-weight: 600;
     font-size: 0.9rem;
-    color: #334155;
+    color: var(--bitstream-text-secondary);
 }
 
 /* Override WP admin .wrap inside settings panels */
+/* Settings → Personalisation: accent colour picker (see BitStream_Colors::render_settings_section()) */
+.bitstream-settings-section-title {
+    margin-top: 2rem !important;
+}
+
+.bitstream-settings-subtitle {
+    margin: 1.25rem 0 0.6rem;
+    font-size: 1rem;
+    color: var(--bitstream-heading);
+}
+
+.bitstream-scheme-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-accent-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    border: 0;
+}
+
+.bitstream-accent-option {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0.75rem;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 12px;
+    background: var(--bitstream-surface-alt);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.bitstream-accent-option:hover {
+    border-color: var(--bitstream-accent-border-strong);
+}
+
+.bitstream-accent-option:has(input[type="radio"]:checked) {
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-accent-soft);
+}
+
+.bitstream-accent-option input[type="radio"] {
+    margin: 0;
+    accent-color: var(--bitstream-accent);
+}
+
+.bitstream-accent-swatch {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    vertical-align: middle;
+}
+
+.bitstream-accent-current .bitstream-accent-swatch {
+    width: 1rem;
+    height: 1rem;
+}
+
+.bitstream-accent-option input[type="color"] {
+    flex: 0 0 auto;
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.bitstream-accent-option-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.bitstream-accent-option-text small {
+    color: var(--bitstream-text-muted);
+    font-size: 0.78rem;
+}
+
+.bitstream-settings-save-btn {
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.5rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.bitstream-settings-save-btn:hover {
+    background: var(--bitstream-accent-hover);
+}
+
 .bitstream-settings .wrap {
     margin: 0;
     padding: 0;
@@ -3530,9 +3576,9 @@ video {
     font-family: inherit;
     cursor: pointer;
     text-decoration: none;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff !important;
-    box-shadow: 0 4px 14px rgba(44, 110, 73, 0.22);
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     white-space: nowrap;
 }
@@ -3542,7 +3588,7 @@ video {
 .bitstream-settings .button-primary:hover,
 .bitstream-settings .bitstream-copy-btn:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(44, 110, 73, 0.28);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
     opacity: 0.95;
 }
 
@@ -3561,24 +3607,24 @@ video {
     justify-content: center;
     gap: 0.5rem;
     padding: 0.65rem 1.25rem;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 10px;
     font-size: 0.9rem;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
     text-decoration: none;
-    background: #fff;
-    color: #475569 !important;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary) !important;
     transition: all 0.2s ease;
     white-space: nowrap;
 }
 
 .bitstream-settings .button-secondary:hover,
 .bitstream-settings .button:hover {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-    color: #0f172a !important;
+    border-color: var(--bitstream-border-strong);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-heading) !important;
 }
 
 /* Specific view link button (RSS Feeds) */
@@ -3588,20 +3634,20 @@ video {
     justify-content: center;
     gap: 0.35rem;
     padding: 0.65rem 1.25rem;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 10px;
     font-size: 0.9rem;
     font-weight: 600;
-    background: #fff;
-    color: #475569;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary);
     text-decoration: none;
     transition: all 0.2s ease;
 }
 
 .bitstream-settings a[target="_blank"]:hover {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-    color: #0f172a;
+    border-color: var(--bitstream-border-strong);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-heading);
 }
 
 /* Small tag styling for Service links (Feedly, Pocket etc.) */
@@ -3631,7 +3677,7 @@ video {
 .bitstream-presets-select-wrap label {
     font-weight: 600;
     font-size: 0.875rem;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     display: inline-block;
     margin-bottom: 0.25rem;
 }
@@ -3646,8 +3692,8 @@ video {
 
 /* Cards inside settings */
 .bitstream-settings .card {
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 16px;
     padding: 1.25rem;
     margin-bottom: 1.25rem;
@@ -3659,7 +3705,7 @@ video {
     margin-bottom: 0.5rem;
     font-size: 1.1rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--bitstream-heading);
 }
 
 /* Flex containers in layouts */
@@ -3693,7 +3739,7 @@ video {
     justify-content: space-between;
     gap: 1rem;
     padding-bottom: 0.75rem;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-rebit-manager-intro {
@@ -3704,14 +3750,14 @@ video {
     margin: 0 0 0.25rem 0;
     font-size: 1.25rem;
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     letter-spacing: -0.01em;
 }
 
 .bitstream-rebit-manager-desc {
     margin: 0;
     font-size: 0.88rem;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     line-height: 1.45;
 }
 
@@ -3732,18 +3778,18 @@ video {
 .bitstream-rebit-search-icon {
     position: absolute;
     left: 0.85rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     font-size: 0.85rem;
     pointer-events: none;
 }
 
 .bitstream-rebit-search-input {
     padding: 0.55rem 2rem 0.55rem 2.25rem !important;
-    border: 1.5px solid #e2e8f0 !important;
+    border: 1.5px solid var(--bitstream-border) !important;
     border-radius: 12px !important;
-    background: #f8fafc !important;
+    background: var(--bitstream-surface-alt) !important;
     font-size: 0.88rem !important;
-    color: #0f172a !important;
+    color: var(--bitstream-heading) !important;
     width: 200px !important;
     height: 38px !important;
     box-sizing: border-box !important;
@@ -3752,10 +3798,10 @@ video {
 
 .bitstream-rebit-search-input:focus {
     width: 240px !important;
-    background: #fff !important;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    background: var(--bitstream-surface) !important;
+    border-color: var(--bitstream-accent) !important;
     outline: none !important;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent) !important;
 }
 
 .bitstream-rebit-search-clear {
@@ -3763,7 +3809,7 @@ video {
     right: 0.65rem;
     background: none;
     border: none;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     cursor: pointer;
     padding: 0;
     font-size: 0.8rem;
@@ -3776,7 +3822,7 @@ video {
 }
 
 .bitstream-rebit-search-clear:hover {
-    color: #475569;
+    color: var(--bitstream-text-secondary);
 }
 
 /* Header Buttons */
@@ -3784,8 +3830,8 @@ video {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    background: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    color: #fff !important;
+    background: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent-contrast) !important;
     border: none !important;
     border-radius: 10px !important;
     padding: 0.55rem 1rem !important;
@@ -3793,22 +3839,22 @@ video {
     font-weight: 600 !important;
     height: 38px !important;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(44, 110, 73, 0.22);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .bitstream-rebit-btn-add:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(44, 110, 73, 0.28);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
 }
 
 .bitstream-rebit-btn-reset {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    background: #fff !important;
-    color: #64748b !important;
-    border: 1.5px solid #e2e8f0 !important;
+    background: var(--bitstream-surface) !important;
+    color: var(--bitstream-text-muted) !important;
+    border: 1.5px solid var(--bitstream-border) !important;
     border-radius: 10px !important;
     padding: 0.55rem 0.9rem !important;
     font-size: 0.85rem !important;
@@ -3819,9 +3865,9 @@ video {
 }
 
 .bitstream-rebit-btn-reset:hover {
-    background: #f8fafc !important;
-    color: #334155 !important;
-    border-color: #cbd5e1 !important;
+    background: var(--bitstream-surface-alt) !important;
+    color: var(--bitstream-text-secondary) !important;
+    border-color: var(--bitstream-border-strong) !important;
 }
 
 /* Popular Presets Shelf (Inside Drawer) */
@@ -3830,8 +3876,8 @@ video {
     flex-direction: column;
     gap: 0.65rem;
     padding: 0.95rem 1.4rem;
-    background: #f8fafc;
-    border-bottom: 1px solid #eef0f2;
+    background: var(--bitstream-surface-alt);
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-rebit-drawer-presets[hidden],
@@ -3853,18 +3899,19 @@ video {
     gap: 0.45rem;
     font-size: 0.8rem;
     font-weight: 700;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
 
-.bitstream-rebit-drawer-presets-label i {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+.bitstream-rebit-drawer-presets-label i,
+.bitstream-rebit-drawer-presets-label svg.svg-inline--fa {
+    color: var(--bitstream-accent);
 }
 
 .bitstream-rebit-drawer-presets-tip {
     font-size: 0.78rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     font-weight: 500;
 }
 
@@ -3879,47 +3926,48 @@ video {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: #fff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 20px;
     padding: 0.35rem 0.8rem;
     font-size: 0.82rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--bitstream-text-secondary);
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.bitstream-preset-pill i {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+.bitstream-preset-pill i,
+.bitstream-preset-pill svg.svg-inline--fa {
+    color: var(--bitstream-accent);
     font-size: 0.88rem;
 }
 
 .bitstream-preset-pill:hover {
-    background: #f1f5f9;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #0f172a;
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-heading);
     transform: translateY(-1px);
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.05);
 }
 
 .bitstream-preset-pill.is-active {
-    background: rgba(44, 110, 73, 0.08);
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
-    box-shadow: 0 0 0 2px rgba(44, 110, 73, 0.15);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
 }
 
 .bitstream-preset-pill.is-mapped {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-    color: #64748b;
+    background: var(--bitstream-surface-alt);
+    border-color: var(--bitstream-border-strong);
+    color: var(--bitstream-text-muted);
 }
 
 .bitstream-preset-pill.is-mapped:hover {
-    background: #f1f5f9;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #0f172a;
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-heading);
 }
 
 .bitstream-preset-pill-status {
@@ -3941,8 +3989,8 @@ video {
 }
 
 .bitstream-rebit-drawer-card {
-    background: #fff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 20px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
     overflow: visible;
@@ -3953,20 +4001,20 @@ video {
     align-items: center;
     justify-content: space-between;
     padding: 1rem 1.4rem;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-rebit-drawer-header h3 {
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-rebit-drawer-close {
     background: none;
     border: none;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     cursor: pointer;
     width: 28px;
     height: 28px;
@@ -3979,8 +4027,8 @@ video {
 }
 
 .bitstream-rebit-drawer-close:hover {
-    background: #f1f5f9;
-    color: #334155;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
 }
 
 .bitstream-rebit-drawer-form {
@@ -4007,31 +4055,31 @@ video {
 .bitstream-rebit-drawer-field label {
     font-size: 0.85rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--bitstream-text-secondary);
 }
 
 .bitstream-rebit-drawer-field input[type="text"] {
     width: 100% !important;
     padding: 0.6rem 0.85rem !important;
-    border: 1.5px solid #e2e8f0 !important;
+    border: 1.5px solid var(--bitstream-border) !important;
     border-radius: 12px !important;
-    background: #f8fafc !important;
+    background: var(--bitstream-surface-alt) !important;
     font-size: 0.9rem !important;
-    color: #0f172a !important;
+    color: var(--bitstream-heading) !important;
     box-sizing: border-box !important;
     transition: all 0.2s ease !important;
 }
 
 .bitstream-rebit-drawer-field input[type="text"]:focus {
-    background: #fff !important;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    background: var(--bitstream-surface) !important;
+    border-color: var(--bitstream-accent) !important;
     outline: none !important;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent) !important;
 }
 
 .bitstream-rebit-field-tip {
     font-size: 0.76rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     line-height: 1.35;
 }
 
@@ -4046,26 +4094,26 @@ video {
     height: 38px;
     flex-shrink: 0;
     border-radius: 10px;
-    background: rgba(44, 110, 73, 0.08);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 1rem;
-    border: 1px solid rgba(44, 110, 73, 0.15);
+    border: 1px solid color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
 }
 
 .bitstream-rebit-btn-icon-pick {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    background: #f1f5f9;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-muted);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 10px;
     padding: 0.55rem 0.85rem;
     font-size: 0.82rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     cursor: pointer;
     flex-shrink: 0;
     height: 38px;
@@ -4073,8 +4121,8 @@ video {
 }
 
 .bitstream-rebit-btn-icon-pick:hover {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--bitstream-surface-strong);
+    color: var(--bitstream-heading);
 }
 
 /* ── Font Awesome Icon Picker Modal ─────────────────────────────────────── */
@@ -4101,7 +4149,7 @@ video {
     max-height: 85vh !important;
     display: flex !important;
     flex-direction: column !important;
-    background: #fff !important;
+    background: var(--bitstream-surface) !important;
     border-radius: 20px !important;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22) !important;
     overflow: hidden !important;
@@ -4114,8 +4162,8 @@ video {
     flex-direction: column !important;
     gap: 0.75rem !important;
     padding: 0.85rem 1.4rem !important;
-    background: #f8fafc !important;
-    border-bottom: 1px solid #eef0f2 !important;
+    background: var(--bitstream-surface-alt) !important;
+    border-bottom: 1px solid var(--bitstream-border-subtle) !important;
 }
 
 .bitstream-icon-picker-search-wrap {
@@ -4125,10 +4173,11 @@ video {
     width: 100% !important;
 }
 
-.bitstream-icon-picker-search-wrap i.fa-magnifying-glass {
+.bitstream-icon-picker-search-wrap i.fa-magnifying-glass,
+.bitstream-icon-picker-search-wrap svg.svg-inline--fa.fa-magnifying-glass {
     position: absolute !important;
     left: 0.85rem !important;
-    color: #94a3b8 !important;
+    color: var(--bitstream-text-subtle) !important;
     font-size: 0.85rem !important;
     pointer-events: none !important;
 }
@@ -4136,20 +4185,20 @@ video {
 .bitstream-icon-picker-search-wrap input {
     width: 100% !important;
     padding: 0.55rem 2.2rem 0.55rem 2.2rem !important;
-    border: 1.5px solid #e2e8f0 !important;
+    border: 1.5px solid var(--bitstream-border) !important;
     border-radius: 12px !important;
-    background: #fff !important;
+    background: var(--bitstream-surface) !important;
     font-size: 0.88rem !important;
-    color: #0f172a !important;
+    color: var(--bitstream-heading) !important;
     box-sizing: border-box !important;
     height: 38px !important;
     transition: all 0.2s ease !important;
 }
 
 .bitstream-icon-picker-search-wrap input:focus {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    border-color: var(--bitstream-accent) !important;
     outline: none !important;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent) !important;
 }
 
 .bitstream-icon-search-clear {
@@ -4157,7 +4206,7 @@ video {
     right: 0.6rem !important;
     background: none !important;
     border: none !important;
-    color: #94a3b8 !important;
+    color: var(--bitstream-text-subtle) !important;
     font-size: 0.85rem !important;
     cursor: pointer !important;
     padding: 0.25rem !important;
@@ -4168,7 +4217,7 @@ video {
 }
 
 .bitstream-icon-search-clear:hover {
-    color: #0f172a !important;
+    color: var(--bitstream-heading) !important;
 }
 
 .bitstream-icon-picker-tabs {
@@ -4184,12 +4233,12 @@ video {
 
 .bitstream-icon-category {
     padding: 0.35rem 0.85rem !important;
-    background: #fff !important;
-    border: 1.5px solid #e2e8f0 !important;
+    background: var(--bitstream-surface) !important;
+    border: 1.5px solid var(--bitstream-border) !important;
     border-radius: 20px !important;
     font-size: 0.8rem !important;
     font-weight: 600 !important;
-    color: #475569 !important;
+    color: var(--bitstream-text-secondary) !important;
     cursor: pointer !important;
     white-space: nowrap !important;
     transition: all 0.2s ease !important;
@@ -4199,15 +4248,15 @@ video {
 }
 
 .bitstream-icon-category:hover {
-    background: #f1f5f9 !important;
-    border-color: #cbd5e1 !important;
-    color: #0f172a !important;
+    background: var(--bitstream-surface-muted) !important;
+    border-color: var(--bitstream-border-strong) !important;
+    color: var(--bitstream-heading) !important;
 }
 
 .bitstream-icon-category.is-active {
-    background: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    color: #fff !important;
+    background: var(--bitstream-accent) !important;
+    border-color: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent-contrast) !important;
 }
 
 .bitstream-icon-cat-count {
@@ -4236,8 +4285,8 @@ video {
     align-items: center !important;
     justify-content: center !important;
     padding: 0.75rem 0.35rem !important;
-    background: #fff !important;
-    border: 1.5px solid #e2e8f0 !important;
+    background: var(--bitstream-surface) !important;
+    border: 1.5px solid var(--bitstream-border) !important;
     border-radius: 12px !important;
     cursor: pointer !important;
     text-align: center !important;
@@ -4247,32 +4296,34 @@ video {
 }
 
 .bitstream-icon-option:hover {
-    background: #f8fafc !important;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    background: var(--bitstream-surface-alt) !important;
+    border-color: var(--bitstream-accent) !important;
     transform: translateY(-2px) !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06) !important;
 }
 
 .bitstream-icon-option.is-selected {
-    background: rgba(44, 110, 73, 0.08) !important;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    box-shadow: 0 0 0 2px rgba(44, 110, 73, 0.15) !important;
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
+    border-color: var(--bitstream-accent) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent) !important;
 }
 
-.bitstream-icon-option i {
+.bitstream-icon-option i,
+.bitstream-icon-option svg.svg-inline--fa {
     font-size: 1.45rem !important;
-    color: #334155 !important;
+    color: var(--bitstream-text-secondary) !important;
     margin-bottom: 0.35rem !important;
     transition: color 0.2s ease !important;
 }
 
-.bitstream-icon-option:hover i {
-    color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+.bitstream-icon-option:hover i,
+.bitstream-icon-option:hover svg.svg-inline--fa {
+    color: var(--bitstream-accent) !important;
 }
 
 .bitstream-icon-option small {
     font-size: 0.68rem !important;
-    color: #64748b !important;
+    color: var(--bitstream-text-muted) !important;
     font-weight: 500 !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
@@ -4291,15 +4342,15 @@ video {
     justify-content: center !important;
     padding: 3rem 1rem !important;
     text-align: center !important;
-    color: #64748b !important;
+    color: var(--bitstream-text-muted) !important;
     gap: 0.6rem !important;
 }
 
 .bitstream-icon-spinner {
     width: 28px !important;
     height: 28px !important;
-    border: 2.5px solid #e2e8f0 !important;
-    border-top-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    border: 2.5px solid var(--bitstream-border) !important;
+    border-top-color: var(--bitstream-accent) !important;
     border-radius: 50% !important;
     animation: bitstreamIconSpin 0.7s linear infinite !important;
 }
@@ -4313,13 +4364,13 @@ video {
     align-items: center !important;
     justify-content: space-between !important;
     padding: 0.75rem 1.4rem !important;
-    border-top: 1px solid #eef0f2 !important;
-    background: #fff !important;
+    border-top: 1px solid var(--bitstream-border-subtle) !important;
+    background: var(--bitstream-surface) !important;
 }
 
 .bitstream-icon-picker-status {
     font-size: 0.8rem !important;
-    color: #64748b !important;
+    color: var(--bitstream-text-muted) !important;
     font-weight: 500 !important;
 }
 
@@ -4329,8 +4380,8 @@ video {
     align-items: center;
     gap: 0.75rem;
     padding: 0.65rem 0.95rem;
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     min-height: 38px;
     box-sizing: border-box;
@@ -4340,8 +4391,8 @@ video {
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: rgba(44, 110, 73, 0.1);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4358,13 +4409,13 @@ video {
 .bitstream-rebit-preview-label {
     font-size: 0.88rem;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--bitstream-heading);
 }
 
 .bitstream-rebit-preview-domain {
     font-size: 0.76rem;
     font-family: monospace;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
 }
 
 /* Drawer Footer */
@@ -4374,46 +4425,46 @@ video {
     justify-content: flex-end;
     gap: 0.65rem;
     padding-top: 0.5rem;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-rebit-btn-cancel {
-    background: #fff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 10px;
     padding: 0.55rem 1.1rem;
     font-size: 0.88rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .bitstream-rebit-btn-cancel:hover {
-    background: #f8fafc;
-    color: #334155;
-    border-color: #cbd5e1;
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-text-secondary);
+    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-rebit-btn-save {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     border-radius: 10px;
     padding: 0.55rem 1.3rem;
     font-size: 0.88rem;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(44, 110, 73, 0.22);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .bitstream-rebit-btn-save:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(44, 110, 73, 0.28);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
 }
 
 .bitstream-rebit-btn-save:disabled {
@@ -4439,7 +4490,7 @@ video {
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: #1e293b;
+    color: var(--bitstream-text);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -4453,8 +4504,8 @@ video {
     height: 22px;
     padding: 0 6px;
     border-radius: 12px;
-    background: rgba(44, 110, 73, 0.1);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
     font-size: 0.78rem;
     font-weight: 700;
 }
@@ -4476,8 +4527,8 @@ video {
     display: flex;
     align-items: center;
     gap: 0.85rem;
-    background: #fff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 14px;
     padding: 0.75rem 1rem;
     box-sizing: border-box;
@@ -4485,22 +4536,22 @@ video {
 }
 
 .bitstream-rebit-item:hover {
-    border-color: #cbd5e1;
+    border-color: var(--bitstream-border-strong);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
     transform: translateY(-1px);
 }
 
 .bitstream-rebit-item.is-highlighted {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #f0fdf4;
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-accent-soft);
 }
 
 .bitstream-rebit-item-badge {
     width: 38px;
     height: 38px;
     border-radius: 10px;
-    background: rgba(44, 110, 73, 0.08);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4519,7 +4570,7 @@ video {
 .bitstream-rebit-item-label {
     font-size: 0.9rem;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--bitstream-heading);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4530,8 +4581,8 @@ video {
     align-self: flex-start;
     font-size: 0.78rem;
     font-family: monospace;
-    background: #f1f5f9;
-    color: #475569;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
     padding: 1px 7px;
     border-radius: 6px;
     max-width: 100%;
@@ -4562,23 +4613,23 @@ video {
 }
 
 .bitstream-rebit-action-edit {
-    color: #64748b;
+    color: var(--bitstream-text-muted);
 }
 
 .bitstream-rebit-action-edit:hover {
-    background: #f1f5f9;
-    color: #0f172a;
-    border-color: #e2e8f0;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-heading);
+    border-color: var(--bitstream-border);
 }
 
 .bitstream-rebit-action-delete {
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
 }
 
 .bitstream-rebit-action-delete:hover {
-    background: #fee2e2;
-    color: #ef4444;
-    border-color: #fca5a5;
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger);
+    border-color: var(--bitstream-danger-border);
 }
 
 /* Empty State */
@@ -4590,8 +4641,8 @@ video {
     justify-content: center;
     text-align: center;
     padding: 2.5rem 1.5rem;
-    background: #f8fafc;
-    border: 1.5px dashed #cbd5e1;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px dashed var(--bitstream-border-strong);
     border-radius: 20px;
     gap: 0.6rem;
 }
@@ -4600,8 +4651,8 @@ video {
     width: 52px;
     height: 52px;
     border-radius: 50%;
-    background: rgba(44, 110, 73, 0.1);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4612,13 +4663,13 @@ video {
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: #1e293b;
+    color: var(--bitstream-text);
 }
 
 .bitstream-rebit-empty p {
     margin: 0;
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     max-width: 380px;
 }
 
@@ -4627,21 +4678,21 @@ video {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     border-radius: 10px;
     padding: 0.6rem 1.2rem;
     font-size: 0.88rem;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(44, 110, 73, 0.22);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
     transition: all 0.2s ease;
 }
 
 .bitstream-rebit-btn-import-defaults:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(44, 110, 73, 0.28);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
 }
 
 .bitstream-rebit-no-search-results {
@@ -4649,8 +4700,8 @@ video {
     padding: 1.5rem;
     text-align: center;
     font-size: 0.88rem;
-    color: #94a3b8;
-    background: #f8fafc;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
     border-radius: 12px;
 }
 
@@ -4681,8 +4732,8 @@ video {
 }
 
 .bitstream-rebit-undo-btn {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     border-radius: 6px;
     padding: 0.35rem 0.75rem;
@@ -4693,7 +4744,7 @@ video {
 }
 
 .bitstream-rebit-undo-btn:hover {
-    background: #23583a;
+    background: var(--bitstream-accent-hover);
 }
 
 .bitstream-rebit-status-toast {
@@ -4701,11 +4752,11 @@ video {
     top: 24px;
     right: 24px;
     z-index: 100002;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     padding: 0.75rem 1.25rem;
     border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(44, 110, 73, 0.28);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
     font-size: 0.88rem;
     font-weight: 600;
     opacity: 0;
@@ -4729,14 +4780,14 @@ video {
 .bitstream-settings table td {
     padding: 0.6rem;
     text-align: left;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-settings table th {
     font-weight: 600;
-    color: #475569;
-    background: #f8fafc;
-    border-bottom: 1.5px solid #e2e8f0;
+    color: var(--bitstream-text-secondary);
+    background: var(--bitstream-surface-alt);
+    border-bottom: 1.5px solid var(--bitstream-border);
 }
 
 /* Notices and Alerts */
@@ -4748,41 +4799,41 @@ video {
     margin-bottom: 1.25rem;
     border-radius: 12px;
     border: none;
-    border-left: 4px solid var(--wp--preset--color--accent-1, #2c6e49);
-    background: #f0f9f4;
-    color: #14532d;
+    border-left: 4px solid var(--bitstream-accent);
+    background: var(--bitstream-accent-soft);
+    color: var(--bitstream-accent-strong);
 }
 
 .bitstream-settings-welcome h3 {
     margin-top: 0;
     margin-bottom: 0.35rem;
-    color: #14532d;
+    color: var(--bitstream-accent-strong);
 }
 
 .bitstream-settings .notice-success,
 .bitstream-settings .updated {
-    border-left-color: #2c6e49;
-    background: #f0f9f4;
-    color: #14532d;
+    border-left-color: var(--bitstream-accent);
+    background: var(--bitstream-accent-soft);
+    color: var(--bitstream-accent-strong);
 }
 
 .bitstream-settings .notice-error,
 .bitstream-settings .error {
     border-left-color: #dc3545;
-    background: #fff5f5;
-    color: #7f1d1d;
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-settings .notice-info {
     border-left-color: #3b82f6;
-    background: #eff6ff;
-    color: #1e3a8a;
+    background: var(--bitstream-info-soft);
+    color: var(--bitstream-info-fg);
 }
 
 /* Description text */
 .bitstream-settings .description,
 .bitstream-settings small.description {
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     font-size: 0.85rem;
     font-weight: 400;
 }
@@ -4815,7 +4866,7 @@ video {
     right: 8px;
     top: 50%;
     transform: translateY(-50%);
-    background: #e2e8f0;
+    background: var(--bitstream-surface-strong);
     border: none;
     border-radius: 6px;
     padding: 4px 8px;
@@ -4825,13 +4876,13 @@ video {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     transition: all 0.2s ease;
 }
 
 .bitstream-settings .icon-picker-button:hover {
-    background: #cbd5e1;
-    color: #0f172a;
+    background: var(--bitstream-surface-strong);
+    color: var(--bitstream-heading);
 }
 
 /* Mobile responsive modifications */
@@ -4861,7 +4912,8 @@ video {
         justify-content: center !important;
     }
 
-    .bitstream-settings-tab i {
+    .bitstream-settings-tab i,
+    .bitstream-settings-tab svg.svg-inline--fa {
         font-size: 1.25rem;
     }
 
@@ -4883,15 +4935,13 @@ video {
     }
 }
 
-
-
 .bitstream-composer-editing-banner {
     margin: 0 0 0.75rem;
     padding: 0.45rem 0.7rem;
     border-radius: 10px;
-    background: rgba(4, 67, 137, 0.08);
-    border: 1px solid rgba(4, 67, 137, 0.35);
-    color: #044389;
+    background: color-mix(in srgb, var(--bitstream-accent-2) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--bitstream-accent-2) 35%, transparent);
+    color: var(--bitstream-accent-2);
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -4905,7 +4955,7 @@ video {
 .bitstream-composer-form input[type="url"],
 .bitstream-composer-form textarea {
     width: 100%;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 15px;
     padding: 0.65rem 0.8rem;
     box-sizing: border-box;
@@ -4932,15 +4982,21 @@ video {
     font-weight: 600;
 }
 
+/* CSS-only spinner: independent of Font Awesome version and technology (webfont or SVG). */
 .bitstream-fetch-og.is-loading::before,
 .bitstream-composer-rebit-fetch.is-loading::before,
 .bitstream-rebit-editor-save.is-loading::before {
-    content: "\f110";
-    font-family: "Font Awesome 6 Free";
-    font-weight: 900;
+    content: "";
+    width: 0.85em;
+    height: 0.85em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    box-sizing: border-box;
+    vertical-align: -0.1em;
     margin-right: 0.45rem;
     display: inline-block;
-    animation: bitstream-fetch-spin 1s linear infinite;
+    animation: bitstream-fetch-spin 0.8s linear infinite;
 }
 
 @keyframes bitstream-fetch-spin {
@@ -4958,8 +5014,8 @@ video {
 .bitstream-rebit-edit-preview,
 .bitstream-media-select,
 .bitstream-composer-submit {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
 }
 
 .bitstream-rebit-preview-actions {
@@ -4978,7 +5034,7 @@ video {
 
 .bitstream-rebit-preview-actions .bitstream-rebit-refresh-preview {
     border: none;
-    background: #044389;
+    background: var(--bitstream-accent-2);
     color: #fff;
     font-weight: 600;
     cursor: pointer;
@@ -4995,7 +5051,7 @@ video {
 .bitstream-rebit-live-preview-loading {
     margin: 0 0 0.55rem;
     font-size: 0.88rem;
-    color: #5b5b5b;
+    color: var(--bitstream-text-muted);
 }
 
 .bitstream-rebit-live-preview-card {
@@ -5023,8 +5079,8 @@ video {
     height: 2rem;
     border: none;
     border-radius: 50%;
-    background: #f0f0f0;
-    color: #555;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
     font-size: 0.82rem;
     cursor: pointer;
     text-decoration: none;
@@ -5032,13 +5088,13 @@ video {
 }
 
 .bitstream-media-control-icon:hover {
-    background: #e0e0e0;
-    color: #222;
+    background: var(--bitstream-surface-strong);
+    color: var(--bitstream-text);
 }
 
 .bitstream-media-control-icon.bitstream-media-remove {
     background: rgba(200, 30, 30, 0.1);
-    color: #c81e1e;
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-media-control-icon.bitstream-media-remove:hover {
@@ -5046,12 +5102,12 @@ video {
 }
 
 .bitstream-media-dropzone {
-    border: 2px dashed #cbd5d1;
+    border: 2px dashed var(--bitstream-accent-border-strong);
     border-radius: 15px;
     padding: 1rem;
     text-align: center;
-    color: #51615a;
-    background: #f8faf9;
+    color: var(--bitstream-accent-ink-muted);
+    background: var(--bitstream-accent-faint);
     cursor: pointer;
     transition: border-color 0.2s ease, background 0.2s ease;
     margin-bottom: 0.6rem;
@@ -5065,7 +5121,7 @@ video {
 .bitstream-media-dropzone-icon {
     font-size: 1.5rem;
     line-height: 1;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-media-dropzone.has-media>span {
@@ -5082,8 +5138,8 @@ video {
 }
 
 .bitstream-media-dropzone.is-dragover {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #eef6f1;
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-accent-soft);
 }
 
 .bitstream-media-file {
@@ -5109,20 +5165,18 @@ video {
     max-width: 100%;
     max-height: 240px;
     border-radius: 15px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     object-fit: contain;
 }
 
 .bitstream-media-preview video {
     max-width: 100%;
     border-radius: 15px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     overflow: hidden;
     -webkit-mask-image: -webkit-radial-gradient(white, black);
     mask-image: radial-gradient(white, black);
 }
-
-
 
 .bitstream-media-progress {
     display: flex;
@@ -5148,7 +5202,7 @@ video {
 .bitstream-media-progress-track {
     width: 100%;
     height: 8px;
-    background: #e2e8f0;
+    background: var(--bitstream-surface-strong);
     border-radius: 15px;
     overflow: hidden;
 }
@@ -5156,7 +5210,7 @@ video {
 .bitstream-media-progress-bar {
     height: 100%;
     width: 0%;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent);
     transition: width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
     border-radius: 15px;
 }
@@ -5164,7 +5218,7 @@ video {
 .bitstream-media-progress-text {
     font-size: 0.82rem;
     font-weight: 500;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
 }
 
 /* ==========================================================================
@@ -5191,8 +5245,6 @@ video {
     display: none;
 }
 
-
-
 .bitstream-rebit-editor-modal {
     position: fixed;
     inset: 0;
@@ -5206,21 +5258,17 @@ video {
     display: none;
 }
 
-
-
 .bitstream-rebit-editor-backdrop {
     position: absolute;
     inset: 0;
     background: rgba(15, 23, 20, 0.6);
 }
 
-
-
 .bitstream-rebit-editor-dialog {
     position: relative;
     width: min(620px, 92vw);
     max-height: 90vh;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 15px;
     overflow: hidden;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
@@ -5229,18 +5277,14 @@ video {
     z-index: 1;
 }
 
-
-
 .bitstream-rebit-editor-header,
 .bitstream-rebit-editor-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0.9rem 1rem;
-    border-bottom: 1px solid #e6e6e6;
+    border-bottom: 1px solid var(--bitstream-border);
 }
-
-
 
 .bitstream-rebit-editor-header {
     justify-content: flex-start;
@@ -5248,17 +5292,13 @@ video {
 
 .bitstream-rebit-editor-footer {
     border-bottom: none;
-    border-top: 1px solid #e6e6e6;
+    border-top: 1px solid var(--bitstream-border);
 }
-
-
 
 .bitstream-rebit-editor-header h3 {
     margin: 0;
     font-size: 1rem;
 }
-
-
 
 .bitstream-rebit-editor-body {
     padding: 1rem;
@@ -5267,19 +5307,15 @@ video {
     overflow: auto;
 }
 
-
-
 .bitstream-rebit-editor-body label {
     display: grid;
     gap: 0.35rem;
     font-weight: 600;
 }
 
-
-
 .bitstream-rebit-editor-body input,
 .bitstream-rebit-editor-body textarea {
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 15px;
     padding: 0.55rem 0.7rem;
     font-family: inherit;
@@ -5301,9 +5337,9 @@ video {
     width: 100%;
     max-height: 240px;
     border-radius: 15px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     object-fit: contain;
-    background: #fafafa;
+    background: var(--bitstream-surface-alt);
 }
 
 .bitstream-rebit-editor-image-buttons {
@@ -5323,8 +5359,8 @@ video {
 
 .bitstream-rebit-editor-image-select,
 .bitstream-rebit-editor-image-crop {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
 }
 
 .bitstream-rebit-editor-image-clear {
@@ -5336,20 +5372,18 @@ video {
     display: none;
 }
 
-
-
 .bitstream-rebit-editor-image-select,
 .bitstream-rebit-editor-image-crop,
 .bitstream-rebit-editor-save {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     border-radius: 12px;
     padding: 0.65rem 1.5rem;
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(44, 110, 73, 0.2);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
     transition: all 0.2s ease;
 }
 
@@ -5357,7 +5391,7 @@ video {
 .bitstream-rebit-editor-image-crop:hover,
 .bitstream-rebit-editor-save:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(44, 110, 73, 0.3);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--bitstream-accent) 30%, transparent);
     filter: brightness(1.1);
 }
 
@@ -5373,7 +5407,7 @@ video {
     position: relative;
     width: min(720px, 95vw);
     max-height: 90vh;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 20px;
     overflow: hidden;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
@@ -5395,8 +5429,8 @@ video {
     align-items: center;
     justify-content: space-between;
     padding: 1rem 1.4rem;
-    border-bottom: 1px solid #eef0f2;
-    background: #fff;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+    background: var(--bitstream-surface);
     border-radius: 20px 20px 0 0;
     flex-shrink: 0;
 }
@@ -5405,7 +5439,7 @@ video {
     margin: 0;
     font-size: 1.05rem;
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-cropper-close {
@@ -5418,23 +5452,23 @@ video {
     height: 2rem;
     border-radius: 8px;
     font-size: 1rem;
-    color: #888;
+    color: var(--bitstream-text-subtle);
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease;
     line-height: 1;
 }
 
 .bitstream-cropper-close:hover {
-    color: #333;
-    background: #f3f4f6;
+    color: var(--bitstream-text);
+    background: var(--bitstream-surface-muted);
 }
 
 .bitstream-cropper-cancel,
 .bitstream-audio-tags-footer .bitstream-audio-tags-close,
 .bitstream-rebit-editor-footer .bitstream-rebit-editor-close {
-    background: #fff;
-    color: #666;
-    border: 1px solid #e0e0e0;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-muted);
+    border: 1px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.65rem 1.25rem;
     font-size: 0.9rem;
@@ -5446,15 +5480,15 @@ video {
 .bitstream-cropper-cancel:hover,
 .bitstream-audio-tags-close:hover,
 .bitstream-rebit-editor-close:hover {
-    background: #f5f5f5;
-    color: #333;
-    border-color: #ccc;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text);
+    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-cropper-body {
     padding: 1.5rem;
     overflow: auto;
-    background: #fdfdfd;
+    background: var(--bitstream-surface);
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
@@ -5577,23 +5611,24 @@ video {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #f8f9fa;
+    background: var(--bitstream-surface-alt);
     padding: 0.85rem 1rem;
     border-radius: 12px;
-    border: 1px solid #eee;
+    border: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-cropper-help {
     margin: 0;
-    color: #555;
+    color: var(--bitstream-text-secondary);
     font-size: 0.85rem;
     display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
-.bitstream-cropper-help i {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+.bitstream-cropper-help i,
+.bitstream-cropper-help svg.svg-inline--fa {
+    color: var(--bitstream-accent);
 }
 
 .bitstream-cropper-size {
@@ -5605,7 +5640,7 @@ video {
 }
 
 .bitstream-cropper-size span {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-cropper-footer {
@@ -5614,14 +5649,14 @@ video {
     justify-content: flex-end;
     gap: 1rem;
     padding: 1.25rem 1.5rem;
-    background: #fff;
-    border-top: 1px solid #f0f0f0;
+    background: var(--bitstream-surface);
+    border-top: 1px solid var(--bitstream-border-subtle);
 }
 
 .bitstream-cropper-cancel {
-    background: #fff;
-    color: #666;
-    border: 1px solid #e0e0e0;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-muted);
+    border: 1px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.65rem 1.25rem;
     font-size: 0.9rem;
@@ -5631,27 +5666,27 @@ video {
 }
 
 .bitstream-cropper-cancel:hover {
-    background: #f5f5f5;
-    color: #333;
-    border-color: #ccc;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text);
+    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-cropper-apply {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border: none;
     border-radius: 12px;
     padding: 0.65rem 1.5rem;
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(44, 110, 73, 0.2);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
     transition: all 0.2s ease;
 }
 
 .bitstream-cropper-apply:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(44, 110, 73, 0.3);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--bitstream-accent) 30%, transparent);
     filter: brightness(1.1);
 }
 
@@ -5664,10 +5699,10 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-rebit-preview-card {
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
     overflow: hidden;
-    background: #fafafa;
+    background: var(--bitstream-surface-alt);
 }
 
 .bitstream-rebit-preview-image {
@@ -5706,7 +5741,7 @@ body.bitstream-cropper-open {
 
 .bitstream-rebit-preview-description {
     margin: 0;
-    color: #555;
+    color: var(--bitstream-text-secondary);
 }
 
 .bitstream-composer-status {
@@ -5715,11 +5750,11 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-composer-status.is-error {
-    color: #b42318;
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-composer-status.is-success {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-modal-status {
@@ -5735,23 +5770,23 @@ body.bitstream-cropper-open {
 
 .bitstream-modal-status.is-error {
     display: block;
-    background-color: #fef3f2;
-    border: 1.5px solid #fee4e2;
-    color: #b42318;
+    background-color: var(--bitstream-danger-soft);
+    border: 1.5px solid var(--bitstream-danger-border);
+    color: var(--bitstream-danger-strong);
 }
 
 .bitstream-modal-status.is-success {
     display: block;
-    background-color: #edf7ed;
-    border: 1.5px solid #c2e0c2;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background-color: var(--bitstream-accent-soft);
+    border: 1.5px solid var(--bitstream-accent-border);
+    color: var(--bitstream-accent);
 }
 
 .bitstream-composer-quote-preview {
-    border: 1px solid #e0e0e0;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
     padding: 0.75rem;
-    background: #fafafa;
+    background: var(--bitstream-surface-alt);
     margin-top: 0.75rem;
     overflow: visible;
     box-sizing: border-box;
@@ -5776,10 +5811,10 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-post-options {
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
     padding: 0.65rem 0.8rem;
-    background: #fafafa;
+    background: var(--bitstream-surface-alt);
 }
 
 .bitstream-post-options summary {
@@ -5817,7 +5852,7 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-schedule-radio:hover {
-    background: #f0f0f0;
+    background: var(--bitstream-surface-muted);
 }
 
 .bitstream-schedule-radio input[type="radio"] {
@@ -5836,7 +5871,7 @@ body.bitstream-cropper-open {
 
 .bitstream-schedule-datetime {
     width: 100%;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 15px;
     padding: 0.55rem 0.7rem;
     box-sizing: border-box;
@@ -5857,19 +5892,19 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-scheduled-filter-btn {
-    border: 1px solid #ccc;
+    border: 1px solid var(--bitstream-border-strong);
     border-radius: 15px;
-    background: #fff;
-    color: #333;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text);
     padding: 0.45rem 0.7rem;
     cursor: pointer;
     font-weight: 600;
 }
 
 .bitstream-scheduled-filter-btn.is-active {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
 }
 
 .bitstream-scheduled-list {
@@ -5881,9 +5916,9 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-scheduled-item {
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 14px;
-    background: #fff;
+    background: var(--bitstream-surface);
     padding: 0.85rem 1.1rem;
     display: flex;
     justify-content: space-between;
@@ -5900,10 +5935,10 @@ body.bitstream-cropper-open {
 
 .bitstream-scheduled-item.is-highlighted,
 .bitstream-highlight-target {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
+    border-color: var(--bitstream-accent) !important;
     border-width: 2px !important;
-    box-shadow: 0 0 0 4px rgba(44, 110, 73, 0.15), 0 8px 16px rgba(0, 0, 0, 0.1) !important;
-    background: #f8fbf9 !important;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--bitstream-accent) 15%, transparent), 0 8px 16px rgba(0, 0, 0, 0.1) !important;
+    background: var(--bitstream-accent-faint) !important;
     position: relative;
     z-index: 10;
     animation: bitstream-highlight-pulse 2s ease-in-out 3;
@@ -5911,15 +5946,15 @@ body.bitstream-cropper-open {
 
 @keyframes bitstream-highlight-pulse {
     0% {
-        box-shadow: 0 0 0 0px rgba(44, 110, 73, 0.4), 0 8px 16px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 0 0 0px color-mix(in srgb, var(--bitstream-accent) 40%, transparent), 0 8px 16px rgba(0, 0, 0, 0.1);
     }
 
     50% {
-        box-shadow: 0 0 0 8px rgba(44, 110, 73, 0), 0 8px 16px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 0 0 8px color-mix(in srgb, var(--bitstream-accent) 0%, transparent), 0 8px 16px rgba(0, 0, 0, 0.1);
     }
 
     100% {
-        box-shadow: 0 0 0 0px rgba(44, 110, 73, 0), 0 8px 16px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 0 0 0px color-mix(in srgb, var(--bitstream-accent) 0%, transparent), 0 8px 16px rgba(0, 0, 0, 0.1);
     }
 }
 
@@ -5949,8 +5984,10 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-scheduled-edit i,
-.bitstream-scheduled-preview i {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+.bitstream-scheduled-preview i,
+.bitstream-scheduled-edit svg.svg-inline--fa,
+.bitstream-scheduled-preview svg.svg-inline--fa {
+    color: var(--bitstream-accent);
 }
 
 .bitstream-scheduled-delete {
@@ -5962,7 +5999,8 @@ body.bitstream-cropper-open {
     cursor: wait;
 }
 
-.bitstream-scheduled-actions i {
+.bitstream-scheduled-actions i,
+.bitstream-scheduled-actions svg.svg-inline--fa {
     font-size: 0.95rem;
     line-height: 1;
 }
@@ -5981,21 +6019,21 @@ body.bitstream-cropper-open {
 
 /* Save to Drafts button */
 .bitstream-composer-save-draft {
-    border: 1.5px solid #b0b8b4;
+    border: 1.5px solid var(--bitstream-border-strong);
     border-radius: 15px;
     padding: 0.6rem 0.9rem;
     cursor: pointer;
     font-family: inherit;
     font-weight: 600;
-    background: #fff;
-    color: #444;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary);
     transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
 .bitstream-composer-save-draft:hover {
-    border-color: #7a8580;
-    background: #f5f7f6;
-    color: #222;
+    border-color: var(--bitstream-accent-ink-subtle);
+    background: var(--bitstream-accent-faint);
+    color: var(--bitstream-text);
 }
 
 .bitstream-composer-save-draft:disabled {
@@ -6005,12 +6043,12 @@ body.bitstream-cropper-open {
 
 /* Draft items reuse scheduled item styles */
 .bitstream-draft-item small {
-    color: #7a8580;
+    color: var(--bitstream-accent-ink-subtle);
 }
 
 /* Filter empty-state message */
 .bitstream-filter-empty {
-    color: #7a8580;
+    color: var(--bitstream-accent-ink-subtle);
     font-size: 0.9rem;
     margin: 0.5rem 0 0;
 }
@@ -6057,7 +6095,6 @@ body.bitstream-cropper-open {
     line-height: 1.2;
 }
 
-
 .bitstream-composer-pill-btn {
     display: inline-flex;
     align-items: center;
@@ -6065,9 +6102,9 @@ body.bitstream-cropper-open {
     padding: 3px 10px;
     font-size: 0.78rem;
     font-weight: 500;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: rgba(44, 110, 73, 0.07);
-    border: 1px solid rgba(44, 110, 73, 0.18);
+    color: var(--bitstream-accent);
+    background: color-mix(in srgb, var(--bitstream-accent) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--bitstream-accent) 18%, transparent);
     border-radius: 9999px;
     cursor: pointer;
     line-height: 1.3;
@@ -6076,9 +6113,10 @@ body.bitstream-cropper-open {
     -webkit-tap-highlight-color: transparent;
 }
 
-.bitstream-composer-pill-btn i {
+.bitstream-composer-pill-btn i,
+.bitstream-composer-pill-btn svg.svg-inline--fa {
     font-size: 0.78rem;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     opacity: 0.9;
 }
 
@@ -6086,8 +6124,8 @@ body.bitstream-cropper-open {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     font-size: 0.68rem;
     font-weight: 700;
     min-width: 17px;
@@ -6098,11 +6136,11 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-composer-pill-btn:hover {
-    background: rgba(44, 110, 73, 0.14);
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 14%, transparent);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent);
     transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgba(44, 110, 73, 0.12);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
 }
 
 .bitstream-composer-pill-btn:active {
@@ -6113,398 +6151,11 @@ body.bitstream-cropper-open {
     display: none !important;
 }
 
-body.dark-mode .bitstream-composer-pill-btn,
-.dark-theme .bitstream-composer-pill-btn {
-    background: rgba(74, 222, 128, 0.1);
-    border-color: rgba(74, 222, 128, 0.25);
-    color: #4ade80;
-}
-
-body.dark-mode .bitstream-composer-pill-btn i,
-.dark-theme .bitstream-composer-pill-btn i {
-    color: #4ade80;
-}
-
-body.dark-mode .bitstream-composer-pill-count,
-.dark-theme .bitstream-composer-pill-count {
-    background: #4ade80;
-    color: #1a1a1a;
-}
-
-body.dark-mode .bitstream-composer-pill-btn:hover,
-.dark-theme .bitstream-composer-pill-btn:hover {
-    background: rgba(74, 222, 128, 0.18);
-    border-color: #4ade80;
-    color: #4ade80;
-}
-
 /* Twitter / X Embed Container & Native Tweet Card */
-.bit-rebit-embed-twitter {
-    position: relative;
-    padding-bottom: 0 !important;
-    height: auto !important;
-    overflow: hidden !important;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    margin: 0.5rem 0 0.5rem 0;
-}
-
-.bit-tweet-card {
-    background: #ffffff;
-    border: 1px solid #cfd9de;
-    border-radius: 16px;
-    padding: 1rem 1.15rem 0.85rem;
-    box-shadow: none;
-    transition: background 0.15s ease, border-color 0.15s ease;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    text-align: left;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-}
-
-.bit-tweet-card:hover {
-    border-color: #bcc6cc;
-    background: #fafbfb;
-}
-
-.bit-tweet-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.bit-tweet-user-link {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    text-decoration: none;
-    min-width: 0;
-    max-width: calc(100% - 40px);
-    flex: 1;
-    overflow: hidden;
-}
-
-.bit-tweet-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    object-fit: cover;
-    background: #eff3f4;
-    flex-shrink: 0;
-}
-
-.bit-tweet-avatar-placeholder {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: #0f1419;
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    flex-shrink: 0;
-}
-
-.bit-tweet-meta {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-}
-
-.bit-tweet-author {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #0f1419;
-    line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-    display: block;
-}
-
-.bit-tweet-user-link:hover .bit-tweet-author {
-    text-decoration: underline;
-}
-
-.bit-tweet-handle {
-    font-size: 0.85rem;
-    color: #536471;
-    line-height: 1.25;
-    margin-top: 1px;
-}
-
-.bit-tweet-x-logo {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #0f1419;
-    text-decoration: none;
-    flex-shrink: 0;
-    margin-left: 0.5rem;
-    padding: 4px;
-    transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.bit-tweet-x-logo:hover {
-    transform: scale(1.1);
-    opacity: 0.8;
-}
-
-.bit-tweet-x-icon {
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
-}
-
-.bit-tweet-body {
-    margin: 0.25rem 0 0.65rem 0;
-}
-
-.bit-tweet-text {
-    font-size: 0.95rem;
-    line-height: 1.45;
-    color: #0f1419;
-    margin: 0;
-    word-break: break-word;
-}
-
-.bit-tweet-text a,
-.bit-tweet-link,
-.bit-tweet-mention,
-.bit-tweet-hashtag {
-    color: #1d9bf0;
-    text-decoration: none;
-    word-break: break-word;
-}
-
-.bit-tweet-text a:hover,
-.bit-tweet-link:hover,
-.bit-tweet-mention:hover,
-.bit-tweet-hashtag:hover {
-    text-decoration: underline;
-}
 
 /* Twitter / X Tweet Media & Galleries */
-.bit-tweet-media {
-    position: relative;
-    width: 100%;
-    border-radius: 14px;
-    overflow: hidden;
-    margin: 0.65rem 0 0.5rem 0;
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    background: #000000;
-}
-
-.bit-tweet-media-link {
-    display: block;
-    position: relative;
-    width: 100%;
-    text-decoration: none;
-    overflow: hidden;
-}
-
-.bit-tweet-thumb {
-    width: 100%;
-    max-height: 480px;
-    object-fit: cover;
-    display: block;
-    transition: opacity 0.2s ease;
-}
-
-.bit-tweet-media-link:hover .bit-tweet-thumb {
-    opacity: 0.95;
-}
-
-.bit-tweet-gallery {
-    display: grid;
-    gap: 4px;
-    border-radius: 14px;
-    overflow: hidden;
-    margin: 0.65rem 0 0.5rem 0;
-    width: 100%;
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    background: #000000;
-}
-
-.bit-tweet-gallery-2 {
-    grid-template-columns: 1fr 1fr;
-    aspect-ratio: 16 / 9;
-}
-
-.bit-tweet-gallery-3 {
-    grid-template-columns: 2fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    aspect-ratio: 16 / 9;
-}
-
-.bit-tweet-gallery-3 .bit-tweet-gallery-item:first-child {
-    grid-row: span 2;
-}
-
-.bit-tweet-gallery-4 {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    aspect-ratio: 16 / 9;
-}
-
-.bit-tweet-gallery-item {
-    position: relative;
-    overflow: hidden;
-    width: 100%;
-    height: 100%;
-    background-color: #000000;
-}
-
-.bit-tweet-gallery-item .bit-tweet-media-link {
-    height: 100%;
-}
-
-.bit-tweet-gallery-item img {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: none !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    object-fit: cover !important;
-    display: block !important;
-    border: none !important;
-    border-radius: 0 !important;
-    margin: 0 !important;
-    transition: opacity 0.2s ease;
-}
-
-.bit-tweet-gallery-item:hover img {
-    opacity: 0.92;
-}
-
-.bit-tweet-timestamp {
-    margin-top: 0.5rem;
-    padding-bottom: 0.65rem;
-    border-bottom: 1px solid #eff3f4;
-    font-size: 0.85rem;
-    color: #536471;
-}
-
-.bit-tweet-timestamp a {
-    color: #536471;
-    text-decoration: none;
-}
-
-.bit-tweet-timestamp a:hover {
-    text-decoration: underline;
-}
-
-.bit-tweet-footer {
-    padding-top: 0.65rem;
-}
-
-.bit-tweet-pill-btn {
-    display: block;
-    width: 100%;
-    padding: 0.5rem 1rem;
-    border: 1px solid #cfd9de;
-    border-radius: 9999px;
-    color: #0f1419;
-    font-size: 0.88rem;
-    font-weight: 700;
-    text-align: center;
-    text-decoration: none;
-    background: #ffffff;
-    transition: background 0.15s ease, border-color 0.15s ease;
-    box-sizing: border-box;
-}
-
-.bit-tweet-pill-btn:hover {
-    background: #eff3f4;
-    border-color: #bcc6cc;
-}
 
 /* Twitter Card Dark Mode Overrides */
-body.dark-mode .bit-tweet-card,
-.dark-theme .bit-tweet-card {
-    background: #000000;
-    border-color: #2f3336;
-}
-
-body.dark-mode .bit-tweet-card:hover,
-.dark-theme .bit-tweet-card:hover {
-    background: #080808;
-    border-color: #3e4144;
-}
-
-body.dark-mode .bit-tweet-author,
-.dark-theme .bit-tweet-author {
-    color: #e7e9ea;
-}
-
-body.dark-mode .bit-tweet-handle,
-.dark-theme .bit-tweet-handle {
-    color: #71767b;
-}
-
-body.dark-mode .bit-tweet-x-logo,
-.dark-theme .bit-tweet-x-logo {
-    color: #e7e9ea;
-}
-
-body.dark-mode .bit-tweet-text,
-.dark-theme .bit-tweet-text {
-    color: #e7e9ea;
-}
-
-body.dark-mode .bit-tweet-text a,
-.dark-theme .bit-tweet-text a,
-body.dark-mode .bit-tweet-link,
-.dark-theme .bit-tweet-link,
-body.dark-mode .bit-tweet-mention,
-.dark-theme .bit-tweet-mention,
-body.dark-mode .bit-tweet-hashtag,
-.dark-theme .bit-tweet-hashtag {
-    color: #1d9bf0;
-}
-
-body.dark-mode .bit-tweet-timestamp,
-.dark-theme .bit-tweet-timestamp {
-    border-bottom-color: #2f3336;
-    color: #71767b;
-}
-
-body.dark-mode .bit-tweet-timestamp a,
-.dark-theme .bit-tweet-timestamp a {
-    color: #71767b;
-}
-
-body.dark-mode .bit-tweet-media,
-.dark-theme .bit-tweet-media,
-body.dark-mode .bit-tweet-gallery,
-.dark-theme .bit-tweet-gallery {
-    border-color: #2f3336;
-}
-
-body.dark-mode .bit-tweet-pill-btn,
-.dark-theme .bit-tweet-pill-btn {
-    background: #000000;
-    border-color: #536471;
-    color: #eff3f4;
-}
-
-body.dark-mode .bit-tweet-pill-btn:hover,
-.dark-theme .bit-tweet-pill-btn:hover {
-    background: #181919;
-    border-color: #71767b;
-}
 
 /* Native Instagram Card */
 .bit-rebit-embed-instagram {
@@ -6516,368 +6167,6 @@ body.dark-mode .bit-tweet-pill-btn:hover,
     max-width: 100%;
     box-sizing: border-box;
     margin: 0.5rem 0 0.5rem 0;
-}
-
-.bit-instagram-card {
-    background: #ffffff;
-    border: 1px solid #dbdbdb;
-    border-radius: 16px;
-    padding: 1rem 1.15rem 0.85rem;
-    box-shadow: none;
-    transition: background 0.15s ease, border-color 0.15s ease;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    text-align: left;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-}
-
-.bit-instagram-card:hover {
-    border-color: #c7c7c7;
-    background: #fafafa;
-}
-
-.bit-instagram-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.bit-instagram-user-link {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    text-decoration: none;
-    min-width: 0;
-    max-width: calc(100% - 40px);
-    flex: 1;
-    overflow: hidden;
-}
-
-.bit-instagram-avatar-ring {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-    padding: 2px;
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    position: relative;
-    overflow: hidden;
-}
-
-.bit-instagram-avatar {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-    background: #ffffff;
-    border: 1.5px solid #ffffff;
-    box-sizing: border-box;
-}
-
-.bit-instagram-avatar-placeholder {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: #f0f2f5;
-    color: #262626;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.95rem;
-    font-weight: 700;
-    border: 1.5px solid #ffffff;
-    box-sizing: border-box;
-}
-
-.bit-instagram-meta {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-}
-
-.bit-instagram-author {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #262626;
-    line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-    display: block;
-}
-
-.bit-instagram-user-link:hover .bit-instagram-author {
-    text-decoration: underline;
-}
-
-.bit-instagram-badge {
-    font-size: 0.8rem;
-    color: #8e8e8e;
-    line-height: 1.25;
-    margin-top: 1px;
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-}
-
-.bit-instagram-ig-logo {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.35rem;
-    color: #e1306c;
-    text-decoration: none;
-    flex-shrink: 0;
-    margin-left: 0.5rem;
-    padding: 4px;
-    transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.bit-instagram-ig-logo:hover {
-    transform: scale(1.1);
-    opacity: 0.85;
-}
-
-.bit-instagram-media {
-    position: relative;
-    width: 100%;
-    border-radius: 12px;
-    overflow: hidden;
-    margin: 0.5rem 0 0.65rem 0;
-    background: transparent;
-}
-
-.bit-instagram-media-story {
-    background: linear-gradient(135deg, #2b1055 0%, #7597de 100%);
-    border-radius: 14px;
-}
-
-.bit-instagram-story-cover {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2.25rem 1rem;
-    text-decoration: none;
-    background: linear-gradient(145deg, rgba(240, 148, 51, 0.15) 0%, rgba(220, 39, 67, 0.18) 50%, rgba(188, 24, 136, 0.22) 100%);
-    transition: background 0.2s ease, transform 0.15s ease;
-}
-
-.bit-instagram-story-cover:hover {
-    background: linear-gradient(145deg, rgba(240, 148, 51, 0.22) 0%, rgba(220, 39, 67, 0.26) 50%, rgba(188, 24, 136, 0.3) 100%);
-}
-
-.bit-instagram-story-ring-large {
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-    padding: 3px;
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-    margin-bottom: 0.75rem;
-}
-
-.bit-instagram-story-avatar {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-    background: #ffffff;
-    border: 2px solid #ffffff;
-    box-sizing: border-box;
-}
-
-.bit-instagram-story-initial {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: #ffffff;
-    color: #262626;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
-    font-weight: 700;
-}
-
-.bit-instagram-story-label {
-    color: #ffffff;
-    font-size: 0.92rem;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-}
-
-.bit-instagram-media-link {
-    display: block;
-    position: relative;
-    width: 100%;
-    text-decoration: none;
-}
-
-.bit-instagram-media-post {
-    display: block;
-    background: transparent;
-}
-
-.bit-instagram-thumb {
-    width: 100%;
-    height: auto;
-    display: block;
-    transition: opacity 0.2s ease;
-}
-
-.bit-instagram-media-post .bit-instagram-thumb {
-    width: 100%;
-    height: auto;
-    display: block;
-    border-radius: 12px;
-}
-
-.bit-instagram-media[style*="aspect-ratio"] .bit-instagram-media-link {
-    width: 100%;
-    height: 100%;
-    display: block;
-}
-
-.bit-instagram-media[style*="aspect-ratio"] .bit-instagram-thumb {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.bit-instagram-media-reel {
-    max-height: 520px;
-    background: #000000;
-}
-
-.bit-instagram-media-reel .bit-instagram-thumb {
-    width: 100%;
-    max-height: 520px;
-    object-fit: cover;
-}
-
-.bit-instagram-media-link:hover .bit-instagram-thumb {
-    opacity: 0.95;
-}
-
-.bit-instagram-play-overlay {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(4px);
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.2rem;
-    padding-left: 3px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.bit-instagram-body {
-    margin: 0.35rem 0 0.65rem 0;
-}
-
-.bit-instagram-text {
-    font-size: 0.93rem;
-    line-height: 1.45;
-    color: #262626;
-    margin: 0;
-    word-break: break-word;
-}
-
-.bit-instagram-text a,
-.bit-instagram-text .bit-tweet-link,
-.bit-instagram-text .bit-tweet-mention,
-.bit-instagram-text .bit-tweet-hashtag {
-    color: #0095f6;
-    text-decoration: none;
-    word-break: break-word;
-}
-
-.bit-instagram-text a:hover,
-.bit-instagram-text .bit-tweet-link:hover,
-.bit-instagram-text .bit-tweet-mention:hover,
-.bit-instagram-text .bit-tweet-hashtag:hover {
-    text-decoration: underline;
-}
-
-.bit-instagram-timestamp {
-    margin-top: 0.5rem;
-    margin-bottom: 0.65rem;
-    font-size: 0.85rem;
-    color: #737373;
-    line-height: 1.3;
-}
-
-.bit-instagram-timestamp a {
-    color: #737373;
-    text-decoration: none;
-}
-
-.bit-instagram-timestamp a:hover {
-    text-decoration: underline;
-}
-
-.bit-instagram-footer {
-    padding-top: 0.65rem;
-    border-top: 1px solid #efefef;
-    margin-top: 0.5rem;
-}
-
-.bit-instagram-pill-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    width: 100%;
-    padding: 0.5rem 1rem;
-    border: 1px solid #dbdbdb;
-    border-radius: 9999px;
-    color: #262626;
-    font-size: 0.88rem;
-    font-weight: 700;
-    text-align: center;
-    text-decoration: none;
-    background: #ffffff;
-    transition: background 0.15s ease, border-color 0.15s ease;
-    box-sizing: border-box;
-}
-
-.bit-instagram-pill-btn i {
-    color: #e1306c;
-    font-size: 1rem;
-}
-
-.bit-instagram-pill-btn:hover {
-    background: #efefef;
-    border-color: #c7c7c7;
 }
 
 /* Specific YouTube embed fixes */
@@ -6950,8 +6239,8 @@ iframe[src*="youtube-nocookie.com"] {
     margin-top: 0.9rem;
     padding: 0.75rem;
     border-radius: 15px;
-    background: #fafafa;
-    border: 1px solid #e0e0e0;
+    background: var(--bitstream-surface-alt);
+    border: 1px solid var(--bitstream-border);
     box-sizing: border-box;
     overflow: visible;
     transition: background-color 0.2s ease, border-color 0.2s ease;
@@ -6962,8 +6251,8 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bitstream-quoted-preview[data-permalink]:hover {
-    background-color: #f3f4f6;
-    border-color: #d1d5db;
+    background-color: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-quoted-preview .bit-card-quoted-nested {
@@ -7033,15 +6322,16 @@ iframe[src*="youtube-nocookie.com"] {
     max-width: 100%;
 }
 
-
-
 /* Remove focus outline on action buttons and icons */
 .bit-like:focus,
 .bit-permalink:focus,
 .bit-action:focus,
 .bit-like i:focus,
 .bit-permalink i:focus,
-.bit-action i:focus {
+.bit-action i:focus,
+.bit-like svg.svg-inline--fa:focus,
+.bit-permalink svg.svg-inline--fa:focus,
+.bit-action svg.svg-inline--fa:focus {
     outline: none !important;
     box-shadow: none !important;
 }
@@ -7098,11 +6388,11 @@ iframe[src*="youtube-nocookie.com"] {
     justify-content: center;
     width: 60px;
     height: 60px;
-    background: #2c6e49;
-    color: white;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border-radius: 15px;
     border: none;
-    box-shadow: 0 4px 12px rgba(44, 110, 73, 0.25);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 25%, transparent);
     transition: all 0.3s ease;
     font-size: 24px;
     cursor: pointer;
@@ -7110,12 +6400,12 @@ iframe[src*="youtube-nocookie.com"] {
 
 .quickbit-toggle:hover {
     transform: scale(1.1);
-    background: #1f4d35;
-    box-shadow: 0 6px 20px rgba(44, 110, 73, 0.35);
+    background: var(--bitstream-accent-hover);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--bitstream-accent) 35%, transparent);
 }
 
 .quickbit-toggle:focus {
-    outline: 2px solid #ffffff;
+    outline: 2px solid var(--bitstream-surface);
     outline-offset: 2px;
 }
 
@@ -7139,24 +6429,25 @@ iframe[src*="youtube-nocookie.com"] {
     align-items: center;
     padding: 12px 16px;
     text-decoration: none;
-    color: #333;
+    color: var(--bitstream-text);
     font-size: 14px;
     font-weight: 500;
     transition: background-color 0.2s ease;
 }
 
 .quickbit-dropdown a:first-child {
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
 .quickbit-dropdown a:hover {
-    background: #f5f5f5;
+    background: var(--bitstream-surface-muted);
     text-decoration: none;
 }
 
-.quickbit-dropdown a i {
+.quickbit-dropdown a i,
+.quickbit-dropdown a svg.svg-inline--fa {
     margin-right: 8px;
-    color: #2c6e49;
+    color: var(--bitstream-accent);
     width: 16px;
     text-align: center;
 }
@@ -7200,14 +6491,14 @@ iframe[src*="youtube-nocookie.com"] {
 
 /* Hashtag link styling in bit content */
 .bitstream-hashtag-link {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-weight: 600;
     text-decoration: none;
     transition: color 0.15s ease, opacity 0.15s ease;
 }
 
 .bitstream-hashtag-link:hover {
-    color: var(--wp--preset--color--accent-2, #044389);
+    color: var(--bitstream-accent-2);
     text-decoration: underline;
 }
 
@@ -7225,7 +6516,7 @@ iframe[src*="youtube-nocookie.com"] {
 .bitstream-hashtag-sidebar-tag {
     flex: 1 1 auto;
     min-width: 0;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-weight: 600;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -7243,8 +6534,8 @@ iframe[src*="youtube-nocookie.com"] {
    ========================================================================== */
 .bitstream-hashtag-autocomplete-inline {
     width: 100%;
-    background: #ffffff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     margin-top: 8px;
     margin-bottom: 8px;
@@ -7264,19 +6555,19 @@ iframe[src*="youtube-nocookie.com"] {
     border-radius: 8px;
     cursor: pointer;
     font-size: 0.9rem;
-    color: #334155;
+    color: var(--bitstream-text-secondary);
     user-select: none;
     transition: background 0.15s ease, color 0.15s ease;
 }
 
 .bs-hashtag-item:hover,
 .bs-hashtag-item.is-active {
-    background: #f1f5f9;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-accent);
 }
 
 .bs-hashtag-symbol {
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     font-weight: 600;
     margin-right: 2px;
 }
@@ -7288,16 +6579,16 @@ iframe[src*="youtube-nocookie.com"] {
 
 .bs-hashtag-count {
     font-size: 0.75rem;
-    color: #94a3b8;
-    background: #f8fafc;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
     padding: 2px 6px;
     border-radius: 6px;
 }
 
 .bs-hashtag-item:hover .bs-hashtag-count,
 .bs-hashtag-item.is-active .bs-hashtag-count {
-    background: #e2e8f0;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-surface-strong);
+    color: var(--bitstream-accent);
 }
 
 @media (max-width: 1023px) {
@@ -7349,7 +6640,7 @@ iframe[src*="youtube-nocookie.com"] {
     max-width: 560px;
     max-height: 90vh;
     overflow-y: auto;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 20px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
     animation: bitstreamModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -7360,10 +6651,10 @@ iframe[src*="youtube-nocookie.com"] {
     align-items: center;
     justify-content: space-between;
     padding: 0.9rem 1.2rem 0.75rem;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
     position: sticky;
     top: 0;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 20px 20px 0 0;
     z-index: 1;
 }
@@ -7372,14 +6663,14 @@ iframe[src*="youtube-nocookie.com"] {
     margin: 0;
     font-size: 1rem;
     font-weight: 700;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bs-edit-modal-close {
     background: none;
     border: none;
     cursor: pointer;
-    color: #888;
+    color: var(--bitstream-text-subtle);
     font-size: 1.1rem;
     padding: 0.25rem;
     border-radius: 6px;
@@ -7388,8 +6679,8 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bs-edit-modal-close:hover {
-    color: #333;
-    background: #f3f4f6;
+    color: var(--bitstream-text);
+    background: var(--bitstream-surface-muted);
 }
 
 .bs-edit-modal-body {
@@ -7410,13 +6701,14 @@ iframe[src*="youtube-nocookie.com"] {
     gap: 0.75rem;
     padding: 3rem 1rem;
     min-height: 220px;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     font-size: 0.95rem;
 }
 
-.bs-edit-modal-loading i {
+.bs-edit-modal-loading i,
+.bs-edit-modal-loading svg.svg-inline--fa {
     font-size: 2rem;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 /* Error state */
@@ -7426,12 +6718,13 @@ iframe[src*="youtube-nocookie.com"] {
     align-items: center;
     gap: 0.5rem;
     padding: 2.5rem 1rem;
-    color: #c0392b;
+    color: var(--bitstream-danger-strong);
     font-size: 0.9rem;
     text-align: center;
 }
 
-.bs-edit-modal-error i {
+.bs-edit-modal-error i,
+.bs-edit-modal-error svg.svg-inline--fa {
     font-size: 1.6rem;
 }
 
@@ -7451,20 +6744,20 @@ iframe[src*="youtube-nocookie.com"] {
 .bs-edit-label {
     font-size: 0.82rem;
     font-weight: 600;
-    color: #444;
+    color: var(--bitstream-text-secondary);
     letter-spacing: 0.01em;
 }
 
 .bs-edit-textarea {
     width: 100%;
     box-sizing: border-box;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.7rem 0.85rem;
     font-family: inherit;
     font-size: 0.95rem;
-    color: #1a202c;
-    background: #f8fafc;
+    color: var(--bitstream-text);
+    background: var(--bitstream-surface-alt);
     resize: vertical;
     min-height: 110px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
@@ -7472,9 +6765,9 @@ iframe[src*="youtube-nocookie.com"] {
 
 .bs-edit-textarea:focus {
     outline: none;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13);
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
 /* URL row (Rebit) */
@@ -7488,29 +6781,29 @@ iframe[src*="youtube-nocookie.com"] {
 .bs-edit-url-input {
     flex: 1;
     min-width: 0;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.65rem 0.85rem;
     font-family: inherit;
     font-size: 0.9rem;
-    color: #1a202c;
-    background: #f8fafc;
+    color: var(--bitstream-text);
+    background: var(--bitstream-surface-alt);
     box-sizing: border-box;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .bs-edit-url-input:focus {
     outline: none;
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13);
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
 .bs-edit-refetch-btn {
     flex-shrink: 0;
-    border: 1.5px solid var(--wp--preset--color--accent-1, #2c6e49);
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    border: 1.5px solid var(--bitstream-accent);
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     border-radius: 12px;
     padding: 0 0.9rem;
     font-family: inherit;
@@ -7522,8 +6815,8 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bs-edit-refetch-btn:hover {
-    background: #205035;
-    color: #fff;
+    background: var(--bitstream-accent-hover);
+    color: var(--bitstream-accent-contrast);
     transform: translateY(-1px);
 }
 
@@ -7534,19 +6827,19 @@ iframe[src*="youtube-nocookie.com"] {
 
 .bs-edit-link-meta-open {
     background: transparent;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     box-shadow: none;
     border-style: solid;
 }
 
 .bs-edit-link-meta-open:hover {
-    background: rgba(44, 110, 73, 0.08);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
 }
 
 .bs-edit-link-meta-open:disabled {
     background: transparent;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bs-edit-link-meta-modal .bs-edit-field {
@@ -7574,8 +6867,8 @@ iframe[src*="youtube-nocookie.com"] {
     display: flex;
     gap: 0.75rem;
     align-items: flex-start;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 0.75rem;
     overflow: hidden;
@@ -7591,7 +6884,7 @@ iframe[src*="youtube-nocookie.com"] {
     height: 64px;
     object-fit: cover;
     border-radius: 8px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--bitstream-border);
     display: block;
 }
 
@@ -7628,7 +6921,7 @@ iframe[src*="youtube-nocookie.com"] {
 .bs-edit-og-preview-title {
     font-size: 0.88rem;
     font-weight: 600;
-    color: #1a202c;
+    color: var(--bitstream-text);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -7638,7 +6931,7 @@ iframe[src*="youtube-nocookie.com"] {
 
 .bs-edit-og-preview-url {
     font-size: 0.78rem;
-    color: #888;
+    color: var(--bitstream-text-subtle);
 }
 
 .bs-edit-og-image-actions {
@@ -7654,10 +6947,10 @@ iframe[src*="youtube-nocookie.com"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1.5px solid var(--wp--preset--color--accent-1, #2c6e49);
+    border: 1.5px solid var(--bitstream-accent);
     border-radius: 999px;
     background: transparent;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     cursor: pointer;
     transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
     flex-shrink: 0;
@@ -7665,24 +6958,24 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bs-edit-og-image-icon-btn:hover {
-    background: rgba(44, 110, 73, 0.08);
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
     transform: translateY(-1px);
 }
 
 .bs-edit-og-image-icon-btn:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
 .bs-edit-og-image-clear {
     border-color: #c0392b;
-    color: #c0392b;
+    color: var(--bitstream-danger-strong);
 }
 
 .bs-edit-og-image-clear:hover {
     background: rgba(192, 57, 43, 0.08);
-    color: #c0392b;
+    color: var(--bitstream-danger-strong);
 }
 
 .bs-edit-og-image-crop {
@@ -7690,7 +6983,7 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bs-edit-og-image-crop:hover {
-    background: rgba(44, 110, 73, 0.08);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
 }
 
 .bs-edit-link-meta-modal .bs-edit-og-preview {
@@ -7711,17 +7004,15 @@ iframe[src*="youtube-nocookie.com"] {
     display: none !important;
 }
 
-
-
 /* Actions row (inside footer) */
 .bs-edit-modal-footer {
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
     padding: 0.65rem 1.2rem;
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--bitstream-border-subtle);
     flex-shrink: 0;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 0 0 20px 20px;
 }
 
@@ -7735,9 +7026,9 @@ iframe[src*="youtube-nocookie.com"] {
     margin-top: 0.25rem;
     margin-bottom: 0.75rem;
     padding: 0.75rem 0.85rem;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--bitstream-border-subtle);
     border-radius: 14px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
 }
 
 .bs-edit-quote-preview-card {
@@ -7747,26 +7038,26 @@ iframe[src*="youtube-nocookie.com"] {
 .bs-edit-submit {
     border: none;
     border-radius: 14px;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     font-family: inherit;
     font-size: 0.9rem;
     font-weight: 700;
     padding: 0.65rem 1.6rem;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(44, 110, 73, 0.22);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
     transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
 .bs-edit-submit:hover {
-    background: var(--wp--preset--color--accent-1-hover, #205035);
-    box-shadow: 0 6px 18px rgba(44, 110, 73, 0.32);
+    background: var(--bitstream-accent-hover);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 32%, transparent);
     transform: translateY(-1px);
 }
 
 .bs-edit-submit:active {
     transform: translateY(1px);
-    box-shadow: 0 2px 8px rgba(44, 110, 73, 0.18);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--bitstream-accent) 18%, transparent);
 }
 
 .bs-edit-submit:disabled {
@@ -7841,14 +7132,9 @@ iframe[src*="youtube-nocookie.com"] {
         box-sizing: border-box !important;
         border: none !important;
         border-radius: 0 !important;
-        background: #fff !important;
+        background: var(--bitstream-surface) !important;
         max-width: none !important;
         margin: 0 !important;
-    }
-
-    body.dark-mode .bitstream-composer,
-    .dark-theme .bitstream-composer {
-        background: #18181b !important;
     }
 
     .bitstream-composer:not([hidden]) {
@@ -7874,7 +7160,7 @@ iframe[src*="youtube-nocookie.com"] {
         max-height: 100% !important;
         max-height: 100dvh !important;
         max-height: var(--bs-viewport-height, 100dvh) !important;
-        background: #fff;
+        background: var(--bitstream-surface);
         border-radius: 0 !important;
         box-shadow: none !important;
         display: flex !important;
@@ -7890,10 +7176,10 @@ iframe[src*="youtube-nocookie.com"] {
         align-items: center;
         justify-content: space-between;
         padding: 1rem 1.4rem;
-        border-bottom: 1px solid #eef0f2;
+        border-bottom: 1px solid var(--bitstream-border-subtle);
         position: sticky;
         top: 0;
-        background: #fff;
+        background: var(--bitstream-surface);
         border-radius: 0 !important;
         z-index: 1;
         flex-shrink: 0;
@@ -7958,7 +7244,7 @@ iframe[src*="youtube-nocookie.com"] {
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18) !important;
         display: flex !important;
         flex-direction: column !important;
-        background: #fff;
+        background: var(--bitstream-surface);
         overflow: hidden;
         animation: bitstreamModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
     }
@@ -8095,20 +7381,10 @@ iframe[src*="youtube-nocookie.com"] {
     }
 
     /* Tweet media thumbnail inside mobile composer: keep aspect ratio without cropping into slivers */
-    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bit-tweet-thumb {
-        max-height: 180px !important;
-        width: 100% !important;
-        object-fit: contain !important;
-        background: #000000;
-    }
+    
 
     /* Instagram media thumbnail inside mobile composer: keep aspect ratio without cropping into slivers */
-    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bit-instagram-thumb {
-        max-height: 200px !important;
-        width: 100% !important;
-        object-fit: contain !important;
-        background: transparent !important;
-    }
+    
 
     /* ── Sticky bottom bar: actions row + status + submit button pinned at the scroll viewport bottom ── */
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-bottom-bar {
@@ -8116,21 +7392,15 @@ iframe[src*="youtube-nocookie.com"] {
         bottom: -1rem !important;
         bottom: calc(-1rem - env(safe-area-inset-bottom, 0px)) !important;
         z-index: 2 !important;
-        background: #fff !important;
+        background: var(--bitstream-surface) !important;
         flex-shrink: 0 !important;
         margin-top: auto !important;
         padding-top: 0.5rem !important;
         padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
-        border-top: 1px solid #eef0f2 !important;
+        border-top: 1px solid var(--bitstream-border-subtle) !important;
         display: flex !important;
         flex-direction: column !important;
         gap: 0.45rem !important;
-    }
-
-    body.dark-mode .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-bottom-bar,
-    .dark-theme .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-bottom-bar {
-        background: #18181b !important;
-        border-top-color: #2a2a2e !important;
     }
 
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-actions-row {
@@ -8191,7 +7461,6 @@ iframe[src*="youtube-nocookie.com"] {
         margin-top: auto !important;
     }
 }
-
 
 @media (min-width: 1024px) {
     .bitstream-composer[hidden] {
@@ -8279,7 +7548,7 @@ iframe[src*="youtube-nocookie.com"] {
     overflow: hidden;
     width: 100%;
     height: 100%;
-    background-color: #f1f5f9;
+    background-color: var(--bitstream-surface-muted);
 }
 
 .bitstream-gallery-item img,
@@ -8514,8 +7783,8 @@ iframe[src*="youtube-nocookie.com"] {
     aspect-ratio: 1 / 1;
     border-radius: 10px;
     overflow: hidden;
-    border: 1.5px solid #e2e8f0;
-    background: #f8fafc;
+    border: 1.5px solid var(--bitstream-border);
+    background: var(--bitstream-surface-alt);
 }
 
 /* Video play-icon overlay inside composer preview grid */
@@ -8603,7 +7872,7 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bitstream-media-preview-crop-item:hover {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent);
     transform: scale(1.1);
 }
 
@@ -8642,8 +7911,8 @@ iframe[src*="youtube-nocookie.com"] {
 
 /* Card capturing state */
 .bit-card.bit-card-capturing {
-    background-color: #ffffff !important;
-    border: 1px solid #eef0f2 !important;
+    background-color: var(--bitstream-surface) !important;
+    border: 1px solid var(--bitstream-border-subtle) !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06) !important;
     padding: 1.5rem !important;
     border-radius: 15px !important;
@@ -8684,8 +7953,8 @@ iframe[src*="youtube-nocookie.com"] {
 .bitstream-share-popover {
     position: fixed;
     z-index: 9999;
-    background: #ffffff;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 16px;
     box-shadow: 0 10px 32px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
     padding: 6px;
@@ -8722,12 +7991,13 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bitstream-share-popover-item:hover {
-    background: #f1f5f9;
+    background: var(--bitstream-surface-muted);
 }
 
-.bitstream-share-popover-item i {
+.bitstream-share-popover-item i,
+.bitstream-share-popover-item svg.svg-inline--fa {
     font-size: 1rem;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     width: 18px;
     flex-shrink: 0;
     text-align: center;
@@ -8741,35 +8011,16 @@ iframe[src*="youtube-nocookie.com"] {
 .bitstream-share-popover-label {
     font-weight: 600;
     font-size: 0.85rem;
-    color: #1e293b;
+    color: var(--bitstream-text);
     line-height: 1.2;
 }
 
 .bitstream-share-popover-desc {
     font-size: 0.72rem;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     margin-top: 1px;
     line-height: 1.3;
 }
-
-/* Dark mode */
-body.dark-mode .bitstream-share-popover,
-.dark-theme .bitstream-share-popover {
-    background: #1e293b;
-    border-color: #334155;
-    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
-}
-
-body.dark-mode .bitstream-share-popover-item:hover,
-.dark-theme .bitstream-share-popover-item:hover {
-    background: rgba(255, 255, 255, 0.07);
-}
-
-body.dark-mode .bitstream-share-popover-label,
-.dark-theme .bitstream-share-popover-label {
-    color: #f1f5f9;
-}
-
 
 /* Share image preview (fallback modal, second stage) */
 .bitstream-share-image-preview {
@@ -8850,8 +8101,8 @@ body.dark-mode .bitstream-share-popover-label,
 
 /* Crisp, inset green ring that stays perfectly circular and NEVER clips or breaks layout */
 .bitstream-mood-reaction-btn.is-active {
-    background-color: rgba(44, 110, 73, 0.12);
-    box-shadow: inset 0 0 0 2.5px var(--wp--preset--color--accent-1, #2c6e49);
+    background-color: color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
+    box-shadow: inset 0 0 0 2.5px var(--bitstream-accent);
 }
 
 .bitstream-mood-reaction-btn.is-active:hover {
@@ -8877,7 +8128,7 @@ body.dark-mode .bitstream-share-popover-label,
     align-items: center;
     justify-content: space-between;
     padding-top: 6px;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--bitstream-border-subtle);
     margin-top: 2px;
 }
 
@@ -8889,15 +8140,15 @@ body.dark-mode .bitstream-share-popover-label,
 
 .bitstream-mood-add-btn,
 .bitstream-mood-edit-btn {
-    background: #f1f5f9;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-muted);
+    border: 1.5px solid var(--bitstream-border);
     width: 30px;
     height: 30px;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     cursor: pointer;
     flex-shrink: 0;
     font-size: 0.85rem;
@@ -8911,24 +8162,24 @@ body.dark-mode .bitstream-share-popover-label,
 }
 
 .bitstream-mood-add-btn:hover {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent);
+    border-color: var(--bitstream-accent);
     border-style: solid;
-    color: #ffffff;
+    color: var(--bitstream-accent-contrast);
     transform: scale(1.08);
 }
 
 .bitstream-mood-edit-btn:hover {
-    background: #e2e8f0;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-surface-strong);
+    color: var(--bitstream-accent);
     transform: scale(1.08);
 }
 
 /* Edit mode active state */
 .bitstream-mood-edit-btn.is-active {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #ffffff;
+    background: var(--bitstream-accent);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
 }
 
 .bitstream-mood-edit-btn.is-active:hover {
@@ -8939,7 +8190,7 @@ body.dark-mode .bitstream-share-popover-label,
 /* Edit hint text */
 .bitstream-mood-edit-hint {
     font-size: 0.72rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     font-style: italic;
 }
 
@@ -8952,7 +8203,7 @@ body.dark-mode .bitstream-share-popover-label,
     width: 16px;
     height: 16px;
     background: #ef4444;
-    border: 1.5px solid #fff;
+    border: 1.5px solid var(--bitstream-surface);
     border-radius: 50%;
     color: #fff;
     font-size: 0.6rem;
@@ -8981,7 +8232,7 @@ body.dark-mode .bitstream-share-popover-label,
 
 .bitstream-mood-reactions-list.is-edit-mode .bitstream-mood-reaction-btn:hover {
     transform: scale(1.08);
-    background-color: rgba(44, 110, 73, 0.08);
+    background-color: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
     cursor: pointer;
 }
 
@@ -8995,23 +8246,17 @@ body.dark-mode .bitstream-share-popover-label,
     opacity: 0.95;
     transform: scale(1.3) translateY(-40px) !important;
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
-    background-color: #ffffff;
+    background-color: var(--bitstream-surface);
     z-index: 1000;
     transition: none !important;
 }
 
-body.dark-mode .bitstream-mood-reaction-btn.is-dragging,
-.dark-theme .bitstream-mood-reaction-btn.is-dragging {
-    background-color: #1e293b;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-}
-
 .bitstream-mood-reaction-btn.is-drag-over {
     transform: scale(1.18) !important;
-    outline: 2.5px solid var(--wp--preset--color--accent-1, #2c6e49);
+    outline: 2.5px solid var(--bitstream-accent);
     outline-offset: 3px;
-    background-color: rgba(44, 110, 73, 0.15);
-    box-shadow: 0 0 12px rgba(44, 110, 73, 0.25);
+    background-color: color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--bitstream-accent) 25%, transparent);
     z-index: 10;
 }
 
@@ -9063,8 +8308,8 @@ body.dark-mode .bitstream-mood-reaction-btn.is-dragging,
 }
 
 .bitstream-mood-creator-emoji-btn {
-    background: #f8fafc;
-    border: 1.5px solid #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 50%;
     width: 34px;
     height: 34px;
@@ -9081,7 +8326,7 @@ body.dark-mode .bitstream-mood-reaction-btn.is-dragging,
 }
 
 .bitstream-mood-creator-emoji-btn:hover {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
+    border-color: var(--bitstream-accent);
     transform: scale(1.08);
 }
 
@@ -9093,35 +8338,35 @@ body.dark-mode .bitstream-mood-reaction-btn.is-dragging,
 .bitstream-composer-form .bitstream-mood-creator-input,
 .bitstream-mood-creator-input {
     height: 34px !important;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 17px;
     padding: 0 12px;
     font-size: 0.88rem;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     outline: none;
     min-width: 140px !important;
     width: 140px;
     max-width: 240px;
     flex: 1 1 auto;
-    color: #1e293b;
+    color: var(--bitstream-text);
     box-sizing: border-box;
     transition: border-color 0.15s ease, background-color 0.15s ease, width 0.12s ease;
 }
 
 .bitstream-composer-form .bitstream-mood-creator-input:focus,
 .bitstream-mood-creator-input:focus {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #ffffff;
-    box-shadow: 0 0 0 2px rgba(44, 110, 73, 0.12);
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
 }
 
 .bitstream-mood-creator-confirm {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent);
     border: none;
-    color: #ffffff;
+    color: var(--bitstream-accent-contrast);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -9143,7 +8388,7 @@ body.dark-mode .bitstream-mood-reaction-btn.is-dragging,
     border-radius: 50%;
     background: transparent;
     border: none;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -9155,94 +8400,31 @@ body.dark-mode .bitstream-mood-reaction-btn.is-dragging,
 }
 
 .bitstream-mood-creator-back:hover {
-    color: #475569;
-}
-
-/* Dark mode overrides for reaction bar and creator */
-body.dark-mode .bitstream-composer-popover-mood,
-.dark-theme .bitstream-composer-popover-mood {
-    background: #1e293b;
-    border-color: #334155;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-}
-
-body.dark-mode .bitstream-mood-reaction-btn:hover,
-.dark-theme .bitstream-mood-reaction-btn:hover {
-    background-color: rgba(255, 255, 255, 0.08);
-}
-
-body.dark-mode .bitstream-mood-add-btn,
-.dark-theme .bitstream-mood-add-btn,
-body.dark-mode .bitstream-mood-edit-btn,
-.dark-theme .bitstream-mood-edit-btn {
-    background: #334155;
-    border-color: #475569;
-    color: #94a3b8;
-}
-
-body.dark-mode .bitstream-mood-edit-btn.is-active,
-.dark-theme .bitstream-mood-edit-btn.is-active {
-    background: var(--wp--preset--color--accent-1, #2c6e49);
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    color: #fff;
-}
-
-body.dark-mode .bitstream-mood-actions-row,
-.dark-theme .bitstream-mood-actions-row {
-    border-top-color: #334155;
-}
-
-body.dark-mode .bitstream-mood-edit-hint,
-.dark-theme .bitstream-mood-edit-hint {
-    color: #475569;
-}
-
-body.dark-mode .bitstream-mood-undo-toast,
-.dark-theme .bitstream-mood-undo-toast {
-    background: #0f172a;
-    border: 1px solid #334155;
-}
-
-body.dark-mode .bitstream-mood-creator-emoji-btn,
-.dark-theme .bitstream-mood-creator-emoji-btn {
-    background: #0f172a;
-    border-color: #334155;
-}
-
-body.dark-mode .bitstream-mood-creator-input,
-.dark-theme .bitstream-mood-creator-input {
-    background: #0f172a;
-    border-color: #334155;
-    color: #f8fafc;
-}
-
-body.dark-mode .bitstream-mood-creator-input:focus,
-.dark-theme .bitstream-mood-creator-input:focus {
-    background: #1e293b;
+    color: var(--bitstream-text-secondary);
 }
 
 /* Predefined Mood buttons inside modal */
 .bitstream-mood-btn {
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     font-family: inherit;
 }
 
 .bitstream-mood-btn:hover {
-    border-color: #cbd5e1;
-    background: #fff;
+    border-color: var(--bitstream-border-strong);
+    background: var(--bitstream-surface);
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
 .bitstream-mood-btn.is-active {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    background-color: rgba(44, 110, 73, 0.08) !important;
+    border-color: var(--bitstream-accent) !important;
+    background-color: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
     transform: scale(1.03);
-    box-shadow: 0 4px 12px rgba(44, 110, 73, 0.08);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
 }
 
 /* Manage mode vertical list */
@@ -9252,10 +8434,10 @@ body.dark-mode .bitstream-mood-creator-input:focus,
     gap: 8px;
     max-height: 200px;
     overflow-y: auto;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 12px;
     padding: 10px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     box-sizing: border-box;
 }
 
@@ -9263,15 +8445,15 @@ body.dark-mode .bitstream-mood-creator-input:focus,
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--bitstream-surface);
+    border: 1px solid var(--bitstream-border);
     border-radius: 8px;
     padding: 8px 12px;
     transition: all 0.2s ease;
 }
 
 .bitstream-mood-manage-item:hover {
-    border-color: #cbd5e1;
+    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-mood-manage-info {
@@ -9280,7 +8462,7 @@ body.dark-mode .bitstream-mood-creator-input:focus,
     gap: 8px;
     font-size: 0.95rem;
     font-weight: 500;
-    color: #1e293b;
+    color: var(--bitstream-text);
 }
 
 .bitstream-mood-manage-actions {
@@ -9291,9 +8473,9 @@ body.dark-mode .bitstream-mood-creator-input:focus,
 
 .bitstream-mood-sort-btn {
     background: none;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--bitstream-border);
     border-radius: 6px;
-    color: #64748b;
+    color: var(--bitstream-text-muted);
     padding: 4px 8px;
     cursor: pointer;
     font-size: 0.8rem;
@@ -9304,9 +8486,9 @@ body.dark-mode .bitstream-mood-creator-input:focus,
 }
 
 .bitstream-mood-sort-btn:hover:not(:disabled) {
-    border-color: #cbd5e1;
-    background: #f8fafc;
-    color: #1e293b;
+    border-color: var(--bitstream-border-strong);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-text);
 }
 
 .bitstream-mood-sort-btn:disabled {
@@ -9316,9 +8498,9 @@ body.dark-mode .bitstream-mood-creator-input:focus,
 
 .bitstream-mood-delete-btn {
     background: none;
-    border: 1px solid #fee2e2;
+    border: 1px solid var(--bitstream-danger-border);
     border-radius: 6px;
-    color: #ef4444;
+    color: var(--bitstream-danger);
     padding: 4px 8px;
     cursor: pointer;
     font-size: 0.8rem;
@@ -9329,15 +8511,15 @@ body.dark-mode .bitstream-mood-creator-input:focus,
 }
 
 .bitstream-mood-delete-btn:hover {
-    background: #fef2f2;
-    border-color: #fca5a5;
+    background: var(--bitstream-danger-soft);
+    border-color: var(--bitstream-danger-border);
 }
 
 /* Dynamic preview badges inside composer */
 .bitstream-composer-preview-mood {
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--bitstream-border-subtle);
     border-radius: 12px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     padding: 0.55rem 0.85rem;
     box-sizing: border-box;
 }
@@ -9369,23 +8551,12 @@ body.dark-mode .bitstream-mood-creator-input:focus,
 .bitstream-composer-preview-mood-text {
     font-size: 1.05rem;
     font-weight: 500;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
 }
 
 .bitstream-composer-preview-mood-text strong {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     font-weight: 700;
-}
-
-body.dark-mode .bitstream-composer-preview-mood,
-.dark-theme .bitstream-composer-preview-mood {
-    background: #1e293b;
-    border-color: #334155;
-}
-
-body.dark-mode .bitstream-composer-preview-mood-text,
-.dark-theme .bitstream-composer-preview-mood-text {
-    color: #cbd5e1;
 }
 
 /* Edit timeline modal mood row transitions */
@@ -9394,9 +8565,9 @@ body.dark-mode .bitstream-composer-preview-mood-text,
 }
 
 .bs-edit-mood-btn:hover {
-    border-color: #cbd5e1 !important;
-    background: #fff !important;
-    color: #1e293b !important;
+    border-color: var(--bitstream-border-strong) !important;
+    background: var(--bitstream-surface) !important;
+    color: var(--bitstream-text) !important;
 }
 
 .bs-edit-mood-row button {
@@ -9435,10 +8606,10 @@ img.emoji {
     position: fixed;
     z-index: 100010;
     width: 320px;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 16px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--bitstream-border-subtle);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -9461,27 +8632,27 @@ img.emoji {
 .bs-emoji-picker-search {
     flex: 1;
     height: 34px;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 20px;
     padding: 0 12px;
     font-size: 0.85rem;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     outline: none;
-    color: #1e293b;
+    color: var(--bitstream-text);
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .bs-emoji-picker-search:focus {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(44, 110, 73, 0.13);
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
 .bs-emoji-tone-toggle {
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    border: 2px solid #e2e8f0;
+    border: 2px solid var(--bitstream-border);
     cursor: pointer;
     flex-shrink: 0;
     padding: 0;
@@ -9521,7 +8692,7 @@ img.emoji {
 }
 
 .bs-tone-swatch.is-active {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
+    border-color: var(--bitstream-accent);
     transform: scale(1.1);
 }
 
@@ -9531,7 +8702,7 @@ img.emoji {
     display: flex;
     padding: 8px 6px 0;
     gap: 2px;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
     overflow-x: auto;
     scrollbar-width: none;
 }
@@ -9552,7 +8723,7 @@ img.emoji {
     align-items: center;
     justify-content: center;
     font-size: 1rem;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     padding: 0;
     transition: background 0.12s, color 0.12s;
 }
@@ -9564,13 +8735,13 @@ img.emoji {
 }
 
 .bs-emoji-tab:hover {
-    background: #f1f5f9;
-    color: #475569;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
 }
 
 .bs-emoji-tab.is-active {
-    background: #f0fdf4;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-accent-soft);
+    color: var(--bitstream-accent);
 }
 
 /* ── Scrollable body ── */
@@ -9620,7 +8791,7 @@ img.emoji {
 }
 
 .bs-emoji-btn:hover {
-    background: #f1f5f9;
+    background: var(--bitstream-surface-muted);
     transform: scale(1.18);
 }
 
@@ -9636,7 +8807,7 @@ img.emoji {
     align-items: center;
     justify-content: center;
     min-height: 160px;
-    color: #94a3b8;
+    color: var(--bitstream-text-subtle);
     font-size: 0.875rem;
     gap: 8px;
     text-align: center;
@@ -9653,25 +8824,25 @@ img.emoji {
 
 .bs-emoji-retry-btn {
     padding: 6px 14px;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 8px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     cursor: pointer;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
     transition: background 0.12s, border-color 0.12s;
 }
 
 .bs-emoji-retry-btn:hover {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-border-strong);
 }
 
 /* ── Trigger button shared style ── */
 
 .bs-emoji-trigger:hover {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49) !important;
-    background: #f0fdf4 !important;
+    border-color: var(--bitstream-accent) !important;
+    background: var(--bitstream-accent-soft) !important;
 }
 
 /* ── Mobile adjustments ── */
@@ -9719,8 +8890,8 @@ img.emoji {
 
 /* When expanded */
 .bs-edit-modal .media-uploader-open .bitstream-media-dropzone {
-    border: 1.5px dashed #cbd5e1 !important;
-    background: #f8fafc !important;
+    border: 1.5px dashed var(--bitstream-border-strong) !important;
+    background: var(--bitstream-surface-alt) !important;
     padding: 1rem 0.85rem !important;
     cursor: pointer !important;
     min-height: 90px !important;
@@ -9753,9 +8924,9 @@ img.emoji {
     margin-top: 0.25rem;
     margin-bottom: 0.75rem;
     padding: 0.75rem 0.85rem;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--bitstream-border-subtle);
     border-radius: 14px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
 }
 
 .bs-edit-rebit-preview-card {
@@ -9778,15 +8949,15 @@ img.emoji {
 .bs-edit-rebit-live-preview {
     margin-top: 0.75rem;
     padding: 0.75rem 0.85rem;
-    border: 1px solid #eef0f2;
+    border: 1px solid var(--bitstream-border-subtle);
     border-radius: 14px;
-    background: #fff;
+    background: var(--bitstream-surface);
 }
 
 .bs-edit-rebit-fetch.is-edit-mode {
-    background: #f8fafc;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
-    border: 1.5px solid var(--wp--preset--color--accent-1, #2c6e49);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-accent);
+    border: 1.5px solid var(--bitstream-accent);
 }
 
 /* Prevent downloading/copying of images */
@@ -9816,9 +8987,9 @@ img.emoji {
     width: 100%;
     max-width: none;
     box-sizing: border-box;
-    border: 1px solid #eee;
+    border: 1px solid var(--bitstream-border-subtle);
     border-radius: 15px;
-    background: #fff;
+    background: var(--bitstream-surface);
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
 }
 
@@ -9845,7 +9016,7 @@ img.emoji {
 
 .bit-meta {
     font-size: 0.875rem;
-    color: var(--wp--preset--color--secondary, #666);
+    color: var(--wp--preset--color--secondary, var(--bitstream-text-muted));
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -9853,16 +9024,16 @@ img.emoji {
 
 .bit-author-line {
     font-weight: 600;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bit-mood-status {
     font-weight: normal;
-    color: #666;
+    color: var(--bitstream-text-muted);
 }
 
 .bit-mood-status strong {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bit-timestamp {
@@ -9880,8 +9051,8 @@ img.emoji {
     line-height: 1.4;
     margin: 1.5rem 0;
     padding: 1.5rem;
-    background: #f8fafc;
-    border: 1.5px dashed #e2e8f0;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px dashed var(--bitstream-border);
     border-radius: 15px;
     text-align: center;
     display: flex;
@@ -9899,11 +9070,11 @@ img.emoji {
 
 .bit-pure-mood-text {
     font-weight: 500;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
 }
 
 .bit-pure-mood-text strong {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
 
 .bit-card-watermark {
@@ -9911,7 +9082,7 @@ img.emoji {
     align-items: center;
     gap: 0.35rem;
     font-size: 0.8rem;
-    color: #aaa;
+    color: var(--bitstream-text-subtle);
     margin-top: 0.75rem;
     font-weight: 500;
     font-family: inherit;
@@ -9932,14 +9103,14 @@ img.emoji {
     align-items: center;
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--bitstream-border-subtle);
 }
 
 .bit-action {
     background: none;
     border: none;
     cursor: pointer;
-    color: #666;
+    color: var(--bitstream-text-muted);
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -9948,9 +9119,8 @@ img.emoji {
 }
 
 .bit-action:hover {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
 }
-
 
 /* ── Step 5: Nested Quoted Cards ── */
 .bit-card-quoted-nested {
@@ -9959,9 +9129,9 @@ img.emoji {
     width: 100%;
     max-width: none;
     box-sizing: border-box;
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 15px;
-    background: #fff;
+    background: var(--bitstream-surface);
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
 }
 
@@ -9991,38 +9161,29 @@ img.emoji {
     margin-bottom: 0.25rem;
 }
 
-
 /* ── Step 6: Rebit Section & Embeds ── */
 .bit-rebit-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
     margin-bottom: 0.5rem;
     font-size: 0.95rem;
-    color: #333;
+    line-height: 1.4;
+    color: var(--bitstream-text);
 }
 
-.bit-rebit-label i {
-    margin-right: 0.5rem;
-}
-
-.bit-rebit-embed {
-    position: relative;
-    padding-bottom: 56.25%;
-    height: 0;
-    overflow: hidden;
-    margin: 1rem 0;
-    border-radius: 15px;
-}
-
-.bit-rebit-embed iframe {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: 15px;
+/* Icon and text share one gap (no margin + space) and are centred on each other. */
+.bit-rebit-label i,
+.bit-rebit-label svg.svg-inline--fa {
+    flex-shrink: 0;
+    margin: 0;
+    width: 1.1em;
+    text-align: center;
+    vertical-align: middle;
 }
 
 .bit-rebit-preview {
-    border: 1px solid #ddd;
+    border: 1px solid var(--bitstream-border);
     border-radius: 8px;
     overflow: hidden;
     margin-bottom: 1rem;
@@ -10042,47 +9203,13 @@ img.emoji {
     padding: 0.75rem;
 }
 
-.bit-rebit-twitter {
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    padding: 1rem;
-    gap: 1.25rem;
-    background: #fafafa;
-}
-
-.bit-rebit-twitter-thumb {
-    flex-shrink: 0;
-    width: 80px;
-    height: 80px;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.bit-rebit-twitter-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.bit-rebit-twitter-meta {
-    flex-grow: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
-
-
 /* ── Step 7: OG Preview Cards ── */
 .bitstream-og-card {
     display: flex;
     gap: 16px;
     align-items: flex-start;
     margin-top: 14px;
-    background: #fff;
+    background: var(--bitstream-surface);
     border-radius: 12px;
     box-shadow: 0 2px 12px rgba(0,0,0,0.09);
     padding: 14px;
@@ -10092,7 +9219,7 @@ img.emoji {
     min-width: 72px;
     width: 72px;
     height: 72px;
-    background: #eee;
+    background: var(--bitstream-surface-muted);
     border-radius: 8px;
     overflow: hidden;
     display: flex;
@@ -10126,24 +9253,23 @@ img.emoji {
 .bitstream-og-desc {
     font-size: 0.97em;
     line-height: 1.5;
-    color: #444;
+    color: var(--bitstream-text-secondary);
     margin-top: 2px;
 }
 
 .bitstream-og-url {
     font-size: 0.92em;
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     overflow-wrap: anywhere;
     word-break: break-all;
     margin-top: 6px;
 }
 
 .bitstream-og-url a {
-    color: var(--wp--preset--color--accent-1, #2c6e49);
+    color: var(--bitstream-accent);
     text-decoration: underline;
     word-break: break-all;
 }
-
 
 /* ── Step 8: Single Bit View Styles ── */
 .bitstream-single-bit .entry-footer:not(.bitstream-single-wrapper .entry-footer),
@@ -10154,7 +9280,7 @@ img.emoji {
 
 .bitstream-single-bit .entry-header {
     margin-bottom: 2rem !important;
-    border-bottom: 1px solid #eee !important;
+    border-bottom: 1px solid var(--bitstream-border-subtle) !important;
     padding-bottom: 1rem !important;
 }
 
@@ -10163,7 +9289,7 @@ img.emoji {
     display: block !important;
     font-size: 1.8rem !important;
     margin-bottom: 0.5rem !important;
-    color: #333 !important;
+    color: var(--bitstream-text) !important;
     line-height: 1.3 !important;
 }
 
@@ -10208,8 +9334,8 @@ img.emoji {
     display: inline-block; 
     margin-bottom: 2rem; 
     padding: 0.5rem 1rem; 
-    background: var(--wp--preset--color--accent-1, #2c6e49); 
-    color: white; 
+    background: var(--bitstream-accent); 
+    color: var(--bitstream-accent-contrast); 
     text-decoration: none; 
     border-radius: 8px; 
     transition: background-color 0.2s ease;
@@ -10217,7 +9343,7 @@ img.emoji {
 }
 
 .bitstream-back-link:hover { 
-    background: var(--wp--preset--color--accent-2, #044389); 
+    background: var(--bitstream-accent-2); 
     color: white; 
     text-decoration: none;
 }
@@ -10254,7 +9380,6 @@ img.emoji {
     visibility: visible !important;
 }
 
-
 /* ── Step 9: Mood Modal Buttons & Form ── */
 .bitstream-mood-grid,
 .bitstream-saved-moods-grid {
@@ -10270,24 +9395,24 @@ img.emoji {
     align-items: center;
     justify-content: center;
     padding: 0.85rem 0.5rem;
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid var(--bitstream-border);
     border-radius: 14px;
-    background: #f8fafc;
+    background: var(--bitstream-surface-alt);
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .bitstream-mood-btn:hover {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #fff;
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0,0,0,0.06);
 }
 
 .bitstream-mood-btn.is-selected {
-    border-color: var(--wp--preset--color--accent-1, #2c6e49);
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(44,110,73,0.15);
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
 }
 
 .bitstream-mood-btn-emoji {
@@ -10299,5 +9424,5 @@ img.emoji {
 .bitstream-mood-btn-label {
     font-size: 0.825rem;
     font-weight: 500;
-    color: #475569;
+    color: var(--bitstream-text-secondary);
 }

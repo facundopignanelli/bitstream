@@ -144,7 +144,21 @@ class BitStream_Content_Display
             delete_post_meta($post_id, '_bitstream_og_title');
             delete_post_meta($post_id, '_bitstream_og_desc');
             delete_post_meta($post_id, '_bitstream_og_image');
+            if (class_exists('BitStream_Embeds')) {
+                BitStream_Embeds::clear_post($post_id);
+            }
             return;
+        }
+
+        // Social posts, videos, music, bits and articles get an embed card (includes/embeds/).
+        if (class_exists('BitStream_Embeds')) {
+            $card = BitStream_Embeds::get_post_card($post_id);
+            if ($card && ($card['source_url'] ?? '') === $rebit_url) {
+                return;
+            }
+            if (BitStream_Embeds::attach_to_post($post_id, $rebit_url)) {
+                return;
+            }
         }
 
         // Check if we already have OG data for this URL
@@ -212,7 +226,7 @@ class BitStream_Content_Display
             if (empty($nested_card)) {
                 $quoted_post = get_post($quoted_id);
                 if ($quoted_post) {
-                    $header = '<div style="color:var(--wp--preset--color--accent-1,#2c6e49);font-weight:600;margin-bottom:8px;">'
+                    $header = '<div style="color:var(--bitstream-accent, #2c6e49);font-weight:600;margin-bottom:8px;">'
                         . $this->format_quoted_date($quoted_id) . '</div>';
                     $quoted_content = wpautop($quoted_post->post_content);
                     $quoted_content = preg_replace('/<!--\s*wp:.*?\/-->/s', '', $quoted_content);
@@ -349,78 +363,6 @@ class BitStream_Content_Display
         unset($part);
 
         return implode('', $parts);
-    }
-
-    /**
-     * Format and linkify external embed text (URLs, @mentions, #hashtags).
-     *
-     * @param string $text Raw text from external post
-     * @param string $platform 'twitter' or 'instagram'
-     * @return string Safe HTML with clickable links
-     */
-    public static function format_embed_text($text, $platform = 'twitter')
-    {
-        if (empty($text)) {
-            return '';
-        }
-
-        // Step 1: Escape HTML entities to prevent XSS
-        $safe_text = esc_html($text);
-
-        // Step 2: Convert URLs to clickable links
-        $url_pattern = '~(?:https?://|www\.)[^\s<]+~i';
-        $safe_text = preg_replace_callback($url_pattern, static function ($matches) {
-            $raw_url = $matches[0];
-            $trailing_punct = '';
-
-            // Strip trailing punctuation from URL (. , : ; ! ? ) ] ' ")
-            while (preg_match('/[.,;:!?)\]\'">]+$/', $raw_url, $pm)) {
-                $trailing_punct = $pm[0] . $trailing_punct;
-                $raw_url = substr($raw_url, 0, -strlen($pm[0]));
-            }
-
-            $clean_href = html_entity_decode($raw_url, ENT_QUOTES, 'UTF-8');
-            if (stripos($clean_href, 'http') !== 0) {
-                $clean_href = 'https://' . $clean_href;
-            }
-
-            return sprintf(
-                '<a href="%s" target="_blank" rel="noopener noreferrer" class="bit-tweet-link">%s</a>%s',
-                esc_url($clean_href),
-                $raw_url,
-                $trailing_punct
-            );
-        }, $safe_text);
-
-        // Step 3: Parse @mentions (outside already-created <a> tags)
-        $mention_pattern = '~/a>(*SKIP)(*FAIL)|(?<=^|\s)@([a-zA-Z0-9_]{1,30})\b~';
-        $safe_text = preg_replace_callback($mention_pattern, static function ($matches) use ($platform) {
-            $handle = $matches[1];
-            $mention_url = ($platform === 'instagram')
-                ? 'https://www.instagram.com/' . rawurlencode($handle) . '/'
-                : 'https://x.com/' . rawurlencode($handle);
-            return sprintf(
-                '<a href="%s" target="_blank" rel="noopener noreferrer" class="bit-tweet-mention">@%s</a>',
-                esc_url($mention_url),
-                esc_html($handle)
-            );
-        }, $safe_text);
-
-        // Step 4: Parse #hashtags (outside already-created <a> tags)
-        $hashtag_pattern = '~/a>(*SKIP)(*FAIL)|(?<![a-zA-Z0-9_&])#([a-zA-Z0-9_\x{0080}-\x{FFFF}]+)\b~u';
-        $safe_text = preg_replace_callback($hashtag_pattern, static function ($matches) use ($platform) {
-            $tag = $matches[1];
-            $tag_url = ($platform === 'instagram')
-                ? 'https://www.instagram.com/explore/tags/' . rawurlencode($tag) . '/'
-                : 'https://x.com/hashtag/' . rawurlencode($tag);
-            return sprintf(
-                '<a href="%s" target="_blank" rel="noopener noreferrer" class="bit-tweet-hashtag">#%s</a>',
-                esc_url($tag_url),
-                esc_html($tag)
-            );
-        }, $safe_text);
-
-        return nl2br($safe_text);
     }
 
     /**
@@ -589,8 +531,19 @@ class BitStream_Content_Display
             return '';
         }
 
-        $parsed = parse_url($rebit_url);
-        $host = $parsed['host'] ?? '';
+        // Social posts, videos, music and bits: one card layout (includes/embeds/).
+        $card = class_exists('BitStream_Embeds') ? BitStream_Embeds::get_post_card($post_id) : null;
+        if ($card) {
+            return BitStream_Embed_Renderer::render($post_id, $card, $rebit_url);
+        }
+
+        // Rebit saved before 4.0 that a provider can now handle: show the link card and
+        // build its embed card in the background.
+        if (class_exists('BitStream_Embeds') && BitStream_Embeds::provider_for($rebit_url)) {
+            BitStream_Embeds::maybe_schedule_refresh($post_id, ['expires_at' => 1]);
+        }
+
+        $host = (string) wp_parse_url($rebit_url, PHP_URL_HOST);
 
         ob_start();
 
@@ -601,408 +554,31 @@ class BitStream_Content_Display
                 . esc_html($map['label'])
                 . '</div>';
         }
-        elseif (stripos($host, 'youtube.com') !== false || stripos($host, 'youtu.be') !== false || stripos($host, 'youtube-nocookie.com') !== false) {
-            echo '<div class="bit-rebit-label">'
-                . '<i class="fab fa-youtube" aria-hidden="true"></i>'
-                . 'shared a video</div>';
-        }
         else {
             echo '<div class="bit-rebit-label">'
-                . '<i class="fas fa-link" aria-hidden="true"></i> shared a link</div>';
+                . '<i class="fas fa-link" aria-hidden="true"></i> ' . esc_html__('shared a link', 'bitstream') . '</div>';
         }
 
-        $is_yt = stripos($host, 'youtube.com') !== false || stripos($host, 'youtu.be') !== false || stripos($host, 'youtube-nocookie.com') !== false;
-        $is_twitter = stripos($host, 'twitter.com') !== false || stripos($host, 'x.com') !== false;
-        $is_instagram = stripos($host, 'instagram.com') !== false;
-
-        if ($is_yt) {
-            $video_id = '';
-            if (stripos($host, 'youtu.be') !== false) {
-                $video_id = ltrim($parsed['path'] ?? '', '/');
-            }
-            elseif (isset($parsed['query'])) {
-                parse_str($parsed['query'], $args);
-                $video_id = $args['v'] ?? '';
-            }
-
-            if ($video_id) {
-                echo '<div class="bit-rebit-embed">'
-                    . '<iframe src="https://www.youtube.com/embed/' . esc_attr($video_id) . '" '
-                    . 'frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" '
-                    . 'allowfullscreen></iframe></div>';
-            }
-            else {
-                echo '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener" class="bit-rebit-link">' . esc_html($rebit_url) . '</a>';
-            }
+        echo '<div class="bit-rebit-preview">';
+        $og_img = get_post_meta($post_id, '_bitstream_og_image', true);
+        if ($og_img) {
+            echo '<img src="' . esc_url($og_img) . '" alt="">';
         }
-        elseif ($is_twitter) {
-            $embed_html = get_post_meta($post_id, '_bitstream_rebit_embed_html', true);
-            $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
-            $og_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
-            $og_img = get_post_meta($post_id, '_bitstream_og_image', true);
-            $og_avatar = get_post_meta($post_id, '_bitstream_og_avatar', true);
-            $og_images = get_post_meta($post_id, '_bitstream_og_images', true);
-            $clean_url = preg_replace('/\?.*$/', '', $rebit_url);
 
-            // Backward compatibility: If avatar is not set, check if og_image was an avatar
-            if (empty($og_avatar) && !empty($og_img)) {
-                if (strpos($og_img, 'unavatar.io') !== false || strpos($og_img, '/profile_images/') !== false) {
-                    $og_avatar = $og_img;
-                    $og_img = '';
-                }
-            }
-
-            $images = !empty($og_images) && is_array($og_images) ? $og_images : (!empty($og_img) ? [$og_img] : []);
-
-            if (empty($embed_html) || empty($og_desc) || empty($og_avatar)) {
-                if (class_exists('BitStream_OG_Fetcher')) {
-                    $fetcher = new BitStream_OG_Fetcher();
-                    $fetched = $fetcher->fetch_og_data($clean_url);
-                    if (is_array($fetched)) {
-                        if (!empty($fetched['embed_html']) && empty($embed_html)) {
-                            $embed_html = $fetched['embed_html'];
-                            update_post_meta($post_id, '_bitstream_rebit_embed_html', $embed_html);
-                        }
-                        if (!empty($fetched['description']) && empty($og_desc)) {
-                            $og_desc = $fetched['description'];
-                            update_post_meta($post_id, '_bitstream_og_desc', $og_desc);
-                        }
-                        if (!empty($fetched['title']) && empty($og_title)) {
-                            $og_title = $fetched['title'];
-                            update_post_meta($post_id, '_bitstream_og_title', $og_title);
-                        }
-                        if (!empty($fetched['avatar']) && empty($og_avatar)) {
-                            $og_avatar = $fetched['avatar'];
-                            update_post_meta($post_id, '_bitstream_og_avatar', $og_avatar);
-                        }
-                        if (!empty($fetched['image']) && empty($og_img)) {
-                            $og_img = $fetched['image'];
-                            update_post_meta($post_id, '_bitstream_og_image', $og_img);
-                        }
-                        if (!empty($fetched['images']) && empty($og_images)) {
-                            $og_images = $fetched['images'];
-                            update_post_meta($post_id, '_bitstream_og_images', $og_images);
-                        }
-                        $images = !empty($og_images) && is_array($og_images) ? $og_images : (!empty($og_img) ? [$og_img] : []);
-                    }
-                }
-            }
-
-            $author_name = preg_replace('/\s+on\s+(X|Twitter)$/i', '', $og_title ?: 'Post on X');
-            $handle = '';
-            if (preg_match('#(?:twitter\.com|x\.com)/([a-zA-Z0-9_]+)#i', $clean_url, $hm)) {
-                $handle = '@' . $hm[1];
-            }
-
-            // Derive date and time from Snowflake ID or oEmbed HTML
-            $tweet_time_date = '';
-            if (preg_match('#/status/(\d+)#i', $clean_url, $sm)) {
-                $tid = $sm[1];
-                $ts = (floatval($tid) / 4194304) + 1288834974657;
-                if ($ts > 1288834974657) {
-                    $tweet_time_date = gmdate('g:i A · M j, Y', intval($ts / 1000));
-                }
-            }
-            if (empty($tweet_time_date) && !empty($embed_html)) {
-                if (preg_match('#<a[^>]*>([^<]+)</a>\s*</blockquote>#i', $embed_html, $dm)) {
-                    $tweet_time_date = trim($dm[1]);
-                }
-            }
-
-            $user_profile_url = $handle ? 'https://x.com/' . esc_attr(ltrim($handle, '@')) : esc_url($clean_url);
-
-            echo '<div class="bit-rebit-embed-twitter">'
-                . '<div class="bit-tweet-card">'
-                . '<div class="bit-tweet-header">'
-                . '<a href="' . esc_url($user_profile_url) . '" target="_blank" rel="noopener" class="bit-tweet-user-link">'
-                . ($og_avatar ? '<img src="' . esc_url($og_avatar) . '" class="bit-tweet-avatar" alt="' . esc_attr($author_name) . '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'flex\';"><div class="bit-tweet-avatar-placeholder" style="display:none;"><i class="fa-brands fa-x-twitter"></i></div>' : '<div class="bit-tweet-avatar-placeholder"><i class="fa-brands fa-x-twitter"></i></div>')
-                . '<div class="bit-tweet-meta">'
-                . '<div class="bit-tweet-author">' . esc_html($author_name) . '</div>'
-                . ($handle ? '<div class="bit-tweet-handle">' . esc_html($handle) . '</div>' : '')
-                . '</div>'
-                . '</a>'
-                . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-tweet-x-logo" aria-label="View on X">'
-                . '<svg viewBox="0 0 24 24" aria-hidden="true" class="bit-tweet-x-icon"><g><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></g></svg>'
-                . '</a>'
-                . '</div>'
-                . '<div class="bit-tweet-body">'
-                . (!empty($og_desc) ? '<p class="bit-tweet-text">' . self::format_embed_text($og_desc, 'twitter') . '</p>' : '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-rebit-link">' . esc_html($clean_url) . '</a>')
-                . '</div>';
-
-            // Render tweet media / images if present
-            if (!empty($images)) {
-                $img_count = count($images);
-                if ($img_count === 1) {
-                    echo '<div class="bit-tweet-media">'
-                        . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-tweet-media-link">'
-                        . '<img src="' . esc_url($images[0]) . '" class="bit-tweet-thumb" alt="' . esc_attr($author_name) . '" loading="lazy" referrerpolicy="no-referrer">'
-                        . '</a>'
-                        . '</div>';
-                } else {
-                    $grid_count = min(4, $img_count);
-                    echo '<div class="bit-tweet-gallery bit-tweet-gallery-' . $grid_count . '">';
-                    foreach (array_slice($images, 0, 4) as $idx => $img_url) {
-                        echo '<div class="bit-tweet-gallery-item">'
-                            . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-tweet-media-link">'
-                            . '<img src="' . esc_url($img_url) . '" alt="' . esc_attr($author_name) . '" loading="lazy" referrerpolicy="no-referrer">'
-                            . '</a>'
-                            . '</div>';
-                    }
-                    echo '</div>';
-                }
-            }
-
-            echo ($tweet_time_date ? '<div class="bit-tweet-timestamp"><a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener">' . esc_html($tweet_time_date) . '</a></div>' : '')
-                . '<div class="bit-tweet-footer">'
-                . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-tweet-pill-btn">'
-                . '<span>Read on X</span>'
-                . '</a>'
-                . '</div>'
-                . '</div>'
-                . '</div>';
+        echo '<div class="bit-rebit-preview-body">';
+        $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
+        $og_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
+        if ($og_title) {
+            echo '<h4 style="margin:0 0 0.5rem;font-size:1.1rem;">'
+                . '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener">' . wp_kses_post($og_title) . '</a></h4>';
         }
-        elseif ($is_instagram) {
-            $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
-            $og_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
-            $og_img = get_post_meta($post_id, '_bitstream_og_image', true);
-            $og_avatar = get_post_meta($post_id, '_bitstream_og_avatar', true);
-            $embed_html = get_post_meta($post_id, '_bitstream_rebit_embed_html', true);
-            $clean_url = preg_replace('/\?.*$/', '', $rebit_url);
-            if (!empty($og_avatar) && strpos($og_avatar, 'unavatar.io') !== false) {
-                $og_avatar = '';
-                delete_post_meta($post_id, '_bitstream_og_avatar');
-                delete_transient('bitstream_og_' . md5($clean_url));
-                delete_transient('bitstream_og_' . md5($rebit_url));
-            }
-            if (!empty($og_img) && strpos($og_img, 'stp=c') !== false) {
-                $og_img = '';
-                delete_post_meta($post_id, '_bitstream_og_image');
-                delete_transient('bitstream_og_' . md5($clean_url));
-                delete_transient('bitstream_og_' . md5($rebit_url));
-            }
-
-            $is_placeholder_title = in_array($og_title, ['Instagram Reel', 'Instagram Post', 'Instagram Story'], true);
-            if ((empty($og_title) || empty($og_avatar) || empty($og_img) || $is_placeholder_title) && class_exists('BitStream_OG_Fetcher')) {
-                $fetcher = new BitStream_OG_Fetcher();
-                $fetched = $fetcher->fetch_og_data($clean_url);
-                if (is_array($fetched)) {
-                    if (!empty($fetched['title']) && (empty($og_title) || $is_placeholder_title)) {
-                        $og_title = $fetched['title'];
-                        update_post_meta($post_id, '_bitstream_og_title', $og_title);
-                    }
-                    if (!empty($fetched['description']) && empty($og_desc)) {
-                        $og_desc = $fetched['description'];
-                        update_post_meta($post_id, '_bitstream_og_desc', $og_desc);
-                    }
-                    if (!empty($fetched['image']) && empty($og_img)) {
-                        $og_img = $fetched['image'];
-                        update_post_meta($post_id, '_bitstream_og_image', $og_img);
-                    }
-                    if (!empty($fetched['avatar'])) {
-                        $og_avatar = $fetched['avatar'];
-                        update_post_meta($post_id, '_bitstream_og_avatar', $og_avatar);
-                    }
-                    if (!empty($fetched['image_width'])) {
-                        update_post_meta($post_id, '_bitstream_og_img_width', intval($fetched['image_width']));
-                    }
-                    if (!empty($fetched['image_height'])) {
-                        update_post_meta($post_id, '_bitstream_og_img_height', intval($fetched['image_height']));
-                    }
-                    if (!empty($fetched['embed_html']) && empty($embed_html)) {
-                        $embed_html = $fetched['embed_html'];
-                        update_post_meta($post_id, '_bitstream_rebit_embed_html', $embed_html);
-                    }
-                }
-            }
-
-            // Fallback: If image scraping failed but official oEmbed markup is available, render interactive embed
-            if (empty($og_img) && !empty($embed_html)) {
-                echo '<div class="bit-rebit-embed-instagram bit-rebit-embed-instagram-official">'
-                    . wp_kses($embed_html, [
-                        'blockquote' => [
-                            'class' => true,
-                            'data-instgrm-captioned' => true,
-                            'data-instgrm-permalink' => true,
-                            'data-instgrm-version' => true,
-                            'style' => true,
-                        ],
-                        'div' => ['style' => true, 'class' => true],
-                        'a' => ['href' => true, 'style' => true, 'target' => true, 'rel' => true],
-                        'p' => ['style' => true, 'class' => true],
-                        'svg' => ['width' => true, 'height' => true, 'viewbox' => true, 'version' => true, 'xmlns' => true, 'xmlns:xlink' => true],
-                        'g' => ['stroke' => true, 'stroke-width' => true, 'fill' => true, 'fill-rule' => true, 'transform' => true],
-                        'path' => ['d' => true],
-                    ])
-                    . '<script async src="//www.instagram.com/embed.js"></script>'
-                    . '</div>';
-                return ob_get_clean();
-            }
-
-            // Determine type: Post, Reel, or Story
-            $parsed_path = trim(wp_parse_url($clean_url, PHP_URL_PATH) ?? '', '/');
-            $path_parts = explode('/', $parsed_path);
-            $type_label = 'Post';
-            $username = '';
-
-            if (!empty($path_parts[0])) {
-                if (in_array($path_parts[0], ['reel', 'reels'], true)) {
-                    $type_label = 'Reel';
-                } elseif ($path_parts[0] === 'stories') {
-                    $type_label = 'Story';
-                    $username = $path_parts[1] ?? '';
-                } elseif ($path_parts[0] === 'p') {
-                    $type_label = 'Post';
-                } elseif (!empty($path_parts[1]) && $path_parts[1] === 'p') {
-                    $username = $path_parts[0];
-                    $type_label = 'Post';
-                } elseif (!empty($path_parts[1]) && in_array($path_parts[1], ['reel', 'reels'], true)) {
-                    $username = $path_parts[0];
-                    $type_label = 'Reel';
-                } else {
-                    $username = $path_parts[0];
-                }
-            }
-
-            if (empty($username) && !empty($og_title)) {
-                if (preg_match('/@([a-zA-Z0-9._]+)/', $og_title, $um)) {
-                    $username = $um[1];
-                }
-            }
-
-            if ($type_label === 'Story') {
-                if (empty($og_avatar) && !empty($og_img)) {
-                    $og_avatar = $og_img;
-                    update_post_meta($post_id, '_bitstream_og_avatar', $og_avatar);
-                }
-                $og_img = ''; // Do not display duplicate profile picture in story body
-            }
-
-            // Extract concise author display name
-            $display_author = '';
-            if (!empty($og_title)) {
-                if (preg_match('/^Watch this story by\s+(.+?)(?:\s+on Instagram.*)?$/i', $og_title, $sm)) {
-                    $display_author = trim($sm[1]);
-                } elseif (preg_match('/^(.*?)\s+on Instagram/i', $og_title, $anm)) {
-                    $display_author = trim($anm[1]);
-                } else {
-                    $display_author = trim(preg_replace('/\s*•.*$/', '', $og_title));
-                }
-            }
-            if (empty($display_author)) {
-                $display_author = $username ? '@' . $username : 'Instagram ' . $type_label;
-            }
-
-            // Extract posted date and clean caption
-            $posted_date = '';
-            $display_desc = $og_desc;
-            if (!empty($og_desc)) {
-                if (preg_match('/\bon\s+([A-Za-z]+\s+\d{1,2}(?:,\s+\d{4})?)/i', $og_desc, $dm)) {
-                    $posted_date = trim($dm[1]);
-                }
-                if (preg_match('/:\s*["\']?(.*?)["\']?\s*$/s', $og_desc, $cm)) {
-                    $display_desc = trim($cm[1]);
-                    $display_desc = preg_replace('/^["\']|["\']$/', '', $display_desc);
-                }
-            }
-
-            if ($type_label === 'Story') {
-                if (strpos($display_desc, 'Followers') !== false || strpos($display_desc, 'Posts -') !== false) {
-                    $display_desc = '';
-                }
-            }
-
-            $initial_source = $username ?: $display_author;
-            $initial = !empty($initial_source) ? strtoupper(mb_substr(ltrim($initial_source, '@'), 0, 1)) : 'I';
-
-            $action_btn_text = 'View on Instagram';
-            if ($type_label === 'Reel') {
-                $action_btn_text = 'Watch Reel on Instagram';
-            } elseif ($type_label === 'Story') {
-                $action_btn_text = 'View Story on Instagram';
-            }
-
-            echo '<div class="bit-rebit-embed-instagram">'
-                . '<div class="bit-instagram-card">'
-                . '<div class="bit-instagram-header">'
-                . '<a href="' . esc_url($username ? 'https://www.instagram.com/' . rawurlencode($username) . '/' : $clean_url) . '" target="_blank" rel="noopener" class="bit-instagram-user-link">'
-                . '<div class="bit-instagram-avatar-ring">'
-                . ($og_avatar ? '<img src="' . esc_url($og_avatar) . '" class="bit-instagram-avatar" alt="' . esc_attr($display_author) . '" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'; if(this.nextElementSibling) this.nextElementSibling.style.display=\'flex\';"><div class="bit-instagram-avatar-placeholder" style="display:none;">' . esc_html($initial) . '</div>' : '<div class="bit-instagram-avatar-placeholder">' . esc_html($initial) . '</div>')
-                . '</div>'
-                . '<div class="bit-instagram-meta">'
-                . '<div class="bit-instagram-author">' . esc_html($display_author) . '</div>'
-                . '<div class="bit-instagram-badge">' . ($username && $display_author !== '@' . $username ? '@' . esc_html($username) . ' · ' : '') . '<i class="' . ($type_label === 'Reel' ? 'fa-solid fa-clapperboard' : ($type_label === 'Story' ? 'fa-solid fa-circle-notch' : 'fa-solid fa-camera')) . '"></i> ' . esc_html($type_label) . '</div>'
-                . '</div>'
-                . '</a>'
-                . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-instagram-ig-logo" aria-label="View on Instagram">'
-                . '<i class="fa-brands fa-instagram"></i>'
-                . '</a>'
-                . '</div>';
-
-            if (!empty($og_img)) {
-                $img_width = (int) get_post_meta($post_id, '_bitstream_og_img_width', true);
-                $img_height = (int) get_post_meta($post_id, '_bitstream_og_img_height', true);
-                $aspect_style = '';
-                if ($img_width > 0 && $img_height > 0) {
-                    $aspect_style = ' style="aspect-ratio: ' . esc_attr($img_width) . ' / ' . esc_attr($img_height) . ';"';
-                }
-
-                $is_reel = ($type_label === 'Reel');
-                $media_classes = 'bit-instagram-media' . ($is_reel ? ' bit-instagram-media-reel' : ' bit-instagram-media-post');
-
-                echo '<div class="' . esc_attr($media_classes) . '"' . ($is_reel ? '' : $aspect_style) . '>'
-                    . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-instagram-media-link">'
-                    . '<img src="' . esc_url($og_img) . '" class="bit-instagram-thumb" alt="' . esc_attr($display_author) . '" loading="lazy" referrerpolicy="no-referrer"'
-                    . ($img_width > 0 ? ' width="' . esc_attr($img_width) . '"' : '')
-                    . ($img_height > 0 ? ' height="' . esc_attr($img_height) . '"' : '')
-                    . ($is_reel ? '' : $aspect_style)
-                    . '>'
-                    . ($is_reel ? '<div class="bit-instagram-play-overlay"><i class="fa-solid fa-play"></i></div>' : '')
-                    . '</a>'
-                    . '</div>';
-            }
-
-            if (!empty($display_desc)) {
-                echo '<div class="bit-instagram-body">'
-                    . '<p class="bit-instagram-text">' . self::format_embed_text($display_desc, 'instagram') . '</p>'
-                    . '</div>';
-            }
-
-            if (!empty($posted_date)) {
-                echo '<div class="bit-instagram-timestamp">'
-                    . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener">' . esc_html($posted_date) . '</a>'
-                    . '</div>';
-            }
-
-            echo '<div class="bit-instagram-footer">'
-                . '<a href="' . esc_url($clean_url) . '" target="_blank" rel="noopener" class="bit-instagram-pill-btn">'
-                . '<i class="fa-brands fa-instagram"></i> <span>' . esc_html($action_btn_text) . '</span>'
-                . '</a>'
-                . '</div>'
-                . '</div>'
-                . '</div>';
+        if ($og_desc) {
+            echo '<p style="margin:0;font-size:0.95rem;color:var(--bitstream-text-secondary, #555);">' . wp_kses_post($og_desc) . '</p>';
         }
-        else {
-            echo '<div class="bit-rebit-preview">';
-            $og_img = get_post_meta($post_id, '_bitstream_og_image', true);
-            if ($og_img) {
-                echo '<img src="' . esc_url($og_img) . '" alt="">';
-            }
-
-            echo '<div class="bit-rebit-preview-body">';
-            $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
-            $og_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
-            if ($og_title) {
-                echo '<h4 style="margin:0 0 0.5rem;font-size:1.1rem;">'
-                    . '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener">' . wp_kses_post($og_title) . '</a></h4>';
-            }
-            if ($og_desc) {
-                echo '<p style="margin:0;font-size:0.95rem;color:#555;">' . wp_kses_post($og_desc) . '</p>';
-            }
-            if (!$og_desc) {
-                echo '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener" class="bit-rebit-link">' . esc_html($rebit_url) . '</a>';
-            }
-            echo '</div></div>';
+        if (!$og_desc) {
+            echo '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener" class="bit-rebit-link">' . esc_html($rebit_url) . '</a>';
         }
+        echo '</div></div>';
 
         return ob_get_clean();
     }
@@ -1020,7 +596,7 @@ class BitStream_Content_Display
         if (!($quoted_post instanceof WP_Post) || $quoted_post->post_type !== 'bit' || $quoted_post->post_status !== 'publish') {
             ob_start();
         ?>
-            <div id="bit-quoted-missing-<?php echo esc_attr($post_id); ?>" class="bit-card bit-card-quoted-nested bit-card-quoted-unavailable" style="margin:0;padding:1rem;width:100%;max-width:none;box-sizing:border-box;border:1px solid #ddd;border-radius:15px;background:#fff;">
+            <div id="bit-quoted-missing-<?php echo esc_attr($post_id); ?>" class="bit-card bit-card-quoted-nested bit-card-quoted-unavailable" style="margin:0;padding:1rem;width:100%;max-width:none;box-sizing:border-box;border:1px solid var(--bitstream-border, #ddd);border-radius:15px;background:var(--bitstream-surface, #fff);">
                 <div class="bit-card-content" style="font-size:0.95rem;line-height:1.5;margin:0;">
                     <p style="margin:0;color:var(--wp--preset--color--secondary,#666);">Original Bit unavailable.</p>
                 </div>

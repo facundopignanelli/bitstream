@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BitStream
  * Description: A lightweight microblogging platform for WordPress with PWA support, masonry layout, and social sharing.
- * Version: 3.4.1
+ * Version: 4.0.0
  * Author: Facundo Pignanelli
  * Text Domain: bitstream
  * Requires at least: 5.8
@@ -15,9 +15,30 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('BITSTREAM_VERSION', '3.4.1');
+define('BITSTREAM_VERSION', '4.0.0');
 define('BITSTREAM_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('BITSTREAM_PLUGIN_URL', plugin_dir_url(__FILE__));
+
+/**
+ * Bundled third-party library info (version, CDN asset base, …) from the generated
+ * includes/vendor-manifest.php. Source of truth: tools/vendor/vendor.json + tools/vendor/sync.mjs.
+ */
+function bitstream_vendor($library, $key = 'version')
+{
+    static $manifest = null;
+    if ($manifest === null) {
+        $manifest = require BITSTREAM_PLUGIN_PATH . 'includes/vendor-manifest.php';
+    }
+    return isset($manifest[$library][$key]) ? $manifest[$library][$key] : '';
+}
+
+/**
+ * Public URL of a bundled vendor file, versioned with the library's release for cache busting.
+ */
+function bitstream_vendor_url($library, $file)
+{
+    return add_query_arg('ver', bitstream_vendor($library), BITSTREAM_PLUGIN_URL . 'assets/vendor/' . $library . '/' . ltrim($file, '/'));
+}
 
 /**
  * Main BitStream Plugin Class
@@ -38,6 +59,9 @@ class BitStream_Plugin
         self::$instance = $this;
         add_action('wp_enqueue_scripts', [$this, 'register_global_assets'], 5);
         add_action('admin_enqueue_scripts', [$this, 'register_global_assets'], 5);
+        add_action('wp_print_styles', [$this, 'attach_embed_styles'], 1);
+        add_action('admin_print_styles', [$this, 'attach_embed_styles'], 1);
+        add_action('wp_print_footer_scripts', [$this, 'attach_embed_styles'], 1);
         if (did_action('plugins_loaded')) {
             $this->init();
         } else {
@@ -50,10 +74,17 @@ class BitStream_Plugin
      */
     public function register_global_assets()
     {
-        wp_register_script('twemoji', 'https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js', [], null, true);
-        wp_register_script('bitstream-twitter-widgets', 'https://platform.twitter.com/widgets.js', [], null, true);
+        // Twemoji script is bundled; its emoji images load from the pinned jsDelivr base (see bitstream_vendor('twemoji', 'assets_base')).
+        wp_register_script('bitstream-twemoji', BITSTREAM_PLUGIN_URL . 'assets/vendor/twemoji/twemoji.min.js', [], bitstream_vendor('twemoji'), true);
 
-        wp_register_style('font-awesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css', [], '6.5.2');
+        // Font Awesome: the site's own (official Font Awesome plugin, incl. Pro/Kits) when available, else the bundled copy.
+        // Prefixed handle avoids clashing with themes/plugins registering 'font-awesome'. See includes/class-font-awesome.php.
+        if (class_exists('BitStream_Font_Awesome')) {
+            BitStream_Font_Awesome::register_style();
+        }
+
+        // Social embed card styles load with the main stylesheet (see attach_embed_styles()).
+        wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-embeds.css'));
 
         // Register separate modular scripts
         wp_register_script('bitstream-lightbox', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-lightbox.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-lightbox.js'), true);
@@ -62,19 +93,35 @@ class BitStream_Plugin
         wp_register_script('bitstream-editor', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-editor.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-editor.js'), true);
         wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js'), true);
         wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js'), true);
+        wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-embeds.js'), true);
         wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-settings.js'), true);
 
         // Register main bootstrap script with all modules as dependencies
         wp_register_script(
             'bitstream-js',
             BITSTREAM_PLUGIN_URL . 'assets/js/bitstream.js',
-            ['jquery', 'twemoji', 'bitstream-twitter-widgets', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings'],
+            ['jquery', 'bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings'],
             BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream.js'),
             true
         );
 
         if (class_exists('BitStream_Ajax_Handlers')) {
             wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Ajax_Handlers::get_localized_data());
+        }
+    }
+
+    /**
+     * Wherever the main stylesheet is enqueued, load the social embed card styles with it.
+     */
+    public function attach_embed_styles()
+    {
+        $styles = wp_styles();
+        if (empty($styles->registered['bitstream-css']) || empty($styles->registered['bitstream-embeds'])) {
+            return;
+        }
+        $deps = &$styles->registered['bitstream-css']->deps;
+        if (!in_array('bitstream-embeds', $deps, true)) {
+            $deps[] = 'bitstream-embeds';
         }
     }
 
@@ -115,6 +162,17 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rss-feeds.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rebit-mappings.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-font-awesome.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-colors.php';
+
+        // Social embeds (rebit cards): facade, providers, renderer, public bit API.
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/embeds/class-embeds.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/embeds/class-embed-renderer.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/embeds/class-bitstream-api.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/embeds/providers/class-embed-provider.php';
+        foreach (['bitstream', 'x', 'bluesky', 'mastodon', 'instagram', 'threads', 'tiktok', 'oembed', 'article'] as $provider) {
+            require_once BITSTREAM_PLUGIN_PATH . 'includes/embeds/providers/class-provider-' . $provider . '.php';
+        }
     }
 
     /**
@@ -125,6 +183,8 @@ class BitStream_Plugin
         // Audio support removed: plugin will not add audio MIME types or bypass audio file checks.
 
         // Initialize core components
+        $this->components['font_awesome'] = new BitStream_Font_Awesome();
+        $this->components['colors'] = new BitStream_Colors();
         $this->components['post_type'] = new BitStream_Post_Type();
         $this->components['ajax_handlers'] = new BitStream_Ajax_Handlers();
         $this->components['shortcodes'] = new BitStream_Shortcodes();
@@ -137,6 +197,8 @@ class BitStream_Plugin
         $this->components['pwa_manager'] = new BitStream_PWA_Manager();
         $this->components['rss_feeds'] = new BitStream_RSS_Feeds();
         $this->components['content_display'] = new BitStream_Content_Display();
+        $this->components['embeds'] = new BitStream_Embeds();
+        $this->components['bit_api'] = new BitStream_Bit_API();
 
         // Invalidate hashtag count cache when bits are created/updated/deleted
         add_action('save_post_bit', ['BitStream_Content_Display', 'flush_hashtag_cache']);
@@ -373,6 +435,9 @@ function bitstream_schedule_weekly_media_cleanup()
 function bitstream_plugin_deactivate()
 {
     wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
+    if (class_exists('BitStream_Embeds')) {
+        BitStream_Embeds::unschedule_events();
+    }
 
     // Flush rewrite rules on deactivation
     flush_rewrite_rules();

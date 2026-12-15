@@ -121,7 +121,7 @@
                 function setStatus(msg, isError = false) {
                     if (!statusEl) return;
                     statusEl.textContent = msg;
-                    statusEl.style.color = isError ? '#cc0000' : '#2c6e49';
+                    statusEl.style.color = isError ? '#cc0000' : 'var(--bitstream-accent, #2c6e49)';
 
                     // Locate active open modal
                     const activeModal = document.querySelector('.bitstream-composer-modal:not([hidden]), .bitstream-cropper-modal:not([hidden]), .bitstream-rebit-editor-modal:not([hidden])');
@@ -968,11 +968,20 @@
                         return String.fromCodePoint(...unified.split('-').map(cp => parseInt(cp, 16)));
                     }
 
-                    const TWEMOJI_BASE = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/';
+                    // Pinned Twemoji image release (vendor-manifest), with the bundled script's own default as fallback.
+                    const TWEMOJI_BASE = ((window.bitstream_ajax && bitstream_ajax.vendor && bitstream_ajax.vendor.twemoji_base)
+                        || (typeof twemoji !== 'undefined' && twemoji.base) || '') + 'svg/';
+
+                    // Twemoji's file-name rule: no leading zeros; U+FE0F dropped unless the sequence has a ZWJ (200D).
+                    // Keep in sync with twemojiFileName() in tools/vendor/sync.mjs.
+                    function twemojiFileName(unified) {
+                        let cps = unified.toLowerCase().split('-').map(c => c.replace(/^0+(?=.)/, ''));
+                        if (!cps.includes('200d')) cps = cps.filter(c => c !== 'fe0f');
+                        return cps.join('-');
+                    }
 
                     function unifiedToTwemojiUrl(unified) {
-                        const cleaned = unified.toLowerCase().replace(/-fe0f/g, '');
-                        return TWEMOJI_BASE + cleaned + '.svg';
+                        return TWEMOJI_BASE + twemojiFileName(unified) + '.svg';
                     }
 
                     function createEmojiImg(unified, char) {
@@ -1016,10 +1025,10 @@
                         if (_emojiData) return Promise.resolve(_emojiData);
                         if (_emojiDataPromise) return _emojiDataPromise;
 
-                        const primaryUrl = 'https://cdn.jsdelivr.net/npm/emoji-datasource@latest/emoji_pretty.json';
-                        const localUrl = (window.bitstream_ajax && bitstream_ajax.plugin_url)
-                            ? bitstream_ajax.plugin_url + 'assets/js/emoji_pretty.json'
-                            : null;
+                        // Bundled, trimmed emoji-datasource build (assets/vendor/emoji-data) containing only emoji
+                        // that have an image in the pinned Twemoji release, so picker and images never drift apart.
+                        const dataUrl = (window.bitstream_ajax && bitstream_ajax.vendor && bitstream_ajax.vendor.emoji_data)
+                            || ((window.bitstream_ajax && bitstream_ajax.plugin_url ? bitstream_ajax.plugin_url : '/wp-content/plugins/bitstream/') + 'assets/vendor/emoji-data/emoji.json');
 
                         const processRawData = (raw) => {
                             const categories = {};
@@ -1035,18 +1044,10 @@
                             return _emojiData;
                         };
 
-                        _emojiDataPromise = fetch(primaryUrl)
+                        _emojiDataPromise = fetch(dataUrl)
                             .then(r => {
-                                if (!r.ok) throw new Error('CDN response not ok');
+                                if (!r.ok) throw new Error('Emoji data request failed (HTTP ' + r.status + ')');
                                 return r.json();
-                            })
-                            .catch(err => {
-                                console.warn('Emoji Picker CDN fetch failed, trying local fallback...', err);
-                                if (!localUrl) throw err;
-                                return fetch(localUrl).then(r => {
-                                    if (!r.ok) throw new Error('Local fallback failed');
-                                    return r.json();
-                                });
                             })
                             .then(processRawData)
                             .catch(err => {
@@ -2178,7 +2179,7 @@
                                 if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
                                 form.dataset.composerType = 'rebit';
                                 if (textarea) textarea.required = false;
-                                if (previewRebitCard) previewRebitCard.innerHTML = d.media_preview_html || '<p style="font-size:0.85rem;color:#555;">Rebit: ' + d.rebit_url + '</p>';
+                                if (previewRebitCard) previewRebitCard.innerHTML = d.media_preview_html || '<p style="font-size:0.85rem;color:var(--bitstream-text-secondary, #555);">Rebit: ' + d.rebit_url + '</p>';
                                 if (previewRebit) previewRebit.hidden = false;
 
                                 const mRebitUrl = composerRoot.querySelector('#bitstream-composer-modal-rebit-url');
@@ -2466,7 +2467,7 @@
                     rebitPopoverStatus.hidden = false;
                     rebitPopoverStatus.textContent = msg;
                     rebitPopoverStatus.classList.toggle('is-error', !!isError);
-                    rebitPopoverStatus.style.color = isError ? '#ef4444' : '#2c6e49';
+                    rebitPopoverStatus.style.color = isError ? '#ef4444' : 'var(--bitstream-accent, #2c6e49)';
                 }
                 const setInlineRebitStatus = setRebitStatus;
 
@@ -2572,18 +2573,6 @@
                     });
                 }
 
-                function triggerTwitterWidgetsLoad(container) {
-                    if (window.twttr && window.twttr.widgets && typeof window.twttr.widgets.load === 'function') {
-                        window.twttr.widgets.load(container);
-                    } else if (window.twttr && typeof window.twttr.ready === 'function') {
-                        window.twttr.ready((twttr) => {
-                            if (twttr && twttr.widgets && typeof twttr.widgets.load === 'function') {
-                                twttr.widgets.load(container);
-                            }
-                        });
-                    }
-                }
-
                 renderRebitLivePreview = function (url) {
                     if (!url || !window.bitstream_ajax || !bitstream_ajax.og_fetch_nonce) return;
                     updateRebitEditVisibility(url);
@@ -2604,7 +2593,6 @@
                             if (data.success && data.data && previewRebitCard) {
                                 previewRebitCard.innerHTML = data.data.rendered_html || '';
                                 updateRebitEditVisibility(url, data.data.is_embeddable);
-                                triggerTwitterWidgetsLoad(previewRebitCard);
                                 if (previewRebit) previewRebit.hidden = false;
                                 syncPreviewArea();
                                 const isImageRemoved = hRebitOgImageRemoved && hRebitOgImageRemoved.value === '1';
@@ -3863,7 +3851,7 @@
                 const initialRebitUrl = hRebitUrl ? hRebitUrl.value.trim() : '';
                 if (initialRebitUrl) {
                     if (previewRebitCard) {
-                        previewRebitCard.innerHTML = '<p style="font-size:0.85rem;color:#555;">Rebit: ' + initialRebitUrl + '</p>';
+                        previewRebitCard.innerHTML = '<p style="font-size:0.85rem;color:var(--bitstream-text-secondary, #555);">Rebit: ' + initialRebitUrl + '</p>';
                     }
                     if (previewRebit) previewRebit.hidden = false;
                     form.dataset.composerType = 'rebit';

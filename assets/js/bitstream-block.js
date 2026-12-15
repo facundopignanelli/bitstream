@@ -130,10 +130,10 @@
                         ) :
                         wp.element.createElement('div',{
                             style:{
-                                border:'1px solid #ddd',
+                                border:'1px solid var(--bitstream-border, #ddd)',
                                 borderRadius:'8px',
                                 padding:'16px',
-                                backgroundColor:'#f9f9f9'
+                                backgroundColor:'var(--bitstream-surface-alt, #f9f9f9)'
                             }
                         },
                             wp.element.createElement('div',{
@@ -141,7 +141,7 @@
                                     marginBottom:'12px',
                                     fontSize:'14px',
                                     fontWeight:'600',
-                                    color:'#2c6e49'
+                                    color:'var(--bitstream-accent, #2c6e49)'
                                 }
                             },'🔗 ReBit URL'),
                             wp.element.createElement(TextControl,{
@@ -155,7 +155,7 @@
                                     display:'flex',
                                     alignItems:'center',
                                     gap:'8px',
-                                    color:'#666',
+                                    color:'var(--bitstream-text-muted, #666)',
                                     fontSize:'14px'
                                 }
                             },
@@ -171,7 +171,7 @@
                             }, error),
                             preview && !loading && wp.element.createElement('div',{
                                 style:{
-                                    border:'1px solid #ccc',
+                                    border:'1px solid var(--bitstream-border-strong, #ccc)',
                                     borderRadius:'6px',
                                     overflow:'hidden',
                                     backgroundColor:'white',
@@ -201,7 +201,7 @@
                                         style:{
                                             margin:'0',
                                             fontSize:'14px',
-                                            color:'#666',
+                                            color:'var(--bitstream-text-muted, #666)',
                                             lineHeight:'1.4'
                                         }
                                     }, preview.description)
@@ -419,14 +419,14 @@
                 quotedPreview.style.cssText = 
                     'margin: 16px 0;' +
                     'padding: 16px;' +
-                    'border: 1px solid #ddd;' +
+                    'border: 1px solid var(--bitstream-border, #ddd);' +
                     'border-radius: 8px;' +
-                    'background: #f9f9f9;' +
-                    'border-left: 4px solid #2c6e49;' +
+                    'background: var(--bitstream-surface-alt, #f9f9f9);' +
+                    'border-left: 4px solid var(--bitstream-accent, #2c6e49);' +
                     'position: relative;' +
                     'z-index: 1000;' +
-                    'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
-                quotedPreview.innerHTML = '<div style="color: #666; margin-bottom: 8px;">Loading quoted bit...</div>';
+                    'font-family: inherit;';
+                quotedPreview.innerHTML = '<div style="color: var(--bitstream-text-muted, #666); margin-bottom: 8px;">Loading quoted bit...</div>';
                 
                 if (contentArea) {
                     contentArea.insertBefore(quotedPreview, contentArea.firstChild);
@@ -458,12 +458,12 @@
                     'top: 32px;' +
                     'left: 0;' +
                     'right: 0;' +
-                    'background: #2c6e49;' +
-                    'color: white;' +
+                    'background: var(--bitstream-accent, #2c6e49);' +
+                    'color: var(--bitstream-accent-contrast, #fff);' +
                     'padding: 12px;' +
                     'text-align: center;' +
                     'z-index: 10000;' +
-                    'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
+                    'font-family: inherit;';
                 notice.innerHTML = 'You are quoting Bit #' + quotedBitId + '. Loading quote content...';
                 document.body.appendChild(notice);
                 
@@ -488,11 +488,11 @@
                     console.log('BitStream: AJAX response:', data);
                     if(data.success) {
                         container.innerHTML = 
-                            '<div style="display: flex; align-items: center; margin-bottom: 12px; color: #2c6e49; font-weight: 600;">' +
+                            '<div style="display: flex; align-items: center; margin-bottom: 12px; color: var(--bitstream-accent, #2c6e49); font-weight: 600;">' +
                                 '<i class="fa-solid fa-quote-left" style="margin-right: 8px;"></i>' +
                                 'Quoting Bit #' + quotedBitId + ' by ' + data.data.author + ' • ' + data.data.timestamp +
                             '</div>' +
-                            '<div style="border-left: 3px solid #ccc; padding-left: 12px; color: #555;">' +
+                            '<div style="border-left: 3px solid var(--bitstream-border-strong, #ccc); padding-left: 12px; color: var(--bitstream-text-secondary, #555);">' +
                                 data.data.content +
                             '</div>';
                         console.log('BitStream: Quote content loaded successfully');

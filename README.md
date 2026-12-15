@@ -13,9 +13,9 @@ A Modern, High-Performance Microblogging Platform for WordPress.
 
 ## 🎯 Overview
 
-![Welcome to BitStream!](assets/images/intro.png)
+![Welcome to BitStream!](.wordpress-org/intro.png)
 
-**BitStream** transforms any WordPress site into a modern, full-featured microblogging social platform. It combines Twitter/Bluesky-style timelines, rich link and social bookmarking (ReBits), native Instagram and X embeds, an inline modal-free composer with contenteditable micro-editing and caret-anchored autocomplete, interactive mood statuses with haptic drag-and-drop customization, branded canvas card export, fullscreen media galleries, and a standalone Progressive Web App (PWA) with Web Share Target and Web Push notifications.
+**BitStream** transforms any WordPress site into a modern, full-featured microblogging social platform. It combines Twitter/Bluesky-style timelines, rich link and social bookmarking (ReBits), rich embeds for X, Bluesky, Mastodon, Instagram, Threads, YouTube, TikTok, Spotify, blog posts and more, an inline modal-free composer with contenteditable micro-editing and caret-anchored autocomplete, interactive mood statuses with haptic drag-and-drop customization, branded canvas card export, fullscreen media galleries, and a standalone Progressive Web App (PWA) with Web Share Target and Web Push notifications.
 
 ---
 
@@ -38,6 +38,7 @@ A Modern, High-Performance Microblogging Platform for WordPress.
 - [Front-End Administration & Settings](#-front-end-administration--settings)
 - [Technical Architecture & Testing](#-technical-architecture--testing)
 - [Contributing](#-contributing)
+- [Credits & Third-Party Services](#-credits--third-party-services)
 - [License & Changelog](#-license--changelog)
 
 ---
@@ -81,7 +82,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 🎨 Modern Social Timeline
 
-![Modern Social Timeline](assets/images/timeline.png)
+![Modern Social Timeline](.wordpress-org/timeline.png)
 
 - **Single-Column Feed**: An elegant, readable social stream that replaces clunky masonry grids with clean post cards.
 - **Interactive Timestamp Toggles**: Click or tap any relative timestamp (*"2 hours ago"*) to smoothly append the exact, selectable, and copyable date/time (*"Sep 26, 2026, 3:45 PM"*).
@@ -93,7 +94,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 📝 Modal-Free Inline Composer
 
-![Modal-Free Inline Composer](assets/images/composer.png)
+![Modal-Free Inline Composer](.wordpress-org/composer.png)
 
 - **Header Drafts & Scheduled Pills**: Direct 1-tap pill badges in the composer header display active counts (`Drafts (2)`, `Scheduled (1)`), auto-hiding smoothly when counts reach zero.
 - **Anchored Popover Architecture**: Eliminates heavy nested modal dialogs. Clicking **Link**, **Media**, **Schedule**, or **Mood** opens focused, compact popover menus anchored directly to their respective toolbar triggers.
@@ -105,7 +106,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### ✍️ Contenteditable Micro-Editor
 
-![Contenteditable Micro-Editor](assets/images/micro_editor.png)
+![Contenteditable Micro-Editor](.wordpress-org/micro_editor.png)
 
 - **Live Syntax Highlighting**: As you type, `#hashtags` are styled dynamically in your theme accent color, while `http://` and `https://` URLs are underlined in blue.
 - **Caret-Anchored Autocomplete**: Type `#` anywhere in your text to trigger a floating suggestion popover positioned dynamically at your cursor (`Range.getBoundingClientRect()`). Navigate matching tags with `ArrowUp`, `ArrowDown`, `Enter`, or `Tab`.
@@ -116,7 +117,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 🎭 Floating Mood Reaction Popover & Edit Mode
 
-![Floating Mood Reaction Popover](assets/images/mood_selector.png)
+![Floating Mood Reaction Popover](.wordpress-org/mood_selector.png)
 
 - **320px Reaction Popover**: Clicking the smiley button pops up a clean 320px floating reaction palette anchored above the composer toolbar. Select any mood with 1 click, or click the selected mood again to toggle it off.
 - **Dedicated ✏️ Edit Mode**: Tap the pencil icon to enter interactive Edit Mode:
@@ -131,23 +132,22 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 🔗 Enhanced Social Embeds (ReBits)
 
-![Native Social Embeds](assets/images/rebit_preview.png)
+![Native Social Embeds](.wordpress-org/rebit_preview.png)
 
-- **Native Instagram Cards (Posts, Reels & Stories)**: Rich, high-fidelity card embeds for `instagram.com` URLs:
-  - Preserves natural aspect ratios (1:1 square, 4:5 portrait, and landscape).
-  - High-res profile avatar enclosed in Instagram's signature gradient story ring.
-  - Type badges (`📷 Post`, `🎬 Reel`, `⭕ Story`) with a frosted-glass play icon overlay on Reels.
-  - Clean caption extraction with like/comment preambles automatically removed.
-  - Direct action buttons (*"View on Instagram"*, *"Watch Reel on Instagram"*).
-- **Native X / Twitter Embeds**: Clean, responsive cards featuring author avatars, verified badges, `@handle`, snowflake-derived exact timestamps, formatted tweet text, and full image galleries without third-party iframe overhead.
-- **Dynamic Action Remapping**: Path-aware headers automatically reflect what you shared (e.g. *"shared a photo"*, *"shared a reel"*, *"shared a story"*, *"shared a Tweet"*, *"shared a video"*).
-- **Secure OpenGraph Scraper**: Built-in SSRF protection (`wp_safe_remote_get`), 24-hour transient caching, and manual title/description/image overrides prior to publishing.
+- **One card for every network**: Shared posts from **X**, **Bluesky**, **Mastodon and the fediverse** (Pleroma/Akkoma, Pixelfed, GoToSocial…), **Instagram**, **Threads** and **other BitStream sites** render as the same clean card: author avatar, name and handle, rich text with working links, image/video grids, link previews and quoted posts. No like or repost counts, and no third-party scripts.
+- **Click-to-load players**: **YouTube** (privacy-enhanced `youtube-nocookie.com`), **Vimeo**, **TikTok**, **Spotify** and **SoundCloud** show a thumbnail; the player loads only when the visitor presses play.
+- **Blog posts and articles**: Links to blog posts become an article card with the cover image, site name and icon, title, excerpt, author, date and reading time. Posts from your own WordPress site stay up to date; other **WordPress** sites (including WordPress.com) are read through their REST API, **Medium** posts through the author's or publication's RSS feed, and **Blogger**, **Ghost**, **Substack** and news sites through the article metadata on the page. Other links keep the OpenGraph link card.
+- **Rebit a bit**: Sharing a bit from your own site shows it like a quote, always up to date. BitStream sites publish a small public API (`/wp-json/bitstream/v1/bits/{id}`) and a discovery link, so a bit shared from *another* BitStream site becomes a full card too.
+- **Always-fresh media**: Images are hotlinked, never copied. Instagram and TikTok media links expire after a few days, so BitStream refreshes those cards in the background before they break, and broken images fall back gracefully (avatar initials, hidden media).
+- **Reliable data sources**: X posts come from the FxTwitter API, Bluesky from its public API, Mastodon from each server's public API, and Instagram posts, reels and stories from the fxinstagram / FixEmbed embed fixers, with Instagram's and Threads' official widgets as a click-to-load fallback. See [External Services](#external-services).
+- **Dynamic Action Remapping**: Path-aware headers automatically reflect what you shared (e.g. *"shared a photo"*, *"shared a reel"*, *"shared a story"*, *"shared a post"*, *"shared a video"*). Your ReBit Mappings always win over the built-in labels.
+- **Secure OpenGraph Scraper**: Any other link gets an OpenGraph card, with built-in SSRF protection (`wp_safe_remote_get`), 24-hour transient caching, and manual title/description/image overrides prior to publishing.
 
 ---
 
 ### 🎛️ ReBit Mappings Hub & Presets
 
-![ReBit Mappings Hub](assets/images/rebit_mappings_hub.png)
+![ReBit Mappings Hub](.wordpress-org/rebit_mappings_hub.png)
 
 - **Unified Master-Detail Hub**: Configure domain labels and icons via a frontend card grid.
 - **Real-Time Search**: Filter mapped domains instantly by hostname or label.
@@ -159,7 +159,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 🔄 Unified Composer Edit & Quoting Workflows
 
-![Unified Composer Edit & Quote Workflows](assets/images/unified_edit_quote.png)
+![Unified Composer Edit & Quote Workflows](.wordpress-org/unified_edit_quote.png)
 
 - **One Composer for Everything**: Separate edit modal dialogs have been retired. Clicking **Edit Bit** or **Quote Bit** loads the post directly into the primary composer.
 - **Clear State Indicators**: An accent banner (*"Editing Bit #1024"* or *"Quoting Bit #1024"*) indicates the active mode, while the submission button updates dynamically to *"Update Bit"* or *"Quote Bit"*.
@@ -170,7 +170,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 🖼️ Fullscreen Lightbox & Smart Media Grids
 
-![Fullscreen Media Lightbox](assets/images/lightbox.png)
+![Fullscreen Media Lightbox](.wordpress-org/lightbox.png)
 
 - **Multi-Attachment Grids**: Attach up to 10 images or videos per post, automatically organized into responsive symmetrical and asymmetrical layouts.
 - **Fullscreen Lightbox**: Click any media item to open a distraction-free gallery viewer with keyboard arrow navigation (`←` / `→`), touch swipe gestures, and counter badges (`1 / 3`).
@@ -181,7 +181,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 📤 Branded Canvas Social Share Cards
 
-![Branded Social Share Card](assets/images/sharedcard.png)
+![Branded Social Share Card](.wordpress-org/sharedcard.png)
 
 - **Anchored Share Popover**: Click the share icon on any bit to open a compact menu offering **Share Link** or **Share as Image**.
 - **1000px Social Image Export**: Uses an HTML5 canvas renderer to generate a pixel-perfect, branded 1000px PNG card featuring author avatar, post text, media, timestamp, and site watermark. Perfect for Instagram Stories or cross-platform sharing.
@@ -191,7 +191,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ### 📱 Mobile Experience & Progressive Web App
 
-![Mobile Navigation & PWA](assets/images/mobile_nav.png)
+![Mobile Navigation & PWA](.wordpress-org/mobile_nav.png)
 
 - **Mobile Navigation Bar**: A balanced 3-button bottom bar (`Home`, `Search`, `More`) paired with a center floating **Compose FAB**.
 - **Screen vs. Modal UI Metaphor**:
@@ -204,7 +204,7 @@ Flush rewrite rules in WordPress (`wp rewrite flush` or via Settings → Permali
 
 ## 🧩 Shortcodes & Embed Widgets
 
-![Microblogging Preview Mode Widget](assets/images/preview.png)
+![Microblogging Preview Mode Widget](.wordpress-org/preview.png)
 
 ### `[bitstream]` — Primary Timeline
 Embeds the full interactive microblog feed.
@@ -228,11 +228,11 @@ Renders the standalone administrative settings dashboard on any dedicated page.
 
 ## 🎛️ Front-End Administration & Settings
 
-![Front-End Administration & Settings](assets/images/settings.png)
+![Front-End Administration & Settings](.wordpress-org/settings.png)
 
 BitStream keeps the WordPress WP-Admin uncluttered by placing configuration into a unified frontend modal:
 
-- **Personalisation**: Theme accent colors, comment/like visibility, intro banner toggle, avatar controls.
+- **Personalisation**: Accent colour (automatic from the theme's colour palette, any palette colour, or a custom colour that is also the fallback for themes without an accent), light/dark appearance (match theme, match device, light or dark), comment/like visibility, intro banner toggle, avatar controls.
 - **ReBit Mappings**: Custom host labels, domain aliases, and Font Awesome icon assignments.
 - **RSS Syndication**: Dedicated feeds for `/feed/bits/`, `/feed/rebits/`, and emotion tags.
 - **Push Notifications**: Generate OpenSSL VAPID keys and manage device subscriptions.
@@ -248,7 +248,8 @@ BitStream keeps the WordPress WP-Admin uncluttered by placing configuration into
 - **Custom Post Type**: [includes/class-post-type.php](includes/class-post-type.php) — Registers `bit` CPT, daily auto-titling (`Bit #YYYY-MM-DD:001`), and SQL metadata search.
 - **Display Engine**: [includes/class-content-display.php](includes/class-content-display.php) — Card markup rendering, nested quote cards, and hashtag linking.
 - **AJAX Controller**: [includes/class-ajax-handlers.php](includes/class-ajax-handlers.php) — Asynchronous endpoints for posting, cropping, uploading, and draft saving.
-- **OpenGraph Scraper**: [includes/class-og-fetcher.php](includes/class-og-fetcher.php) — SSRF-safe URL scraper with Twitter/Instagram embed parsers.
+- **OpenGraph Scraper**: [includes/class-og-fetcher.php](includes/class-og-fetcher.php) — SSRF-safe OpenGraph scraper for ordinary links.
+- **Social Embeds**: [includes/embeds/](includes/embeds/) — one provider per network, a shared card renderer, background refresh of expiring media, and the public bit API.
 - **PWA Manager**: [includes/class-pwa-manager.php](includes/class-pwa-manager.php) & [sw.js](sw.js) — Service worker lifecycle, Web Share Target, and VAPID push notifications.
 - **Client Modules**:
   - [assets/js/bitstream.js](assets/js/bitstream.js) — Lightweight bootstrap router.
@@ -260,6 +261,16 @@ BitStream keeps the WordPress WP-Admin uncluttered by placing configuration into
   - [assets/js/bitstream-cropper.js](assets/js/bitstream-cropper.js) — Canvas-based image cropper.
   - [assets/js/bitstream-settings.js](assets/js/bitstream-settings.js) — ReBit mappings hub and frontend settings.
 
+### Test-Build Branding (Nightly / Beta)
+If you run a test copy of your site, you can brand it so it's easy to tell apart from your live one, especially once both are installed as apps on the same phone. Add **one** of these lines to that site's `wp-config.php`:
+
+```php
+define('BITSTREAM_NIGHTLY', true); // "BitStream Nightly": blue theme colour and nightly logo
+define('BITSTREAM_BETA', true);    // "BS BETA": app name only, normal logo and colours
+```
+
+Nightly branding changes the installed app's name, icon and theme colour, the push notification title and icon, and the watermark on shared cards. Beta branding changes only the installed app's name. Without either constant (the default), every site is branded as plain **BitStream**: the branding never depends on your domain name.
+
 ---
 
 ## 🤝 Contributing
@@ -270,6 +281,82 @@ The entire codebase has been developed through advanced autonomous AI coding age
 - **Fork the repository** and customize your own instance.
 - **Open GitHub Issues** to report bugs or unexpected behavior.
 - **Join GitHub Discussions** to share feature ideas and feedback.
+
+---
+
+## 🙏 Credits & Third-Party Services
+
+BitStream is built on the work of several open-source projects and talks to a few outside services. This section keeps their credits and licenses in one place and discloses every external request the plugin makes. **Keep it up to date whenever a library or service is added, upgraded, or removed.**
+
+### Bundled Libraries
+
+These ship inside the plugin under `assets/vendor/<library>/` and are served from your own site. Exact versions are pinned in [`tools/vendor/vendor.json`](tools/vendor/vendor.json).
+
+| Library | Version | License | Location | Source |
+|---|---|---|---|---|
+| **Font Awesome Free** by Fonticons, Inc. | 7.3.1 | Icons: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · Fonts: [SIL OFL 1.1](https://openfontlicense.org/) · Code: MIT | `assets/vendor/fontawesome/` (incl. generated icon catalogue `icons.json`) | [fontawesome.com](https://fontawesome.com/license/free) |
+| **html-to-image** by bubkoo | 1.11.13 | MIT | `assets/vendor/html-to-image/` | [github.com/bubkoo/html-to-image](https://github.com/bubkoo/html-to-image) |
+| **Twemoji** (script) — Copyright Twitter, Inc and other contributors; maintained by jdecked | 17.0.3 | MIT | `assets/vendor/twemoji/` | [github.com/jdecked/twemoji](https://github.com/jdecked/twemoji) |
+| **emoji-data** by Cal Henderson | 16.0.0 | MIT | `assets/vendor/emoji-data/` (trimmed `emoji.json` for the emoji picker) | [github.com/iamcal/emoji-data](https://github.com/iamcal/emoji-data) |
+
+Each bundled library keeps its original license file next to its code.
+
+### Font Awesome: Your Site's Copy or the Bundled One
+
+If your site runs the official **[Font Awesome plugin](https://wordpress.org/plugins/font-awesome/)** configured with Font Awesome **6.5.2 or newer**, BitStream uses it instead of loading its own copy. That means:
+
+- Only one copy of Font Awesome is loaded on your pages.
+- **Font Awesome Pro and Kits work in BitStream.** The ReBit icon picker lists the icons of your site's Font Awesome version, with a tab for every style your license includes (for example Light, Thin, Duotone or Sharp with Pro) and a *Kit* tab with your Kit's custom icons. You can also type any class (for example `fa-duotone fa-rocket` or `fa-kit fa-my-logo`) into a mapping's *Icon Class* field.
+- Both of the plugin's technologies are supported: *Web Font* and *SVG with JavaScript*.
+- BitStream registers its minimum version with the Font Awesome plugin, and shows administrators a notice (on the Plugins, Font Awesome and BitStream screens) if the configured version is too old — for example a Kit set to "latest", which means Font Awesome 5.
+
+Without the plugin (or with a version older than 6.5.2), BitStream loads its bundled Font Awesome Free 7.3.1. Developers whose theme already loads Font Awesome 6.5.2+ can tell BitStream to use it:
+
+```php
+add_filter('bitstream_use_site_font_awesome', '__return_true');
+```
+
+> **Privacy note:** the official Font Awesome plugin loads Font Awesome from Font Awesome's CDN (`use.fontawesome.com` or your Kit's `kit.fontawesome.com`); that is the plugin's own setting, not BitStream's. If you would rather keep everything self-hosted, deactivate the Font Awesome plugin and BitStream will use its bundled copy, served from your own site.
+
+### Emoji Graphics (loaded from a CDN)
+
+To keep emoji looking identical on every device, BitStream renders them with **Twemoji graphics** — Copyright Twitter, Inc and other contributors, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ([github.com/jdecked/twemoji](https://github.com/jdecked/twemoji)). The ~4,000 SVG images are not bundled (they would add about 8 MB); they are loaded from jsDelivr, pinned to the same Twemoji release as the bundled script (`cdn.jsdelivr.net/gh/jdecked/twemoji@v17.0.3/`) so the picker and images never drift apart.
+
+### Updating Bundled Libraries
+
+1. Check for new releases: `node tools/vendor/sync.mjs --outdated`
+2. Bump the `version` in `tools/vendor/vendor.json`.
+3. Rebuild: `node tools/vendor/sync.mjs` — fetches the exact versions from npm, copies only the needed files (plus license) into `assets/vendor/`, regenerates the icon catalogue and emoji data, and writes `includes/vendor-manifest.php`.
+4. Run the test suite, then update the version table above and `CHANGELOG.md`.
+
+Never edit `assets/vendor/` or `includes/vendor-manifest.php` by hand.
+
+### Screenshots
+The screenshots show a demo site with a fictional user. The photos in them are public-domain (CC0) Unsplash photos from Wikimedia Commons: [Breakfast (Unsplash)](https://commons.wikimedia.org/wiki/File:Breakfast_(Unsplash).jpg), [Landing over 25th April bridge (Unsplash)](https://commons.wikimedia.org/wiki/File:Landing_over_25th_April_bridge_(Unsplash).jpg), [Lisbon, Portugal (Unsplash 8RNmPVhbmEM)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_8RNmPVhbmEM).jpg), [Lisbon, Portugal (Unsplash Brj1YY8FoD4)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_Brj1YY8FoD4).jpg), [Lisbon, Portugal (Unsplash FX67CZyncA8)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_FX67CZyncA8).jpg), [Rural Mountain Hiking (Unsplash)](https://commons.wikimedia.org/wiki/File:Rural_Mountain_Hiking_(Unsplash).jpg).
+
+### External Services
+
+BitStream connects to the services below. Requests made **by your server** expose your server's IP address to the service; requests made **by the visitor's browser** expose the visitor's IP address and user agent.
+
+| Service | When it is used | Data sent | Made by | Terms / Privacy |
+|---|---|---|---|---|
+| **Any website you share** | When you attach a link (ReBit) in the composer, BitStream fetches the page to read its title, description and preview image (OpenGraph) and to recognise blog posts and articles. For WordPress blogs it also reads the post from the site's REST API (`/wp-json/wp/v2/posts/{id}`) for the author and featured image. | The shared URL | Server | Depends on the site |
+| **Medium** (`medium.com/feed/…`) | Reading a shared Medium post from the author's or publication's public RSS feed (Medium does not serve its pages to servers). | The author or publication name | Server | [Terms](https://policy.medium.com/medium-terms-of-service-9db0094a1e0f) · [Privacy](https://policy.medium.com/medium-privacy-policy-f03bf92035c9) |
+| **FxTwitter** (`api.fxtwitter.com`), a community-run X embed API | Reading the text, media and author of a shared X/Twitter post. | The post ID | Server | [FxEmbed](https://github.com/FxEmbed/FxEmbed) |
+| **X / Twitter oEmbed** (`publish.x.com`) | Fallback for X posts when FxTwitter is unavailable (text only). | The post URL | Server | [Terms](https://x.com/en/tos) · [Privacy](https://x.com/en/privacy) |
+| **Bluesky public API** (`public.api.bsky.app`) | Reading a shared Bluesky post. | The author's handle and the post ID | Server | [Terms](https://bsky.social/about/support/tos) · [Privacy](https://bsky.social/about/support/privacy-policy) |
+| **Mastodon / fediverse servers** (the server in the shared link) | Reading a shared fediverse post from that server's public API (`/api/v1/statuses/{id}`). | The post ID | Server | Set by each server |
+| **fxinstagram** (`fxinstagram.com`) and **FixEmbed** (`fixembed.app`), community-run Instagram embed fixers | Reading the caption, images and author of a shared Instagram post or reel. | The post URL | Server | [fxinstagram](https://fxinstagram.com) · [FixEmbed](https://fixembed.app) |
+| **Meta oEmbed** (`graph.facebook.com/…/instagram_oembed`, `graph.threads.net/…/oembed`) | Official embed markup for Threads posts, and for Instagram posts when both fixers fail. | The post URL | Server | [Terms](https://www.facebook.com/terms.php) · [Privacy](https://www.facebook.com/privacy/policy/) |
+| **Instagram / Threads widgets** (`instagram.com/embed.js`, `threads.com/embed.js`) | Only when a visitor clicks *Load post* on a Threads card (or an Instagram card shown as a widget). | Standard browser request (IP, user agent, referring page) | Visitor's browser | [Privacy](https://www.facebook.com/privacy/policy/) |
+| **TikTok** (`tiktok.com/oembed`, `tiktok.com/player`) | Reading a shared video's title; the player loads only when a visitor presses play. | The video URL (server); standard browser request (player) | Server / Visitor's browser | [Terms](https://www.tiktok.com/legal/terms-of-service) · [Privacy](https://www.tiktok.com/legal/privacy-policy) |
+| **YouTube, Vimeo, Spotify, SoundCloud** (oEmbed via WordPress) | Reading the title and thumbnail of a shared video or track; the player loads only when a visitor presses play (YouTube uses `youtube-nocookie.com`). | The shared URL (server); standard browser request (thumbnail, player) | Server / Visitor's browser | [YouTube](https://policies.google.com/privacy) · [Vimeo](https://vimeo.com/privacy) · [Spotify](https://www.spotify.com/legal/privacy-policy/) · [SoundCloud](https://soundcloud.com/pages/privacy) |
+| **Media hosts of shared posts** (e.g. `pbs.twimg.com`, `cdn.bsky.app`, `cdninstagram.com`, `i.ytimg.com`, a blog's own images) | Images, avatars and videos in social and article cards are loaded directly from the network that hosts them (never copied to your site). | Standard browser request (IP, user agent); the referrer is not sent | Visitor's browser | Set by each network |
+| **Other BitStream sites** | When you share a bit from another BitStream site, its public bit API (`/wp-json/bitstream/v1/bits/{id}`) is read. Your own site offers the same read-only API for published bits. | The bit ID | Server | Set by each site |
+| **jsDelivr** (`cdn.jsdelivr.net`) | Loading Twemoji emoji graphics (SVG images, pinned release) wherever emoji are displayed or picked. | Standard browser request (IP, user agent, referring page) | Visitor's browser | [Terms](https://www.jsdelivr.com/terms) · [Privacy](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net) |
+| **Browser push services** (e.g. Google FCM, Mozilla, Apple) | Only if a visitor opts in to notifications: when a new bit is published, the server sends a notification to the push endpoint chosen by the visitor's browser. | An empty wake-up signal (no post content); the browser then fetches the notification text from your own site | Server | Set by each browser vendor |
+
+**Links only (no data is sent unless a visitor clicks):** the RSS widget offers subscribe links for Feedly, Inoreader, NewsBlur and Pocket, and the footer links to this project on GitHub.
 
 ---
 

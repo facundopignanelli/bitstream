@@ -9,6 +9,13 @@ Repository-wide instructions for BitStream work in this workspace.
 - **Proactive implementation**: When the user reports an issue, asks why a bug/defect is occurring, or points out a visual or functional problem, do not just explain the cause and stop to ask for permission to apply the fix. Analyze the root cause, implement the fix directly, test/validate it, and then report back what was done.
 - **Modularity over monoliths**: When adding a new feature or substantial block of logic, prefer creating a new file (JS module, PHP include, CSS partial, etc.) rather than appending hundreds of lines to an already-large file. Split by concern — one file per feature area is better than one mega-file. Wire the new file in via `wp_enqueue_script`, `require_once`, `@import`, or whatever mechanism the project already uses. Update ARCHITECTURE.md to register the new file.
 
+## Third-party libraries
+- Never load scripts, styles, fonts or data from a CDN; bundle them. The only allowed runtime CDN use is Twemoji's emoji *images* (pinned release).
+- Bundled libraries live in `assets/vendor/<library>/` and are managed only through `tools/vendor/vendor.json` + `node tools/vendor/sync.mjs` — never edit `assets/vendor/` or `includes/vendor-manifest.php` by hand.
+- Prefer the latest available release when adding or updating a library. After any change, update README → "Credits & Third-Party Services" and `CHANGELOG.md`.
+- Any new external service the plugin contacts must be disclosed in README → "External Services".
+- Icons must work with webfont **and** SVG Font Awesome (the site's official Font Awesome plugin may use "SVG with JavaScript", which turns `<i class="fa-…">` into `<svg class="svg-inline--fa">`): CSS rules targeting `i` need a `svg.svg-inline--fa` twin, JS must find icons with `i, svg.svg-inline--fa` and change an icon by replacing the element with a fresh `<i>` (never by setting `className`), and no CSS may rely on Font Awesome pseudo-elements or font-family names. Only use icons available in Font Awesome Free 6.5.2 (`BitStream_Font_Awesome::MIN_VERSION`), or raise that minimum.
+
 ## Versioning and release notes
 - Do not bump the plugin version unless the user explicitly asks for a version bump.
 - Keep `CHANGELOG.md` updated when making user-facing changes.
@@ -27,6 +34,11 @@ Repository-wide instructions for BitStream work in this workspace.
 - **Pre-flight Check**: Before executing any changes, proposing new code, or searching for a function, you must first read ARCHITECTURE.md to locate the relevant files. Use this index to target your file reads precisely, rather than scanning or guessing across the entire workspace.
 - **Continuous Documentation**: Whenever you add a new feature, create a new hook, or modify the structural routing of the plugin, you must update ARCHITECTURE.md as part of your final wrap-up. Never leave the index out of sync with the codebase.
 - **Avoid Reinventing the Wheel**: Always rely on ARCHITECTURE.md to utilize existing project patterns before building new UI components or backend features.
+
+## Colours & dark mode
+- Never hard-code a colour in BitStream CSS. Use the tokens in `assets/css/bitstream-colors.css`: accent (`var(--bitstream-accent)`, `--bitstream-accent-contrast` for text on accent fills, `-hover`, `-strong`, `-soft`, `-faint`, `-border`, `--bitstream-accent-2`), surfaces (`--bitstream-surface`, `-surface-alt`, `-surface-muted`, `-surface-strong`), borders (`--bitstream-border`, `-border-subtle`, `-border-strong`), text (`--bitstream-heading`, `-text`, `-text-secondary`, `-text-muted`, `-text-subtle`) and status/badge tokens. Translucent accents: `color-mix(in srgb, var(--bitstream-accent) N%, transparent)`. Inline styles in PHP/JS: `var(--bitstream-token, <light literal>)`.
+- Dark mode is tokens only: `includes/class-colors.php` prints the dark token set according to Settings → Personalisation → Appearance. Do not add `body.dark-mode`, `.dark-theme` or `@media (prefers-color-scheme: dark)` rules; if a component needs a new colour, add a token (light value in `bitstream-colors.css`, dark value in `BitStream_Colors::dark_tokens()`). Only always-dark UI (lightbox, media overlays, tooltips, toasts) may use literal colours.
+- Where a literal colour is required (PWA manifest, `<meta name="theme-color">`, html-to-image), use `BitStream_Colors::get_accent_hex()` or read the computed token.
 
 ## Modal design system
 All modals in BitStream use a single unified design. **Always use `bitstream-composer-modal-*` classes** for new modals — do not invent new modal class names.
@@ -59,18 +71,19 @@ Use `bitstream-composer-modal-dialog-wide` on the dialog div for wider modals (e
 | Token | Value |
 |---|---|
 | Dialog radius | `20px` |
+| Dialog background | `var(--bitstream-surface)` |
 | Backdrop | `rgba(0,0,0,0.45)` + `backdrop-filter: blur(4px)` |
 | Shadow | `0 24px 60px rgba(0,0,0,0.18)` |
 | Header padding | `1rem 1.4rem` |
 | Body padding | `1rem 1.4rem 1.2rem` |
 | Footer padding | `0.75rem 1.4rem` |
-| Header/footer divider | `1px solid #eef0f2` |
-| Header title color | `var(--wp--preset--color--accent-1, #2c6e49)` |
-| Input border | `1.5px solid #e2e8f0`, `border-radius: 12px` |
-| Input background | `#f8fafc` (resting), `#fff` (focus) |
-| Focus ring | `0 0 0 3px rgba(44,110,73,0.13)` |
-| Confirm button | accent bg, `border-radius: 10px`, `box-shadow: 0 4px 14px rgba(44,110,73,0.22)`, hover lift `translateY(-1px)` |
-| Cancel button | `border: 1.5px solid #e2e8f0`, `border-radius: 10px` |
+| Header/footer divider | `1px solid var(--bitstream-border-subtle)` |
+| Header title color | `var(--bitstream-accent)` |
+| Input border | `1.5px solid var(--bitstream-border)`, `border-radius: 12px` |
+| Input background | `var(--bitstream-surface-alt)` (resting), `var(--bitstream-surface)` (focus) |
+| Focus ring | `0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent)` |
+| Confirm button | `var(--bitstream-accent)` bg + `var(--bitstream-accent-contrast)` text, `border-radius: 10px`, `box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent)`, hover `var(--bitstream-accent-hover)` + lift `translateY(-1px)` |
+| Cancel button | `border: 1.5px solid var(--bitstream-border)`, `border-radius: 10px` |
 | Animation | `0.25s cubic-bezier(0.16, 1, 0.3, 1)` spring, from `scale(0.96) translateY(12px)` |
 
 The timeline edit modal (`.bs-edit-modal-*`) follows the same visual tokens but uses its own prefixed classes. Its forms contain an inner `.bs-edit-modal-body` (scrollable) and `.bs-edit-modal-footer` (sticky) matching the pattern above.
@@ -130,3 +143,6 @@ Keep the comment block in `bitstream.css` (`/* Z-INDEX LADDER */`) up to date. C
 
 ### Drafts & Scheduled list — special note
 These live inside `.bitstream-composer` (which acts as a transparent host on mobile) but render as screens, not popups. The CSS overrides in `@media (max-width: 1023px)` under the "Drafts & Scheduled List → SCREEN pattern" comment remove the popup styling and apply the screen pattern. Closing either screen also closes the composer host (intentional — see `closeModal()` in `bitstream.js`).
+
+## VPS Portal Changes
+- Any changes to VPS Portal apps, UI, backend, or config must be made locally in `/mnt/gdrive/Projects/VPS/portal`, committed to `main`, and pushed to GitHub (`git push origin main`) so CI/CD (`.github/workflows/deploy.yml`) deploys to `/var/www/portal/`. Never edit `/var/www/portal/` directly and never deploy by running `tools/deploy.sh` locally.

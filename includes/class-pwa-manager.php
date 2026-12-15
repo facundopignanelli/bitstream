@@ -55,17 +55,22 @@ class BitStream_PWA_Manager {
      * Check if current instance is the Nightly build
      */
     public static function is_nightly_instance() {
+        return self::release_channel() === 'nightly';
+    }
+
+    /**
+     * Release channel of this install, for test-build branding: 'nightly', 'beta' or '' (stable).
+     * Opt-in only, via wp-config.php constants (BITSTREAM_NIGHTLY / BITSTREAM_BETA) — never guessed
+     * from the host name, so public sites are always branded as plain BitStream.
+     */
+    public static function release_channel() {
         if (defined('BITSTREAM_NIGHTLY') && BITSTREAM_NIGHTLY) {
-            return true;
+            return 'nightly';
         }
-        $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
-        if (empty($host) && isset($_SERVER['SERVER_NAME'])) {
-            $host = $_SERVER['SERVER_NAME'];
+        if (defined('BITSTREAM_BETA') && BITSTREAM_BETA) {
+            return 'beta';
         }
-        if (strpos($host, 'vps.facundopignanelli.com') !== false || strpos($host, 'nightly') !== false) {
-            return true;
-        }
-        return false;
+        return '';
     }
 
     /**
@@ -102,9 +107,8 @@ class BitStream_PWA_Manager {
                 $scope_path = '/' . ltrim($scope_path, '/');
             }
             
-            $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
             $is_nightly = self::is_nightly_instance();
-            $is_beta = !$is_nightly && (strpos($host, 'beta') !== false);
+            $is_beta = self::release_channel() === 'beta';
 
             if ($is_nightly) {
                 $app_title = 'BitStream Nightly';
@@ -112,11 +116,11 @@ class BitStream_PWA_Manager {
                 $apple_touch_icon = $base . 'assets/images/logo_nightly_192.png';
             } elseif ($is_beta) {
                 $app_title = 'BS BETA';
-                $theme_color = '#2c6e49';
+                $theme_color = class_exists('BitStream_Colors') ? BitStream_Colors::get_accent_hex() : '#2c6e49';
                 $apple_touch_icon = $base . 'assets/images/logo_192.png';
             } else {
                 $app_title = 'BitStream';
-                $theme_color = '#2c6e49';
+                $theme_color = class_exists('BitStream_Colors') ? BitStream_Colors::get_accent_hex() : '#2c6e49';
                 $apple_touch_icon = $base . 'assets/images/logo_192.png';
             }
             
@@ -417,19 +421,20 @@ class BitStream_PWA_Manager {
             'client_mode' => 'navigate-existing'
         ];
 
-        // Instance-aware branding
-        $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['SERVER_NAME'] : '';
-        if (empty($host) && isset($_SERVER['HTTP_HOST'])) {
-            $host = $_SERVER['HTTP_HOST'];
-        }
-        $is_beta = !$is_nightly && (strpos($host, 'beta') !== false);
+        // Instance-aware branding (opt-in via BITSTREAM_NIGHTLY / BITSTREAM_BETA in wp-config.php)
+        $is_beta = self::release_channel() === 'beta';
 
         if ($is_nightly) {
             $manifest_data['id'] = 'bitstream-nightly-wp-plugin';
             $manifest_data['name'] = 'BitStream Nightly';
             $manifest_data['short_name'] = 'BitStream Nightly';
             $manifest_data['theme_color'] = '#044389';
-        } elseif ($is_beta) {
+        } elseif (class_exists('BitStream_Colors')) {
+            // Follow the accent resolved from the theme palette / BitStream settings.
+            $manifest_data['theme_color'] = BitStream_Colors::get_accent_hex();
+        }
+
+        if (!$is_nightly && $is_beta) {
             if (isset($manifest_data['name'])) {
                 $manifest_data['name'] = 'BS BETA';
             }
@@ -922,7 +927,7 @@ class BitStream_PWA_Manager {
                 echo '<div id="upload-progress" style="display: none; background: #fff3cd; padding: 15px; margin: 20px 0; border-left: 4px solid #ffc107; border-radius: 4px;">';
                 echo '<strong>📤 Uploading...</strong><br>';
                 echo '<div style="margin-top: 10px; background: #e0e0e0; height: 30px; border-radius: 15px; overflow: hidden;">';
-                echo '<div id="progress-bar" style="background: linear-gradient(90deg, #2c6e49, #4caf50); height: 100%; width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;"></div>';
+                echo '<div id="progress-bar" style="background: linear-gradient(90deg, var(--bitstream-accent, #2c6e49), #4caf50); height: 100%; width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;"></div>';
                 echo '</div>';
                 echo '<p id="progress-text" style="margin-top: 10px; color: #666;">Preparing upload...</p>';
                 echo '</div>';
@@ -931,7 +936,7 @@ class BitStream_PWA_Manager {
                 echo '<p><label>Title:<br><input type="text" name="title" placeholder="Title" style="width: 300px;"></label></p>';
                 echo '<p><label>Text:<br><textarea name="text" placeholder="Text content" style="width: 300px; height: 100px;"></textarea></label></p>';
                 echo '<p><label>Media Files:<br><input type="file" name="media[]" accept="image/*,video/*" multiple id="media-input"></label></p>';
-                echo '<p><button type="submit" style="padding: 10px 20px; background: #2c6e49; color: white; border: none; cursor: pointer; border-radius: 5px;">Test Share</button></p>';
+                echo '<p><button type="submit" style="padding: 10px 20px; background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; cursor: pointer; border-radius: 5px;">Test Share</button></p>';
                 echo '</form>';
                 
                 echo '<script>';

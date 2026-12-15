@@ -1,0 +1,47 @@
+# Files and folders excluded from the distributable plugin zip (tools/build-zip.sh,
+# and compatible with `wp dist-archive` / 10up's WordPress.org deploy action).
+# Patterns starting with / are anchored at the plugin root.
+
+# Version control & CI
+/.git
+/.github
+/.gitignore
+/.gitattributes
+/.distignore
+
+# Editor / agent / local tooling
+/.vscode
+/.idea
+/.ide-helper
+/.agents
+/.claude
+/scratch
+.DS_Store
+*.bak.*
+
+# WordPress.org listing assets (banners, icons, screenshots) — uploaded to SVN /assets, not shipped
+/.wordpress-org
+
+# Development docs
+/AGENTS.md
+/ARCHITECTURE.md
+/README.md
+
+# Build, vendor-sync and test tooling
+/tools
+/dist
+/tests
+/test-results
+/playwright-report
+/playwright.config.ts
+/node_modules
+/package.json
+/package-lock.json
+/vendor
+/composer.json
+/composer.lock
+/phpcs.xml.dist
+
+# Local Docker dev environment
+/dev-env
+/docker-compose*.yml

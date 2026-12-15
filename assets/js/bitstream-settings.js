@@ -42,7 +42,8 @@
         iconGrid: null,
         iconBody: null,
         iconStatus: null,
-        iconLibrary: { brands: [], solid: [], regular: [] },
+        // Normalized picker catalogue: { tabs: [{ key, label, classes: ['fa-solid fa-x', …] }], source: '…' }
+        iconLibrary: { tabs: [], source: '' },
         iconsLoaded: false,
         iconsLoading: false,
         activeIconCategory: 'all',
@@ -274,17 +275,19 @@
                 }
             });
 
-            // Icon picker category tabs
-            var iconCatBtns = document.querySelectorAll('.bitstream-icon-category');
-            iconCatBtns.forEach(function (btn) {
-                btn.addEventListener('click', function (e) {
+            // Icon picker category tabs (rebuilt from the loaded catalogue, so delegate)
+            var iconTabsWrap = document.querySelector('.bitstream-icon-picker-tabs');
+            if (iconTabsWrap) {
+                iconTabsWrap.addEventListener('click', function (e) {
+                    var btn = e.target.closest('.bitstream-icon-category');
+                    if (!btn) return;
                     e.preventDefault();
-                    iconCatBtns.forEach(function (b) { b.classList.remove('is-active'); });
+                    iconTabsWrap.querySelectorAll('.bitstream-icon-category').forEach(function (b) { b.classList.remove('is-active'); });
                     btn.classList.add('is-active');
                     self.activeIconCategory = btn.getAttribute('data-category') || 'all';
                     self.filterAndRenderIcons();
                 });
-            });
+            }
 
             // Icon picker search
             if (this.iconSearch) {
@@ -629,52 +632,151 @@
                     '</div>';
             }
 
-            var jsonUrl = '';
-            if (this.container && this.container.getAttribute('data-json-url')) {
-                jsonUrl = this.container.getAttribute('data-json-url');
-            } else if (window.bitstream_ajax && window.bitstream_ajax.plugin_url) {
-                jsonUrl = window.bitstream_ajax.plugin_url + 'assets/json/fontawesome6_free.json';
-            } else {
-                jsonUrl = '/wp-content/plugins/bitstream/assets/json/fontawesome6_free.json';
-            }
-
-            return fetch(jsonUrl)
-                .then(function (res) {
-                    if (!res.ok) throw new Error('HTTP ' + res.status);
-                    return res.json();
+            var fa = (window.bitstream_ajax && window.bitstream_ajax.font_awesome) || {};
+            var siteFirst = fa.source === 'site'
+                ? this.fetchSiteIconCatalogue().catch(function (err) {
+                    console.warn('BitStream: site Font Awesome catalogue unavailable, using bundled list:', err);
+                    return null;
                 })
-                .then(function (data) {
-                    self.iconLibrary = {
-                        brands: Array.isArray(data.brands) ? data.brands : [],
-                        solid: Array.isArray(data.solid) ? data.solid : [],
-                        regular: Array.isArray(data.regular) ? data.regular : []
-                    };
-                    self.iconsLoaded = true;
-                    self.updateCategoryCounts();
+                : Promise.resolve(null);
+
+            return siteFirst
+                .then(function (catalogue) {
+                    if (catalogue) {
+                        self.iconLibrary = self.normalizeSiteCatalogue(catalogue);
+                        return;
+                    }
+                    return fetch(self.getBundledIconCatalogueUrl())
+                        .then(function (res) {
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            return res.json();
+                        })
+                        .then(function (data) {
+                            self.iconLibrary = self.normalizeBundledCatalogue(data);
+                        });
                 })
                 .catch(function (err) {
                     console.warn('Could not load Font Awesome JSON, using fallback icon set:', err);
-                    self.iconLibrary = self.getFallbackIcons();
+                    self.iconLibrary = self.normalizeBundledCatalogue(self.getFallbackIcons());
+                })
+                .then(function () {
                     self.iconsLoaded = true;
                     self.updateCategoryCounts();
                 });
         },
 
+        getBundledIconCatalogueUrl: function () {
+            if (this.container && this.container.getAttribute('data-json-url')) {
+                return this.container.getAttribute('data-json-url');
+            }
+            if (window.bitstream_ajax && window.bitstream_ajax.vendor && window.bitstream_ajax.vendor.fa_icons) {
+                return window.bitstream_ajax.vendor.fa_icons;
+            }
+            return '/wp-content/plugins/bitstream/assets/vendor/fontawesome/icons.json';
+        },
+
+        /**
+         * Icon catalogue of the site's own Font Awesome (official plugin): exact version, Pro styles and
+         * Kit icons, built server-side by BitStream_Font_Awesome::site_catalogue().
+         */
+        fetchSiteIconCatalogue: function () {
+            var body = new FormData();
+            body.append('action', 'bitstream_fa_icon_catalogue');
+            body.append('nonce', this.getNonce());
+            return fetch(this.getAjaxUrl(), { method: 'POST', body: body, credentials: 'same-origin' })
+                .then(function (res) { return res.json(); })
+                .then(function (json) {
+                    if (!json || !json.success || !json.data || !Array.isArray(json.data.icons)) {
+                        throw new Error((json && json.data && json.data.message) || 'Invalid catalogue response');
+                    }
+                    return json.data;
+                });
+        },
+
+        /** { styles: [[key, label, prefix]], icons: [[name, [styleIndex…]]], kit: [name…] } → tabs */
+        normalizeSiteCatalogue: function (cat) {
+            var tabs = (cat.styles || []).map(function (st) {
+                return { key: st[0], label: st[1], prefix: st[2], classes: [] };
+            });
+            (cat.icons || []).forEach(function (icon) {
+                (icon[1] || []).forEach(function (idx) {
+                    if (tabs[idx]) tabs[idx].classes.push(tabs[idx].prefix + ' fa-' + icon[0]);
+                });
+            });
+            if (cat.kit && cat.kit.length) {
+                tabs.push({
+                    key: 'kit',
+                    label: 'Kit',
+                    classes: cat.kit.map(function (name) { return 'fa-kit fa-' + name; })
+                });
+            }
+            tabs = tabs.filter(function (t) { return t.classes.length; });
+            var source = 'Font Awesome ' + (cat.version || '') + (cat.pro ? ' Pro' : '') + ' (your site)';
+            if (cat.kit && cat.kit.length) source += ' + ' + cat.kit.length + ' Kit icons';
+            return { tabs: tabs, source: source };
+        },
+
+        /** Bundled icons.json ({ brands, solid, regular, added }) or the hardcoded fallback → tabs */
+        normalizeBundledCatalogue: function (data) {
+            // When the site's own Font Awesome is in use but its catalogue is unavailable, hide icons newer than its version.
+            var keep = this.iconAvailabilityFilter((data && data.added) || {});
+            var fa = (window.bitstream_ajax && window.bitstream_ajax.font_awesome) || {};
+            var tabs = [
+                { key: 'brands', label: 'Brands' },
+                { key: 'solid', label: 'Solid' },
+                { key: 'regular', label: 'Regular' }
+            ].map(function (t) {
+                t.classes = (Array.isArray(data && data[t.key]) ? data[t.key] : []).filter(keep);
+                return t;
+            });
+            return {
+                tabs: tabs,
+                source: 'Font Awesome Free' + (fa.version ? ' ' + fa.version : '') + (fa.source === 'site' ? ' (your site)' : '')
+            };
+        },
+
+        /**
+         * Returns a filter that keeps only icons available in the site's Font Awesome version.
+         * Bundled Font Awesome (or an unknown version) keeps everything. "6.x"-style kit ranges count as the latest 6.
+         */
+        iconAvailabilityFilter: function (added) {
+            var fa = (window.bitstream_ajax && window.bitstream_ajax.font_awesome) || {};
+            var parse = function (v) {
+                var m = String(v || '').match(/^(\d+)\.(x|\d+)(?:\.(\d+))?/i);
+                if (!m) return null;
+                return m[2].toLowerCase() === 'x' ? [+m[1], 9999, 9999] : [+m[1], +m[2], +(m[3] || 0)];
+            };
+            var site = fa.source === 'site' ? parse(fa.version) : null;
+            if (!site) return function () { return true; };
+            return function (cls) {
+                var name = String(cls).split(/\s+/).pop();
+                var since = parse(added[name]);
+                if (!since) return true;
+                for (var i = 0; i < 3; i++) {
+                    if (since[i] !== site[i]) return since[i] < site[i];
+                }
+                return true;
+            };
+        },
+
+        /** Rebuilds the category tabs (All + one per style/Kit) with icon counts. */
         updateCategoryCounts: function () {
-            var brandsLen = (this.iconLibrary && this.iconLibrary.brands) ? this.iconLibrary.brands.length : 0;
-            var solidLen = (this.iconLibrary && this.iconLibrary.solid) ? this.iconLibrary.solid.length : 0;
-            var regularLen = (this.iconLibrary && this.iconLibrary.regular) ? this.iconLibrary.regular.length : 0;
-            var total = brandsLen + solidLen + regularLen;
+            var wrap = document.querySelector('.bitstream-icon-picker-tabs');
+            if (!wrap) return;
+            var self = this;
+            var tabs = (this.iconLibrary && this.iconLibrary.tabs) || [];
+            var total = tabs.reduce(function (n, t) { return n + t.classes.length; }, 0);
+            var active = this.activeIconCategory || 'all';
+            if (active !== 'all' && !tabs.some(function (t) { return t.key === active; })) active = this.activeIconCategory = 'all';
 
-            var countAll = document.getElementById('bitstream-cat-count-all');
-            var countBrands = document.getElementById('bitstream-cat-count-brands');
-            var countSolid = document.getElementById('bitstream-cat-count-solid');
-            var countRegular = document.getElementById('bitstream-cat-count-regular');
-
-            if (countAll) countAll.textContent = '(' + total.toLocaleString() + ')';
-            if (countBrands) countBrands.textContent = '(' + brandsLen.toLocaleString() + ')';
-            if (countSolid) countSolid.textContent = '(' + solidLen.toLocaleString() + ')';
-            if (countRegular) countRegular.textContent = '(' + regularLen.toLocaleString() + ')';
+            var html = [{ key: 'all', label: 'All', count: total }].concat(tabs.map(function (t) {
+                return { key: t.key, label: t.label, count: t.classes.length };
+            })).map(function (t) {
+                return '<button type="button" class="bitstream-icon-category' + (t.key === active ? ' is-active' : '') +
+                    '" data-category="' + self.escapeAttr(t.key) + '">' + self.escapeHtml(t.label) +
+                    ' <span class="bitstream-icon-cat-count">(' + t.count.toLocaleString() + ')</span></button>';
+            }).join('');
+            wrap.innerHTML = html;
         },
 
         filterAndRenderIcons: function () {
@@ -684,11 +786,9 @@
             var q = (this.activeIconSearch || '').toLowerCase().trim();
 
             var sourceList = [];
-            if (cat === 'all') {
-                sourceList = [].concat(this.iconLibrary.brands || [], this.iconLibrary.solid || [], this.iconLibrary.regular || []);
-            } else if (this.iconLibrary[cat]) {
-                sourceList = this.iconLibrary[cat];
-            }
+            (this.iconLibrary.tabs || []).forEach(function (t) {
+                if (cat === 'all' || t.key === cat) sourceList = sourceList.concat(t.classes);
+            });
 
             if (!q) {
                 this.currentFilteredIcons = sourceList;
@@ -705,7 +805,7 @@
             if (this.currentFilteredIcons.length === 0) {
                 this.iconGrid.innerHTML =
                     '<div class="bitstream-icon-empty">' +
-                    '<i class="fa-solid fa-face-meh" style="font-size: 2rem; color: #94a3b8;"></i>' +
+                    '<i class="fa-solid fa-face-meh" style="font-size: 2rem; color: var(--bitstream-text-subtle, #94a3b8);"></i>' +
                     '<span>No icons found matching "' + this.escapeHtml(q) + '". You can type any Font Awesome class directly in the input.</span>' +
                     '</div>';
                 if (this.iconStatus) this.iconStatus.textContent = '0 icons found';
@@ -728,7 +828,7 @@
             var self = this;
             for (var i = 0; i < chunk.length; i++) {
                 var cls = chunk[i];
-                var name = cls.replace(/^(fa[bsr]|fa-(brands|solid|regular))\s+fa-/, '').replace(/-/g, ' ');
+                var name = String(cls).split(/\s+/).pop().replace(/^fa-/, '').replace(/-/g, ' ');
                 var isSelected = (cls === currentVal) ? ' is-selected' : '';
                 html +=
                     '<button type="button" class="bitstream-icon-option' + isSelected + '" data-class="' + self.escapeAttr(cls) + '" title="' + self.escapeAttr(cls) + '">' +
@@ -741,7 +841,8 @@
             this.renderedIconCount = nextIndex;
 
             if (this.iconStatus) {
-                this.iconStatus.textContent = 'Showing ' + this.renderedIconCount.toLocaleString() + ' of ' + this.currentFilteredIcons.length.toLocaleString() + ' icons';
+                this.iconStatus.textContent = 'Showing ' + this.renderedIconCount.toLocaleString() + ' of ' + this.currentFilteredIcons.length.toLocaleString() + ' icons' +
+                    (this.iconLibrary.source ? ' · ' + this.iconLibrary.source : '');
             }
         },
 
@@ -1074,11 +1175,17 @@
                 targetRow.setAttribute('data-label', newMapping.label);
                 targetRow.setAttribute('data-icon', newMapping.icon);
 
-                var badge = targetRow.querySelector('.bitstream-rebit-item-badge i');
+                // <i> with webfont Font Awesome, <svg.svg-inline--fa> with the official plugin's SVG mode
+                var badge = targetRow.querySelector('.bitstream-rebit-item-badge i, .bitstream-rebit-item-badge svg.svg-inline--fa');
                 var label = targetRow.querySelector('.bitstream-rebit-item-label');
                 var domain = targetRow.querySelector('.bitstream-rebit-item-domain');
 
-                if (badge) badge.className = newMapping.icon;
+                if (badge) {
+                    var freshIcon = document.createElement('i');
+                    freshIcon.className = newMapping.icon;
+                    freshIcon.setAttribute('aria-hidden', 'true');
+                    badge.replaceWith(freshIcon);
+                }
                 if (label) label.textContent = newMapping.label;
                 if (domain) domain.textContent = newMapping.domain;
 

@@ -1,0 +1,87 @@
+/*
+ * BitStream colour tokens.
+ *
+ * Every colour in bitstream.css / bitstream-embeds.css reads from these custom properties. BitStream_Colors
+ * (includes/class-colors.php) prints this file inline, followed by:
+ *   - the resolved accent (theme palette or the colour chosen in Settings → Personalisation), and
+ *   - the dark palette (derived from the theme's own base/contrast colours when the theme is dark), applied
+ *     to :root and/or the theme's dark-mode classes depending on Settings → Personalisation → Appearance.
+ *
+ * Light values below are the defaults. When adding CSS, never hard-code a colour: use these tokens.
+ */
+
+/* Base tokens (light). The dark palette overrides exactly this set. */
+:root {
+    color-scheme: light;
+
+    /* Accent (buttons, links, active states) and the text colour that sits on accent fills. */
+    --bitstream-accent: var(--wp--preset--color--accent-1, #2c6e49);
+    --bitstream-accent-contrast: #fff;
+    /* Secondary accent (edit actions, date links, editing banner). */
+    --bitstream-accent-2: var(--wp--preset--color--accent-2, #044389);
+
+    /* Surfaces: cards & dialogs, inputs & sub-panels, hover fills, pressed/strong fills. */
+    --bitstream-surface: #fff;
+    --bitstream-surface-alt: #f8fafc;
+    --bitstream-surface-muted: #f1f5f9;
+    --bitstream-surface-strong: #e2e8f0;
+
+    /* Borders and dividers. */
+    --bitstream-border: #e2e8f0;
+    --bitstream-border-subtle: #eef0f2;
+    --bitstream-border-strong: #cbd5e1;
+
+    /* Text, strongest to faintest. */
+    --bitstream-heading: #0f172a;
+    --bitstream-text: #1e293b;
+    --bitstream-text-secondary: #475569;
+    --bitstream-text-muted: #64748b;
+    --bitstream-text-subtle: #94a3b8;
+
+    /* Status colours. */
+    --bitstream-danger: #ef4444;
+    --bitstream-danger-strong: #c81e1e;
+    --bitstream-danger-soft: #fef2f2;
+    --bitstream-danger-border: #fca5a5;
+    --bitstream-info-soft: #eff6ff;
+    --bitstream-info-fg: #1e3a8a;
+
+    /* Composer list badges. */
+    --bitstream-badge-mood-bg: #fef3c7;
+    --bitstream-badge-mood-fg: #92400e;
+    --bitstream-badge-mood-border: #fde68a;
+    --bitstream-badge-media-bg: #e0f2fe;
+    --bitstream-badge-media-fg: #0369a1;
+    --bitstream-badge-media-border: #bae6fd;
+    --bitstream-badge-quote-bg: #f3e8ff;
+    --bitstream-badge-quote-fg: #6b21a8;
+    --bitstream-badge-quote-border: #e9d5ff;
+}
+
+/*
+ * Derived tokens. They are declared again on every element that can receive the dark palette (the theme
+ * dark-mode classes below), because custom properties resolve var() where they are declared.
+ */
+:root,
+body.dark-mode,
+.dark-theme,
+.is-dark-theme {
+    /* Darker/lighter accent shades: hover fills and strong accent text (pulls toward the heading colour,
+       so it darkens on light schemes and lightens on dark ones). */
+    --bitstream-accent-hover: color-mix(in srgb, var(--bitstream-accent) 78%, var(--bitstream-heading));
+    --bitstream-accent-strong: color-mix(in srgb, var(--bitstream-accent) 65%, var(--bitstream-heading));
+
+    /* Accent tints mixed into the current surface, so they work on light and dark schemes. */
+    --bitstream-accent-soft: color-mix(in srgb, var(--bitstream-accent) 9%, var(--bitstream-surface));
+    --bitstream-accent-faint: color-mix(in srgb, var(--bitstream-accent) 3%, var(--bitstream-surface));
+    --bitstream-accent-border: color-mix(in srgb, var(--bitstream-accent) 10%, var(--bitstream-border));
+    --bitstream-accent-border-strong: color-mix(in srgb, var(--bitstream-accent) 20%, var(--bitstream-border-strong));
+
+    /* Accent-tinted neutral text (composer chips, archive counts, draft buttons). */
+    --bitstream-accent-ink: color-mix(in srgb, var(--bitstream-accent) 12%, var(--bitstream-text));
+    --bitstream-accent-ink-muted: color-mix(in srgb, var(--bitstream-accent) 12%, var(--bitstream-text-secondary));
+    --bitstream-accent-ink-subtle: color-mix(in srgb, var(--bitstream-accent) 10%, var(--bitstream-text-subtle));
+
+    /* Kept for backwards compatibility: the accent already adapts to dark schemes. */
+    --bitstream-accent-on-dark: var(--bitstream-accent);
+}

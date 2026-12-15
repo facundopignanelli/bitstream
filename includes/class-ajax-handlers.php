@@ -120,10 +120,18 @@ class BitStream_Ajax_Handlers
             'feed_url'           => home_url('/bitstream/'),
             'composer_url'         => class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/bitstream/'),
             'plugin_url'         => BITSTREAM_PLUGIN_URL,
+            'vendor'             => [
+                'twemoji_base'  => bitstream_vendor('twemoji', 'assets_base'),
+                'emoji_data'    => bitstream_vendor_url('emoji-data', 'emoji.json'),
+                'fa_icons'      => bitstream_vendor_url('fontawesome', 'icons.json'),
+                'html_to_image' => bitstream_vendor_url('html-to-image', 'html-to-image.js'),
+            ],
+            'font_awesome'       => class_exists('BitStream_Font_Awesome') ? BitStream_Font_Awesome::client_data() : ['source' => 'bundled'],
             'save_share_image_nonce' => wp_create_nonce('bitstream_save_share_image_nonce'),
             'rebit_mappings_nonce' => wp_create_nonce('bitstream_rebit_mappings_nonce'),
             'custom_moods'       => is_user_logged_in() ? (get_user_meta(get_current_user_id(), '_bitstream_custom_moods', true) ?: []) : [],
             'hashtags'           => class_exists('BitStream_Content_Display') ? BitStream_Content_Display::get_hashtag_counts() : [],
+            'embeds_i18n'        => ['more' => __('Show more', 'bitstream'), 'less' => __('Show less', 'bitstream')],
         ];
     }
 
@@ -568,47 +576,49 @@ class BitStream_Ajax_Handlers
     }
 
     /**
+     * Store the embed card for a rebit (social post, video, music, bit or article).
+     * Returns the card, or null for plain links (which keep the OG link card).
+     */
+    private function attach_embed_card($post_id, $url)
+    {
+        if (!class_exists('BitStream_Embeds')) {
+            return null;
+        }
+        return BitStream_Embeds::attach_to_post($post_id, $url);
+    }
+
+    /**
      * Resolve embeddable preview metadata for a ReBit URL.
      */
     private function get_rebit_embed_preview_data($url)
     {
-        $video_id = $this->get_youtube_video_id_from_url($url);
-        if ($video_id !== '') {
+        $class = class_exists('BitStream_Embeds') ? BitStream_Embeds::provider_for($url) : null;
+        if (!$class && class_exists('BitStream_Embeds')) {
+            // Bits on other BitStream sites and blog posts are found by reading the page.
+            $card = BitStream_Embeds::fetch_card($url);
+            if ($card) {
+                return [
+                    'is_embeddable' => true,
+                    'embed_type' => $card['provider'],
+                    'embed_url' => $url,
+                ];
+            }
+        }
+        if (!$class) {
             return [
-                'is_embeddable' => true,
-                'embed_type' => 'youtube',
-                'embed_url' => 'https://www.youtube.com/embed/' . rawurlencode($video_id),
+                'is_embeddable' => false,
+                'embed_type' => '',
+                'embed_url' => '',
             ];
         }
-
-        $parsed = parse_url($url);
-        $host = strtolower($parsed['host'] ?? '');
-        if (strpos($host, 'twitter.com') !== false || strpos($host, 'x.com') !== false) {
-            $path = $parsed['path'] ?? '';
-            if (preg_match('#/(?:status|statuses)/\d+#i', $path)) {
-                return [
-                    'is_embeddable' => true,
-                    'embed_type' => 'twitter',
-                    'embed_url' => $url,
-                ];
-            }
+        $type = strtolower(str_replace('BitStream_Embed_Provider_', '', $class));
+        if ($class === 'BitStream_Embed_Provider_OEmbed') {
+            $type = (string) BitStream_Embed_Provider_OEmbed::service($url);
         }
-
-        if (strpos($host, 'instagram.com') !== false) {
-            $path = $parsed['path'] ?? '';
-            if (preg_match('#/(?:p|reel|reels|stories|tv)/([^/?#]+)#i', $path)) {
-                return [
-                    'is_embeddable' => true,
-                    'embed_type' => 'instagram',
-                    'embed_url' => $url,
-                ];
-            }
-        }
-
         return [
-            'is_embeddable' => false,
-            'embed_type' => '',
-            'embed_url' => '',
+            'is_embeddable' => true,
+            'embed_type' => $type,
+            'embed_url' => $url,
         ];
     }
 
@@ -1391,61 +1401,51 @@ class BitStream_Ajax_Handlers
                 // Save Rebit / Link Preview metadata if attached
                 if (!empty($rebit_url) && filter_var($rebit_url, FILTER_VALIDATE_URL)) {
                     update_post_meta($post_id, 'bitstream_rebit_url', $rebit_url);
-                    
-                    $og_title = sanitize_text_field(wp_unslash($_POST['rebit_og_title'] ?? ''));
-                    $og_desc = sanitize_textarea_field(wp_unslash($_POST['rebit_og_desc'] ?? ''));
-                    $og_image = esc_url_raw(wp_unslash($_POST['rebit_og_image'] ?? ''));
-                    $og_image_removed = !empty($_POST['rebit_og_image_removed']) && strval($_POST['rebit_og_image_removed']) === '1';
 
-                    $fetched_embed_html = '';
-                    // If OG metadata wasn't pre-filled by the client, fetch it now
-                    if (empty($og_title) && empty($og_desc) && empty($og_image) && !$og_image_removed) {
-                        if (class_exists('BitStream_OG_Fetcher')) {
-                            $fetcher = new BitStream_OG_Fetcher();
-                            $fetched = $fetcher->fetch_og_data($rebit_url);
-                            if (is_array($fetched)) {
-                                $og_title = $fetched['title'] ?? '';
-                                $og_desc = $fetched['description'] ?? '';
-                                $og_image = $fetched['image'] ?? '';
-                                $fetched_embed_html = $fetched['embed_html'] ?? '';
+                    // Social posts, videos, music and bits become an embed card; other links keep the link card.
+                    $embed_card = $this->attach_embed_card($post_id, $rebit_url);
+                    if ($embed_card) {
+                        delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
+                    } else {
+                        $og_title = sanitize_text_field(wp_unslash($_POST['rebit_og_title'] ?? ''));
+                        $og_desc = sanitize_textarea_field(wp_unslash($_POST['rebit_og_desc'] ?? ''));
+                        $og_image = esc_url_raw(wp_unslash($_POST['rebit_og_image'] ?? ''));
+                        $og_image_removed = !empty($_POST['rebit_og_image_removed']) && strval($_POST['rebit_og_image_removed']) === '1';
+
+                        // If OG metadata wasn't pre-filled by the client, fetch it now
+                        if (empty($og_title) && empty($og_desc) && empty($og_image) && !$og_image_removed) {
+                            if (class_exists('BitStream_OG_Fetcher')) {
+                                $fetcher = new BitStream_OG_Fetcher();
+                                $fetched = $fetcher->fetch_og_data($rebit_url);
+                                if (is_array($fetched)) {
+                                    $og_title = $fetched['title'] ?? '';
+                                    $og_desc = $fetched['description'] ?? '';
+                                    $og_image = $fetched['image'] ?? '';
+                                }
                             }
                         }
-                    }
 
-                    // Check embeds (Twitter, YouTube, etc.)
-                    $embed_data = ['is_embeddable' => false];
-                    if (class_exists('BitStream_Embed_Parser')) {
-                        $embed_data = BitStream_Embed_Parser::get_embed_data($rebit_url);
-                    }
+                        update_post_meta($post_id, '_bitstream_og_title', $og_title);
+                        update_post_meta($post_id, '_bitstream_og_desc', $og_desc);
 
-                    if (!empty($fetched_embed_html)) {
-                        update_post_meta($post_id, '_bitstream_rebit_embed_html', $fetched_embed_html);
-                    } elseif (!empty($embed_data['is_embeddable']) && ($embed_data['embed_type'] ?? '') === 'twitter') {
-                        update_post_meta($post_id, '_bitstream_rebit_embed_html', '<blockquote class="twitter-tweet" data-dnt="true"><a href="' . esc_url($rebit_url) . '"></a></blockquote>');
-                    } else {
-                        delete_post_meta($post_id, '_bitstream_rebit_embed_html');
-                    }
-
-                    update_post_meta($post_id, '_bitstream_og_title', $og_title);
-                    update_post_meta($post_id, '_bitstream_og_desc', $og_desc);
-
-                    // Rebit image attachment handling
-                    $rebit_attachment_id = intval($_POST['rebit_attachment_id'] ?? 0);
-                    if ($og_image_removed) {
-                        delete_post_meta($post_id, '_bitstream_og_image');
-                        delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
-                    } elseif ($rebit_attachment_id > 0) {
-                        update_post_meta($post_id, '_bitstream_rebit_attachment_id', $rebit_attachment_id);
-                        update_post_meta($post_id, '_bitstream_og_image', wp_get_attachment_url($rebit_attachment_id));
-                    } elseif (!empty($og_image)) {
-                        update_post_meta($post_id, '_bitstream_og_image', $og_image);
-                        $local_id = $this->create_attachment_from_url($og_image, $post_id);
-                        if ($local_id > 0) {
-                            update_post_meta($post_id, '_bitstream_rebit_attachment_id', $local_id);
+                        // Rebit image attachment handling
+                        $rebit_attachment_id = intval($_POST['rebit_attachment_id'] ?? 0);
+                        if ($og_image_removed) {
+                            delete_post_meta($post_id, '_bitstream_og_image');
+                            delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
+                        } elseif ($rebit_attachment_id > 0) {
+                            update_post_meta($post_id, '_bitstream_rebit_attachment_id', $rebit_attachment_id);
+                            update_post_meta($post_id, '_bitstream_og_image', wp_get_attachment_url($rebit_attachment_id));
+                        } elseif (!empty($og_image)) {
+                            update_post_meta($post_id, '_bitstream_og_image', $og_image);
+                            $local_id = $this->create_attachment_from_url($og_image, $post_id);
+                            if ($local_id > 0) {
+                                update_post_meta($post_id, '_bitstream_rebit_attachment_id', $local_id);
+                            }
+                        } else {
+                            delete_post_meta($post_id, '_bitstream_og_image');
+                            delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
                         }
-                    } else {
-                        delete_post_meta($post_id, '_bitstream_og_image');
-                        delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
                     }
                 } else {
                     delete_post_meta($post_id, 'bitstream_rebit_url');
@@ -1506,8 +1506,16 @@ class BitStream_Ajax_Handlers
                 $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
             }
 
+            // Social posts, videos, music, bits and articles become an embed card (no manual overrides).
+            $embed_card = class_exists('BitStream_Embeds') ? BitStream_Embeds::fetch_card($url) : null;
+
             $og_data = [];
-            if (class_exists('BitStream_OG_Fetcher')) {
+            if ($embed_card) {
+                $og_data = BitStream_Embeds::summary($embed_card);
+                $manual_title = $manual_desc = $manual_image = '';
+                $manual_image_removed = false;
+                $rebit_attachment_id = 0;
+            } elseif (class_exists('BitStream_OG_Fetcher')) {
                 $fetcher = new BitStream_OG_Fetcher();
                 $fetched = $fetcher->fetch_og_data($url);
                 if (is_array($fetched)) {
@@ -1517,7 +1525,7 @@ class BitStream_Ajax_Handlers
 
             $og_title = !empty($manual_title) ? $manual_title : (!empty($og_data['title']) ? $og_data['title'] : $url);
             
-            if ($is_update && isset($_POST['rebit_og_desc'])) {
+            if ($is_update && isset($_POST['rebit_og_desc']) && !$embed_card) {
                 $og_desc = $manual_desc;
             } else {
                 $og_desc = !empty($manual_desc) ? $manual_desc : ($og_data['description'] ?? '');
@@ -1530,7 +1538,7 @@ class BitStream_Ajax_Handlers
                 $og_image = $att_url ? $att_url : (!empty($manual_image) ? $manual_image : ($og_data['image'] ?? ''));
             } elseif (!empty($manual_image)) {
                 $og_image = $manual_image;
-            } elseif ($is_update && isset($_POST['rebit_og_image'])) {
+            } elseif ($is_update && isset($_POST['rebit_og_image']) && !$embed_card) {
                 $og_image = '';
             } else {
                 $og_image = $og_data['image'] ?? '';
@@ -1582,16 +1590,17 @@ class BitStream_Ajax_Handlers
             }
             update_post_meta($post_id, '_bitstream_og_fetched', time());
 
-            $embed_data = $this->get_rebit_embed_preview_data($url);
-            if (!empty($og_data['embed_html'])) {
-                update_post_meta($post_id, '_bitstream_rebit_embed_html', $og_data['embed_html']);
-            } elseif ($embed_data['is_embeddable'] && $embed_data['embed_type'] === 'twitter') {
-                update_post_meta($post_id, '_bitstream_rebit_embed_html', '<blockquote class="twitter-tweet" data-dnt="true"><a href="' . esc_url($url) . '"></a></blockquote>');
-            } else {
-                delete_post_meta($post_id, '_bitstream_rebit_embed_html');
+            delete_post_meta($post_id, '_bitstream_rebit_embed_html');
+            if ($embed_card) {
+                BitStream_Embeds::attach_to_post($post_id, $url, $embed_card);
+                delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
+            } elseif (class_exists('BitStream_Embeds')) {
+                BitStream_Embeds::clear_post($post_id);
             }
 
-            if ($manual_image_removed || empty($og_image)) {
+            if ($embed_card) {
+                // Image comes from the card.
+            } elseif ($manual_image_removed || empty($og_image)) {
                 delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
                 delete_post_meta($post_id, '_bitstream_og_image');
             } elseif ($rebit_attachment_id > 0) {
@@ -1992,8 +2001,7 @@ class BitStream_Ajax_Handlers
                 $cached_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
                 $cached_image = get_post_meta($post_id, '_bitstream_og_image', true);
 
-                $is_incomplete_instagram = (strpos($host, 'instagram.com') !== false) && (empty($cached_image) || in_array($cached_title, ['Instagram Reel', 'Instagram Post', 'Instagram Story'], true));
-                if ($cached_url === $url && !empty($cached_title) && !$is_incomplete_instagram) {
+                if ($cached_url === $url && !empty($cached_title)) {
                     wp_send_json_success([
                         'title' => $cached_title,
                         'description' => $cached_desc,
@@ -2008,9 +2016,32 @@ class BitStream_Ajax_Handlers
                 }
             }
 
-            // Fetch utilizing the robust OG Fetcher class we just upgraded
+            // Social posts, videos, music and bits: summary of the embed card.
+            $card = $embed_data['is_embeddable'] ? BitStream_Embeds::fetch_card($url) : null;
+            if ($card) {
+                if ($post_id > 0 && current_user_can('edit_post', $post_id)) {
+                    update_post_meta($post_id, 'bitstream_rebit_url', esc_url_raw($url));
+                    BitStream_Embeds::attach_to_post($post_id, $url, $card);
+                }
+                $summary = BitStream_Embeds::summary($card);
+                wp_send_json_success([
+                    'title' => $summary['title'],
+                    'description' => $summary['description'],
+                    'image' => $summary['image'],
+                    'avatar' => $card['author']['avatar'] ?? '',
+                    'url' => $url,
+                    'stored' => $post_id > 0,
+                    'is_embeddable' => true,
+                    'embed_type' => $card['provider'],
+                    'embed_url' => $url,
+                ]);
+                return;
+            }
+
+            // Plain links: Open Graph data.
             $og_title = $og_desc = $og_img = $og_avatar = '';
             $og_images = [];
+            $fetched = [];
             if (class_exists('BitStream_OG_Fetcher')) {
                 $fetcher = new BitStream_OG_Fetcher();
                 $fetched = $fetcher->fetch_og_data($url);
@@ -2040,9 +2071,6 @@ class BitStream_Ajax_Handlers
                 if (!empty($fetched['image_height'])) {
                     update_post_meta($post_id, '_bitstream_og_img_height', intval($fetched['image_height']));
                 }
-                if (!empty($fetched['embed_html'])) {
-                    update_post_meta($post_id, '_bitstream_rebit_embed_html', $fetched['embed_html']);
-                }
                 update_post_meta($post_id, '_bitstream_og_fetched', time());
             }
 
@@ -2059,7 +2087,6 @@ class BitStream_Ajax_Handlers
                 'is_embeddable' => $embed_data['is_embeddable'],
                 'embed_type' => $embed_data['embed_type'],
                 'embed_url' => $embed_data['embed_url'],
-                'embed_html' => $fetched['embed_html'] ?? '',
             ]);
 
         }
@@ -2091,6 +2118,24 @@ class BitStream_Ajax_Handlers
             $manual_image = esc_url_raw(wp_unslash($_POST['rebit_og_image'] ?? ''));
             $manual_image_removed = !empty($_POST['rebit_og_image_removed']) && strval($_POST['rebit_og_image_removed']) === '1';
             $attachment_id = $this->get_valid_attachment_id($_POST['rebit_attachment_id'] ?? 0);
+
+            // Social posts, videos, music and bits: render the embed card directly.
+            $embed_data = $this->get_rebit_embed_preview_data($url);
+            $card = $embed_data['is_embeddable'] ? BitStream_Embeds::fetch_card($url) : null;
+            if ($card) {
+                $summary = BitStream_Embeds::summary($card);
+                $local_id = (int) ($card['local_id'] ?? 0);
+                $rendered_html = BitStream_Embed_Renderer::label($card, $url) . ($local_id > 0
+                    ? '<div class="bitstream-quoted-preview bs-embed-local">' . BitStream_Content_Display::render_nested_quoted_card($local_id, 1) . '</div>'
+                    : BitStream_Embed_Renderer::card($card));
+                wp_send_json_success([
+                    'rendered_html' => $rendered_html,
+                    'is_embeddable' => true,
+                    'embed_type' => $card['provider'],
+                    'embed_url' => $url,
+                    'og' => $summary,
+                ]);
+            }
 
             $og_data = [];
             if (class_exists('BitStream_OG_Fetcher')) {
@@ -2143,13 +2188,6 @@ class BitStream_Ajax_Handlers
             }
             if (!empty($og_data['image_height'])) {
                 update_post_meta($preview_post_id, '_bitstream_og_img_height', intval($og_data['image_height']));
-            }
-
-            $embed_data = $this->get_rebit_embed_preview_data($url);
-            if (!empty($og_data['embed_html'])) {
-                update_post_meta($preview_post_id, '_bitstream_rebit_embed_html', $og_data['embed_html']);
-            } elseif ($embed_data['is_embeddable'] && $embed_data['embed_type'] === 'twitter') {
-                update_post_meta($preview_post_id, '_bitstream_rebit_embed_html', '<blockquote class="twitter-tweet" data-dnt="true"><a href="' . esc_url($url) . '"></a></blockquote>');
             }
 
             $rendered_html = $this->sanitize_live_preview_markup(BitStream_Content_Display::render_rebit_section($preview_post_id));
@@ -2394,9 +2432,9 @@ class BitStream_Ajax_Handlers
                         $thumb = wp_get_attachment_image_url($id, 'thumbnail');
                         $media_preview_html .= sprintf('<img src="%s" style="max-height:80px;border-radius:4px;margin-right:5px;" />', esc_url($thumb));
                     } elseif (wp_attachment_is('video', $id)) {
-                        $media_preview_html .= '<div style="font-size:0.9rem;color:#666;display:inline-block;margin-right:10px;"><i class="fa-solid fa-video"></i> Video</div>';
+                        $media_preview_html .= '<div style="font-size:0.9rem;color:var(--bitstream-text-muted, #666);display:inline-block;margin-right:10px;"><i class="fa-solid fa-video"></i> Video</div>';
                     } else {
-                        $media_preview_html .= '<div style="font-size:0.9rem;color:#666;display:inline-block;margin-right:10px;"><i class="fa-solid fa-file"></i> Media</div>';
+                        $media_preview_html .= '<div style="font-size:0.9rem;color:var(--bitstream-text-muted, #666);display:inline-block;margin-right:10px;"><i class="fa-solid fa-file"></i> Media</div>';
                     }
                 }
             }

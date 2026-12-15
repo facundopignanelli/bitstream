@@ -26,7 +26,7 @@
         const statusEl = document.querySelector('.bitstream-sidebar-composer-status');
         if (!statusEl) return;
         statusEl.textContent = msg;
-        statusEl.style.color = isError ? '#cc0000' : '#2c6e49';
+        statusEl.style.color = isError ? '#cc0000' : 'var(--bitstream-accent, #2c6e49)';
     }
 
     function closeCropper() {

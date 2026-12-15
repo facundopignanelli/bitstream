@@ -1,0 +1,699 @@
+/*
+ * BitStream social embed cards (rebits of X, Bluesky, Mastodon, Instagram, Threads,
+ * TikTok, YouTube, Vimeo, Spotify, SoundCloud, other BitStream sites and blog posts).
+ * Markup: includes/embeds/class-embed-renderer.php · Behaviour: assets/js/bitstream-embeds.js
+ */
+
+.bs-embed {
+    --bs-embed-border: var(--bitstream-border);
+    --bs-embed-muted: var(--bitstream-text-muted);
+    --bs-embed-bg: var(--bitstream-surface);
+    --bs-embed-soft: var(--bitstream-surface-muted);
+    margin: 0 0 1rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+.bs-embed *,
+.bs-embed *::before,
+.bs-embed *::after {
+    box-sizing: border-box;
+}
+
+.bs-embed a {
+    text-decoration: none;
+}
+
+/* Embed cards can sit inside a quoted bit, whose generic image/video rules use !important. */
+.bs-embed img,
+.bs-embed video {
+    max-width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+}
+
+.bs-embed img.bs-embed-avatar {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+}
+
+.bs-embed img.bs-embed-avatar--small {
+    width: 22px !important;
+    height: 22px !important;
+}
+
+.bs-embed .bs-embed-media-item img,
+.bs-embed .bs-embed-media-item video,
+.bs-embed .bs-embed-player-start img {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+}
+
+.bs-embed img.bs-embed-link-image {
+    width: 100% !important;
+    height: auto !important;
+    border-radius: 0 !important;
+}
+
+.bs-embed-player--audio .bs-embed-player-start img {
+    width: auto !important;
+}
+
+/* ── Post card ─────────────────────────────────────────────── */
+.bs-embed-post {
+    background: var(--bs-embed-bg);
+    border: 1px solid var(--bs-embed-border);
+    border-radius: 16px;
+    padding: 0.9rem 1rem 0.75rem;
+    overflow: hidden;
+}
+
+.bs-embed-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    margin-bottom: 0.6rem;
+}
+
+.bs-embed-author {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    color: inherit;
+}
+
+.bs-embed .bs-embed-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    margin: 0;
+    background: var(--bs-embed-soft);
+    box-shadow: none;
+}
+
+.bs-embed .bs-embed-avatar--small {
+    width: 22px;
+    height: 22px;
+}
+
+.bs-embed-avatar--initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--bitstream-accent);
+    background: color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
+}
+
+.bs-embed-avatar--small.bs-embed-avatar--initial {
+    font-size: 0.7rem;
+}
+
+.bs-embed-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.bs-embed-name {
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bs-embed-handle {
+    color: var(--bs-embed-muted);
+    font-size: 0.875em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bs-embed-quote .bs-embed-who {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.35rem;
+}
+
+.bs-embed-network {
+    flex-shrink: 0;
+    color: var(--bs-embed-muted);
+    font-size: 1.15rem;
+    line-height: 1;
+    padding: 0.25rem;
+}
+
+.bs-embed-network:hover,
+.bs-embed-network:focus-visible {
+    color: var(--bitstream-accent);
+}
+
+.bs-embed-text {
+    font-size: 0.97rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.bs-embed-text p {
+    margin: 0 0 0.6em;
+}
+
+.bs-embed-text p:last-child {
+    margin-bottom: 0;
+}
+
+.bs-embed-text a {
+    color: var(--bitstream-accent);
+}
+
+.bs-embed-text a:hover {
+    text-decoration: underline;
+}
+
+.bs-embed-text.is-clamped {
+    max-height: 13.5em;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.bs-embed-more {
+    display: inline-block;
+    margin-top: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--bitstream-accent);
+    cursor: pointer;
+}
+
+/* ── Media grid ────────────────────────────────────────────── */
+.bs-embed-media {
+    position: relative;
+    display: grid;
+    gap: 3px;
+    margin-top: 0.7rem;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--bs-embed-border);
+}
+
+.bs-embed-media--2,
+.bs-embed-media--4 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.bs-embed-media--3 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+.bs-embed-media--3 .bs-embed-media-item:first-child {
+    grid-row: span 2;
+}
+
+.bs-embed-media-item {
+    position: relative;
+    min-height: 0;
+    background: var(--bs-embed-soft);
+    aspect-ratio: 16 / 10;
+}
+
+.bs-embed-media--1 .bs-embed-media-item {
+    width: 100%;
+    aspect-ratio: var(--bs-ratio, 16 / 10);
+    max-height: 520px;
+}
+
+.bs-embed-media--3 .bs-embed-media-item:first-child {
+    aspect-ratio: auto;
+}
+
+.bs-embed-media-item > a,
+.bs-embed-media-item > video {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.bs-embed .bs-embed-media-item img,
+.bs-embed .bs-embed-media-item video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 520px;
+    object-fit: cover;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #000;
+}
+
+.bs-embed-media--1 .bs-embed-media-item video {
+    object-fit: contain;
+}
+
+.bs-embed-media-poster {
+    position: relative;
+}
+
+.bs-embed-media-more {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.bs-embed-media-more:hover {
+    color: #fff;
+}
+
+/* ── Link card inside a post ───────────────────────────────── */
+.bs-embed-link {
+    display: block;
+    margin-top: 0.7rem;
+    border: 1px solid var(--bs-embed-border);
+    border-radius: 12px;
+    overflow: hidden;
+    color: inherit;
+}
+
+.bs-embed .bs-embed-link-image {
+    display: block;
+    width: 100%;
+    max-height: 260px;
+    object-fit: cover;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.bs-embed-link-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0.8rem;
+}
+
+.bs-embed-link-host {
+    font-size: 0.8rem;
+    color: var(--bs-embed-muted);
+}
+
+.bs-embed-link-title {
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.bs-embed-link-desc {
+    font-size: 0.875rem;
+    color: var(--bs-embed-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ── Quoted post ───────────────────────────────────────────── */
+.bs-embed-quote {
+    margin-top: 0.7rem;
+    padding: 0.7rem 0.8rem;
+    border-radius: 12px;
+}
+
+.bs-embed-quote .bs-embed-header {
+    margin-bottom: 0.35rem;
+}
+
+.bs-embed-quote .bs-embed-text {
+    font-size: 0.92rem;
+}
+
+/* ── Footer ────────────────────────────────────────────────── */
+.bs-embed-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.7rem;
+    font-size: 0.82rem;
+    color: var(--bs-embed-muted);
+}
+
+.bs-embed-footer > * + *::before {
+    content: "·";
+    margin-right: 0.4rem;
+}
+
+.bs-embed-time {
+    color: inherit;
+}
+
+.bs-embed-time:hover {
+    text-decoration: underline;
+}
+
+/* ── Click-to-load players ─────────────────────────────────── */
+.bs-embed-player {
+    position: relative;
+    width: 100%;
+    aspect-ratio: var(--bs-ratio, 16 / 9);
+    max-height: 640px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #000;
+}
+
+.bs-embed--tiktok .bs-embed-player,
+.bs-embed-player[style*="9/16"] {
+    max-width: 340px;
+}
+
+.bs-embed-player--audio {
+    aspect-ratio: auto;
+    height: var(--bs-player-height, 152px);
+    background: var(--bs-embed-soft);
+}
+
+.bs-embed-player iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.bs-embed-player-start {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.bs-embed .bs-embed-player-start img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.bs-embed-player--audio .bs-embed-player-start img {
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1;
+}
+
+.bs-embed-player-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    font-size: 2.5rem;
+    color: rgba(255, 255, 255, 0.85);
+    background: linear-gradient(135deg, #1f2937, #111827);
+}
+
+.bs-embed-play-icon {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 1.25rem;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s ease, background 0.15s ease;
+    pointer-events: none;
+}
+
+.bs-embed-play-icon i,
+.bs-embed-play-icon svg.svg-inline--fa {
+    margin-left: 0.2rem;
+}
+
+.bs-embed-player-start:hover .bs-embed-play-icon,
+.bs-embed-player-start:focus-visible .bs-embed-play-icon,
+.bs-embed-media-poster:hover .bs-embed-play-icon {
+    transform: translate(-50%, -50%) scale(1.08);
+    background: var(--bitstream-accent);
+}
+
+.bs-embed-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin-top: 0.5rem;
+}
+
+.bs-embed-caption-title {
+    font-weight: 600;
+    color: inherit;
+    line-height: 1.3;
+}
+
+.bs-embed-caption-title:hover {
+    text-decoration: underline;
+}
+
+.bs-embed-caption-meta {
+    font-size: 0.85rem;
+    color: var(--bs-embed-muted);
+}
+
+.bs-embed-caption-meta i,
+.bs-embed-caption-meta svg.svg-inline--fa {
+    margin-right: 0.2rem;
+}
+
+/* ── Official widgets (Instagram / Threads fallback) ───────── */
+.bs-embed-widget-placeholder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--bs-embed-border);
+    border-radius: 16px;
+    background: var(--bs-embed-bg);
+}
+
+.bs-embed-widget-placeholder .bs-embed-header {
+    flex: 1 1 100%;
+    margin: 0;
+}
+
+.bs-embed-widget-load {
+    padding: 0.45rem 0.95rem;
+    border: 0;
+    border-radius: 10px;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+    transition: transform 0.15s ease;
+}
+
+.bs-embed-widget-load:hover {
+    transform: translateY(-1px);
+}
+
+.bs-embed-widget-open {
+    font-size: 0.9rem;
+    color: var(--bitstream-accent);
+}
+
+.bs-embed-widget.is-loaded .bs-embed-widget-placeholder {
+    display: none;
+}
+
+.bs-embed-widget blockquote {
+    margin: 0 auto !important;
+}
+
+/* ── BitStream logo (label line and card header for shared bits) ── */
+.bit-rebit-label img.bs-embed-logo,
+.bs-embed img.bs-embed-logo {
+    display: inline-block !important;
+    width: auto !important;
+    height: 1em !important;
+    max-height: none;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    vertical-align: -0.125em;
+}
+
+.bit-rebit-label img.bs-embed-logo {
+    flex-shrink: 0;
+    width: 1.1em !important;
+    height: 1.1em !important;
+    object-fit: contain;
+}
+
+/* ── Blog post / article ───────────────────────────────────── */
+.bs-embed-article {
+    display: block;
+    background: var(--bs-embed-bg);
+    border: 1px solid var(--bs-embed-border);
+    border-radius: 16px;
+    overflow: hidden;
+    color: inherit;
+    transition: border-color 0.15s ease;
+}
+
+.bs-embed-article:hover {
+    border-color: var(--bs-embed-muted);
+    color: inherit;
+}
+
+.bs-embed-article-cover {
+    display: block;
+    aspect-ratio: 1.91 / 1;
+    background: var(--bs-embed-soft);
+    overflow: hidden;
+}
+
+.bs-embed .bs-embed-article-cover img {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover;
+    border-radius: 0 !important;
+}
+
+.bs-embed-article-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.8rem 1rem 0.85rem;
+}
+
+.bs-embed-article-site {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    font-size: 0.8rem;
+    color: var(--bs-embed-muted);
+}
+
+.bs-embed img.bs-embed-article-site-icon {
+    flex-shrink: 0;
+    width: 16px !important;
+    height: 16px !important;
+    border-radius: 4px !important;
+    object-fit: contain;
+}
+
+.bs-embed-article-site i,
+.bs-embed-article-site svg.svg-inline--fa {
+    flex-shrink: 0;
+    width: 1em;
+    text-align: center;
+}
+
+/* The site's own icon replaces the generic one (bitstream-embeds.js removes it if it fails to load). */
+.bs-embed-article-site-icon + i,
+.bs-embed-article-site-icon + svg.svg-inline--fa {
+    display: none;
+}
+
+.bs-embed-article-site-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bs-embed-article-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.bs-embed-article-excerpt {
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--bs-embed-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.bs-embed-article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    color: var(--bs-embed-muted);
+}
+
+.bs-embed-article-author {
+    font-weight: 600;
+}
+
+/* ── Rebit of a bit on this site (rendered as a quote) ─────── */
+.bs-embed-local {
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 480px) {
+    .bs-embed-post {
+        padding: 0.75rem 0.8rem 0.65rem;
+    }
+
+    .bs-embed-article-body {
+        padding: 0.7rem 0.8rem 0.75rem;
+    }
+
+    .bs-embed img.bs-embed-avatar:not(.bs-embed-avatar--small) {
+        width: 36px !important;
+        height: 36px !important;
+    }
+}

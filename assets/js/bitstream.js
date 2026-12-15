@@ -11,11 +11,11 @@ document.addEventListener('DOMContentLoaded', function () {
             position: fixed;
             top: 20px;
             right: 20px;
-            background: #2c6e49;
-            color: white;
+            background: var(--bitstream-accent, #2c6e49);
+            color: var(--bitstream-accent-contrast, #fff);
             padding: 12px 20px;
             border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(44,110,73,0.3);
+            box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent, #2c6e49) 30%, transparent);
             z-index: 100002;
             font-size: 14px;
             opacity: 0;

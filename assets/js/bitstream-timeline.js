@@ -1,4 +1,22 @@
 (function () {
+    // ═══ FONT AWESOME ICON HELPERS ═══
+    // Icons are <i class="fa-…"> with webfont Font Awesome, but become <svg class="svg-inline--fa"> when the
+    // site's official Font Awesome plugin uses "SVG with JavaScript". These helpers work with both.
+    const BS_ICON_SELECTOR = 'i, svg.svg-inline--fa';
+    function bsFindIcon(root, scopeSelector) {
+        const scope = root && scopeSelector ? root.querySelector(scopeSelector) : root;
+        return scope ? scope.querySelector(BS_ICON_SELECTOR) : null;
+    }
+    /** Replaces an icon element with a fresh <i> (Font Awesome's SVG mode converts it automatically). */
+    function bsSetIcon(iconEl, classes) {
+        if (!iconEl) return null;
+        const i = document.createElement('i');
+        i.className = classes;
+        i.setAttribute('aria-hidden', 'true');
+        iconEl.replaceWith(i);
+        return i;
+    }
+
     // ═══ TIMELINE & EDIT MODAL STATE ═══
     let openTimelineEditModal = () => false;
     let openTimelineQuoteModal = () => false;
@@ -11,7 +29,7 @@
         const statusEl = document.querySelector('.bitstream-sidebar-composer-status');
         if (!statusEl) return;
         statusEl.textContent = msg;
-        statusEl.style.color = isError ? '#cc0000' : '#2c6e49';
+        statusEl.style.color = isError ? '#cc0000' : 'var(--bitstream-accent, #2c6e49)';
     }
 
     function showDeleteConfirmation(message, onConfirm) {
@@ -30,7 +48,7 @@
                         </button>
                     </header>
                     <div class="bitstream-composer-modal-body">
-                        <p class="bitstream-delete-confirm-message" style="margin: 0; font-size: 0.95rem; color: #4a5568; line-height: 1.5;"></p>
+                        <p class="bitstream-delete-confirm-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
                     </div>
                     <footer class="bitstream-composer-modal-footer">
                         <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="delete-confirm">Cancel</button>
@@ -97,7 +115,7 @@
                         </button>
                     </header>
                     <div class="bitstream-composer-modal-body">
-                        <p class="bitstream-discard-confirm-message" style="margin: 0; font-size: 0.95rem; color: #4a5568; line-height: 1.5;"></p>
+                        <p class="bitstream-discard-confirm-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
                     </div>
                     <footer class="bitstream-composer-modal-footer">
                         <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="discard-confirm">Cancel</button>
@@ -353,7 +371,7 @@
             syncEditPreviewArea();
 
             if (previewCard) {
-                previewCard.innerHTML = '<div style="padding: 1rem; text-align: center; color: #94a3b8;"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading preview...</div>';
+                previewCard.innerHTML = '<div style="padding: 1rem; text-align: center; color: var(--bitstream-text-subtle, #94a3b8);"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading preview...</div>';
             }
 
             const fd = new FormData();
@@ -405,7 +423,7 @@
             syncEditPreviewArea();
 
             if (previewCard) {
-                previewCard.innerHTML = '<div style="padding: 1rem; text-align: center; color: #94a3b8;"><i class="fa-solid fa-circle-notch fa-spin"></i> Fetching link preview...</div>';
+                previewCard.innerHTML = '<div style="padding: 1rem; text-align: center; color: var(--bitstream-text-subtle, #94a3b8);"><i class="fa-solid fa-circle-notch fa-spin"></i> Fetching link preview...</div>';
             }
 
             const fd = new FormData();
@@ -1784,8 +1802,11 @@
     function loadHtmlToImage() {
         return new Promise((resolve, reject) => {
             if (_htmlToImageLoaded && window.htmlToImage) { resolve(); return; }
+            const vendor = window.bitstream_ajax && window.bitstream_ajax.vendor;
+            if (!vendor || !vendor.html_to_image) { reject(new Error('BitStream vendor URLs unavailable')); return; }
+            // Bundled locally (assets/vendor/html-to-image, MIT) — no third-party code is loaded.
             const s = document.createElement('script');
-            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js';
+            s.src = vendor.html_to_image;
             s.onload = () => { _htmlToImageLoaded = true; resolve(); };
             s.onerror = () => reject(new Error('Failed to load html-to-image'));
             document.head.appendChild(s);
@@ -1848,7 +1869,7 @@
 
             const playCircle = document.createElement('div');
             playCircle.style.cssText = 'width:50px;height:50px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
-            playCircle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--wp--preset--color--accent-1,#2c6e49)"><path d="M8 5v14l11-7z"/></svg>`;
+            playCircle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--bitstream-accent, #2c6e49)"><path d="M8 5v14l11-7z"/></svg>`;
 
             playOverlay.appendChild(playCircle);
             videoReplaceContainer.appendChild(img);
@@ -1862,64 +1883,6 @@
             }
         });
 
-        // Replace Twitter/X embeds in clone with clean static tweet cards for PNG capture
-        const twitterEmbeds = clone.querySelectorAll('.bit-rebit-embed-twitter, .twitter-tweet-rendered, iframe[id^="twitter-widget-"]');
-        twitterEmbeds.forEach(el => {
-            const container = el.closest('.bit-rebit-embed-twitter') || el.parentNode;
-            if (!container || !container.parentNode) return;
-
-            const origBlockquote = card.querySelector('.bit-rebit-embed-twitter blockquote');
-            const origTweetCard = card.querySelector('.bit-tweet-card');
-            let tweetText = '';
-            let tweetAuthor = '';
-            let tweetAvatar = '';
-            let tweetImgSrc = '';
-
-            if (origTweetCard) {
-                tweetAuthor = origTweetCard.querySelector('.bit-tweet-author')?.textContent?.trim() || '';
-                tweetText = origTweetCard.querySelector('.bit-tweet-text')?.innerHTML?.trim() || '';
-                tweetAvatar = origTweetCard.querySelector('.bit-tweet-avatar')?.src || '';
-                const thumbEl = origTweetCard.querySelector('.bit-tweet-thumb, .bit-tweet-gallery-item img');
-                tweetImgSrc = thumbEl ? thumbEl.src : '';
-            }
-
-            if (!tweetText && origBlockquote) {
-                const p = origBlockquote.querySelector('p');
-                tweetText = p ? p.textContent.trim() : origBlockquote.textContent.trim();
-                const text = origBlockquote.textContent || '';
-                const match = text.match(/—\s*(.+?)\s*(?:\(@|\d{4}|$)/);
-                if (match) {
-                    tweetAuthor = match[1].trim();
-                }
-            }
-            if (!tweetText) {
-                tweetText = card.querySelector('.bit-content')?.textContent?.trim() || 'Post on X';
-            }
-
-            const staticTweetCard = document.createElement('div');
-            staticTweetCard.style.cssText = 'background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:1rem 1.2rem;margin:0.5rem 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;';
-            staticTweetCard.innerHTML = `
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.6rem;">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        ${tweetAvatar
-                            ? `<img src="${tweetAvatar}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;background:#eff3f4;" crossorigin="anonymous">`
-                            : `<div style="width:32px;height:32px;border-radius:50%;background:#000;display:flex;align-items:center;justify-content:center;color:#fff;font-size:0.85rem;"><i class="fa-brands fa-x-twitter" style="color:#fff;"></i></div>`
-                        }
-                        <div>
-                            <div style="font-weight:700;font-size:0.88rem;color:#0f172a;">${tweetAuthor || 'X / Twitter'}</div>
-                        </div>
-                    </div>
-                    <i class="fa-brands fa-x-twitter" style="font-size:1.1rem;color:#0f172a;"></i>
-                </div>
-                <div style="font-size:0.9rem;line-height:1.45;color:#1e293b;word-break:break-word;">
-                    ${tweetText}
-                </div>
-                ${tweetImgSrc ? `<div style="margin-top:0.6rem;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;"><img src="${tweetImgSrc}" style="width:100%;max-height:280px;object-fit:cover;display:block;" crossorigin="anonymous"></div>` : ''}
-            `;
-
-            container.parentNode.replaceChild(staticTweetCard, container);
-        });
-
         // Replace iframe elements in clone with static placeholders
         const clonedIframes = clone.querySelectorAll('iframe');
         clonedIframes.forEach(iframe => {
@@ -1931,7 +1894,7 @@
 
             const playCircle = document.createElement('div');
             playCircle.style.cssText = 'width:50px;height:50px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
-            playCircle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--wp--preset--color--accent-1,#2c6e49)"><path d="M8 5v14l11-7z"/></svg>`;
+            playCircle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--bitstream-accent, #2c6e49)"><path d="M8 5v14l11-7z"/></svg>`;
 
             playOverlay.appendChild(playCircle);
             iframeReplaceContainer.appendChild(playOverlay);
@@ -1960,7 +1923,8 @@
             blob = await window.htmlToImage.toBlob(clone, {
                 pixelRatio: 2,
                 skipFonts: fontEmbedCSS ? false : true,
-                backgroundColor: '#ffffff',
+                // html-to-image needs a literal colour: use the card surface of the active light/dark scheme.
+                backgroundColor: getComputedStyle(clone).getPropertyValue('--bitstream-surface').trim() || '#ffffff',
                 fontEmbedCSS: fontEmbedCSS || undefined,
             });
         } finally {
@@ -2121,19 +2085,17 @@
                 try { await navigator.share({ title, url }); } catch (_) { /* cancelled */ }
             } else {
                 try { await navigator.clipboard.writeText(url); } catch (_) { }
-                const shareIcon = shareButton.querySelector('i');
+                const shareIcon = bsFindIcon(shareButton);
                 if (shareIcon) {
-                    const orig = shareIcon.className;
-                    shareIcon.className = 'fa-solid fa-check';
-                    setTimeout(() => { shareIcon.className = orig; }, 1500);
+                    const check = bsSetIcon(shareIcon, 'fa-solid fa-check');
+                    setTimeout(() => { if (check && check.isConnected) check.replaceWith(shareIcon); }, 1500);
                 }
             }
         });
 
         // Share as Image
         popover.querySelector('#bs-share-image-btn').addEventListener('click', async () => {
-            const imgIcon = popover.querySelector('#bs-share-image-btn i');
-            if (imgIcon) imgIcon.className = 'fa-solid fa-spinner fa-spin';
+            bsSetIcon(bsFindIcon(popover, '#bs-share-image-btn'), 'fa-solid fa-spinner fa-spin');
 
             const cachedUrl = shareButton.dataset.shareImage;
             let blob;
@@ -2215,7 +2177,7 @@
             const postId = quoteButton.dataset.postId;
             if (postId && window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openQuote === 'function') {
                 window.BitStream.Composer.openQuote(postId);
-                const icon = quoteButton.querySelector('i');
+                const icon = bsFindIcon(quoteButton);
                 if (icon) {
                     icon.classList.remove('pulse');
                     void icon.offsetWidth;
@@ -2234,7 +2196,7 @@
 
             window.location.href = quoteUrl.toString();
 
-            const icon = quoteButton.querySelector('i');
+            const icon = bsFindIcon(quoteButton);
             if (icon) {
                 icon.classList.remove('pulse');
                 void icon.offsetWidth;
@@ -2258,7 +2220,7 @@
 
         if (postId && window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openEdit === 'function') {
             window.BitStream.Composer.openEdit(postId, postType);
-            const icon = button.querySelector('i');
+            const icon = bsFindIcon(button);
             if (icon) {
                 icon.classList.remove('pulse');
                 void icon.offsetWidth;
@@ -2279,7 +2241,7 @@
         const composer = document.querySelector('.bitstream-composer');
         if (composer && typeof composer.bitstreamLoadPostIntoComposer === 'function') {
             composer.bitstreamLoadPostIntoComposer(postId);
-            const icon = button.querySelector('i');
+            const icon = bsFindIcon(button);
             if (icon) {
                 icon.classList.remove('pulse');
                 void icon.offsetWidth;
@@ -2609,11 +2571,8 @@
         twemoji.parse(container, {
             folder: 'svg',
             ext: '.svg',
-            base: 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/',
-            callback: (icon, options) => {
-                const cleanIcon = icon.replace(/-fe0f/g, '');
-                return ''.concat(options.base, options.size, '/', cleanIcon, options.ext);
-            }
+            // Pinned Twemoji image release (vendor-manifest). twemoji computes the file name itself.
+            base: (window.bitstream_ajax && window.bitstream_ajax.vendor && window.bitstream_ajax.vendor.twemoji_base) || undefined
         });
         container.querySelectorAll('img.emoji').forEach(img => {
             if (img.dataset.hasErrorListener) return;
@@ -2797,9 +2756,9 @@
 
     function applyCommentStyles() {
         const styles = {
-            authorName: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-right: 0.25em !important; color: #2c6e49 !important;',
-            says: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-left: 0.3em !important; color: #2c6e49 !important;',
-            dateLinks: 'color: #044389 !important; font-style: normal !important; font-size: 0.8em !important; text-decoration: underline !important; pointer-events: auto !important; cursor: pointer !important;'
+            authorName: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-right: 0.25em !important; color: var(--bitstream-accent, #2c6e49) !important;',
+            says: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-left: 0.3em !important; color: var(--bitstream-accent, #2c6e49) !important;',
+            dateLinks: 'color: var(--bitstream-accent-2, #044389) !important; font-style: normal !important; font-size: 0.8em !important; text-decoration: underline !important; pointer-events: auto !important; cursor: pointer !important;'
         };
 
         jQuery('.bit-comments-list .comment-author .fn').attr('style', styles.authorName);
@@ -2816,7 +2775,7 @@
 
         jQuery('.bit-comments-list .comment.depth-2, .bit-comments-list .comment.depth-3, .bit-comments-list .comment.depth-4').css({
             'margin-left': '2em',
-            'border-left': '2px solid #2c6e49',
+            'border-left': '2px solid var(--bitstream-accent, #2c6e49)',
             'padding-left': '1em',
             'background': '#fafafa'
         });
@@ -2933,7 +2892,7 @@
                             span.textContent = data.data.likes;
                         }
 
-                        const icon = button.querySelector('i');
+                        const icon = bsFindIcon(button);
                         if (icon) {
                             icon.classList.remove('pulse');
                             void icon.offsetWidth;
@@ -3128,12 +3087,12 @@
 
     function updateSubscriptionButton(btn, isSubscribed, isBlocked) {
         const span = btn.querySelector('span');
-        const icon = btn.querySelector('i');
+        let icon = bsFindIcon(btn);
 
         if (isBlocked) {
             if (btn.classList.contains('bitstream-filter-link')) {
                 if (span) span.textContent = 'Notifications Blocked';
-                if (icon) icon.className = 'fa-solid fa-bell-slash';
+                if (icon) icon = bsSetIcon(icon, 'fa-solid fa-bell-slash');
                 btn.style.background = '';
                 btn.title = 'Notifications are blocked. Go to your browser\'s site settings to re-enable them.';
             } else {
@@ -3146,16 +3105,18 @@
 
         if (btn.classList.contains('bitstream-filter-link')) {
             if (span) span.textContent = isSubscribed ? 'Mute Notifications' : 'Get Notifications';
-            if (icon) icon.className = isSubscribed ? 'fa-solid fa-bell-slash' : 'fa-solid fa-bell';
+            if (icon) icon = bsSetIcon(icon, isSubscribed ? 'fa-solid fa-bell-slash' : 'fa-solid fa-bell');
             btn.style.background = '';
             btn.title = '';
         } else {
             if (isSubscribed) {
                 btn.textContent = 'Unsubscribe this Device';
                 btn.style.background = '#dc3545';
+                btn.style.color = '#fff';
             } else {
                 btn.textContent = 'Subscribe this Device';
-                btn.style.background = 'var(--wp--preset--color--accent-1, #2c6e49)';
+                btn.style.background = 'var(--bitstream-accent, #2c6e49)';
+                btn.style.color = 'var(--bitstream-accent-contrast, #fff)';
             }
             btn.title = '';
         }
@@ -3656,55 +3617,8 @@
         }
     }
 
-    function loadTwitterWidgets(target) {
-        if (window.twttr && window.twttr.widgets && typeof window.twttr.widgets.load === 'function') {
-            try {
-                const el = (target && target instanceof HTMLElement) ? target : undefined;
-                const res = el ? window.twttr.widgets.load(el) : window.twttr.widgets.load();
-                if (res && typeof res.catch === 'function') {
-                    res.catch(() => {});
-                }
-            } catch (e) {
-                // Ignore third-party widgets.js exceptions
-            }
-        }
-    }
-
-    function initTwitterObserver() {
-        loadTwitterWidgets();
-
-        if (window.twttr && window.twttr.ready) {
-            window.twttr.ready(() => {
-                loadTwitterWidgets();
-            });
-        }
-
-        const timeline = document.querySelector('.bitstream-feed') || document.querySelector('.bitstream-timeline') || document.body;
-        if (timeline && window.MutationObserver) {
-            const observer = new MutationObserver((mutations) => {
-                let hasTwitterNode = false;
-                for (const mutation of mutations) {
-                    for (const node of mutation.addedNodes) {
-                        if (node.nodeType === Node.ELEMENT_NODE) {
-                            if ((node.classList && (node.classList.contains('twitter-tweet') || node.classList.contains('bit-rebit-embed-twitter'))) || (node.querySelector && (node.querySelector('.twitter-tweet') || node.querySelector('.bit-rebit-embed-twitter')))) {
-                                hasTwitterNode = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (hasTwitterNode) break;
-                }
-                if (hasTwitterNode) {
-                    loadTwitterWidgets(timeline);
-                }
-            });
-            observer.observe(timeline, { childList: true, subtree: true });
-        }
-    }
-
     // Export namespace
     window.BitStream = window.BitStream || {};
-    window.BitStream.loadTwitterWidgets = loadTwitterWidgets;
     window.BitStream.Timeline = {
         init: function () {
             initTimelineEditModal();
@@ -3721,7 +3635,6 @@
             initPushNotifications();
             initBottomNavAndSheets();
             initImageDownloadProtection();
-            initTwitterObserver();
             cleanupUrlParams();
             parseTimelineCards();
             if (typeof parseEmojis === 'function') {
@@ -3733,7 +3646,6 @@
                 window.syncEditPreviewArea();
             }
         },
-        loadTwitterWidgets: loadTwitterWidgets,
         showDeleteConfirmation: showDeleteConfirmation,
         showDiscardConfirmation: showDiscardConfirmation,
         initTimelineEditModal: initTimelineEditModal,

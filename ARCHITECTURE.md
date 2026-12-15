@@ -15,7 +15,10 @@ This index serves as the primary map for understanding the backend and frontend 
     * `init()`: Runs initialization steps, loads files via `load_includes()`, and instantiates components via `init_components()`.
     * `strip_image_metadata_on_upload($metadata, $attachment_id)`: Intercepts attachment uploads to strip image metadata (EXIF/GPS) from full images and generated sub-sizes.
     * `strip_metadata_from_file($file_path)`: Uses `Imagick` (preferred) or `GD` (fallback) to clean metadata from JPEGs, PNGs, and WebPs.
+    * `attach_embed_styles()`: Just before styles print (`wp_print_styles`, `admin_print_styles`, `wp_print_footer_scripts`), adds `bitstream-embeds` as a dependency of `bitstream-css`, wherever that stylesheet was enqueued.
     * `filter_upload_mimes($mimes)`: Ensures video formats (`mp4`, `m4v`, `mov`, `webm`, `3gp`, `3gpp`, `mkv`, `avi`) are permitted for media uploads and PWA Web Share Target.
+  * `bitstream_vendor($library, $key = 'version')`: Returns bundled third-party library info (`version`, `package`, Twemoji `assets_base`) from the generated [includes/vendor-manifest.php](includes/vendor-manifest.php). Used for asset version strings and localized vendor URLs.
+  * `bitstream_vendor_url($library, $file)`: Public URL of a file in `assets/vendor/<library>/`, with `?ver=<library version>` for cache busting.
   * `bitstream_render_rebit_section($post_id)`: Delegation wrapper calling `BitStream_Content_Display::render_rebit_section($post_id)`.
   * `bitstream_render_nested_quoted_card($post_id, $depth)`: Delegation wrapper calling `BitStream_Content_Display::render_nested_quoted_card($post_id, $depth)`.
   * `bitstream_comment_callback($comment, $args, $depth)`: Delegation wrapper calling `BitStream_Content_Display::comment_callback($comment, $args, $depth)`.
@@ -26,6 +29,7 @@ This index serves as the primary map for understanding the backend and frontend 
 * **Registered Hooks**:
   * Action: `wp_enqueue_scripts` -> `register_global_assets` (priority 5)
   * Action: `admin_enqueue_scripts` -> `register_global_assets` (priority 5)
+  * Action: `wp_print_styles` / `admin_print_styles` / `wp_print_footer_scripts` -> `attach_embed_styles` (priority 1)
   * Filter: `wp_generate_attachment_metadata` -> `strip_image_metadata_on_upload`
   * Filter: `upload_mimes` -> `filter_upload_mimes`
 
@@ -60,7 +64,7 @@ This index serves as the primary map for understanding the backend and frontend 
 * **Classes & Functions**:
   * `BitStream_Ajax_Handlers`: Primary AJAX router.
     * `__construct()`: Maps the AJAX hooks to class methods.
-    * `get_localized_data()`: Generates localized parameters (AJAX URLs, nonces, settings, active moods) for outputting to frontend scripts.
+    * `get_localized_data()`: Generates localized parameters (AJAX URLs, nonces, settings, active moods) for outputting to frontend scripts. Includes a `vendor` map (`twemoji_base`, `emoji_data`, `fa_icons`, `html_to_image`) so scripts never hardcode library URLs or versions, and `font_awesome` (provider info from `BitStream_Font_Awesome::client_data()`).
     * `sanitize_live_preview_markup($markup)`: Strips recursive elements (like comments and forms) to ensure safe live card pre-rendering inside the composer.
     * `assign_attachments_to_bit($post_id, $attachment_ids)`: Connects uploaded media IDs to parent posts for ownership and cleanup tracking.
     * `cleanup_bit_attachments($post_id)`: Triggers automatic file cleaning on post deletion.
@@ -76,8 +80,10 @@ This index serves as the primary map for understanding the backend and frontend 
     * `handle_like()`: Validates like/unlike requests and manages dual voter tracking (`_bitstream_liked_by` postmeta storing user IDs for logged-in users and IP hashes for anonymous visitors) to prevent duplicate vote inflation.
     * `handle_delete_post()`: Clientside triggered post trashing.
     * `handle_load_more()`: Renders paginated masonry cards.
-    * `handle_fetch_og_data()`: Scrapes link meta tags.
-    * `handle_render_rebit_preview()`: Formats draft links metadata previews.
+    * `handle_fetch_og_data()`: Link metadata for the composer: the embed card summary when a provider handles the URL (`BitStream_Embeds::fetch_card`), otherwise OpenGraph.
+    * `handle_render_rebit_preview()`: Live rebit preview: renders the embed card directly (`BitStream_Embed_Renderer`), or for plain links a temporary draft run through `render_rebit_section()`.
+    * `attach_embed_card($post_id, $url)` (private): Stores the embed card on a rebit when a provider handles its URL (both composer save paths); returns null for plain links, which keep the OG card with manual overrides.
+    * `get_rebit_embed_preview_data($url)` (private): `is_embeddable` / `embed_type` (provider id) for the composer, from `BitStream_Embeds::provider_for()`.
     * `handle_get_quoted_bit()`: Returns cards details for quote embeds.
     * `handle_get_draft_data()` / `handle_get_post_edit_data()`: Resolves data fields for editing drafts or post updates.
     * `handle_save_custom_moods()`: Persists user-defined emotion overrides.
@@ -113,13 +119,33 @@ This index serves as the primary map for understanding the backend and frontend 
   * Action: `before_delete_post` -> `flush_user_post_counts_on_delete`
 
 ### [includes/class-og-fetcher.php](includes/class-og-fetcher.php)
-* **Description**: Specialized parser to scrape URL headers for indexing ReBit bookmarks.
-* **Component Interactions**: Used by `class-ajax-handlers.php` inside the OG fetching endpoint.
+* **Description**: OpenGraph scraper for ordinary links (social networks, video and music services are handled by the embed providers in `includes/embeds/`).
+* **Component Interactions**: Used by `class-ajax-handlers.php` (composer fetch, preview, save) and `save_rebit_og_data()` for links no embed provider handles.
 * **Classes & Functions**:
   * `BitStream_OG_Fetcher`: Metadata fetch utility.
-    * `fetch_og_data($url)`: Evaluates targets, queries transients, performs oEmbed queries, or makes SSRF-protected HTTP gets to extract title/image/descriptions.
-    * `fetch_twitter_oembed($url)`: Connects to public bridge pipelines (vxtwitter/fxtwitter) and official oEmbed fallback for Twitter/X URLs to extract tweet text, author info, avatar, and media images.
-    * `fetch_instagram_data($url)`: Parses Instagram posts, reels, and stories for authors, media images, avatars, dimensions, and captions. Canonicalizes plural `/reels/` to `/reel/`, provides fallback to Meta's public oEmbed API for embed HTML and metadata, and guards against caching empty scrape failures.
+    * `fetch_og_data($url)`: Queries a 24h transient, then WordPress core oEmbed, then an SSRF-protected HTTP GET, parsing JSON-LD and OpenGraph/Twitter meta tags for title/description/image.
+
+### Social Embeds ([includes/embeds/](includes/embeds/))
+Turns a shared URL into a normalized **card** stored on the rebit and rendered with one layout for every network. Media is hotlinked; cards whose signed media links expire (Instagram `oe=`, TikTok `x-expires=`) are refreshed in the background.
+* **[includes/embeds/class-embeds.php](includes/embeds/class-embeds.php)** — `BitStream_Embeds` (facade, storage, refresh). The card format is documented in the file header.
+  * `provider_for($url)`, `get_providers()` (filter `bitstream_embed_providers`), `fetch_card($url, $force)` (transient `bitstream_embed_{md5}`, 6h; URLs no provider claims are read once by private `discover()`: BitStream discovery link, then article metadata; misses are remembered for an hour in `bitstream_embed_miss_{md5}`), `normalize($card)` (sanitizes every field, max 10 media), `summary($card)` (title/description/image for feeds and notifications).
+  * `get_post_card($post_id)`, `attach_to_post($post_id, $url, $card = null)` (writes the card plus `_bitstream_og_title` / `_desc` / `_image` summary meta, deletes legacy `_bitstream_rebit_embed_html`), `clear_post($post_id)`.
+  * `maybe_schedule_refresh($post_id, $card)` (called on render when media expired), `refresh_post($post_id)` (with exponential backoff), `sweep_expiring()` (daily, cards expiring within a day), `migrate_batch()` (converts pre-4.0 rebits, 10 per run, until option `bitstream_embeds_migrated` is set), `schedule_events()` / `unschedule_events()`.
+  * Helpers for providers: `http_get()` / `http_get_json()` (`wp_safe_remote_get`, generic user agent), `detect_expiry()`, `kses_text_html()`, `kses_widget_html()`, `status_html()`, `to_timestamp()`, `host()`.
+  * **Post meta**: `_bitstream_embed` (card), `_bitstream_embed_expires`, `_bitstream_embed_retry_at`, `_bitstream_embed_failures`, `_bitstream_embed_checked` (migration).
+  * **Hooks**: Actions `bitstream_embed_refresh` (single event per post), `bitstream_embed_refresh_sweep` (daily), `bitstream_embed_migrate`; `init` -> `schedule_events`. Filter `bitstream_embed_providers`.
+* **[includes/embeds/class-embed-renderer.php](includes/embeds/class-embed-renderer.php)** — `BitStream_Embed_Renderer`: `render($post_id, $card, $rebit_url)` (label line + card; bits on this site render live through `render_nested_quoted_card()` inside `.bitstream-quoted-preview.bs-embed-local`), `label($card, $url)` (ReBit Mappings win over the provider's label/icon, except for bits: "shared a bit" / "shared a rebit", checked live for local bits, with BitStream's logo via `logo_url()`, nightly variant on nightly builds), `card($card)` (post / article / click-to-load player / official widget; articles on this site are rebuilt live from `local_post`). Classes: `.bs-embed`, `.bs-embed-article` (`-cover`, `-site`, `-site-icon`, `-title`, `-excerpt`, `-meta`), `.bs-embed--{provider}`, `.bs-embed-post`, `.bs-embed-header`, `.bs-embed-text`, `.bs-embed-media`, `.bs-embed-link`, `.bs-embed-quote`, `.bs-embed-footer`, `.bs-embed-player`, `.bs-embed-widget`.
+* **[includes/embeds/class-bitstream-api.php](includes/embeds/class-bitstream-api.php)** — `BitStream_Bit_API`: public read-only REST route `GET /wp-json/bitstream/v1/bits/{id}` (published, non-password bits only; filter `bitstream_bit_api_data`), and a `<link rel="alternate" type="application/vnd.bitstream.bit+json">` discovery tag in `wp_head` on single bits and on `?highlight_bit=` pages. Helpers `bit_data()`, `bit_url()`, `is_public_bit()`, `current_bit_id()`.
+* **[includes/embeds/providers/](includes/embeds/providers/)** — one class per network extending `BitStream_Embed_Provider` (`matches($url)`, `fetch($url)`; parsing in separate static methods so it can be tested offline), checked in this order:
+  * `class-provider-bitstream.php` — bits on this site (by id, rendered live) and `?highlight_bit=` URLs on other sites (`discover($url, $page = null)` reads the discovery link, `parse($data)`).
+  * `class-provider-x.php` — X/Twitter via FxTwitter API v2 → v1 → `publish.x.com` oEmbed (text only). `parse_status()`.
+  * `class-provider-bluesky.php` — `public.api.bsky.app` (`resolveHandle`, `getPosts`); images, video, external links, quotes, `recordWithMedia`; `text_to_html()` applies rich-text facets (byte offsets).
+  * `class-provider-instagram.php` — posts/reels via fxinstagram → FixEmbed (Mastodon-format status APIs; counts stripped by `strip_counts()`) → Meta tokenless oEmbed widget. Stories (`/stories/{user}/{id}`): fxinstagram, else `story_card()` (account name and avatar from the fxinstagram profile page, plus a link to the story).
+  * `class-provider-threads.php` — Threads tokenless oEmbed widget (click-to-load).
+  * `class-provider-tiktok.php` — TikTok oEmbed + `tiktok.com/player/v1/{id}`.
+  * `class-provider-oembed.php` — YouTube (`youtube-nocookie.com`), Vimeo, Spotify, SoundCloud via WordPress core oEmbed; `service()`, `youtube_id()`, `parse()`.
+  * `class-provider-mastodon.php` — any fediverse server by URL shape (`/@user/id`, `/users/u/statuses/id`, `/notice/id`, Pixelfed `/p/user/id`), confirmed by `/api/v1/statuses/{id}`. `parse_status()` is shared with the Instagram fixers.
+  * `class-provider-article.php` — blog posts and articles (card type `article`, provider `article`). `matches()` claims Medium URLs and published posts on this site (`local_post_id()`, filter `bitstream_article_post_types`, default `['post']`); `local_card()`; Medium via RSS (`medium_feeds()`, `parse_medium_feed()`, `medium_fallback()`); any other page via `from_page($url, $html)`: requires og:type `article`, a JSON-LD Article/BlogPosting/NewsArticle (`json_ld_article()`, `@id` refs resolved) or a WordPress REST post link (`wp_rest_link()`, same host, then `apply_wp_post()` with `_embed`). `platform()` detects WordPress / Blogger / Ghost / Substack for the label ("shared a blog post" vs "shared an article") and icon (`platform_icon()`); `site_icon()`, `excerpt()`, `minutes()`.
 
 ### [includes/class-error-logger.php](includes/class-error-logger.php)
 * **Description**: Logs system bugs and serves the Debug Log admin page.
@@ -175,7 +201,8 @@ This index serves as the primary map for understanding the backend and frontend 
 * **Description**: Oversees dynamic PWA generation, Web Share Target processing, and Web Push notifications.
 * **Component Interactions**: Intercepts queries to render [manifest.json](manifest.json) or [sw.js](sw.js).
 * **Classes & Functions**:
-    * `is_nightly_instance()`: Environment-aware helper detecting whether the site is running on a nightly development instance (`BITSTREAM_NIGHTLY`, `vps.facundopignanelli.com`, or `nightly` hosts) to serve blue branding and "BitStream Nightly" PWA configuration.
+    * `release_channel()`: `'nightly'`, `'beta'` or `''` (stable), opt-in only via the `BITSTREAM_NIGHTLY` / `BITSTREAM_BETA` constants in `wp-config.php` (never derived from the host name).
+    * `is_nightly_instance()`: Shorthand for `release_channel() === 'nightly'` to serve blue branding and "BitStream Nightly" PWA configuration.
     * `pwa_assets()`: Prints manifest URLs, apple touch icons, theme colors, and registers service workers in headers.
     * `serve_service_worker()` / `serve_manifest()`: Renders files on query matches.
     * `handle_shortcut_requests()`: Intercepts shortcut paths to load the composer.
@@ -233,7 +260,8 @@ This index serves as the primary map for understanding the backend and frontend 
     * `is_attachment_used($attachment_id, $exclude_post_ids)`: Checks if an attachment is still referenced by parent relations, metadata, or post content inline tags.
     * `render_card($post_id, $skip_content_filter, $options)`: Primary generator of timeline card HTML.
     * `render_nested_quoted_card($post_id, $depth)`: Renders recursively quoted posts (up to depth of 1) with specific display constraints.
-    * `render_rebit_section($post_id)`: Renders shared links or video embeds (e.g. YouTube frames, mapped oEmbed structures, X/Twitter native cards, responsive Instagram cards preserving 1:1/portrait/landscape aspect ratios with play button overlays, and official Meta interactive embeds fallback).
+    * `render_rebit_section($post_id)`: Renders the stored embed card through `BitStream_Embed_Renderer`; otherwise the OpenGraph link card (and, for pre-4.0 rebits a provider can handle, schedules a background conversion).
+    * `save_rebit_og_data($post_id)`: On `save_post_bit`, attaches an embed card when a provider handles the rebit URL (re-fetched when the URL changes), otherwise fills missing OpenGraph meta.
     * `comment_callback($comment, $args, $depth)`: Custom walker callback for modern, semantic comment layout rendering on frontend posts.
 * **Registered Hooks**:
   * Action: `template_redirect` -> `handle_single_bit_display`
@@ -286,6 +314,22 @@ This index serves as the primary map for understanding the backend and frontend 
   * Edit Modal: `99 990`
   * Sheets / Search Screens: `99 997` / `99 996`
 
+### [assets/css/bitstream-colors.css](assets/css/bitstream-colors.css)
+* **Description**: Colour tokens, printed inline (minified) before `bitstream-css` / `bitstream-embeds` by `BitStream_Colors` — the file is the source, not enqueued directly. **Never hard-code a colour in BitStream CSS**; use:
+  * Accent: `--bitstream-accent`, `--bitstream-accent-contrast` (text on accent fills), `--bitstream-accent-2`, and derived `-hover`, `-strong`, `-soft`, `-faint`, `-border`, `-border-strong`, `-ink`, `-ink-muted`, `-ink-subtle`. Translucent accents: `color-mix(in srgb, var(--bitstream-accent) N%, transparent)`.
+  * Surfaces: `--bitstream-surface` (cards, dialogs), `-surface-alt` (inputs, sub-panels), `-surface-muted` (hover), `-surface-strong`.
+  * Borders: `--bitstream-border`, `-border-subtle`, `-border-strong`. Text: `--bitstream-heading`, `-text`, `-text-secondary`, `-text-muted`, `-text-subtle`.
+  * Status/badges: `--bitstream-danger`, `-danger-strong`, `-danger-soft`, `-danger-border`, `-info-soft`, `-info-fg`, `--bitstream-badge-{mood,media,quote}-{bg,fg,border}`.
+  * The first `:root` block is the light set (the dark set overrides exactly these names); the second block (derived tokens) is also declared on `body.dark-mode, .dark-theme, .is-dark-theme` so derived colours recompute where the dark set is applied. There are no `body.dark-mode` / `prefers-color-scheme` rules in the stylesheets: dark mode is tokens only.
+  * Always-dark components (lightbox, media overlays, tooltips, toasts, cropper stage) keep literal colours. Inline styles in PHP/JS use `var(--bitstream-token, <light literal>)`.
+  * `bitstream.css` sets `color: var(--bitstream-text)` on BitStream containers and a zero-specificity surface/text default for un-styled form fields.
+
+### [assets/css/bitstream-embeds.css](assets/css/bitstream-embeds.css)
+* **Description**: Styles for social embed cards (`.bs-embed-*`): post card, media grid, link card, quoted post, article card (1.91:1 cover, site row, clamped title/excerpt, byline), click-to-load players, official-widget placeholder, dark mode. Loaded as a dependency of `bitstream-css` (see `attach_embed_styles()` in `bitstream.php`). Image rules use `!important` because cards can sit inside quoted bits.
+
+### [assets/js/bitstream-embeds.js](assets/js/bitstream-embeds.js)
+* **Description**: Delegated behaviour for embed cards: click-to-load players (iframe from `data-src`), loading Instagram/Threads widgets on request, broken avatars → initial / broken media, article covers and site icons hidden, and "Show more" for long post text (MutationObserver for cards added later). Exposes `window.BitStreamEmbeds.clamp`. Dependency of `bitstream-js`.
+
 ### [assets/js/bitstream.js](assets/js/bitstream.js)
 * **Description**: Main frontend bootstrap script. Initializes all modular components under the `window.BitStream` namespace (`window.BitStream.Media`, `window.BitStream.Timeline`, `window.BitStream.UI`, `window.BitStream.Editor`) upon DOMContentLoaded. Detects PWA share target launches and displays confirmation notifications.
 
@@ -318,16 +362,84 @@ This index serves as the primary map for understanding the backend and frontend 
   * Fetches quoted bit summaries via AJAX to display quote previews directly inside Gutenberg.
   * Manages media block creation for items enqueued from share sheets.
 
+### Vendor libraries ([assets/vendor/](assets/vendor/))
+Every third-party library lives in its own `assets/vendor/<id>/` folder with its license. **Never edit these by hand** — they are generated by [tools/vendor/sync.mjs](tools/vendor/sync.mjs) from the pinned versions in [tools/vendor/vendor.json](tools/vendor/vendor.json), which also writes [includes/vendor-manifest.php](includes/vendor-manifest.php) (read via `bitstream_vendor()`).
+* **[assets/vendor/fontawesome/](assets/vendor/fontawesome/)**: Font Awesome Free (`css/all.min.css`, `webfonts/*.woff2`, `LICENSE.txt`) plus the generated `icons.json` catalogue (free classic solid/regular/brands, `fas|far|fab fa-*`, and an `added` map of the release that introduced each icon since 6.0) consumed by the ReBit icon picker (`bitstream-settings.js` → `iconAvailabilityFilter()` hides icons newer than the site's Font Awesome; `admin-rebit-mappings-interface.php`). Only loaded when the site has no suitable Font Awesome (see `includes/class-font-awesome.php`), as the prefixed `bitstream-font-awesome` style (dependency of `bitstream-css`). Font Awesome 7 icons are fixed-width by default; `bitstream.css` sets `--fa-width: auto` on BitStream elements to keep natural-width icons. The plugin bundles no text webfonts: all UI text inherits the theme font (`font-family: inherit`).
+* **[assets/vendor/html-to-image/](assets/vendor/html-to-image/)**: html-to-image UMD build, source map and `LICENSE`. Lazy-loaded by `loadHtmlToImage()` in `bitstream-timeline.js` (from `bitstream_ajax.vendor.html_to_image`) only when a user picks "Share as Image", exposing `window.htmlToImage`.
+* **[assets/vendor/twemoji/](assets/vendor/twemoji/)**: Twemoji script (`twemoji.min.js`, registered as `bitstream-twemoji`, dependency of `bitstream-js`). Emoji **images** are not bundled: they load from jsDelivr pinned to the same release (`bitstream_vendor('twemoji', 'assets_base')` → `bitstream_ajax.vendor.twemoji_base`). `bitstream-timeline.js` lets `twemoji.parse()` compute file names; the composer emoji picker uses `twemojiFileName()` (same rule as `tools/vendor/sync.mjs`: no leading zeros, `FE0F` dropped unless the sequence contains a ZWJ).
+* **[assets/vendor/emoji-data/](assets/vendor/emoji-data/)**: Trimmed `emoji.json` built from emoji-datasource (fields: `name`, `unified`, `short_name`, `short_names`, `category`, `sort_order`, `skin_variations[tone].unified`), filtered to emoji that have an image in the pinned Twemoji release. Loaded by the composer emoji picker from `bitstream_ajax.vendor.emoji_data`.
+
+### [includes/class-font-awesome.php](includes/class-font-awesome.php)
+* **Description**: Chooses the Font Awesome provider. When the official **Font Awesome plugin** is active with version `>= MIN_VERSION` (6.5.2 — first release with `fa-bluesky`), BitStream uses the site's copy (incl. Pro and Kits, webfont or SVG technology) and registers `bitstream-font-awesome` as an empty alias; otherwise it registers the bundled `assets/vendor/fontawesome/css/all.min.css`.
+* **Classes & Functions**:
+  * `BitStream_Font_Awesome`:
+    * `register_requirements()`: On `font_awesome_preferences`, calls `FortAwesome\fa()->register(['name' => 'BitStream', 'version' => [['6.5.2', '>=']]])` so the Font Awesome plugin can warn admins about too-old configurations.
+    * `site_info()`: Official plugin config (`version`, `pro`, `technology`, `kit`) or `null`; errors are swallowed.
+    * `version_satisfies($version)`: Accepts concrete versions and kit ranges (`6.x`, `7.x`); `latest` (= 5.x) is rejected.
+    * `use_site()`: Final decision, filterable via `bitstream_use_site_font_awesome` (`$use`, `$info`).
+    * `register_style()`: Called from `BitStream_Plugin::register_global_assets()`.
+    * `client_data()`: Localized as `bitstream_ajax.font_awesome` (`source` site|bundled, `version`, `pro`, `kit`).
+    * `site_catalogue($refresh)`: Icon picker catalogue for the site's Font Awesome — queries the official plugin's GraphQL API (`fa()->query()`) for the release's icons and the styles the site's license allows (Free or Pro), plus the Kit's uploaded icons when a Kit is configured (Kit query failures are ignored). Cached in the `bitstream_fa_catalogue_<md5>` transient for 12 h, keyed by version/Pro/Kit and `CATALOGUE_SCHEMA`.
+    * `build_catalogue($release, $pro, $kit)`: Pure builder → `{source, version, pro, styles: [[key, label, prefix]], icons: [[name, [styleIdx…]]], kit: [names]}`; styles ordered by `FAMILY_ORDER` / `STYLE_ORDER` (Brands, Solid, Regular, Light, Thin… then Duotone, Sharp, Sharp Duotone).
+    * `style_prefix($family, $style)` / `style_label($family, $style)`: Class prefix (`fa-solid`, `fa-duotone`, `fa-sharp fa-light`) and tab label for a family/style pair.
+    * `ajax_icon_catalogue()`: `wp_ajax_bitstream_fa_icon_catalogue` (nonce `bitstream_rebit_mappings_nonce`, `manage_options`); 404 `bundled` when the site's Font Awesome is not used, 502 on query failure (the picker then falls back to the bundled `icons.json`).
+    * `outdated_notice_message()` / `render_outdated_notice()`: Admin warning (Plugins, Font Awesome settings and BitStream screens; `manage_options` only) when the official plugin is configured below `MIN_VERSION`, e.g. a Kit on "latest" (5.x), so BitStream has to load its own copy too.
+* **Registered Hooks**:
+  * Action: `font_awesome_preferences` -> `register_requirements`
+  * Action: `wp_ajax_bitstream_fa_icon_catalogue` -> `ajax_icon_catalogue`
+  * Action: `admin_notices` -> `render_outdated_notice`
+  * Filter (provided): `bitstream_use_site_font_awesome`
+* **SVG technology support**: Font Awesome's "SVG with JavaScript" replaces `<i class="fa-…">` with `<svg class="svg-inline--fa">`. Every CSS rule targeting icon `i` elements has a `svg.svg-inline--fa` twin, JS finds icons with `i, svg.svg-inline--fa` and swaps icons by replacing the element with a fresh `<i>` (`bsFindIcon()` / `bsSetIcon()` in `bitstream-timeline.js`), and loading spinners are CSS-only (no icon-font pseudo-elements).
+
+### [includes/class-colors.php](includes/class-colors.php)
+* **Description**: Colour resolution for accent and light/dark appearance. Reads the active theme's colour palette (`wp_get_global_settings(['color','palette'])` — user Global Styles first, then the theme's `theme.json` / `editor-color-palette`; core's default palette is ignored).
+  * **Accent** (Settings → Personalisation → Colours): *Automatic* (first of `accent-1`, `accent`, `primary`, `brand`), a specific palette slug, or *Custom*; the custom colour is also the fallback when the theme defines no accent.
+  * **Appearance**: *Match theme* (default — dark when the theme's `base`/`background` colour is dark, otherwise light unless the theme adds `body.dark-mode`, `.dark-theme` or `.is-dark-theme`), *Match device* (`prefers-color-scheme`, plus those classes), *Light*, *Dark*. wp-admin always stays light.
+  * **Dark palette** (`dark_tokens()`): built from the theme's own `base`/`contrast` colours when the theme is dark, else from slate `#0f172a`/`#f1f5f9`; surfaces/borders/text are mixes of the two. The accent (and `accent-2`) is lightened toward the contrast colour until it reaches 4.5:1 on the dark surface (the default green uses `#4ade80`), and `--bitstream-accent-contrast` is recomputed.
+  * **Page background** (`page_override_queries()`): when the Appearance disagrees with the theme — *Dark* on a light theme, *Light* on a dark theme, or *Match device* when the visitor's preference differs (media query) — BitStream pages (`PAGE_SELECTORS`: feed, single bit, settings) get `background-color: var(--bitstream-surface-alt); color: var(--bitstream-text)`. *Match theme* never touches the theme's background.
+  * Output: one inline `<style>` on the src-less `bitstream-colors` handle = the minified tokens of `assets/css/bitstream-colors.css` (`token_css()`) + `:root{--bitstream-accent;--bitstream-accent-contrast}` + the dark token set (with `color-scheme:dark`) on the selectors from `dark_targets()`. No extra request, never missing from the PWA cache.
+* **Options**: `bitstream_accent_source` (`''` automatic | `custom` | palette slug), `bitstream_accent_color` (hex, default `#2c6e49`), `bitstream_color_scheme` (`theme` | `device` | `light` | `dark`).
+* **Classes & Functions**:
+  * `BitStream_Colors`:
+    * `register_style()`: Registers the `bitstream-colors` style with the inline CSS. `attach_to_styles()`: makes it a dependency of `bitstream-css` and `bitstream-embeds` wherever they load.
+    * `get_theme_palette()`: `slug => [slug, name, color]`, filterable via `bitstream_theme_palette`.
+    * `resolve()`: `{slug, hex, css, source, is_default}` (cached; `reset_cache()`). `get_accent_hex()`: literal hex for places that cannot use CSS variables (PWA `theme-color` meta and manifest `theme_color`).
+    * `get_scheme()`, `theme_is_dark()`, `dark_tokens()`, `dark_targets()`, `page_override_queries()`, `inline_css()`.
+    * Colour helpers: `mix($a, $b, $t)`, `contrast_ratio()`, `readable_on($hex, $bg, $light)`, `contrast_color($hex)` (`#fff` or `#111`), `relative_luminance()`, `to_hex()`.
+    * `maybe_save_settings()`: Handles the Personalisation colours form on `init` (nonce `bitstream_accent_save`, `manage_options`) so the page rendered after saving already uses the new colours. `save_from_request($source, $color, $scheme)` sanitizes.
+    * `render_settings_section()`: Colours form (accent swatches + custom colour input, Appearance choice), called from `BitStream_Shortcodes::render_settings_personalisation()`.
+* **Registered Hooks**:
+  * Actions: `wp_enqueue_scripts` / `admin_enqueue_scripts` / `enqueue_block_editor_assets` -> `register_style`; `wp_print_styles` / `admin_print_styles` / `wp_print_footer_scripts` -> `attach_to_styles`; `init` -> `maybe_save_settings`
+  * Filter (provided): `bitstream_theme_palette`
+
+### [includes/vendor-manifest.php](includes/vendor-manifest.php)
+* **Description**: GENERATED by `tools/vendor/sync.mjs`. Returns `[id => [package, version, assets_base?]]` for every bundled library. Do not edit.
+
+> Third-party credits, licenses and the external-services disclosure live in the **Credits & Third-Party Services** section of [README.md](README.md). Update it whenever a bundled library or external service is added, upgraded or removed.
+
 ---
 
-## 5. Automated Testing Infrastructure ([tests/](tests/))
+## 5. Build, Release & Vendor Tooling
+
+### [tools/vendor/vendor.json](tools/vendor/vendor.json) & [tools/vendor/sync.mjs](tools/vendor/sync.mjs)
+* **Description**: Single source of truth for bundled third-party libraries (npm package, exact version, files to copy, build steps). `node tools/vendor/sync.mjs` (`npm run vendor:sync`) fetches each package with `npm pack` (no install scripts), rebuilds `assets/vendor/<id>/`, runs build steps (`fontawesome-catalogue` → `icons.json`; `emoji-data` → trimmed `emoji.json` checked against the jsDelivr file list of the pinned Twemoji release), removes stale vendor folders and writes `includes/vendor-manifest.php`. `--outdated` (`npm run vendor:outdated`) reports newer npm releases without changing anything. Update workflow is documented in README → Credits & Third-Party Services.
+
+### [tools/build-zip.sh](tools/build-zip.sh) & [.distignore](.distignore)
+* **Description**: `bash tools/build-zip.sh` (`npm run build:zip`) builds `dist/bitstream-<version>.zip` (top-level `bitstream/` folder) from the plugin minus everything listed in `.distignore` (VCS/CI, editor & agent files, `.wordpress-org/`, dev docs, `tools/`, `tests/`, Docker dev env, package manifests). Fails if the zip exceeds the WordPress.org 10 MB upload limit. `dist/` is git-ignored.
+
+### [.wordpress-org/](.wordpress-org/)
+* **Description**: WordPress.org listing assets (screenshots now; banners/icons later) — referenced by README.md and uploaded to the plugin's SVN `/assets` folder, never shipped in the plugin zip. Screenshots must be renamed `screenshot-N.png` to match `readme.txt` captions when the directory listing is prepared.
+
+---
+
+## 6. Automated Testing Infrastructure ([tests/](tests/))
 
 ### [playwright.config.ts](playwright.config.ts)
-* **Description**: Primary configuration for end-to-end browser automation running against `https://nightly.facundopignanelli.com` (local Docker/Nginx development instance). Configures `desktop-chrome` (1280x800), `mobile-chrome` (390x844 with touch), `mobile-small` (375x667 with touch), and `guest` projects, single-worker execution, and fast native ext4 caching for test results and traces.
+* **Description**: Primary configuration for end-to-end browser automation running against `https://nightly.chaozz.ar` (local Docker/Nginx development instance). Configures `desktop-chrome` (1280x800), `mobile-chrome` (390x844 with touch), `mobile-small` (375x667 with touch), and `guest` projects, single-worker execution, and fast native ext4 caching for test results and traces.
 
 ### End-to-End Browser Test Suite ([tests/e2e/](tests/e2e/))
 * **[tests/e2e/global-setup.ts](tests/e2e/global-setup.ts)**: Global setup hook. Automatically provisions and authenticates the `test_admin` user in WordPress and caches session cookies in `tests/.auth/admin.json` for fast reuse.
-* **[tests/e2e/00-smoke.spec.ts](tests/e2e/00-smoke.spec.ts)**: Verifies timeline connectivity, asset loading, window namespace initialization, and responsive composer layout (desktop embedded vs mobile FAB).
+* **[tests/e2e/00-smoke.spec.ts](tests/e2e/00-smoke.spec.ts)**: Verifies timeline connectivity, asset loading, window namespace initialization, responsive composer layout (desktop embedded vs mobile FAB), and that exactly one Font Awesome loads: the site's (official plugin — no bundled copy requested) or the bundled `assets/vendor/fontawesome/` copy (all webfonts resolve), never cdnjs; icons render as webfont glyphs or inline SVG.
 * **[tests/e2e/01-micro-editor.spec.ts](tests/e2e/01-micro-editor.spec.ts)**: Tests `contenteditable` micro-editor typing, real-time `.bs-editor-hashtag` and `.bs-editor-url` formatting spans, emoji lookbehinds (`😋#yum`), hashtag autocomplete popup keyboard navigation, and XSS sanitization.
 * **[tests/e2e/02-composer-popovers.spec.ts](tests/e2e/02-composer-popovers.spec.ts)**: Tests modal-free inline popovers for Link/Rebit (URL fetch and preview card), Media (upload vs library), Schedule (future datetime and badges), and character counters.
 * **[tests/e2e/03-mood-popover-and-edit-mode.spec.ts](tests/e2e/03-mood-popover-and-edit-mode.spec.ts)**: Tests 320px floating mood reaction popover, 1-click select and deselect, inline `+` custom mood creation, dedicated ✏️ Edit Mode, delete badges with 5-second Undo toast, and auto-exit on dismissal.
@@ -335,18 +447,23 @@ This index serves as the primary map for understanding the backend and frontend 
 * **[tests/e2e/05-unified-quote-and-edit.spec.ts](tests/e2e/05-unified-quote-and-edit.spec.ts)**: Tests unified Edit and Quote modes inside the main composer: "Editing Bit #ID" banner, submit button transformation, quote preview embeds, cancel editing, full round-trip bit editing with content update verification on the feed, full round-trip quote posting with nested `.bit-card-quoted-nested` card rendering, and center alignment of images/media in quote previews and nested cards.
 * **[tests/e2e/06-drafts-and-scheduled.spec.ts](tests/e2e/06-drafts-and-scheduled.spec.ts)**: Tests pure-mood draft saving without validation errors, header pill counter synchronization, drafts modal list view with badges, and draft restoration into the composer.
 * **[tests/e2e/07-rebit-mappings-hub.spec.ts](tests/e2e/07-rebit-mappings-hub.spec.ts)**: Tests Settings modal, ReBit Mappings Hub, real-time search filtering, 1-click preset chips, and in-place drawer actions.
-* **[tests/e2e/09-rebit-and-pwa-share.spec.ts](tests/e2e/09-rebit-and-pwa-share.spec.ts)**: Tests in-place ReBit OpenGraph metadata editing (modifying title and description before posting), full ReBit publishing lifecycle with timeline card verification, and PWA Web Share Target URL parameter handling (verifying toast alerts, composer auto-opening, and prefilled text/link content).
+* **[tests/e2e/09-rebit-and-pwa-share.spec.ts](tests/e2e/09-rebit-and-pwa-share.spec.ts)**: Tests in-place ReBit OpenGraph metadata editing (modifying title and description before posting), full ReBit publishing lifecycle with timeline card verification, the Instagram embed card in the composer preview, and PWA Web Share Target URL parameter handling (verifying toast alerts, composer auto-opening, and prefilled text/link content).
 * **[tests/e2e/10-media-upload-and-lightbox.spec.ts](tests/e2e/10-media-upload-and-lightbox.spec.ts)**: Tests native file uploads via the composer file input, thumbnail preview generation, opening the image cropper modal (`.bitstream-cropper-modal`) and applying crops, publishing bits with image attachments, timeline card image rendering, and opening/navigating/closing the full-viewport Lightbox (`.bitstream-lightbox`).
-* **[tests/e2e/11-sharing-link-and-image.spec.ts](tests/e2e/11-sharing-link-and-image.spec.ts)**: Tests timeline post sharing: clicking "Share Link" to copy post URLs with highlight parameters to clipboard, and clicking "Share as Image" to generate branded HTML canvas cards, opening the `#bitstream-share-image-modal` download and copy modal.
+* **[tests/e2e/12-vendor-assets.spec.ts](tests/e2e/12-vendor-assets.spec.ts)**: Verifies the Twemoji script and vendor data are served from `assets/vendor/`, the Twemoji image base is pinned to an exact release, no library code/data is requested from cdnjs or jsDelivr npm, the Font Awesome icon catalogue is populated, and that every emoji picker category renders without a single broken Twemoji image.
+* **[tests/e2e/11-sharing-link-and-image.spec.ts](tests/e2e/11-sharing-link-and-image.spec.ts)**: Tests timeline post sharing: clicking "Share Link" to copy post URLs with highlight parameters to clipboard, and clicking "Share as Image" to generate branded HTML canvas cards, opening the `#bitstream-share-image-modal` download and copy modal (asserting html-to-image is loaded from the bundled `assets/vendor/html-to-image/` copy).
 
+* **[tests/e2e/15-accent-colour.spec.ts](tests/e2e/15-accent-colour.spec.ts)**: Settings → Personalisation colours: lists Automatic and Custom accent options, saving a light custom colour updates `--bitstream-accent` and switches `--bitstream-accent-contrast` to dark text, a dark custom colour reaches the composer buttons; Appearance *Dark* renders dark cards with light text and darkens the page background, *Match device* follows emulated `prefers-color-scheme` (cards and page), *Light* stays light on a dark device; restores the original settings.
 ### Backend Integration Test Suite ([tests/backend/](tests/backend/))
-* **[tests/backend/run-backend-tests.php](tests/backend/run-backend-tests.php)**: Executes inside the `bitstream-dev-wp` container. Verifies 55 automated assertions: PHP syntax linting (`php -l`), constants, custom post type registration, hashtag regex lookbehinds, ReBit domain normalization and presets, OpenGraph fetcher SSRF protections, like handler dual-tracking (`_bitstream_liked_by` user ID vs guest IP hash), attachment usage scanner (`is_attachment_used`), batch SQL custom mood propagation, Preview Shortcode output and admin action suppression (`[bitstream mode="preview"]`), RSS Feed generation and XML standards compliance (`/bitstream/feed/`, `.../bits/`), and PWA Push Notifications AJAX endpoints (`bitstream_get_latest_notification`).
+* **[tests/e2e/14-social-embeds.spec.ts](tests/e2e/14-social-embeds.spec.ts)**: Social embed cards: YouTube click-to-load (`youtube-nocookie.com`, no iframe until clicked), publishing a Mastodon rebit and checking the timeline card (no counts), rebitting a local bit (public bit API, discovery link, live quote-style card), the broken-avatar initial fallback, rebitting a blog post from this site (article card on preview and timeline) and a WordPress.org post (site name, author, broken cover removed).
+* **[tests/e2e/13-icon-picker.spec.ts](tests/e2e/13-icon-picker.spec.ts)**: Opens the ReBit icon picker from Settings → Mappings and verifies it lists the active Font Awesome's icons (the site's copy, labelled "(your site)", or the bundled Free catalogue), builds one tab per available style with counts, filters Brands, and fills the icon field on selection.
+* **[tests/backend/run-backend-tests.php](tests/backend/run-backend-tests.php)**: Executes inside the `bitstream-dev-wp` container. Verifies 235 automated assertions: PHP syntax linting (`php -l`), constants, custom post type registration, hashtag regex lookbehinds, ReBit domain normalization and presets, OpenGraph fetcher SSRF protections, like handler dual-tracking (`_bitstream_liked_by` user ID vs guest IP hash), attachment usage scanner (`is_attachment_used`), batch SQL custom mood propagation, Preview Shortcode output and admin action suppression (`[bitstream mode="preview"]`), RSS Feed generation and XML standards compliance (`/bitstream/feed/`, `.../bits/`), PWA Push Notifications AJAX endpoints (`bitstream_get_latest_notification`), bundled vendor libraries (manifest ↔ `vendor.json` versions, required files and licenses present, pinned Twemoji base, emoji data and icon catalogue validity, localized vendor URLs), and the Font Awesome provider (version rules, official-plugin detection, `bitstream_use_site_font_awesome` override, Free/Pro/Kit icon catalogue building, live site catalogue, outdated-version notice) and release-channel branding (constants only, never the host name; no development host names in shipped code), and social embeds (URL routing for every provider, parsers against saved API responses in `tests/backend/fixtures/embeds/`, count stripping, expiry detection, sanitizing, storage and summary meta, rendering, background refresh scheduling, the public bit API and discovery link, local/remote BitStream cards, and article cards: WordPress page + REST data, Blogger, Ghost, Substack, WordPress.com, news JSON-LD, Medium RSS, home pages and non-articles rejected, local posts rendered live, the miss cache), and the colour resolver (automatic/specific/custom accent sources, fallback when the theme has no accent, contrast text, sanitizing, no hard-coded accent or hand-written dark-mode rules left in the stylesheets; Appearance modes and their selectors, automatic dark mode for dark themes, the dark palette built from the theme's base/contrast colours, dark accents lightened to 4.5:1, page background overridden only when Appearance and theme disagree).
 
 ### Testing Commands (`package.json`)
-* `npm test`: Runs the full testing suite (PHP syntax lint + 55 backend integration tests + 31 desktop E2E tests).
-* `npm run test:quick`: Fast smoke test running PHP syntax scan and all 55 backend integration tests in ~3 seconds.
-* `npm run test:desktop`: Runs all 31 E2E browser tests across desktop viewports.
+* `npm test`: Runs the full testing suite (PHP syntax lint + 207 backend integration tests + 43 desktop E2E tests).
+* `npm run test:quick`: Fast smoke test running PHP syntax scan and all 207 backend integration tests in ~3 seconds.
+* `npm run test:desktop`: Runs all 41 E2E browser tests across desktop viewports.
 * `npm run test:mobile`: Runs mobile viewport tests specifically validating the sticky bottom bar and mobile layout constraints.
 * `npm run test:backend`: Runs the PHP / WP-CLI backend integration tests in Docker.
 * `npm run test:syntax`: Runs `php -l` linting across all plugin PHP files.
+* `npm run vendor:sync` / `npm run vendor:outdated` / `npm run build:zip`: Vendor library sync, update check, and distributable zip build (see section 5).
 

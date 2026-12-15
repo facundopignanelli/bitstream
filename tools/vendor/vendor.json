@@ -1,0 +1,42 @@
+{
+  "$comment": "Third-party libraries bundled in assets/vendor/<id>/. Edit a version here, then run `node tools/vendor/sync.mjs`. Never edit assets/vendor/ or includes/vendor-manifest.php by hand. See ARCHITECTURE.md > Vendor libraries.",
+  "libraries": {
+    "fontawesome": {
+      "package": "@fortawesome/fontawesome-free",
+      "version": "7.3.1",
+      "files": {
+        "css/all.min.css": "css/all.min.css",
+        "webfonts/*.woff2": "webfonts/",
+        "LICENSE.txt": "LICENSE.txt"
+      },
+      "build": ["fontawesome-catalogue"]
+    },
+    "html-to-image": {
+      "package": "html-to-image",
+      "version": "1.11.13",
+      "files": {
+        "dist/html-to-image.js": "html-to-image.js",
+        "dist/html-to-image.js.map": "html-to-image.js.map",
+        "LICENSE": "LICENSE"
+      }
+    },
+    "twemoji": {
+      "package": "@twemoji/api",
+      "version": "17.0.3",
+      "files": {
+        "dist/twemoji.min.js": "twemoji.min.js",
+        "LICENSE": "LICENSE"
+      },
+      "assets_repo": "jdecked/twemoji",
+      "assets_base": "https://cdn.jsdelivr.net/gh/jdecked/twemoji@v{version}/assets/"
+    },
+    "emoji-data": {
+      "package": "emoji-datasource",
+      "version": "16.0.0",
+      "files": {
+        "LICENSE": "LICENSE"
+      },
+      "build": ["emoji-data"]
+    }
+  }
+}
