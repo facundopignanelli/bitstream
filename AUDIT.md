@@ -303,8 +303,10 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
   from the zip, so the shipped plugin has no readme or licence at all.
 - [ ] No `uninstall.php` (options, user meta, post meta, transients, `bitstream-shares/`,
   `bitstream-chunks/`, cron events stay). Deactivation leaves the push cron.
-- [ ] Test suite not in git (`tests/`, `package.json`, `playwright.config.ts` are git-ignored); tests
-  assume the local Docker stack and `nightly.chaozz.ar`; no CI.
+- [x] Test suite not in git (`tests/`, `package.json`, `playwright.config.ts` are git-ignored); tests
+  assume the local Docker stack and `nightly.chaozz.ar`; no CI. *Fixed (except CI):* committed, with
+  settings in `tests/.env`, runners in `tools/test/`, CONTRIBUTING.md; the backend runner refuses
+  HTTP requests (it could be started from the web).
 - [ ] `/bitstream/` path hard-coded ~65 times (PHP, JS, SW, manifest).
 - [ ] i18n: no `load_plugin_textdomain`, ~115 translatable strings, JS strings hard-coded English,
   no `wp.i18n`.

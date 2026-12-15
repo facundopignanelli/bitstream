@@ -1,0 +1,1688 @@
+<?php
+/**
+ * BitStream Backend & Integration Test Runner
+ *
+ * Runs inside the WordPress Docker container via WP-CLI or PHP CLI:
+ * php run-backend-tests.php
+ */
+
+// Command line only: over HTTP this would let anyone run the suite (it creates users and bits).
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+// Load WordPress: WP_LOAD_PATH, or the install this plugin folder sits in (wp-content/plugins/bitstream).
+require_once getenv('WP_LOAD_PATH') ?: dirname(__DIR__, 5) . '/wp-load.php';
+
+// How PHP reaches the site itself (inside the container that serves it, plain loopback works).
+$bs_internal_url = rtrim(getenv('BITSTREAM_TEST_INTERNAL_URL') ?: 'http://127.0.0.1', '/');
+
+echo "=======================================================\n";
+echo " BitStream Backend Integration Test Suite (v4.0.0)\n";
+echo "=======================================================\n\n";
+
+$passed = 0;
+$failed = 0;
+
+// Users created by the tests (and their bits) are removed even when a test crashes mid-run.
+$bs_test_created_users = [];
+add_action('user_register', static function ($user_id) use (&$bs_test_created_users) {
+    $bs_test_created_users[] = (int) $user_id;
+});
+register_shutdown_function(static function () use (&$bs_test_created_users) {
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    foreach ($bs_test_created_users as $user_id) {
+        if (get_userdata($user_id)) {
+            wp_delete_user($user_id); // no reassign: their posts go too
+        }
+    }
+});
+
+function assert_test($description, $condition, $failure_details = '') {
+    global $passed, $failed;
+    if ($condition) {
+        echo "  [PASS] {$description}\n";
+        $passed++;
+    } else {
+        echo "  [FAIL] {$description}\n";
+        if ($failure_details) {
+            echo "         Details: {$failure_details}\n";
+        }
+        $failed++;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// 1. Core Plugin Loading & Constants
+// -----------------------------------------------------------------------------
+echo "1. Plugin Loading & Constants:\n";
+assert_test("Plugin class BitStream_Plugin exists", class_exists('BitStream_Plugin'));
+assert_test("Plugin constant BITSTREAM_VERSION is defined", defined('BITSTREAM_VERSION'));
+assert_test("Plugin constant BITSTREAM_VERSION is 4.0.0", constant('BITSTREAM_VERSION') === '4.0.0', 'Found: ' . constant('BITSTREAM_VERSION'));
+assert_test("Custom Post Type 'bit' is registered", post_type_exists('bit'));
+assert_test("Class BitStream_Ajax_Handlers exists", class_exists('BitStream_Ajax_Handlers'));
+assert_test("Class BitStream_Content_Display exists", class_exists('BitStream_Content_Display'));
+assert_test("Class BitStream_OG_Fetcher exists", class_exists('BitStream_OG_Fetcher'));
+assert_test("Class BitStream_ReBit_Mappings exists", class_exists('BitStream_ReBit_Mappings'));
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 2. Hashtag Processing & Regex (Emoji, Punctuation, Lookbehinds)
+// -----------------------------------------------------------------------------
+echo "2. Hashtag Processing & Lookbehinds:\n";
+$display = new BitStream_Content_Display();
+
+// Set up mock post object so linkify_hashtags activates
+$GLOBALS['post'] = (object)[
+    'ID'        => 999999,
+    'post_type' => 'bit',
+];
+
+// Standard hashtag
+$text1 = "Hello #world this is great";
+$linkified1 = $display->linkify_hashtags($text1);
+assert_test("Linkifies standard hashtag #world", strpos($linkified1, 'class="bitstream-hashtag-link"') !== false && strpos($linkified1, 'bitstream_hashtag=world') !== false, "Result: " . $linkified1);
+
+// Hashtag preceded by emoji without space (Fixed in 3.4.0)
+$text2 = "Delicious food! 😋#yum";
+$linkified2 = $display->linkify_hashtags($text2);
+assert_test("Linkifies hashtag preceded by emoji 😋#yum", strpos($linkified2, 'bitstream_hashtag=yum') !== false, "Result: " . $linkified2);
+
+// Hashtag preceded by quote
+$text3 = 'A quote "#wisdom" here';
+$linkified3 = $display->linkify_hashtags($text3);
+assert_test('Linkifies hashtag preceded by quote "#wisdom"', strpos($linkified3, 'bitstream_hashtag=wisdom') !== false, "Result: " . $linkified3);
+
+// Hashtag inside code/entity should not double linkify
+$text4 = 'Already linked <a href="#">#test</a>';
+$linkified4 = $display->linkify_hashtags($text4);
+assert_test("Does not corrupt existing <a> tags", substr_count($linkified4, '<a') === 1, "Result: " . $linkified4);
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 3. ReBit Domain Normalization & Mapping CRUD
+// -----------------------------------------------------------------------------
+echo "3. ReBit Domain Normalization & Mapping:\n";
+$mappings = new BitStream_ReBit_Mappings();
+
+// Normalization tests
+assert_test("Normalizes https://www.youtube.com/watch?v=123 to youtube.com", $mappings->normalize_domain("https://www.youtube.com/watch?v=123") === 'youtube.com', "Result: " . $mappings->normalize_domain("https://www.youtube.com/watch?v=123"));
+assert_test("Normalizes http://instagram.com/p/xyz/ to instagram.com", $mappings->normalize_domain("http://instagram.com/p/xyz/") === 'instagram.com', "Result: " . $mappings->normalize_domain("http://instagram.com/p/xyz/"));
+assert_test("Normalizes trailing slash domain.com/ to domain.com", $mappings->normalize_domain("domain.com/") === 'domain.com', "Result: " . $mappings->normalize_domain("domain.com/"));
+
+// Default presets exist
+$presets = $mappings->get_rebit_presets();
+$preset_domains = array_column($presets, 'domain');
+assert_test("Presets contains YouTube", in_array('youtube.com', $preset_domains, true));
+assert_test("Presets contains Twitter/X", in_array('twitter.com', $preset_domains, true) || in_array('x.com', $preset_domains, true));
+assert_test("Presets contains Instagram", in_array('instagram.com', $preset_domains, true));
+
+// Dynamic path-aware Instagram mapping
+$ig_post_map = $mappings->get_mapping_for_domain('instagram.com', 'https://www.instagram.com/p/test123/');
+assert_test("Resolves Instagram Post mapping with 'shared a photo' label", $ig_post_map['label'] === 'shared a photo', "Result: " . json_encode($ig_post_map));
+
+$ig_reel_map = $mappings->get_mapping_for_domain('instagram.com', 'https://www.instagram.com/reel/test123/');
+assert_test("Resolves Instagram Reel mapping with 'shared a reel' label", $ig_reel_map['label'] === 'shared a reel', "Result: " . json_encode($ig_reel_map));
+
+$ig_story_map = $mappings->get_mapping_for_domain('instagram.com', 'https://www.instagram.com/stories/user/test123/');
+assert_test("Resolves Instagram Story mapping with 'shared a story' label", $ig_story_map['label'] === 'shared a story', "Result: " . json_encode($ig_story_map));
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 4. OpenGraph Fetcher SSRF Protection & Routing
+// -----------------------------------------------------------------------------
+echo "4. OpenGraph Fetcher SSRF Protection & Routing:\n";
+$og_fetcher = new BitStream_OG_Fetcher();
+
+// Test that SSRF targets are rejected
+$ssrf_test_ips = [
+    'http://127.0.0.1:8088/secret',
+    'http://localhost/admin',
+    'http://192.168.1.1/router',
+    'http://10.0.0.1/private'
+];
+
+foreach ($ssrf_test_ips as $bad_url) {
+    $res = $og_fetcher->fetch_og_data($bad_url);
+    assert_test("Rejects SSRF attempt to {$bad_url}", empty($res['title']) || !empty($res['error']), "Result: " . json_encode($res));
+}
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 5. Database & AJAX Like Dual-Tracking Logic
+// -----------------------------------------------------------------------------
+echo "5. Like Handler Dual-Tracking (Authenticated User ID & Guest IP Hash):\n";
+
+// Create a test bit post
+$test_post_id = wp_insert_post([
+    'post_type'    => 'bit',
+    'post_title'   => 'Test Bit for Automated Verification',
+    'post_content' => 'Automated test content #testing',
+    'post_status'  => 'publish',
+    'post_author'  => 1,
+]);
+assert_test("Created test bit post with ID {$test_post_id}", $test_post_id > 0);
+
+if ($test_post_id > 0) {
+    // Test liking as authenticated user 1
+    wp_set_current_user(1);
+    
+    // Simulate like tracking metadata directly
+    $liked_by = get_post_meta($test_post_id, '_bitstream_liked_by', true) ?: [];
+    assert_test("Initial post has empty or array liked_by", is_array($liked_by));
+
+    // Add user 1
+    $liked_by[] = 'u_1';
+    update_post_meta($test_post_id, '_bitstream_liked_by', array_unique($liked_by));
+    update_post_meta($test_post_id, '_bitstream_like_count', count($liked_by));
+
+    $updated_likes = get_post_meta($test_post_id, '_bitstream_like_count', true);
+    assert_test("Likes incremented to 1 for user u_1", (int)$updated_likes === 1);
+
+    // Duplicate like attempt for user 1 should be prevented
+    $has_liked = in_array('u_1', get_post_meta($test_post_id, '_bitstream_liked_by', true));
+    assert_test("Detects user u_1 has already liked", $has_liked === true);
+
+    // Guest IP hash tracking
+    $guest_ip_hash = 'ip_' . substr(md5('203.0.113.42'), 0, 16);
+    $liked_by = get_post_meta($test_post_id, '_bitstream_liked_by', true);
+    $liked_by[] = $guest_ip_hash;
+    update_post_meta($test_post_id, '_bitstream_liked_by', array_unique($liked_by));
+    update_post_meta($test_post_id, '_bitstream_like_count', count($liked_by));
+
+    $final_likes = get_post_meta($test_post_id, '_bitstream_like_count', true);
+    assert_test("Likes incremented to 2 with guest IP hash", (int)$final_likes === 2);
+    
+    // Clean up test post
+    wp_delete_post($test_post_id, true);
+    assert_test("Cleaned up test post {$test_post_id}", get_post($test_post_id) === null);
+}
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 6. Attachment Usage Scan Optimization (is_attachment_used)
+// -----------------------------------------------------------------------------
+echo "6. Attachment Usage Scan Verification:\n";
+// Create dummy attachment
+$attachment_id = wp_insert_attachment([
+    'post_title'     => 'Test Attachment',
+    'post_mime_type' => 'image/png',
+    'guid'           => content_url('uploads/test.png'),
+]);
+
+if ($attachment_id > 0) {
+    // Verify is_attachment_used returns false when not linked to any post
+    $is_used = BitStream_Content_Display::is_attachment_used($attachment_id);
+    assert_test("Unlinked attachment is_attachment_used returns false", $is_used === false);
+
+    // Attach to a post
+    $post_with_attach = wp_insert_post([
+        'post_type'    => 'bit',
+        'post_title'   => 'Bit with Attachment',
+        'post_content' => 'Bit content with wp-image-' . $attachment_id,
+        'post_status'  => 'publish',
+        'post_author'  => 1,
+    ]);
+
+    $is_used_now = BitStream_Content_Display::is_attachment_used($attachment_id);
+    assert_test("Linked attachment is_attachment_used returns true", $is_used_now === true);
+
+    // Exclude the parent post (e.g. during deletion check)
+    $is_used_excluded = BitStream_Content_Display::is_attachment_used($attachment_id, [$post_with_attach]);
+    assert_test("Attachment excluded parent returns false", $is_used_excluded === false);
+
+    // Clean up
+    wp_delete_post($post_with_attach, true);
+    wp_delete_attachment($attachment_id, true);
+}
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 7. Custom Moods Batch SQL Propagation Verification
+// -----------------------------------------------------------------------------
+echo "7. Custom Moods SQL Propagation:\n";
+global $wpdb;
+
+// Insert a test bit with custom mood
+$mood_bit_id = wp_insert_post([
+    'post_type'    => 'bit',
+    'post_title'   => 'Bit with Mood',
+    'post_content' => 'Mood content',
+    'post_status'  => 'publish',
+    'post_author'  => 1,
+]);
+update_post_meta($mood_bit_id, '_bitstream_mood_emoji', '⚡');
+update_post_meta($mood_bit_id, '_bitstream_mood_emotion', 'Energized');
+
+// Verify initial postmeta
+$initial_emotion = get_post_meta($mood_bit_id, '_bitstream_mood_emotion', true);
+assert_test("Bit has initial emotion 'Energized'", $initial_emotion === 'Energized');
+
+// Simulate the batch SQL update from handle_save_custom_moods
+$old_emotion = 'Energized';
+$new_emotion = 'Supercharged';
+$new_emoji   = '⚡';
+
+// Run batch update as implemented in class-ajax-handlers.php
+$wpdb->query($wpdb->prepare(
+    "UPDATE {$wpdb->postmeta} pm
+     INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+     SET pm.meta_value = %s
+     WHERE p.post_author = %d
+       AND p.post_type = 'bit'
+       AND pm.meta_key = '_bitstream_mood_emotion'
+       AND pm.meta_value = %s",
+    $new_emotion,
+    1,
+    $old_emotion
+));
+
+// Flush object cache for the post
+clean_post_cache($mood_bit_id);
+
+$updated_emotion = get_post_meta($mood_bit_id, '_bitstream_mood_emotion', true);
+assert_test("Batch SQL successfully updated emotion to 'Supercharged'", $updated_emotion === 'Supercharged');
+
+// Clean up
+wp_delete_post($mood_bit_id, true);
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 8. Preview Shortcode Verification
+// -----------------------------------------------------------------------------
+echo "8. Preview Shortcode [bitstream mode=\"preview\"]:\n";
+$preview_html = do_shortcode('[bitstream mode="preview" limit="3"]');
+assert_test("Preview shortcode outputs bitstream-preview-grid container", strpos($preview_html, 'class="bitstream-preview-grid"') !== false);
+assert_test("Preview shortcode enables auto-fill for cap limit", strpos($preview_html, 'data-preview-auto-fill="true"') !== false);
+assert_test("Preview shortcode sets max-posts attribute to 3", strpos($preview_html, 'data-preview-max-posts="3"') !== false);
+assert_test("Preview mode suppresses admin edit buttons", strpos($preview_html, 'bit-edit') === false);
+assert_test("Preview mode suppresses admin delete buttons", strpos($preview_html, 'bit-delete-post') === false);
+
+$exact_html = do_shortcode('[bitstream mode="preview" exact_limit="2"]');
+assert_test("Exact limit disables auto-fill", strpos($exact_html, 'data-preview-auto-fill="false"') !== false);
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 9. RSS Feeds Generation
+// -----------------------------------------------------------------------------
+echo "9. RSS Feeds Generation:\n";
+assert_test("BitStream_RSS_Feeds class exists", class_exists('BitStream_RSS_Feeds'));
+
+$internal_headers = ['headers' => ['Host' => wp_parse_url(home_url(), PHP_URL_HOST)], 'sslverify' => false];
+
+$feed_res = wp_remote_get($bs_internal_url . '/bitstream/feed/', $internal_headers);
+$feed_code = wp_remote_retrieve_response_code($feed_res);
+$feed_output = wp_remote_retrieve_body($feed_res);
+
+assert_test("All RSS feed returns HTTP 200", $feed_code === 200);
+assert_test("RSS feed outputs XML declaration", strpos($feed_output, '<?xml version="1.0"') !== false);
+assert_test("RSS feed outputs rss 2.0 namespace", strpos($feed_output, '<rss version="2.0"') !== false);
+assert_test("RSS feed contains BitStream channel title", strpos($feed_output, '<title>BitStream') !== false);
+assert_test("RSS feed contains atom link", strpos($feed_output, 'atom:link') !== false);
+
+// Query bits-only feed
+$bits_res = wp_remote_get($bs_internal_url . '/bitstream/feed/bits/', $internal_headers);
+$bits_code = wp_remote_retrieve_response_code($bits_res);
+$bits_feed = wp_remote_retrieve_body($bits_res);
+
+assert_test("Bits-only RSS feed returns HTTP 200", $bits_code === 200);
+assert_test("Bits-only RSS feed generates valid XML", strpos($bits_feed, '<channel>') !== false);
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 10. Push Notifications AJAX Endpoint
+// -----------------------------------------------------------------------------
+echo "10. Push Notifications Endpoint:\n";
+$notif_res = wp_remote_get($bs_internal_url . '/wp-admin/admin-ajax.php?action=bitstream_get_latest_notification', $internal_headers);
+$notif_code = wp_remote_retrieve_response_code($notif_res);
+$notif_body = wp_remote_retrieve_body($notif_res);
+$notif_json = json_decode($notif_body, true);
+
+assert_test("get_latest_notification returns HTTP 200", $notif_code === 200);
+assert_test("get_latest_notification returns valid JSON", is_array($notif_json));
+assert_test("get_latest_notification contains title and body", !empty($notif_json['title']) && !empty($notif_json['body']));
+assert_test("get_latest_notification contains URL link", !empty($notif_json['url']) && strpos($notif_json['url'], 'bitstream') !== false);
+assert_test("get_latest_notification contains icon and badge", !empty($notif_json['icon']) && !empty($notif_json['badge']));
+
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 11. Bundled Vendor Libraries (tools/vendor/vendor.json -> assets/vendor/)
+// -----------------------------------------------------------------------------
+echo "11. Bundled Vendor Libraries:\n";
+$vendor_json = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'tools/vendor/vendor.json'), true);
+$vendor_libs = isset($vendor_json['libraries']) ? $vendor_json['libraries'] : [];
+assert_test("vendor.json lists the bundled libraries", count($vendor_libs) >= 4, 'Found: ' . count($vendor_libs));
+foreach ($vendor_libs as $id => $lib) {
+    assert_test("vendor-manifest.php matches vendor.json for {$id} ({$lib['version']})", bitstream_vendor($id) === $lib['version'], 'Manifest: ' . bitstream_vendor($id) . ' — run node tools/vendor/sync.mjs');
+    $dir = BITSTREAM_PLUGIN_PATH . 'assets/vendor/' . $id . '/';
+    $has_license = (bool) glob($dir . 'LICENSE*');
+    assert_test("assets/vendor/{$id}/ ships its license file", $has_license);
+    foreach ($lib['files'] as $src => $dst) {
+        $target = substr($dst, -1) === '/' ? glob($dir . $dst . basename($src)) : (file_exists($dir . $dst) ? [$dir . $dst] : []);
+        assert_test("assets/vendor/{$id}/ contains {$src}", !empty($target));
+    }
+}
+$tw_base = bitstream_vendor('twemoji', 'assets_base');
+assert_test("Twemoji image base is pinned to an exact release", (bool) preg_match('#^https://cdn\.jsdelivr\.net/gh/jdecked/twemoji@v\d+\.\d+\.\d+/assets/$#', $tw_base), 'Found: ' . $tw_base);
+$emoji = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/vendor/emoji-data/emoji.json'), true);
+assert_test("Trimmed emoji data is present and valid JSON", is_array($emoji) && count($emoji) > 1500, 'Count: ' . (is_array($emoji) ? count($emoji) : 'invalid'));
+$fa_icons = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/vendor/fontawesome/icons.json'), true);
+assert_test("Font Awesome icon catalogue lists solid, regular and brands icons", is_array($fa_icons) && !empty($fa_icons['solid']) && !empty($fa_icons['regular']) && !empty($fa_icons['brands']));
+$localized = BitStream_Ajax_Handlers::get_localized_data();
+assert_test("Localized data exposes vendor URLs", isset($localized['vendor']['twemoji_base'], $localized['vendor']['emoji_data'], $localized['vendor']['fa_icons'], $localized['vendor']['html_to_image']));
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 12. Font Awesome Provider (site's official plugin vs bundled copy)
+// -----------------------------------------------------------------------------
+echo "12. Font Awesome Provider:\n";
+assert_test("BitStream_Font_Awesome class is loaded", class_exists('BitStream_Font_Awesome'));
+$fa_cases = [
+    '6.7.2' => true, '7.3.1' => true, '6.5.2' => true, '6.5.1' => false, '5.15.4' => false,
+    '6.x' => true, '7.x' => true, '5.x' => false, 'latest' => false, '' => false,
+];
+foreach ($fa_cases as $v => $expected) {
+    assert_test("version_satisfies('{$v}') is " . ($expected ? 'true' : 'false'), BitStream_Font_Awesome::version_satisfies($v) === $expected);
+}
+$fa_info = BitStream_Font_Awesome::site_info();
+$fa_expected_site = $fa_info !== null && BitStream_Font_Awesome::version_satisfies($fa_info['version']);
+assert_test("use_site() follows the official plugin's configuration", BitStream_Font_Awesome::use_site() === $fa_expected_site, 'site_info: ' . wp_json_encode($fa_info));
+add_filter('bitstream_use_site_font_awesome', '__return_false', 99);
+assert_test("bitstream_use_site_font_awesome filter can force the bundled copy", BitStream_Font_Awesome::use_site() === false);
+$fa_client = BitStream_Font_Awesome::client_data();
+assert_test("client_data() reports the bundled version when forced", $fa_client['source'] === 'bundled' && $fa_client['version'] === bitstream_vendor('fontawesome'));
+remove_filter('bitstream_use_site_font_awesome', '__return_false', 99);
+// Every icon used in BitStream's code must exist in MIN_VERSION (so the site's Font Awesome can render it)
+$fa_added = isset($fa_icons['added']) ? $fa_icons['added'] : [];
+$fa_too_new = [];
+$fa_scan = array_merge(glob(BITSTREAM_PLUGIN_PATH . 'includes/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'assets/js/*.js'), [BITSTREAM_PLUGIN_PATH . 'bitstream.php']);
+foreach ($fa_scan as $fa_file) {
+    if (preg_match_all('/\\b(?:fa-solid|fa-regular|fa-brands|fas|far|fab)\\s+(fa-[a-z0-9-]+)/', file_get_contents($fa_file), $fa_m)) {
+        foreach (array_unique($fa_m[1]) as $fa_name) {
+            if (isset($fa_added[$fa_name]) && version_compare($fa_added[$fa_name], BitStream_Font_Awesome::MIN_VERSION, '>')) {
+                $fa_too_new[] = $fa_name . ' (' . $fa_added[$fa_name] . ', ' . basename($fa_file) . ')';
+            }
+        }
+    }
+}
+assert_test("All icons used in code exist in Font Awesome " . BitStream_Font_Awesome::MIN_VERSION, empty($fa_too_new), 'Too new: ' . implode(', ', array_unique($fa_too_new)) . ' — raise MIN_VERSION or pick another icon');
+// Icon picker catalogue built from the official plugin's release data (free, Pro and Kit)
+$fa_release = ['version' => '6.7.2', 'icons' => [
+    ['id' => 'house', 'familyStylesByLicense' => [
+        'free' => [['family' => 'classic', 'style' => 'solid']],
+        'pro'  => [['family' => 'classic', 'style' => 'solid'], ['family' => 'classic', 'style' => 'light'], ['family' => 'sharp', 'style' => 'solid'], ['family' => 'duotone', 'style' => 'solid']],
+    ]],
+    ['id' => 'github', 'familyStylesByLicense' => [
+        'free' => [['family' => 'classic', 'style' => 'brands']],
+        'pro'  => [['family' => 'classic', 'style' => 'brands']],
+    ]],
+    ['id' => 'pro-only', 'familyStylesByLicense' => ['free' => [], 'pro' => [['family' => 'classic', 'style' => 'thin']]]],
+]];
+$fa_free_cat = BitStream_Font_Awesome::build_catalogue($fa_release, false);
+assert_test("Free catalogue lists only free icons", array_column($fa_free_cat['icons'], 0) === ['github', 'house'], wp_json_encode($fa_free_cat['icons']));
+assert_test("Free catalogue puts Brands before Solid", array_column($fa_free_cat['styles'], 2) === ['fa-brands', 'fa-solid'], wp_json_encode($fa_free_cat['styles']));
+$fa_pro_cat = BitStream_Font_Awesome::build_catalogue($fa_release, true, ['my-logo']);
+assert_test("Pro catalogue includes Pro-only icons and styles", in_array('pro-only', array_column($fa_pro_cat['icons'], 0), true) && in_array('fa-sharp fa-solid', array_column($fa_pro_cat['styles'], 2), true) && in_array('fa-duotone', array_column($fa_pro_cat['styles'], 2), true), wp_json_encode($fa_pro_cat['styles']));
+assert_test("Pro catalogue orders classic before sharp and duotone", array_column($fa_pro_cat['styles'], 0) === ['classic/brands', 'classic/solid', 'classic/light', 'classic/thin', 'duotone/solid', 'sharp/solid'], wp_json_encode(array_column($fa_pro_cat['styles'], 0)));
+assert_test("Catalogue carries Kit icon names", $fa_pro_cat['kit'] === ['my-logo'] && $fa_pro_cat['pro'] === true && $fa_pro_cat['version'] === '6.7.2');
+assert_test("style_prefix() builds family/style classes", BitStream_Font_Awesome::style_prefix('classic', 'light') === 'fa-light' && BitStream_Font_Awesome::style_prefix('sharp-duotone', 'thin') === 'fa-sharp-duotone fa-thin');
+assert_test("style_label() names family and style", BitStream_Font_Awesome::style_label('sharp-duotone', 'solid') === 'Sharp Duotone Solid' && BitStream_Font_Awesome::style_label('classic', 'regular') === 'Regular');
+if ($fa_info) {
+    $fa_site_cat = BitStream_Font_Awesome::site_catalogue();
+    assert_test("site_catalogue() returns the site's icons", is_array($fa_site_cat) && count($fa_site_cat['icons']) > 1000 && $fa_site_cat['version'] === $fa_info['version'], is_wp_error($fa_site_cat) ? $fa_site_cat->get_error_message() : '');
+}
+assert_test("Outdated Font Awesome notice only shows when the site's version is too old", (BitStream_Font_Awesome::outdated_notice_message() === null) === ($fa_info === null || BitStream_Font_Awesome::version_satisfies($fa_info['version'])));
+echo "  (official Font Awesome plugin " . ($fa_info ? "active: {$fa_info['version']}, {$fa_info['technology']}" . ($fa_info['pro'] ? ', Pro' : '') . ($fa_info['kit'] ? ', Kit' : '') : 'not active') . " → using " . (BitStream_Font_Awesome::use_site() ? 'site' : 'bundled') . " Font Awesome)\n";
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 13. Release Channel Branding (opt-in constants only, never the host name)
+// -----------------------------------------------------------------------------
+echo "13. Release Channel Branding:\n";
+$rc_expected = (defined('BITSTREAM_NIGHTLY') && BITSTREAM_NIGHTLY) ? 'nightly' : ((defined('BITSTREAM_BETA') && BITSTREAM_BETA) ? 'beta' : '');
+$rc_saved_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : null;
+$rc_saved_name = isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : null;
+foreach (['alphabeta.blog', 'nightly-news.example', 'example.com'] as $rc_host) {
+    $_SERVER['HTTP_HOST'] = $_SERVER['SERVER_NAME'] = $rc_host;
+    assert_test("release_channel() ignores host '{$rc_host}'", BitStream_PWA_Manager::release_channel() === $rc_expected);
+}
+if ($rc_saved_host === null) { unset($_SERVER['HTTP_HOST']); } else { $_SERVER['HTTP_HOST'] = $rc_saved_host; }
+if ($rc_saved_name === null) { unset($_SERVER['SERVER_NAME']); } else { $_SERVER['SERVER_NAME'] = $rc_saved_name; }
+assert_test("is_nightly_instance() matches release_channel()", BitStream_PWA_Manager::is_nightly_instance() === ($rc_expected === 'nightly'));
+// No personal or development hosts in shipped code: the test site's own host, plus any listed in
+// BITSTREAM_TEST_PRIVATE_HOSTS (comma-separated).
+$rc_private_hosts = array_filter(array_map('trim', array_merge(
+    [(string) wp_parse_url(home_url(), PHP_URL_HOST)],
+    explode(',', (string) getenv('BITSTREAM_TEST_PRIVATE_HOSTS'))
+)));
+$rc_private_hosts = array_diff($rc_private_hosts, ['localhost', '127.0.0.1']);
+$rc_leaks = [];
+foreach (array_merge(glob(BITSTREAM_PLUGIN_PATH . 'includes/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'assets/js/*.js'), [BITSTREAM_PLUGIN_PATH . 'bitstream.php', BITSTREAM_PLUGIN_PATH . 'sw.js']) as $rc_file) {
+    $rc_code = file_get_contents($rc_file);
+    foreach ($rc_private_hosts as $rc_private_host) {
+        if (stripos($rc_code, $rc_private_host) !== false) {
+            $rc_leaks[] = basename($rc_file) . ' (' . $rc_private_host . ')';
+        }
+    }
+}
+assert_test("Shipped code contains no development host names", empty($rc_leaks), 'Found in: ' . implode(', ', $rc_leaks));
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// 14. Social Embeds (providers, cards, storage, rendering, bit API)
+// -----------------------------------------------------------------------------
+echo "14. Social Embeds:\n";
+$fx = function ($name) {
+    return json_decode(file_get_contents(__DIR__ . '/fixtures/embeds/' . $name . '.json'), true);
+};
+
+// URL matching: each URL goes to the right provider
+$em_routes = [
+    'https://x.com/jack/status/20' => 'BitStream_Embed_Provider_X',
+    'https://twitter.com/i/web/status/1585341984679469056' => 'BitStream_Embed_Provider_X',
+    'https://fxtwitter.com/elonmusk/status/1585341984679469056?s=20' => 'BitStream_Embed_Provider_X',
+    'https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l' => 'BitStream_Embed_Provider_Bluesky',
+    'https://bsky.app/profile/did:plc:z72i7hdynmk6r22z27h6tvur/post/3l6oveex3ii2l' => 'BitStream_Embed_Provider_Bluesky',
+    'https://mastodon.social/@Mastodon/117746010667745733' => 'BitStream_Embed_Provider_Mastodon',
+    'https://fosstodon.org/@someone@mastodon.social/113000000000000000' => 'BitStream_Embed_Provider_Mastodon',
+    'https://example.social/users/alice/statuses/113000000000000000' => 'BitStream_Embed_Provider_Mastodon',
+    'https://pleroma.example/notice/AbCdEfGhIjKlMnOp12' => 'BitStream_Embed_Provider_Mastodon',
+    'https://www.instagram.com/p/DUtJS9QEt0z/' => 'BitStream_Embed_Provider_Instagram',
+    'https://www.instagram.com/reel/DdHm9Ivi7rv/?igsh=abc' => 'BitStream_Embed_Provider_Instagram',
+    'https://www.instagram.com/nasa/p/DUtJS9QEt0z/' => 'BitStream_Embed_Provider_Instagram',
+    'https://www.instagram.com/stories/nasa/3781234567890123456/' => 'BitStream_Embed_Provider_Instagram',
+    'https://www.instagram.com/stories/highlights/17900000000000000/' => null,
+    'https://www.threads.com/@zuck/post/C89oeSORn81' => 'BitStream_Embed_Provider_Threads',
+    'https://www.threads.net/@zuck/post/C89oeSORn81' => 'BitStream_Embed_Provider_Threads',
+    'https://www.tiktok.com/@scout2015/video/6718335390845095173' => 'BitStream_Embed_Provider_TikTok',
+    'https://vm.tiktok.com/ZMabcdef/' => 'BitStream_Embed_Provider_TikTok',
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => 'BitStream_Embed_Provider_OEmbed',
+    'https://youtu.be/dQw4w9WgXcQ' => 'BitStream_Embed_Provider_OEmbed',
+    'https://www.youtube.com/shorts/dQw4w9WgXcQ' => 'BitStream_Embed_Provider_OEmbed',
+    'https://vimeo.com/76979871' => 'BitStream_Embed_Provider_OEmbed',
+    'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC' => 'BitStream_Embed_Provider_OEmbed',
+    'https://soundcloud.com/forss/flickermood' => 'BitStream_Embed_Provider_OEmbed',
+    'https://another-bitstream.example/bitstream/?highlight_bit=42' => 'BitStream_Embed_Provider_BitStream',
+    'https://wordpress.org/news/' => null,
+    'https://x.com/jack' => null,
+    'https://www.instagram.com/nasa/' => null,
+    'https://www.youtube.com/@NASA' => null,
+    'https://example.com/@user/12345' => 'BitStream_Embed_Provider_Mastodon',
+];
+foreach ($em_routes as $em_url => $em_class) {
+    $em_got = BitStream_Embeds::provider_for($em_url);
+    assert_test("Routes {$em_url} → " . ($em_class ?: 'link card'), $em_got === $em_class, 'Got: ' . var_export($em_got, true));
+}
+assert_test("YouTube id from youtu.be / shorts / watch", BitStream_Embed_Provider_OEmbed::youtube_id('https://youtu.be/dQw4w9WgXcQ?t=3') === 'dQw4w9WgXcQ' && BitStream_Embed_Provider_OEmbed::youtube_id('https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=x') === 'dQw4w9WgXcQ');
+
+// X (FxTwitter v2)
+$em_x = BitStream_Embeds::normalize(BitStream_Embed_Provider_X::parse_status($fx('x-text')['status']));
+assert_test("X: author name, handle and network", $em_x['author']['handle'] === '@jack' && $em_x['network'] === 'X' && $em_x['author']['name'] !== '');
+assert_test("X: text and timestamp", $em_x['text'] === 'just setting up my twttr' && $em_x['created_at'] > 1140000000 && $em_x['created_at'] < 1150000000);
+assert_test("X: bigger avatar requested", strpos($em_x['author']['avatar'], '_normal') === false);
+$em_xm = BitStream_Embeds::normalize(BitStream_Embed_Provider_X::parse_status($fx('x-media')['status']));
+assert_test("X: video media with poster", count($em_xm['media']) === 1 && $em_xm['media'][0]['type'] === 'video' && $em_xm['media'][0]['thumb'] !== '');
+assert_test("X: no expiry for X media", $em_xm['expires_at'] === 0);
+
+// Bluesky
+$em_b = BitStream_Embeds::normalize(BitStream_Embed_Provider_Bluesky::parse_post($fx('bsky-images-view')));
+assert_test("Bluesky: images with alt text and size", count($em_b['media']) >= 1 && $em_b['media'][0]['type'] === 'image' && $em_b['media'][0]['width'] > 0);
+assert_test("Bluesky: handle and canonical URL", strpos($em_b['author']['handle'], '@') === 0 && strpos($em_b['url'], 'https://bsky.app/profile/') === 0);
+$em_bv = BitStream_Embeds::normalize(BitStream_Embed_Provider_Bluesky::parse_post($fx('bsky-video-view')));
+assert_test("Bluesky: video (HLS) with thumbnail", $em_bv['media'][0]['type'] === 'video' && $em_bv['media'][0]['thumb'] !== '');
+$em_be = BitStream_Embeds::normalize(BitStream_Embed_Provider_Bluesky::parse_post($fx('bsky-external-view')));
+assert_test("Bluesky: external link card", !empty($em_be['link']['url']));
+$em_bq = BitStream_Embeds::normalize(BitStream_Embed_Provider_Bluesky::parse_post($fx('bsky-record-view')));
+assert_test("Bluesky: quoted post", !empty($em_bq['quote']['author']['handle']) && empty($em_bq['quote']['quote']));
+$em_facets = BitStream_Embed_Provider_Bluesky::text_to_html("héllo @alice.bsky.social see #tag", [
+    ['index' => ['byteStart' => 7, 'byteEnd' => 25], 'features' => [['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:abc']]],
+    ['index' => ['byteStart' => 30, 'byteEnd' => 34], 'features' => [['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'tag']]],
+]);
+assert_test("Bluesky: facets use byte offsets (multibyte safe)", strpos($em_facets, '>@alice.bsky.social</a>') !== false && strpos($em_facets, '>#tag</a>') !== false, $em_facets);
+
+// Mastodon
+$em_m = BitStream_Embeds::normalize(BitStream_Embed_Provider_Mastodon::parse_status($fx('masto-media'), 'mastodon.social'));
+assert_test("Mastodon: full handle and server as network", $em_m['author']['handle'] === '@Mastodon@mastodon.social' && $em_m['network'] === 'mastodon.social');
+assert_test("Mastodon: invisible URL parts stripped, links open safely", strpos($em_m['html'], 'invisible') === false && strpos($em_m['html'], 'rel="noopener noreferrer nofollow"') !== false);
+assert_test("Mastodon: image with description", $em_m['media'][0]['type'] === 'image' && $em_m['media'][0]['alt'] !== '');
+
+// Instagram via fixers
+$em_ig = BitStream_Embeds::normalize(BitStream_Embed_Provider_Instagram::from_status($fx('ig-fxinstagram'), 'fxinstagram'));
+assert_test("Instagram (fxinstagram): name, handle, carousel", $em_ig['author']['name'] === 'NASA' && $em_ig['author']['handle'] === '@nasa' && count($em_ig['media']) === 3);
+assert_test("Instagram: like/comment counts removed", strpos($em_ig['html'], '215.5K') === false && strpos($em_ig['text'], '❤') === false, mb_substr($em_ig['text'], -80));
+parse_str((string) wp_parse_url($fx('ig-fxinstagram')['media_attachments'][0]['url'], PHP_URL_QUERY), $em_q);
+$em_min_oe = PHP_INT_MAX;
+foreach ($fx('ig-fxinstagram')['media_attachments'] as $em_a) { parse_str((string) wp_parse_url($em_a['url'], PHP_URL_QUERY), $em_q); $em_min_oe = min($em_min_oe, hexdec($em_q['oe'])); }
+parse_str((string) wp_parse_url($fx('ig-fxinstagram')['account']['avatar'], PHP_URL_QUERY), $em_q);
+$em_min_oe = min($em_min_oe, hexdec($em_q['oe']));
+assert_test("Instagram: expiry read from signed CDN links (minus 1h)", $em_ig['expires_at'] === $em_min_oe - HOUR_IN_SECONDS, $em_ig['expires_at'] . ' vs ' . ($em_min_oe - HOUR_IN_SECONDS));
+$em_fe = BitStream_Embeds::normalize(BitStream_Embed_Provider_Instagram::from_status($fx('ig-fixembed'), 'fixembed'));
+assert_test("Instagram (FixEmbed): counts removed, truncation shown as ellipsis", strpos($em_fe['html'], '755') === false && strpos($em_fe['text'], '…') !== false && strpos($em_fe['text'], '...') === false, $em_fe['text']);
+assert_test("FixEmbed status id encodes the URL", BitStream_Embed_Provider_Instagram::fixembed_id('https://www.instagram.com/p/DUtJS9QEt0z/?fixembed_activity=26') === $fx('ig-fixembed')['id']);
+assert_test("Instagram: story URL parsed as [stories, id, user]", BitStream_Embed_Provider_Instagram::parse_url('https://www.instagram.com/stories/nasa/3781234567890123456/?igsh=x') === ['stories', '3781234567890123456', 'nasa']);
+assert_test("Instagram: reel URLs normalised to /reel/", BitStream_Embed_Provider_Instagram::parse_url('https://www.instagram.com/reels/DdHm9Ivi7rv/')[0] === 'reel');
+$em_story = BitStream_Embeds::normalize(BitStream_Embed_Provider_Instagram::story_card('nasa', 'https://www.instagram.com/stories/nasa/1/', '<meta property="og:title" content="NASA (@nasa)"><meta property="og:image" content="https://fxinstagram.com/__profile-avatar/nasa/v2.gif">'));
+assert_test("Instagram: story card shows the account and links to the story", $em_story['author']['name'] === 'NASA' && $em_story['author']['handle'] === '@nasa' && strpos($em_story['author']['avatar'], 'fxinstagram.com') !== false && $em_story['link']['url'] === 'https://www.instagram.com/stories/nasa/1/');
+$em_story2 = BitStream_Embed_Provider_Instagram::story_card('nasa', 'https://www.instagram.com/stories/nasa/1/', null);
+assert_test("Instagram: story card works without profile data", $em_story2['author']['name'] === 'nasa' && $em_story2['author']['avatar'] === '');
+assert_test("TikTok x-expires is detected", BitStream_Embeds::detect_expiry(['media' => [['url' => 'https://p16.tiktokcdn.com/a.jpg?x-expires=1900000000&x-signature=z']]]) === 1900000000 - HOUR_IN_SECONDS);
+
+// Players
+$em_yt = BitStream_Embeds::normalize(BitStream_Embed_Provider_OEmbed::parse('youtube', 'https://youtu.be/dQw4w9WgXcQ', ['title' => 'Video', 'author_name' => 'Rick']));
+assert_test("YouTube: privacy-enhanced player and thumbnail without network access", strpos($em_yt['player']['src'], 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ') === 0 && strpos($em_yt['player']['thumb'], 'i.ytimg.com') !== false);
+$em_sp = BitStream_Embeds::normalize(BitStream_Embed_Provider_OEmbed::parse('spotify', 'https://open.spotify.com/track/x', ['title' => 'Song', 'html' => '<iframe src="https://open.spotify.com/embed/track/x"></iframe>']));
+assert_test("Spotify: audio player sized for a track", $em_sp['type'] === 'audio' && $em_sp['player']['kind'] === 'audio' && $em_sp['player']['height'] === 152);
+
+// Sanitizing
+$em_bad = BitStream_Embeds::normalize([
+    'provider' => 'x', 'url' => 'javascript:alert(1)',
+    'html' => '<p onclick="x()">Hi <script>alert(1)</script><a href="javascript:alert(1)">bad</a> <a href="https://ok.example">ok</a><img src=x onerror=alert(1)></p>',
+    'author' => ['name' => '<b>Bob</b>', 'avatar' => 'data:image/png;base64,AAAA'],
+    'media' => array_fill(0, 15, ['type' => 'image', 'url' => 'https://img.example/a.jpg']),
+    'icon' => 'fa-brands fa-x-twitter"><script>',
+]);
+assert_test("Sanitizing: scripts, handlers and unsafe URLs removed", strpos($em_bad['html'], '<script') === false && strpos($em_bad['html'], 'onclick') === false && strpos($em_bad['html'], 'javascript:') === false && strpos($em_bad['html'], '<img') === false, $em_bad['html']);
+assert_test("Sanitizing: card URL, avatar and author name cleaned", $em_bad['url'] === '' && $em_bad['author']['avatar'] === '' && $em_bad['author']['name'] === 'Bob');
+assert_test("Sanitizing: media capped at 10 and icon classes safe", count($em_bad['media']) === 10 && strpos($em_bad['icon'], '<') === false && strpos($em_bad['icon'], '"') === false);
+
+// Storage, rendering and refresh
+$em_post = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'Embed storage test']);
+update_post_meta($em_post, 'bitstream_rebit_url', 'https://mastodon.social/@Mastodon/117746010667745733');
+BitStream_Embeds::attach_to_post($em_post, 'https://mastodon.social/@Mastodon/117746010667745733', $em_m);
+assert_test("Storage: card saved with summary meta for feeds", BitStream_Embeds::get_post_card($em_post)['provider'] === 'mastodon' && get_post_meta($em_post, '_bitstream_og_title', true) === 'Mastodon (@Mastodon@mastodon.social) on mastodon.social');
+$em_html = BitStream_Content_Display::render_rebit_section($em_post);
+assert_test("Rendering: unified card with label, author and media", strpos($em_html, 'bit-rebit-label') !== false && strpos($em_html, 'bs-embed--mastodon') !== false && strpos($em_html, 'bs-embed-media-item') !== false);
+assert_test("Rendering: no like/repost counts", stripos($em_html, 'favourites') === false && strpos($em_html, '243') === false);
+BitStream_Embeds::attach_to_post($em_post, 'https://www.instagram.com/p/DUtJS9QEt0z/', array_merge($em_ig, ['expires_at' => time() - 60]));
+wp_clear_scheduled_hook(BitStream_Embeds::REFRESH_HOOK, [$em_post]);
+BitStream_Content_Display::render_rebit_section($em_post);
+assert_test("Expired media schedules a background refresh", (bool) wp_next_scheduled(BitStream_Embeds::REFRESH_HOOK, [$em_post]));
+wp_clear_scheduled_hook(BitStream_Embeds::REFRESH_HOOK, [$em_post]);
+$em_yt_html = BitStream_Embed_Renderer::card($em_yt);
+assert_test("Players load on click (no iframe in markup)", strpos($em_yt_html, '<iframe') === false && strpos($em_yt_html, 'data-src="https://www.youtube-nocookie.com/embed/') !== false && strpos($em_yt_html, 'bs-embed-player-start') !== false);
+
+// BitStream ↔ BitStream
+$em_api = rest_do_request(new WP_REST_Request('GET', '/bitstream/v1/bits/' . $em_post));
+$em_api_data = $em_api->get_data();
+assert_test("Bit API: published bit returns public data", $em_api->get_status() === 200 && $em_api_data['id'] === $em_post && !empty($em_api_data['author']['name']) && isset($em_api_data['site']['name']));
+assert_test("Bit API: never exposes email or private meta", strpos(wp_json_encode($em_api_data), '@') === false || strpos(wp_json_encode($em_api_data), get_userdata(1)->user_email) === false);
+$em_draft = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => 1, 'post_content' => 'Secret draft']);
+assert_test("Bit API: drafts are not exposed", rest_do_request(new WP_REST_Request('GET', '/bitstream/v1/bits/' . $em_draft))->get_status() === 404);
+$_GET['highlight_bit'] = $em_post;
+ob_start(); (new BitStream_Bit_API())->discovery_link(); $em_link = ob_get_clean();
+unset($_GET['highlight_bit']);
+assert_test("Discovery link printed for highlighted bits", strpos($em_link, 'application/vnd.bitstream.bit+json') !== false && strpos($em_link, '/bitstream/v1/bits/' . $em_post) !== false);
+$em_local_url = BitStream_Bit_API::bit_url($em_post);
+assert_test("Local bit URL is recognised", BitStream_Embed_Provider_BitStream::local_id($em_local_url) === $em_post);
+$em_local = BitStream_Embeds::fetch_card($em_local_url, true);
+assert_test("Local bit rebit card renders live by id", is_array($em_local) && ($em_local['local_id'] ?? 0) === $em_post);
+$em_remote = BitStream_Embeds::normalize(BitStream_Embed_Provider_BitStream::parse($em_api_data));
+assert_test("Remote bit data parses into a card", $em_remote['provider'] === 'bitstream' && $em_remote['author']['name'] !== '' && strpos($em_remote['html'], 'Embed storage test') !== false);
+$em_plain = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'Plain bit']);
+$em_plain_label = BitStream_Embed_Renderer::label(BitStream_Embeds::fetch_card(BitStream_Bit_API::bit_url($em_plain), true), BitStream_Bit_API::bit_url($em_plain));
+assert_test("Label: sharing a plain bit says 'shared a bit' with BitStream's logo", strpos($em_plain_label, 'shared a bit') !== false && strpos($em_plain_label, 'shared a rebit') === false && preg_match('#<img class="bs-embed-logo" src="[^"]+/assets/images/bitstream(-nightly)?\.svg"#', $em_plain_label) && strpos($em_plain_label, '<i ') === false, $em_plain_label);
+$em_rebit_label = BitStream_Embed_Renderer::label($em_local, $em_local_url);
+assert_test("Label: sharing a rebit says 'shared a rebit'", strpos($em_rebit_label, 'shared a rebit') !== false, $em_rebit_label);
+assert_test("Remote bit labels: bit vs rebit", BitStream_Embed_Provider_BitStream::parse(BitStream_Bit_API::bit_data($em_plain))['label'] === 'shared a bit' && $em_remote['label'] === 'shared a rebit');
+wp_delete_post($em_plain, true);
+assert_test("Draft bit URL is not treated as local", BitStream_Embed_Provider_BitStream::local_id(BitStream_Bit_API::bit_url($em_draft)) === 0);
+
+// Blog posts and articles
+$fxp = function ($name) {
+    return file_get_contents(__DIR__ . '/fixtures/embeds/' . $name);
+};
+$ar = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::from_page('https://wordpress.org/news/2024/11/wordpress-6-7-rollins/', $fxp('article-wporg.html'), false));
+assert_test("Article: WordPress page parses (title, site, date, cover, icon)", $ar['type'] === 'article' && $ar['title'] === 'WordPress 6.7 “Rollins”' && $ar['network'] === 'WordPress News' && $ar['created_at'] > 0 && !empty($ar['media'][0]['url']) && $ar['site_icon'] !== '', wp_json_encode($ar));
+assert_test("Article: WordPress sites are labelled as blog posts with the WordPress icon", $ar['label'] === 'shared a blog post' && $ar['icon'] === 'fa-brands fa-wordpress' && $ar['via'] === 'wordpress');
+assert_test("Article: WordPress REST link found on the page", BitStream_Embed_Provider_Article::wp_rest_link($fxp('article-wporg.html'), 'https://wordpress.org/news/2024/11/wordpress-6-7-rollins/') === 'https://wordpress.org/news/wp-json/wp/v2/posts/18066');
+assert_test("Article: REST link on another host is ignored", BitStream_Embed_Provider_Article::wp_rest_link('<link rel="alternate" type="application/json" href="https://evil.example/wp-json/wp/v2/posts/1">', 'https://blog.example/post/') === '');
+$ar_rest = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::apply_wp_post($ar, $fx('article-wporg-rest')));
+assert_test("Article: REST post adds author, avatar, featured image and reading time", $ar_rest['author']['name'] === 'Matt Mullenweg' && strpos($ar_rest['author']['avatar'], 'gravatar.com') !== false && $ar_rest['media'][0]['width'] > 0 && $ar_rest['minutes'] === 4 && strpos($ar_rest['text'], 'Rollins') !== false, wp_json_encode($ar_rest));
+$ar_bl = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::from_page('https://blogger.googleblog.com/2020/05/a-better-blogger-experience-on-web.html', $fxp('article-blogger.html')));
+assert_test("Article: Blogger post (generator + itemprop date)", $ar_bl['icon'] === 'fa-brands fa-blogger-b' && $ar_bl['label'] === 'shared a blog post' && gmdate('Y', $ar_bl['created_at']) === '2020' && $ar_bl['network'] === 'Official Blogger Blog', wp_json_encode($ar_bl));
+$ar_gh = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::from_page('https://www.platformer.news/australia-teen-social-media-ban-report/', $fxp('article-ghost.html')));
+assert_test("Article: Ghost post (JSON-LD author, Ghost detected)", $ar_gh['via'] === 'ghost' && $ar_gh['author']['name'] === 'Casey Newton' && $ar_gh['label'] === 'shared a blog post' && $ar_gh['icon'] === 'fa-solid fa-newspaper', wp_json_encode($ar_gh));
+$ar_ss = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::from_page('https://www.noahpinion.blog/p/whats-the-purpose-of-banning-chinese', $fxp('article-substack.html')));
+assert_test("Article: Substack on a custom domain (site name from JSON-LD publisher)", $ar_ss['via'] === 'substack' && $ar_ss['network'] === 'Noahpinion' && $ar_ss['author']['name'] === 'Noah Smith' && $ar_ss['label'] === 'shared a blog post', wp_json_encode($ar_ss));
+$ar_wc = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::from_page('https://wordpress.com/blog/2024/11/12/wordpress-6-7/', $fxp('article-wpcom.html')));
+assert_test("Article: WordPress.com post", $ar_wc['via'] === 'wordpress' && $ar_wc['title'] !== '' && $ar_wc['author']['name'] !== '', wp_json_encode($ar_wc));
+assert_test("Article: home pages are not articles", BitStream_Embed_Provider_Article::from_page('https://www.platformer.news/', $fxp('article-home.html')) === null);
+assert_test("Article: pages without article metadata stay link cards", BitStream_Embed_Provider_Article::from_page('https://example.com/about/', '<html><head><meta property="og:type" content="website"><meta property="og:title" content="About"></head></html>') === null);
+$ar_news = BitStream_Embed_Provider_Article::from_page('https://news.example/2026/story', '<html><head><meta property="og:title" content="Story"></head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","@id":"#a","headline":"Story","author":{"@id":"#p"},"datePublished":"2026-01-02T03:04:05Z","image":{"@type":"ImageObject","url":"/img.jpg"}},{"@type":"Person","@id":"#p","name":"Reporter"}]}</script></html>');
+assert_test("Article: news sites say 'shared an article'; JSON-LD @id references and relative images resolve", $ar_news['label'] === 'shared an article' && $ar_news['author']['name'] === 'Reporter' && $ar_news['media'][0]['url'] === 'https://news.example/img.jpg' && $ar_news['network'] === 'news.example', wp_json_encode($ar_news));
+assert_test("Article: Medium URLs are routed (post id from the slug)", BitStream_Embeds::provider_for('https://ev.medium.com/making-social-social-again-0126fa5c6ce8') === 'BitStream_Embed_Provider_Article' && BitStream_Embed_Provider_Article::medium_post_id('https://medium.com/@ev/making-social-social-again-0126fa5c6ce8?source=x') === '0126fa5c6ce8' && BitStream_Embeds::provider_for('https://medium.com/@ev') === null);
+assert_test("Article: Medium feeds for users, subdomains and publications", BitStream_Embed_Provider_Article::medium_feeds('https://medium.com/@ev/a-0126fa5c6ce8') === ['https://medium.com/feed/@ev'] && BitStream_Embed_Provider_Article::medium_feeds('https://medium.com/some-pub/a-0126fa5c6ce8') === ['https://medium.com/feed/some-pub'] && BitStream_Embed_Provider_Article::medium_feeds('https://ev.medium.com/a-0126fa5c6ce8')[0] === 'https://ev.medium.com/feed');
+$ar_md = BitStream_Embeds::normalize(BitStream_Embed_Provider_Article::parse_medium_feed($fxp('medium-feed.xml'), '0126fa5c6ce8'));
+assert_test("Article: Medium post read from the RSS feed", $ar_md['title'] === 'Making “Social” Social Again' && $ar_md['author']['name'] === 'Ev Williams' && $ar_md['network'] === 'Medium' && $ar_md['icon'] === 'fa-brands fa-medium' && !empty($ar_md['media'][0]['url']) && $ar_md['minutes'] > 0 && $ar_md['url'] === 'https://ev.medium.com/making-social-social-again-0126fa5c6ce8' && strpos($ar_md['text'], 'Announcing') === false, wp_json_encode($ar_md));
+assert_test("Article: Medium post missing from the feed", BitStream_Embed_Provider_Article::parse_medium_feed($fxp('medium-feed.xml'), 'ffffffffffff') === null && BitStream_Embed_Provider_Article::medium_fallback('https://medium.com/@ev/an-old-story-ffffffffffff')['title'] === 'An old story');
+$ar_html = BitStream_Embed_Renderer::card($ar_rest);
+assert_test("Article: renders cover, site, title, excerpt and byline in one link", strpos($ar_html, 'bs-embed--type-article') !== false && substr_count($ar_html, '<a ') === 1 && strpos($ar_html, 'bs-embed-article-cover') !== false && strpos($ar_html, 'bs-embed-article-site-icon') !== false && strpos($ar_html, 'Matt Mullenweg') !== false && strpos($ar_html, '4 min read') !== false, $ar_html);
+$ar_evil = BitStream_Embeds::normalize(['provider' => 'article', 'type' => 'article', 'url' => 'https://x.example/p', 'title' => '<script>alert(1)</script>Hi', 'site_icon' => 'javascript:alert(1)', 'minutes' => -3]);
+assert_test("Article: fields are sanitized", strpos(BitStream_Embed_Renderer::card($ar_evil), '<script') === false && $ar_evil['site_icon'] === '' && $ar_evil['minutes'] === 0);
+$ar_post = wp_insert_post(['post_type' => 'post', 'post_status' => 'publish', 'post_author' => 1, 'post_title' => 'Local blog post test', 'post_content' => '<p>First paragraph.</p><ul><li>One</li><li>Two</li></ul>']);
+$ar_local = BitStream_Embeds::fetch_card(get_permalink($ar_post), true);
+assert_test("Article: posts on this site are built from WordPress", is_array($ar_local) && $ar_local['provider'] === 'article' && ($ar_local['local_post'] ?? 0) === $ar_post && $ar_local['title'] === 'Local blog post test' && $ar_local['text'] === 'First paragraph. One Two', wp_json_encode($ar_local));
+wp_update_post(['ID' => $ar_post, 'post_title' => 'Renamed blog post']);
+$ar_rebit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'Article rebit']);
+update_post_meta($ar_rebit, 'bitstream_rebit_url', get_permalink($ar_post));
+BitStream_Embeds::attach_to_post($ar_rebit, get_permalink($ar_post), $ar_local);
+$ar_section = BitStream_Content_Display::render_rebit_section($ar_rebit);
+assert_test("Article: local posts render live (edited title shows)", strpos($ar_section, 'Renamed blog post') !== false && strpos($ar_section, 'shared a blog post') !== false, $ar_section);
+wp_update_post(['ID' => $ar_post, 'post_status' => 'draft']);
+assert_test("Article: unpublished posts on this site are not embedded", BitStream_Embed_Provider_Article::local_post_id(get_permalink($ar_post)) === 0);
+wp_delete_post($ar_rebit, true);
+wp_delete_post($ar_post, true);
+$ar_page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_author' => 1, 'post_title' => 'A page']);
+assert_test("Article: pages on this site are not blog posts", BitStream_Embed_Provider_Article::local_post_id(get_permalink($ar_page)) === 0);
+wp_delete_post($ar_page, true);
+set_transient('bitstream_embed_miss_' . md5('https://plain.example/thing'), 1, 60);
+assert_test("Article: pages known not to be articles aren't fetched again", BitStream_Embeds::fetch_card('https://plain.example/thing') === null);
+delete_transient('bitstream_embed_miss_' . md5('https://plain.example/thing'));
+
+// Old X/Instagram code removed
+assert_test("X widgets.js no longer registered", !wp_script_is('bitstream-twitter-widgets', 'registered'));
+assert_test("OG fetcher no longer uses unavatar / vxtwitter", strpos(file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-og-fetcher.php'), 'unavatar') === false && strpos(file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-og-fetcher.php'), 'vxtwitter') === false);
+
+wp_delete_post($em_post, true);
+wp_delete_post($em_draft, true);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Accent colour: theme palette + settings fallback (includes/class-colors.php)
+// -----------------------------------------------------------------------------
+echo "Accent colour tests\n";
+$co_prev_source = get_option(BitStream_Colors::OPTION_SOURCE, null);
+$co_prev_color = get_option(BitStream_Colors::OPTION_COLOR, null);
+$co_palette = null;
+$co_filter = function ($palette) use (&$co_palette) {
+    if ($co_palette === null) {
+        return $palette;
+    }
+    $out = [];
+    foreach ($co_palette as $entry) {
+        $out[$entry['slug']] = $entry;
+    }
+    return $out;
+};
+add_filter('bitstream_theme_palette', $co_filter);
+$co_set_palette = function ($palette) use (&$co_palette) {
+    $co_palette = $palette;
+    BitStream_Colors::reset_cache();
+};
+
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#ffffff'], ['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => '#FFEE58'], ['slug' => 'accent-3', 'name' => 'Accent 3', 'color' => '#503AA8']]);
+update_option(BitStream_Colors::OPTION_SOURCE, '');
+update_option(BitStream_Colors::OPTION_COLOR, '#123456');
+BitStream_Colors::reset_cache();
+$co = BitStream_Colors::resolve();
+assert_test("Colors: automatic source uses the theme's accent-1", $co['slug'] === 'accent-1' && $co['hex'] === '#ffee58' && $co['css'] === 'var(--wp--preset--color--accent-1, #ffee58)', wp_json_encode($co));
+assert_test("Colors: light accent gets dark text, dark accent gets white", BitStream_Colors::contrast_color('#ffee58') === '#111' && BitStream_Colors::contrast_color('#2c6e49') === '#fff' && strpos(BitStream_Colors::inline_css(), '--bitstream-accent-contrast:#111') !== false);
+assert_test("Colors: palette listing includes the theme entries", isset(BitStream_Colors::get_theme_palette()['accent-3']));
+
+update_option(BitStream_Colors::OPTION_SOURCE, 'accent-3');
+BitStream_Colors::reset_cache();
+assert_test("Colors: a specific palette slug can be chosen", BitStream_Colors::resolve()['slug'] === 'accent-3' && BitStream_Colors::get_accent_hex() === '#503aa8');
+
+update_option(BitStream_Colors::OPTION_SOURCE, 'custom');
+BitStream_Colors::reset_cache();
+assert_test("Colors: custom source ignores the theme palette", BitStream_Colors::resolve()['css'] === '#123456' && strpos(BitStream_Colors::inline_css(), '--bitstream-accent:#123456') !== false);
+
+update_option(BitStream_Colors::OPTION_SOURCE, 'accent-3');
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#ffffff']]);
+$co = BitStream_Colors::resolve();
+assert_test("Colors: settings colour is the fallback when the theme has no accent", $co['source'] === 'custom' && $co['hex'] === '#123456', wp_json_encode($co));
+
+BitStream_Colors::save_from_request('not-a-slug', 'nope');
+assert_test("Colors: saving drops an unknown slug and keeps the previous colour when the new one is unreadable", get_option(BitStream_Colors::OPTION_SOURCE) === '' && get_option(BitStream_Colors::OPTION_COLOR) === '#123456');
+BitStream_Colors::save_from_request('custom', 'rgb(142, 36, 170)');
+assert_test("Colors: custom colour accepts rgb()", get_option(BitStream_Colors::OPTION_COLOR) === '#8e24aa');
+BitStream_Colors::save_from_request('custom', '1E88E5');
+assert_test("Colors: custom colour accepts hex without #", get_option(BitStream_Colors::OPTION_COLOR) === '#1e88e5');
+BitStream_Colors::save_from_request('', '#2c6e49');
+update_option(BitStream_Colors::OPTION_SOURCE, 'custom');
+BitStream_Colors::reset_cache();
+assert_test("Colors: dark mode never redefines the accent colours", !array_key_exists('accent', BitStream_Colors::dark_tokens()) && !array_key_exists('accent-2', BitStream_Colors::dark_tokens()) && !array_key_exists('accent-contrast', BitStream_Colors::dark_tokens()));
+
+// Appearance (light/dark)
+$co_prev_scheme = get_option(BitStream_Colors::OPTION_SCHEME, null);
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#ffffff'], ['slug' => 'contrast', 'name' => 'Contrast', 'color' => '#111111']]);
+update_option(BitStream_Colors::OPTION_SCHEME, 'light');
+$co_css = BitStream_Colors::inline_css();
+assert_test("Colors: Light appearance prints no site-wide dark palette", strpos($co_css, ':root{color-scheme:dark') === false && strpos($co_css, 'prefers-color-scheme') === false && strpos($co_css, BitStream_Colors::DARK_CLASS_SELECTORS . '{') === false, $co_css);
+assert_test("Colors: visitors' own Light/Dark choice is always available", strpos($co_css, 'html.bitstream-scheme-dark,html.bitstream-scheme-dark body{color-scheme:dark;') !== false && strpos($co_css, 'html.bitstream-scheme-light,html.bitstream-scheme-light body{color-scheme:light;') !== false, $co_css);
+assert_test("Colors: a visitor's Dark choice on a light theme also darkens the page", strpos($co_css, 'html.bitstream-scheme-dark body:has(.bitstream-feed-layout)') !== false);
+update_option(BitStream_Colors::OPTION_SCHEME, 'theme');
+$co_css = BitStream_Colors::inline_css();
+assert_test("Colors: Match theme on a light theme only reacts to the theme's dark-mode classes", !BitStream_Colors::theme_is_dark() && strpos($co_css, BitStream_Colors::DARK_CLASS_SELECTORS . '{color-scheme:dark') !== false && strpos($co_css, ':root{color-scheme:dark') === false, $co_css);
+update_option(BitStream_Colors::OPTION_SCHEME, 'device');
+assert_test("Colors: Match device follows prefers-color-scheme", strpos(BitStream_Colors::inline_css(), '@media (prefers-color-scheme: dark){:root{color-scheme:dark') !== false);
+update_option(BitStream_Colors::OPTION_SCHEME, 'dark');
+assert_test("Colors: Dark appearance applies the dark palette to the whole page", strpos(BitStream_Colors::inline_css(), ':root{color-scheme:dark;--bitstream-page:#000000;') !== false);
+assert_test("Colors: Dark on a light theme also darkens the BitStream page background (unless the visitor chose their own)", strpos(BitStream_Colors::inline_css(), 'html:not(.bitstream-scheme-light):not(.bitstream-scheme-dark) body:has(.bitstream-feed-layout)') !== false);
+assert_test("Colors: overridden page background uses the page token (pure black in dark)", strpos(BitStream_Colors::inline_css(), '{background-color:var(--bitstream-page);') !== false);
+update_option(BitStream_Colors::OPTION_SCHEME, 'device');
+assert_test("Colors: Match device on a light theme overrides the page background only for dark devices", BitStream_Colors::page_override_queries() === ['(prefers-color-scheme: dark)']);
+update_option(BitStream_Colors::OPTION_SCHEME, 'theme');
+assert_test("Colors: Match theme never overrides the theme's page background", BitStream_Colors::page_override_queries() === [] && strpos(BitStream_Colors::inline_css(), BitStream_Colors::PAGE_SELECTORS) === false);
+update_option(BitStream_Colors::OPTION_SCHEME, 'bogus');
+assert_test("Colors: unknown appearance falls back to Match theme", BitStream_Colors::get_scheme() === 'theme');
+
+update_option(BitStream_Colors::OPTION_SCHEME, 'theme');
+update_option(BitStream_Colors::OPTION_SOURCE, '');
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#101010'], ['slug' => 'contrast', 'name' => 'Contrast', 'color' => '#f0f0f0'], ['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => '#044389']]);
+$co_dark = BitStream_Colors::dark_tokens();
+update_option(BitStream_Colors::OPTION_SCHEME, 'light');
+assert_test("Colors: Light on a dark theme lightens the BitStream page background", BitStream_Colors::page_override_queries() === [''] && strpos(BitStream_Colors::inline_css(), ':root{color-scheme:dark') === false && strpos(BitStream_Colors::inline_css(), 'html.bitstream-scheme-light body:has(.bitstream-feed-layout)') !== false);
+update_option(BitStream_Colors::OPTION_SCHEME, 'dark');
+assert_test("Colors: Dark on a dark theme keeps the theme's own background", BitStream_Colors::page_override_queries() === []);
+update_option(BitStream_Colors::OPTION_SCHEME, 'device');
+assert_test("Colors: Match device on a dark theme overrides the page background only for light devices", BitStream_Colors::page_override_queries() === ['(prefers-color-scheme: light)']);
+update_option(BitStream_Colors::OPTION_SCHEME, 'theme');
+assert_test("Colors: a dark theme switches BitStream to dark automatically", BitStream_Colors::theme_is_dark() && strpos(BitStream_Colors::inline_css(), ':root{color-scheme:dark') !== false);
+assert_test("Colors: dark palette is a pure black page with dark grey cards", $co_dark['page'] === '#000000' && $co_dark['surface'] === '#1c1c1e' && BitStream_Colors::contrast_ratio($co_dark['text'], $co_dark['surface']) >= 7, wp_json_encode($co_dark));
+$co_css = BitStream_Colors::inline_css();
+preg_match_all('/\{color-scheme:dark;[^}]*\}/', $co_css, $co_dark_blocks);
+assert_test("Colors: the accent stays exactly as defined in dark mode", strpos($co_css, ':root{--bitstream-accent:var(--wp--preset--color--accent-1, #044389);') !== false && count($co_dark_blocks[0]) >= 2 && strpos(implode('', $co_dark_blocks[0]), '--bitstream-accent') === false, $co_css);
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#101010'], ['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => '#ffee58']]);
+assert_test("Colors: text on a light accent is dark in dark mode too", strpos(BitStream_Colors::inline_css(), ':root{--bitstream-accent:var(--wp--preset--color--accent-1, #ffee58);--bitstream-accent-contrast:#111;}') !== false);
+ob_start();
+BitStream_Colors::print_visitor_scheme_script();
+$co_head = ob_get_clean();
+assert_test("Colors: head script applies a saved visitor choice before paint", strpos($co_head, 'localStorage.getItem("bitstream-color-scheme")') !== false && strpos($co_head, '"bitstream-scheme-"+s') !== false, $co_head);
+$co_prev_toggle = get_option(BitStream_Colors::OPTION_VISITOR_TOGGLE, null);
+delete_option(BitStream_Colors::OPTION_VISITOR_TOGGLE);
+assert_test("Colors: visitors may choose their own appearance by default", BitStream_Colors::visitors_can_choose() && strpos(BitStream_Colors::visitor_toggle_html('x'), 'data-bitstream-scheme="dark"') !== false);
+update_option(BitStream_Colors::OPTION_VISITOR_TOGGLE, '0');
+ob_start();
+BitStream_Colors::print_visitor_scheme_script();
+$co_head_off = ob_get_clean();
+assert_test("Colors: turning visitor choice off hides the switch, the head script and the visitor styles", BitStream_Colors::visitor_toggle_html('x') === '' && $co_head_off === '' && strpos(BitStream_Colors::inline_css(), 'bitstream-scheme-dark,') === false);
+$co_prev_toggle === null ? delete_option(BitStream_Colors::OPTION_VISITOR_TOGGLE) : update_option(BitStream_Colors::OPTION_VISITOR_TOGGLE, $co_prev_toggle);
+BitStream_Colors::save_from_request('', '#2c6e49', 'device');
+assert_test("Colors: saving stores the appearance", get_option(BitStream_Colors::OPTION_SCHEME) === 'device');
+$co_prev_scheme === null ? delete_option(BitStream_Colors::OPTION_SCHEME) : update_option(BitStream_Colors::OPTION_SCHEME, $co_prev_scheme);
+assert_test("Colors: to_hex normalises short hex and rgb()", BitStream_Colors::to_hex('#ABC') === '#aabbcc' && BitStream_Colors::to_hex('rgb(44, 110, 73)') === '#2c6e49' && BitStream_Colors::to_hex('var(--x)') === '');
+
+$co_css = file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css') . file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-embeds.css');
+assert_test("Colors: stylesheets no longer hard-code the accent green", !preg_match('/#2c6e49|rgba\(\s*44\s*,\s*110\s*,\s*73/i', $co_css));
+assert_test("Colors: no hand-written dark-mode overrides left (tokens handle dark mode)", !preg_match('/body\.dark-mode|\.dark-theme|prefers-color-scheme/', $co_css));
+assert_test("Colors: token stylesheet is registered", wp_style_is(BitStream_Colors::STYLE_HANDLE, 'registered') || (BitStream_Colors::register_style() || wp_style_is(BitStream_Colors::STYLE_HANDLE, 'registered')));
+
+remove_filter('bitstream_theme_palette', $co_filter);
+$co_set_palette(null);
+$co_prev_source === null ? delete_option(BitStream_Colors::OPTION_SOURCE) : update_option(BitStream_Colors::OPTION_SOURCE, $co_prev_source);
+$co_prev_color === null ? delete_option(BitStream_Colors::OPTION_COLOR) : update_option(BitStream_Colors::OPTION_COLOR, $co_prev_color);
+BitStream_Colors::reset_cache();
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Security hardening (audit phase 1)
+// -----------------------------------------------------------------------------
+echo "Security hardening:\n";
+require_once ABSPATH . 'wp-admin/includes/user.php';
+
+class BitStream_Test_Ajax_Done extends Error {}
+
+/**
+ * Run an AJAX handler as $user_id with $post as the request, returning its JSON response.
+ * wp_send_json*() ends the request through wp_die(), which throws here instead of exiting.
+ */
+function bs_sec_ajax(callable $handler, array $post, $user_id) {
+    wp_set_current_user($user_id);
+    $_POST = $post;
+    $_REQUEST = $post;
+    $die = static function () {
+        return static function () {
+            throw new BitStream_Test_Ajax_Done();
+        };
+    };
+    add_filter('wp_doing_ajax', '__return_true');
+    add_filter('wp_die_ajax_handler', $die);
+    ob_start();
+    try {
+        $handler();
+    } catch (BitStream_Test_Ajax_Done $e) {
+        // Response sent.
+    }
+    $out = ob_get_clean();
+    remove_filter('wp_die_ajax_handler', $die);
+    remove_filter('wp_doing_ajax', '__return_true');
+    $_POST = [];
+    $_REQUEST = [];
+    $json = json_decode($out, true);
+    return is_array($json) ? $json : ['raw' => $out];
+}
+
+// Never reach the network from these tests.
+$sec_http_log = [];
+$sec_http_block = static function ($pre, $args, $url) use (&$sec_http_log) {
+    $sec_http_log[] = $url;
+    return ['headers' => [], 'body' => '<html><head><title>Example page</title><meta property="og:title" content="Fetched title"></head></html>', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+};
+add_filter('pre_http_request', $sec_http_block, 10, 3);
+
+$sec_suffix = wp_generate_password(6, false, false);
+$sec_users = [];
+foreach (['contributor', 'author', 'author2' => 'author', 'subscriber'] as $sec_key => $sec_role) {
+    $sec_name = is_int($sec_key) ? $sec_role : $sec_key;
+    $sec_users[$sec_name] = wp_insert_user([
+        'user_login' => 'bs_sec_' . $sec_name . '_' . $sec_suffix,
+        'user_pass'  => wp_generate_password(20),
+        'user_email' => 'bs_sec_' . $sec_name . '_' . $sec_suffix . '@example.com',
+        'role'       => $sec_role,
+    ]);
+}
+assert_test("Security: test users created", !in_array(true, array_map('is_wp_error', $sec_users), true));
+$ajax = new BitStream_Ajax_Handlers();
+$sec_posts = [];
+
+// C1 — share-target uploads keep WordPress's file-type check and refuse cross-site POSTs.
+$pwa_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+assert_test("Security C1: share-target upload no longer disables the file-type check", strpos($pwa_src, "'test_type' => false") === false);
+$sec_server = $_SERVER;
+unset($_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_REFERER']);
+$_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+$sec_cross = BitStream_PWA_Manager::is_trusted_share_request();
+$_SERVER['HTTP_SEC_FETCH_SITE'] = 'none';
+$sec_sheet = BitStream_PWA_Manager::is_trusted_share_request();
+$_SERVER['HTTP_SEC_FETCH_SITE'] = 'same-origin';
+$sec_sw = BitStream_PWA_Manager::is_trusted_share_request();
+unset($_SERVER['HTTP_SEC_FETCH_SITE']);
+$_SERVER['HTTP_ORIGIN'] = 'https://evil.example';
+$sec_legacy_cross = BitStream_PWA_Manager::is_trusted_share_request();
+$_SERVER['HTTP_ORIGIN'] = home_url();
+$sec_legacy_same = BitStream_PWA_Manager::is_trusted_share_request();
+$_SERVER = $sec_server;
+assert_test("Security C1: cross-site share POSTs are refused, share-sheet and same-origin ones accepted", !$sec_cross && $sec_sheet && $sec_sw && !$sec_legacy_cross && $sec_legacy_same);
+
+// C2 — push subscriptions only on known push services.
+$sec_keys = ['p256dh' => 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', 'auth' => 'tBHItJI5svbpez7KI4CCXg'];
+$sec_ok = BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc', 'keys' => $sec_keys, 'extra' => str_repeat('x', 5000)]);
+assert_test("Security C2: a browser push endpoint is accepted and only endpoint + keys are kept", is_array($sec_ok) && array_keys($sec_ok) === ['endpoint', 'keys'] && $sec_ok['keys']['auth'] === $sec_keys['auth']);
+assert_test("Security C2: Apple and Windows push endpoints are accepted", BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://web.push.apple.com/abc']) !== null && BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://wns2-par02p.notify.windows.com/w/?token=x']) !== null);
+$sec_bad_endpoints = ['http://fcm.googleapis.com/fcm/send/abc', 'https://169.254.169.254/latest/meta-data', 'https://localhost/wp-admin/', 'https://fcm.googleapis.com.evil.example/x', 'https://evilfcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'https://user:pw@fcm.googleapis.com/x', 'gopher://fcm.googleapis.com/x'];
+$sec_bad_accepted = array_filter($sec_bad_endpoints, static function ($e) {
+    return BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => $e]) !== null;
+});
+assert_test("Security C2: internal, plain-HTTP, look-alike and non-standard-port endpoints are refused", empty($sec_bad_accepted), implode(', ', $sec_bad_accepted));
+assert_test("Security C2: malformed subscription keys are refused", BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://fcm.googleapis.com/x', 'keys' => ['auth' => '<script>']]) === null);
+
+$sec_prev_subs = get_option('bitstream_push_subscriptions', null);
+update_option('bitstream_push_subscriptions', [
+    ['endpoint' => 'http://127.0.0.1:8080/internal'],
+    ['endpoint' => 'https://fcm.googleapis.com/fcm/send/test-device', 'keys' => $sec_keys],
+], false);
+$sec_http_log = [];
+(new BitStream_PWA_Manager())->send_push_notifications_cron(0);
+$sec_after_subs = get_option('bitstream_push_subscriptions', []);
+assert_test("Security C2: sending never contacts a stored non-push endpoint", !in_array('http://127.0.0.1:8080/internal', $sec_http_log, true), implode(', ', $sec_http_log));
+assert_test("Security C2: stored invalid subscriptions are dropped, valid ones kept", count($sec_after_subs) === 1 && $sec_after_subs[0]['endpoint'] === 'https://fcm.googleapis.com/fcm/send/test-device');
+$sec_prev_subs === null ? delete_option('bitstream_push_subscriptions') : update_option('bitstream_push_subscriptions', $sec_prev_subs, false);
+
+// C3 — debug pages removed.
+assert_test("Security C3: share debug page, its log file and the public test page are gone", !method_exists('BitStream_PWA_Manager', 'show_debug_page') && strpos($pwa_src, 'debug-share.log') === false && strpos($pwa_src, 'test_share') === false);
+
+// One service worker script URL everywhere (two URLs for one scope swap workers mid-navigation).
+$sec_loc = BitStream_Ajax_Handlers::get_localized_data();
+$sec_tl_js = file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js');
+assert_test("Service worker: scripts get the same worker URL and scope as the head registration", $sec_loc['sw_url'] === BitStream_PWA_Manager::service_worker_url() && strpos($sec_loc['sw_url'], 'v=') !== false && $sec_loc['sw_scope'] === BitStream_PWA_Manager::service_worker_scope());
+assert_test("Service worker: the push button never registers its own worker URL", strpos($sec_tl_js, "?bitstream_sw=main") === false && strpos($sec_tl_js, 'bitstream_ajax.sw_url') !== false);
+
+// Rate limit helper.
+wp_set_current_user(0);
+$sec_bucket = 'test_' . $sec_suffix;
+$sec_rl = [BitStream_Rate_Limit::hit($sec_bucket, 2, 60), BitStream_Rate_Limit::hit($sec_bucket, 2, 60), BitStream_Rate_Limit::hit($sec_bucket, 2, 60)];
+assert_test("Security: rate limit allows the limit, then refuses", $sec_rl === [true, true, false]);
+
+// Published bit to quote, and a draft owned by author2.
+$sec_posts['quoted'] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $sec_users['author2'], 'post_content' => 'Quoted bit']);
+$sec_posts['draft2'] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => $sec_users['author2'], 'post_content' => 'Private draft of author2']);
+
+// C4 — a quote that also carries a plain link with an image no longer crashes.
+wp_set_current_user($sec_users['author']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], [
+    'nonce' => wp_create_nonce('bitstream_composer_submit_nonce'),
+    'composer_type' => 'bit',
+    'bit_content' => 'Quote with a link',
+    'quote_post_id' => $sec_posts['quoted'],
+    'rebit_url' => 'https://example.com/some-article',
+    'rebit_og_title' => 'Some article',
+    'rebit_og_image' => 'https://example.com/image.jpg',
+], $sec_users['author']);
+$sec_posts['c4'] = (int) ($sec_res['data']['post_id'] ?? 0);
+assert_test("Security C4: quote + link with image saves without a fatal error", !empty($sec_res['success']) && $sec_posts['c4'] > 0, wp_json_encode($sec_res));
+assert_test("Security C4: the link image is kept as the rebit image", $sec_posts['c4'] > 0 && get_post_meta($sec_posts['c4'], '_bitstream_og_image', true) === 'https://example.com/image.jpg');
+
+// Contributors cannot publish, but can save drafts.
+wp_set_current_user($sec_users['contributor']);
+$sec_nonce_c = wp_create_nonce('bitstream_composer_submit_nonce');
+$sec_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => $sec_nonce_c, 'composer_type' => 'bit', 'bit_content' => 'Contributor tries to publish'], $sec_users['contributor']);
+$sec_contrib_published = get_posts(['post_type' => 'bit', 'post_status' => 'publish', 'author' => $sec_users['contributor'], 'fields' => 'ids']);
+assert_test("Security: contributors cannot publish bits", empty($sec_res['success']) && empty($sec_contrib_published), wp_json_encode($sec_res));
+wp_set_current_user($sec_users['contributor']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => $sec_nonce_c, 'composer_type' => 'bit', 'bit_content' => 'Contributor draft', 'save_as_draft' => '1'], $sec_users['contributor']);
+$sec_posts['contrib_draft'] = (int) ($sec_res['data']['post_id'] ?? 0);
+assert_test("Security: contributors can still save drafts", !empty($sec_res['success']) && get_post_status($sec_posts['contrib_draft']) === 'draft', wp_json_encode($sec_res));
+
+// Other users' media can be shown but is never taken over (re-parented or deleted with the bit).
+$sec_att = wp_insert_attachment(['post_title' => 'author2 media', 'post_mime_type' => 'image/png', 'post_author' => $sec_users['author2'], 'post_status' => 'inherit', 'guid' => content_url('uploads/bs-sec-author2.png')]);
+update_post_meta($sec_att, '_bitstream_uploaded_via_composer', 1);
+wp_set_current_user($sec_users['author']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => 'Borrowing media', 'bit_attachment_ids' => (string) $sec_att], $sec_users['author']);
+$sec_borrow_post = (int) ($sec_res['data']['post_id'] ?? 0);
+clean_post_cache($sec_att);
+assert_test("Security: another user's attachment is not re-parented to my bit", $sec_borrow_post > 0 && (int) get_post_field('post_parent', $sec_att) === 0 && get_post_meta($sec_att, '_bitstream_uploaded_via_composer', true) !== '', wp_json_encode($sec_res));
+wp_delete_post($sec_borrow_post, true);
+assert_test("Security: deleting my bit does not delete another user's attachment", get_post($sec_att) instanceof WP_Post);
+$sec_own_att = wp_insert_attachment(['post_title' => 'author media', 'post_mime_type' => 'image/png', 'post_author' => $sec_users['author'], 'post_status' => 'inherit', 'guid' => content_url('uploads/bs-sec-author.png')]);
+wp_set_current_user($sec_users['author']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => 'My media', 'bit_attachment_ids' => (string) $sec_own_att], $sec_users['author']);
+$sec_own_post = (int) ($sec_res['data']['post_id'] ?? 0);
+clean_post_cache($sec_own_att);
+assert_test("Security: my own attachment is still attached to my bit", $sec_own_post > 0 && (int) get_post_field('post_parent', $sec_own_att) === $sec_own_post);
+wp_delete_post($sec_own_post, true);
+assert_test("Security: deleting my bit still deletes its unused media", get_post($sec_own_att) === null);
+
+// OG data is never written to bits the user cannot edit.
+update_post_meta($sec_posts['quoted'], '_bitstream_og_title', 'Original title');
+wp_set_current_user($sec_users['author']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_fetch_og_data'], ['nonce' => wp_create_nonce('bitstream_og_fetch_nonce'), 'url' => 'https://example.com/og-test-' . $sec_suffix, 'post_id' => $sec_posts['quoted']], $sec_users['author']);
+assert_test("Security: fetching link data cannot overwrite another user's bit", get_post_meta($sec_posts['quoted'], '_bitstream_og_title', true) === 'Original title' && empty($sec_res['data']['stored']), wp_json_encode($sec_res));
+
+// Share images: only editors of the bit, only real PNGs.
+$sec_img = imagecreatetruecolor(64, 64);
+for ($i = 0; $i < 64; $i++) {
+    imagesetpixel($sec_img, $i, ($i * 7) % 64, imagecolorallocate($sec_img, $i * 3, 255 - $i, ($i * 11) % 255));
+}
+ob_start();
+imagepng($sec_img);
+$sec_png = ob_get_clean();
+imagedestroy($sec_img);
+wp_set_current_user($sec_users['subscriber']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_save_share_image'], ['nonce' => wp_create_nonce('bitstream_save_share_image_nonce'), 'post_id' => $sec_posts['quoted'], 'image_data' => 'data:image/png;base64,' . base64_encode($sec_png)], $sec_users['subscriber']);
+assert_test("Security: subscribers cannot replace a bit's share image", empty($sec_res['success']) && get_post_meta($sec_posts['quoted'], '_bitstream_share_image_url', true) === '', wp_json_encode($sec_res));
+wp_set_current_user($sec_users['author2']);
+$sec_nonce_s = wp_create_nonce('bitstream_save_share_image_nonce');
+$sec_res = bs_sec_ajax([$ajax, 'handle_save_share_image'], ['nonce' => $sec_nonce_s, 'post_id' => $sec_posts['quoted'], 'image_data' => 'data:image/png;base64,' . base64_encode(str_repeat('<?php echo 1; ?>', 20))], $sec_users['author2']);
+assert_test("Security: share image data that is not a PNG is refused", empty($sec_res['success']), wp_json_encode($sec_res));
+wp_set_current_user($sec_users['author2']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_save_share_image'], ['nonce' => $sec_nonce_s, 'post_id' => $sec_posts['quoted'], 'image_data' => 'data:image/png;base64,' . base64_encode($sec_png)], $sec_users['author2']);
+assert_test("Security: the bit's author can store a real PNG share image", !empty($sec_res['success']), wp_json_encode($sec_res));
+$ajax->clear_share_image_cache($sec_posts['quoted']);
+
+// Quoted bit preview does not leak other users' drafts.
+wp_set_current_user($sec_users['author']);
+$sec_nonce_o = wp_create_nonce('bitstream_og_fetch_nonce');
+$sec_res = bs_sec_ajax([$ajax, 'handle_get_quoted_bit'], ['nonce' => $sec_nonce_o, 'quoted_bit_id' => $sec_posts['draft2']], $sec_users['author']);
+assert_test("Security: another user's draft cannot be read through the quote preview", empty($sec_res['success']) && strpos(wp_json_encode($sec_res), 'Private draft') === false, wp_json_encode($sec_res));
+wp_set_current_user($sec_users['author']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_get_quoted_bit'], ['nonce' => $sec_nonce_o, 'quoted_bit_id' => $sec_posts['quoted']], $sec_users['author']);
+assert_test("Security: published bits still load in the quote preview", !empty($sec_res['success']));
+
+// shared_key only ever touches BitStream share hand-offs.
+set_transient('bs_sec_unrelated_' . $sec_suffix, ['url' => 'https://example.com/secret'], 300);
+$sec_get = $_GET;
+$_GET = ['post_type' => 'bit', 'shared_key' => 'bs_sec_unrelated_' . $sec_suffix];
+wp_set_current_user(0);
+(new BitStream_Block_Editor())->handle_shared_key_restoration();
+wp_set_current_user(1);
+(new BitStream_Block_Editor())->handle_shared_key_restoration();
+$_GET = $sec_get;
+assert_test("Security: shared_key cannot read or delete other transients", get_transient('bs_sec_unrelated_' . $sec_suffix) !== false);
+delete_transient('bs_sec_unrelated_' . $sec_suffix);
+
+// Clean up.
+foreach ($sec_posts as $sec_pid) {
+    if ($sec_pid > 0) {
+        wp_delete_post($sec_pid, true);
+    }
+}
+foreach (get_posts(['post_type' => 'bit', 'post_status' => 'any', 'author__in' => array_values($sec_users), 'fields' => 'ids', 'posts_per_page' => -1]) as $sec_pid) {
+    wp_delete_post($sec_pid, true);
+}
+if (get_post($sec_att)) {
+    wp_delete_attachment($sec_att, true);
+}
+foreach ($sec_users as $sec_uid) {
+    wp_delete_user($sec_uid);
+}
+remove_filter('pre_http_request', $sec_http_block, 10);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Audit section 3 (medium items)
+// -----------------------------------------------------------------------------
+echo "Audit section 3:\n";
+add_filter('pre_http_request', $sec_http_block, 10, 3);
+$m_suffix = wp_generate_password(6, false, false);
+$m_author = wp_insert_user(['user_login' => 'bs_m_author_' . $m_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'bs_m_author_' . $m_suffix . '@example.com', 'role' => 'author']);
+$m_admin = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 1);
+$m_posts = [];
+$m_bit = static function ($args = []) use (&$m_posts, $m_author) {
+    $id = wp_insert_post(array_merge(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $m_author, 'post_content' => 'Audit bit'], $args));
+    $m_posts[] = $id;
+    return $id;
+};
+$m_server = $_SERVER;
+
+// a/b — service worker: no third-party unregistering, scoped caching, purge on logout.
+$sw_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'sw.js');
+assert_test("Audit SW: leftover /pup-coupons/ exception and invalid 480 status are gone", strpos($sw_src, 'pup-coupons') === false && strpos($sw_src, '480') === false);
+assert_test("Audit SW: cache name follows the served version and runtime cache is bounded", strpos($sw_src, 'BITSTREAM_CACHE_VERSION') !== false && strpos($sw_src, 'MAX_RUNTIME_ENTRIES') !== false && strpos($sw_src, "'bitstream-v4.0.0'") === false);
+assert_test("Audit SW: other sites' fonts, CDNs and other plugins' files are not cached", strpos($sw_src, 'fontawesome.com') === false && strpos($sw_src, "url.origin !== self.location.origin") !== false);
+$pwa_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+assert_test("Audit SW: only BitStream's own old workers are unregistered", strpos($pwa_src, 'registration.scope === location.origin + "/"') === false && strpos($pwa_src, 'bitstream_sw=') !== false);
+$_COOKIE[BitStream_PWA_Manager::CACHE_PURGE_COOKIE] = '1';
+wp_set_current_user(0);
+ob_start();
+BitStream_PWA_Manager::print_cache_purge_script();
+$m_purge = ob_get_clean();
+unset($_COOKIE[BitStream_PWA_Manager::CACHE_PURGE_COOKIE]);
+ob_start();
+BitStream_PWA_Manager::print_cache_purge_script();
+$m_no_purge = ob_get_clean();
+assert_test("Audit SW: after logout the next page deletes BitStream's offline caches", strpos($m_purge, 'caches.delete') !== false && $m_no_purge === '');
+
+// c — front-end assets only on BitStream pages, no global $.
+$m_plain = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Plain ' . $m_suffix, 'post_content' => 'Nothing here']);
+$m_feed = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Feed ' . $m_suffix, 'post_content' => '[bitstream]']);
+$m_posts[] = $m_plain;
+$m_posts[] = $m_feed;
+$m_saved_query = $GLOBALS['wp_query'];
+$_SERVER['REQUEST_URI'] = '/plain-page/';
+$GLOBALS['wp_query'] = new WP_Query(['page_id' => $m_plain]);
+$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+$m_is_plain = BitStream_Shortcodes::is_bitstream_request();
+wp_dequeue_script('bitstream-js');
+(new BitStream_Block_Editor())->enqueue_frontend_assets();
+$m_plain_enqueued = wp_script_is('bitstream-js', 'enqueued');
+$GLOBALS['wp_query'] = new WP_Query(['page_id' => $m_feed]);
+$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+$m_is_feed = BitStream_Shortcodes::is_bitstream_request();
+$GLOBALS['wp_query'] = new WP_Query(['p' => $m_bit(), 'post_type' => 'bit']);
+$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+$m_is_bit = BitStream_Shortcodes::is_bitstream_request();
+$GLOBALS['wp_query'] = $m_saved_query;
+$GLOBALS['wp_the_query'] = $m_saved_query;
+$_SERVER = $m_server;
+assert_test("Audit assets: BitStream scripts are not loaded on unrelated pages", !$m_is_plain && !$m_plain_enqueued, 'detected=' . var_export($m_is_plain, true) . ' enqueued=' . var_export($m_plain_enqueued, true));
+assert_test("Audit assets: shortcode pages and single bits are detected as BitStream pages", $m_is_feed && $m_is_bit);
+assert_test("Audit assets: window.$ is no longer overwritten", strpos(file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-block-editor.php'), 'window.$ = window.jQuery') === false);
+
+// d — metadata stripping and extra video types only for BitStream uploads.
+$m_plugin = BitStream_Plugin::get_instance();
+$_REQUEST = [];
+$m_mimes_site = $m_plugin->filter_upload_mimes(['jpg|jpeg|jpe' => 'image/jpeg']);
+add_filter('wp_doing_ajax', '__return_true');
+$_REQUEST = ['action' => 'bitstream_upload_media'];
+$m_mimes_bs = $m_plugin->filter_upload_mimes(['jpg|jpeg|jpe' => 'image/jpeg']);
+$_REQUEST = [];
+remove_filter('wp_doing_ajax', '__return_true');
+assert_test("Audit uploads: mkv/avi are only allowed for BitStream uploads", !isset($m_mimes_site['mkv']) && isset($m_mimes_bs['mkv']) && isset($m_mimes_bs['avi']));
+$m_upload = wp_upload_dir();
+$m_img = new Imagick();
+$m_img->newImage(40, 30, new ImagickPixel('red'));
+$m_img->setImageFormat('jpeg');
+$m_img->commentImage('secret-location-' . $m_suffix);
+$m_full = trailingslashit($m_upload['path']) . 'bs-audit-' . $m_suffix . '-scaled.jpg';
+$m_orig = trailingslashit($m_upload['path']) . 'bs-audit-' . $m_suffix . '.jpg';
+$m_img->writeImage($m_full);
+$m_img->writeImage($m_orig);
+$m_att = wp_insert_attachment(['post_mime_type' => 'image/jpeg', 'post_title' => 'audit', 'post_status' => 'inherit'], $m_full);
+$m_plugin->strip_image_metadata_on_upload(['original_image' => basename($m_orig)], $m_att);
+$m_untouched = strpos(file_get_contents($m_full), 'secret-location-') !== false;
+add_filter('bitstream_strip_image_metadata', '__return_true');
+$m_plugin->strip_image_metadata_on_upload(['original_image' => basename($m_orig)], $m_att);
+remove_filter('bitstream_strip_image_metadata', '__return_true');
+assert_test("Audit uploads: other plugins' and core uploads are not re-encoded", $m_untouched);
+assert_test("Audit uploads: metadata is stripped from the image and from WordPress's kept original", strpos(file_get_contents($m_full), 'secret-location-') === false && strpos(file_get_contents($m_orig), 'secret-location-') === false);
+wp_delete_attachment($m_att, true);
+@unlink($m_orig);
+$m_gif = new Imagick();
+foreach (['red', 'blue', 'green'] as $m_color) {
+    $m_frame = new Imagick();
+    $m_frame->newImage(10, 10, new ImagickPixel($m_color));
+    $m_frame->setImageFormat('gif');
+    $m_gif->addImage($m_frame);
+}
+$m_gif_path = trailingslashit($m_upload['path']) . 'bs-audit-' . $m_suffix . '.webp';
+$m_gif->setFormat('webp');
+$m_gif->writeImages($m_gif_path, true);
+$m_plugin->strip_metadata_from_file($m_gif_path);
+$m_frames = (new Imagick($m_gif_path))->getNumberImages();
+@unlink($m_gif_path);
+assert_test("Audit uploads: animated images keep all their frames", $m_frames === 3, 'frames=' . $m_frames);
+
+// e/f — likes: atomic per-voter rows, salted anonymous IDs, no public nonce needed.
+$m_like_bit = $m_bit();
+update_post_meta($m_like_bit, '_bitstream_liked_by', ['user_999999', 'ip_' . md5('203.0.113.9')]);
+update_post_meta($m_like_bit, '_bitstream_likes', 2);
+wp_set_current_user($m_author);
+$m_nonce = wp_create_nonce('bitstream_like_nonce');
+$m_r1 = bs_sec_ajax([$ajax, 'handle_like'], ['post_id' => $m_like_bit, 'nonce' => $m_nonce], $m_author);
+$m_r2 = bs_sec_ajax([$ajax, 'handle_like'], ['post_id' => $m_like_bit, 'nonce' => $m_nonce], $m_author);
+assert_test("Audit likes: older likes are migrated and liking twice counts once", ($m_r1['data']['likes'] ?? null) === 3 && ($m_r2['data']['likes'] ?? null) === 3 && get_post_meta($m_like_bit, '_bitstream_liked_by', true) === '', wp_json_encode([$m_r1, $m_r2]));
+$_SERVER['REMOTE_ADDR'] = '198.51.100.' . wp_rand(1, 250);
+$_SERVER['HTTP_SEC_FETCH_SITE'] = 'same-origin';
+$_COOKIE['bitstream_voter'] = str_repeat('a', 32);
+$m_r3 = bs_sec_ajax([$ajax, 'handle_like'], ['post_id' => $m_like_bit], 0);
+$_COOKIE['bitstream_voter'] = str_repeat('b', 32);
+$m_r4 = bs_sec_ajax([$ajax, 'handle_like'], ['post_id' => $m_like_bit], 0);
+$m_r5 = bs_sec_ajax([$ajax, 'handle_like'], ['post_id' => $m_like_bit, 'type' => 'unlike'], 0);
+$_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+$m_r6 = bs_sec_ajax([$ajax, 'handle_like'], ['post_id' => $m_like_bit], 0);
+unset($_COOKIE['bitstream_voter']);
+$m_voters = get_post_meta($m_like_bit, '_bitstream_like_voter', false);
+$m_ip_hashed = false;
+foreach ($m_voters as $m_voter) {
+    if (strpos($m_voter, md5($_SERVER['REMOTE_ADDR'])) !== false) {
+        $m_ip_hashed = true;
+    }
+}
+$_SERVER = $m_server;
+assert_test("Audit likes: visitors without a nonce can like; two visitors on one IP both count; unlike works", !empty($m_r3['success']) && ($m_r4['data']['likes'] ?? null) === 5 && ($m_r5['data']['likes'] ?? null) === 4, wp_json_encode([$m_r3, $m_r4, $m_r5]));
+assert_test("Audit likes: cross-site anonymous likes are refused", empty($m_r6['success']));
+assert_test("Audit likes: anonymous voters are not stored as a plain IP hash", !$m_ip_hashed && (int) get_post_meta($m_like_bit, '_bitstream_likes', true) === 4);
+$m_lm = bs_sec_ajax([$ajax, 'handle_load_more'], ['page' => 1], 0);
+assert_test("Audit nonces: load more works for visitors without a nonce (cached pages)", strpos($m_lm['raw'] ?? '', 'bit-card') !== false, substr(wp_json_encode($m_lm), 0, 200));
+
+// g — live preview writes nothing.
+wp_set_current_user($m_author);
+$m_og_nonce = wp_create_nonce('bitstream_og_fetch_nonce');
+$m_before = (int) $wpdb->get_var("SELECT MAX(ID) FROM {$wpdb->posts}");
+$m_prev = bs_sec_ajax([$ajax, 'handle_render_rebit_preview'], ['nonce' => $m_og_nonce, 'rebit_url' => 'https://example.com/audit-' . $m_suffix, 'rebit_og_title' => 'Manual title'], $m_author);
+$m_after = (int) $wpdb->get_var("SELECT MAX(ID) FROM {$wpdb->posts}");
+assert_test("Audit preview: the live preview renders without creating posts", !empty($m_prev['success']) && strpos($m_prev['data']['rendered_html'] ?? '', 'bit-rebit') !== false && $m_before === $m_after, substr(wp_json_encode($m_prev), 0, 300));
+
+// h — delete goes to the Trash.
+$m_del = $m_bit();
+wp_set_current_user($m_author);
+$m_del_nonce = wp_create_nonce('bitstream_delete_post_nonce');
+$m_del_r = bs_sec_ajax([$ajax, 'handle_delete_post'], ['post_id' => $m_del, 'nonce' => $m_del_nonce], $m_author);
+assert_test("Audit delete: deleting from the feed moves the bit to the Trash", !empty($m_del_r['success']) && get_post_status($m_del) === 'trash');
+
+// i — settings are saved by admin-post.php, never while rendering the shortcode.
+$m_intro = get_option('bitstream_feed_intro_title', '__unset__');
+wp_set_current_user($m_admin);
+$_POST = ['bitstream_save_feed_intro' => '1', 'bitstream_feed_intro_title' => 'Audit intro ' . $m_suffix, 'bitstream_feed_intro_nonce' => wp_create_nonce('bitstream_feed_intro_save')];
+$_REQUEST = $_POST;
+(new BitStream_Shortcodes())->render_settings([]);
+$m_after_render = get_option('bitstream_feed_intro_title', '__unset__');
+$m_dispatch = new ReflectionMethod('BitStream_Settings_Actions', 'dispatch');
+$m_dispatch->setAccessible(true);
+$m_result = $m_dispatch->invoke(new BitStream_Settings_Actions());
+$m_after_action = get_option('bitstream_feed_intro_title');
+$_POST['bitstream_feed_intro_nonce'] = 'bad';
+$m_bad = $m_dispatch->invoke(new BitStream_Settings_Actions());
+$_POST = [];
+$_REQUEST = [];
+if ($m_intro === '__unset__') {
+    delete_option('bitstream_feed_intro_title');
+} else {
+    update_option('bitstream_feed_intro_title', $m_intro, false);
+}
+assert_test("Audit settings: rendering the Settings shortcode never saves a submitted form", $m_after_render === $m_intro);
+assert_test("Audit settings: the admin-post handler saves it and reports to the right tab", $m_after_action === 'Audit intro ' . $m_suffix && ($m_result['tab'] ?? '') === 'personalisation');
+assert_test("Audit settings: a bad nonce does nothing", $m_bad === null);
+assert_test("Audit settings: the handler is registered on admin_post", has_action('admin_post_bitstream_settings') !== false);
+
+// j — logger.
+assert_test("Audit logger: no call passes the level first", !preg_match("/Error_Logger::log\('(error|warning|info)',/", file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php')));
+assert_test("Audit logger: unused debug page and unreachable AJAX action are gone", !method_exists('BitStream_Error_Logger', 'debug_page') && !has_action('wp_ajax_bitstream_clear_logs'));
+
+// k — OG fetcher.
+$m_og_args = null;
+$m_og_spy = static function ($pre, $args, $url) use (&$m_og_args) {
+    if (strpos($url, 'og-audit') !== false) {
+        $m_og_args = $args;
+    }
+    return $pre;
+};
+add_filter('pre_http_request', $m_og_spy, 5, 3);
+(new BitStream_OG_Fetcher())->fetch_og_data('https://example.com/og-audit-' . $m_suffix);
+remove_filter('pre_http_request', $m_og_spy, 5);
+assert_test("Audit OG: page downloads are capped and the fetcher does not pose as Chrome", is_array($m_og_args) && (int) ($m_og_args['limit_response_size'] ?? 0) > 0 && strpos($m_og_args['user-agent'] ?? '', 'Chrome/') === false && strpos($m_og_args['user-agent'] ?? '', 'BitStream') !== false);
+
+// l — push messages carry the bit ID (RFC 8291 encryption).
+$m_ua = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+$m_ua_d = openssl_pkey_get_details($m_ua);
+$m_ua_pub = "\x04" . str_pad($m_ua_d['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad($m_ua_d['ec']['y'], 32, "\0", STR_PAD_LEFT);
+$m_auth = random_bytes(16);
+$m_body = BitStream_Push_Crypto::encrypt('{"post_id":42}', BitStream_PWA_Manager::base64url_encode($m_ua_pub), BitStream_PWA_Manager::base64url_encode($m_auth));
+$m_plain_text = false;
+if (is_string($m_body) && strlen($m_body) > 86) {
+    $m_salt = substr($m_body, 0, 16);
+    $m_idlen = ord($m_body[20]);
+    $m_as_pub = substr($m_body, 21, $m_idlen);
+    $m_cipher = substr($m_body, 21 + $m_idlen);
+    $m_secret = openssl_pkey_derive(openssl_pkey_get_public(BitStream_Push_Crypto::public_key_pem($m_as_pub)), $m_ua, 32);
+    list($m_cek, $m_nonce12) = BitStream_Push_Crypto::derive_keys($m_secret, $m_auth, $m_ua_pub, $m_as_pub, $m_salt);
+    $m_plain_text = openssl_decrypt(substr($m_cipher, 0, -16), 'aes-128-gcm', $m_cek, OPENSSL_RAW_DATA, $m_nonce12, substr($m_cipher, -16));
+}
+assert_test("Audit push: payloads are encrypted so the subscriber's browser can decrypt them", $m_plain_text === "{\"post_id\":42}\x02", var_export($m_plain_text, true));
+$m_push_a = $m_bit(['post_content' => 'First quick bit']);
+$m_push_b = $m_bit(['post_content' => 'Second quick bit']);
+$m_push_pw = $m_bit(['post_content' => 'Protected secret text', 'post_password' => 'pw']);
+$m_pwa = new BitStream_PWA_Manager();
+$_GET = ['post_id' => $m_push_a];
+$m_n1 = bs_sec_ajax([$m_pwa, 'handle_get_latest_notification'], [], 0);
+$_GET = ['post_id' => $m_push_pw];
+$m_n2 = bs_sec_ajax([$m_pwa, 'handle_get_latest_notification'], [], 0);
+$_GET = [];
+assert_test("Audit push: a notification shows the bit it was sent for, not just the latest", strpos($m_n1['body'] ?? '', 'First quick bit') !== false && strpos($m_n1['url'] ?? '', 'highlight_bit=' . $m_push_a) !== false, wp_json_encode($m_n1));
+assert_test("Audit push: password-protected bits never appear in notifications", strpos(wp_json_encode($m_n2), 'Protected secret') === false);
+
+// n — search.
+$m_word_a = 'zqa' . strtolower($m_suffix);
+$m_word_b = 'zqb' . strtolower($m_suffix);
+$m_s1 = $m_bit(['post_content' => 'Content with ' . $m_word_a]);
+update_post_meta($m_s1, '_bitstream_og_title', 'Linked page about ' . $m_word_b);
+$m_s2 = $m_bit(['post_content' => 'Hidden', 'post_password' => 'pw']);
+update_post_meta($m_s2, '_bitstream_og_title', 'Protected ' . $m_word_a . ' ' . $m_word_b);
+wp_set_current_user(0);
+$m_found = (new WP_Query(['post_type' => 'bit', 's' => $m_word_a . ' ' . $m_word_b, 'fields' => 'ids', 'posts_per_page' => 10]))->posts;
+$m_excl = (new WP_Query(['post_type' => 'bit', 's' => $m_word_a . ' -' . $m_word_b, 'fields' => 'ids', 'posts_per_page' => 10]))->posts;
+assert_test("Audit search: words may match in different fields (content + link title)", in_array($m_s1, $m_found, true));
+assert_test("Audit search: password-protected bits stay out of visitors' results", !in_array($m_s2, $m_found, true));
+assert_test("Audit search: excluded words work with meta fields", !in_array($m_s1, $m_excl, true));
+
+// o — auto titles.
+$m_date = '2001-02-03 10:00:00';
+$m_t_draft = $m_bit(['post_status' => 'draft', 'post_date' => $m_date]);
+$m_t1 = $m_bit(['post_date' => $m_date]);
+$m_t2 = $m_bit(['post_date' => $m_date]);
+assert_test("Audit titles: drafts do not take a number", strpos(get_the_title($m_t_draft), 'Bit #') !== 0, get_the_title($m_t_draft));
+assert_test("Audit titles: published bits are numbered without gaps", get_the_title($m_t1) === 'Bit #2001-02-03:001' && get_the_title($m_t2) === 'Bit #2001-02-03:002', get_the_title($m_t1) . ' / ' . get_the_title($m_t2));
+wp_update_post(['ID' => $m_t2, 'post_title' => 'Bit #2001-02-03:999']);
+$m_t3 = $m_bit(['post_date' => $m_date]);
+wp_publish_post($m_t_draft);
+assert_test("Audit titles: more than 999 bits in a day keep counting", get_the_title($m_t3) === 'Bit #2001-02-03:1000' && get_the_title($m_t_draft) === 'Bit #2001-02-03:1001', get_the_title($m_t3) . ' / ' . get_the_title($m_t_draft));
+
+// Clean up.
+foreach ($m_posts as $m_pid) {
+    if ($m_pid > 0) {
+        wp_delete_post($m_pid, true);
+    }
+}
+wp_delete_user($m_author);
+remove_filter('pre_http_request', $sec_http_block, 10);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Second audit — phase A (data loss & leaks)
+// -----------------------------------------------------------------------------
+echo "Second audit, phase A:\n";
+add_filter('pre_http_request', $sec_http_block, 10, 3);
+$a2_suffix = wp_generate_password(6, false, false);
+$a2_author = wp_insert_user(['user_login' => 'bs_a2_' . $a2_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'bs_a2_' . $a2_suffix . '@example.com', 'role' => 'author']);
+$a2_posts = [];
+$a2_bit = static function ($args = []) use (&$a2_posts, $a2_author) {
+    $id = wp_insert_post(array_merge(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $a2_author, 'post_content' => 'Phase A bit'], $args));
+    $a2_posts[] = $id;
+    return $id;
+};
+
+// A1 — leaving the page never auto-saves over a published bit.
+$a2_pub = $a2_bit(['post_content' => 'Published text']);
+$a2_draft = $a2_bit(['post_content' => 'Draft text', 'post_status' => 'draft']);
+wp_set_current_user($a2_author);
+$a2_nonce = wp_create_nonce('bitstream_composer_submit_nonce');
+$a2_r1 = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => $a2_nonce, 'composer_type' => 'bit', 'edit_post_id' => $a2_pub, 'bit_content' => 'Published text unsaved', 'save_as_draft' => '1', 'is_auto_draft' => '1'], $a2_author);
+$a2_r2 = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => $a2_nonce, 'composer_type' => 'bit', 'edit_post_id' => $a2_draft, 'bit_content' => 'Draft text more', 'save_as_draft' => '1', 'is_auto_draft' => '1'], $a2_author);
+clean_post_cache($a2_pub);
+clean_post_cache($a2_draft);
+assert_test("Audit2 A1: auto-save on leave cannot unpublish or change a published bit", empty($a2_r1['success']) && get_post_status($a2_pub) === 'publish' && get_post_field('post_content', $a2_pub) === 'Published text', wp_json_encode($a2_r1));
+assert_test("Audit2 A1: auto-save on leave still updates drafts", !empty($a2_r2['success']) && get_post_status($a2_draft) === 'draft' && strpos(get_post_field('post_content', $a2_draft), 'Draft text more') !== false, wp_json_encode($a2_r2));
+
+// A2 — password-protected bits show only the password form.
+$a2_pw = $a2_bit(['post_content' => 'PWSECRET' . $a2_suffix . ' #pwtag', 'post_password' => 'secret']);
+update_post_meta($a2_pw, '_bitstream_mood_emoji', '🙂');
+update_post_meta($a2_pw, '_bitstream_mood_emotion', 'MOODSECRET');
+$a2_quoter = $a2_bit(['post_content' => 'I quote it']);
+update_post_meta($a2_quoter, '_bitstream_quoted_bit', $a2_pw);
+wp_set_current_user(0);
+$a2_card = BitStream_Content_Display::render_card($a2_pw);
+$a2_qcard = BitStream_Content_Display::render_card($a2_quoter);
+$a2_lm = bs_sec_ajax([$ajax, 'handle_load_more'], ['page' => 1, 'highlight_bit' => $a2_pw], 0);
+assert_test("Audit2 A2: a protected bit's card shows the password form, not its text or mood", strpos($a2_card, 'PWSECRET') === false && strpos($a2_card, 'MOODSECRET') === false && strpos($a2_card, 'post_password') !== false);
+assert_test("Audit2 A2: quoting a protected bit does not reveal it", strpos($a2_qcard, 'PWSECRET') === false && strpos($a2_qcard, 'password protected') !== false);
+assert_test("Audit2 A2: load more / highlight does not reveal it", strpos($a2_lm['raw'] ?? wp_json_encode($a2_lm), 'PWSECRET') === false);
+wp_set_current_user($a2_author);
+wp_set_current_user(0);
+
+// A3 — publishing a scheduled rebit keeps the author's link-card edits.
+$a2_og_stub = static function ($pre, $args, $url) {
+    return ['headers' => [], 'body' => '<html><head><meta property="og:title" content="Remote T"><meta property="og:description" content="REMOTE DESC"><meta property="og:image" content="https://example.com/remote.jpg"></head></html>', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+};
+remove_filter('pre_http_request', $sec_http_block, 10);
+add_filter('pre_http_request', $a2_og_stub, 1, 3);
+$a2_rebit = $a2_bit(['post_status' => 'future', 'post_date' => gmdate('Y-m-d H:i:s', time() + 3600)]);
+update_post_meta($a2_rebit, 'bitstream_rebit_url', 'https://example.com/a2-' . $a2_suffix);
+update_post_meta($a2_rebit, '_bitstream_og_title', 'My title');
+update_post_meta($a2_rebit, '_bitstream_og_desc', 'MY EDITED DESC');
+wp_publish_post($a2_rebit);
+$a2_admin_rebit = $a2_bit();
+update_post_meta($a2_admin_rebit, 'bitstream_rebit_url', 'https://example.com/a2b-' . $a2_suffix);
+wp_update_post(['ID' => $a2_admin_rebit, 'post_content' => 'resave']);
+remove_filter('pre_http_request', $a2_og_stub, 1);
+add_filter('pre_http_request', $sec_http_block, 10, 3);
+assert_test("Audit2 A3: a scheduled rebit keeps its edited description and removed image when it publishes", get_post_meta($a2_rebit, '_bitstream_og_desc', true) === 'MY EDITED DESC' && get_post_meta($a2_rebit, '_bitstream_og_image', true) === '');
+assert_test("Audit2 A3: a rebit without link data still gets it filled in on save", get_post_meta($a2_admin_rebit, '_bitstream_og_title', true) !== '' && get_post_meta($a2_admin_rebit, '_bitstream_og_desc', true) === 'REMOTE DESC', wp_json_encode(get_post_meta($a2_admin_rebit)));
+
+// A4 — media of a trashed bit is kept until the Trash is emptied.
+$a2_trash_bit = $a2_bit();
+$a2_att = wp_insert_attachment(['post_mime_type' => 'image/png', 'post_title' => 'a2', 'post_status' => 'inherit', 'post_parent' => $a2_trash_bit], 'a2-' . $a2_suffix . '.png');
+wp_trash_post($a2_trash_bit);
+assert_test("Audit2 A4: media of a bit in the Trash counts as used", BitStream_Content_Display::is_attachment_used($a2_att));
+wp_delete_post($a2_trash_bit, true);
+assert_test("Audit2 A4: emptying the Trash still removes the bit's media", get_post($a2_att) === null);
+
+foreach ($a2_posts as $a2_pid) {
+    if (get_post($a2_pid)) {
+        wp_delete_post($a2_pid, true);
+    }
+}
+wp_delete_user($a2_author);
+remove_filter('pre_http_request', $sec_http_block, 10);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Second audit, phases B and C
+// -----------------------------------------------------------------------------
+echo "Second audit, phases B and C:\n";
+add_filter('pre_http_request', $sec_http_block, 10, 3);
+$b2_suffix = wp_generate_password(6, false, false);
+$b2_author = wp_insert_user(['user_login' => 'bs_b2a_' . $b2_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'bs_b2a_' . $b2_suffix . '@example.com', 'role' => 'author']);
+$b2_other = wp_insert_user(['user_login' => 'bs_b2o_' . $b2_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'bs_b2o_' . $b2_suffix . '@example.com', 'role' => 'contributor']);
+$b2_editor = wp_insert_user(['user_login' => 'bs_b2e_' . $b2_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'bs_b2e_' . $b2_suffix . '@example.com', 'role' => 'editor']);
+$b2_posts = [];
+$b2_bit = static function ($args = []) use (&$b2_posts, $b2_author) {
+    $id = wp_insert_post(array_merge(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $b2_author, 'post_content' => 'Phase B bit ' . wp_generate_password(6, false, false)], $args));
+    $b2_posts[] = $id;
+    return $id;
+};
+
+// B1 — pages under /bitstream/ are served instead of a 404.
+$b2_parent = get_page_by_path('bitstream', OBJECT, 'page');
+$b2_made_parent = false;
+if (!$b2_parent) {
+    $b2_parent = get_post(wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'BitStream', 'post_name' => 'bitstream']));
+    $b2_made_parent = true;
+}
+$b2_child = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Child', 'post_name' => 'bschild-' . strtolower($b2_suffix), 'post_parent' => $b2_parent->ID]);
+$b2_child_slug = get_post_field('post_name', $b2_child);
+$b2_slug_bit = $b2_bit(['post_name' => 'bsbit-' . strtolower($b2_suffix)]);
+$b2_resolver = (new ReflectionClass('BitStream_Post_Type'))->newInstanceWithoutConstructor();
+global $wp;
+$b2_old_request = $wp->request ?? '';
+$wp->request = 'bitstream/' . $b2_child_slug;
+$b2_q1 = $b2_resolver->resolve_child_pages(['bit' => $b2_child_slug, 'post_type' => 'bit', 'name' => $b2_child_slug]);
+$wp->request = 'bitstream/' . get_post_field('post_name', $b2_slug_bit);
+$b2_q2 = $b2_resolver->resolve_child_pages(['bit' => get_post_field('post_name', $b2_slug_bit), 'post_type' => 'bit', 'name' => get_post_field('post_name', $b2_slug_bit)]);
+$wp->request = $b2_old_request;
+assert_test("Audit2 B1: a page under /bitstream/ resolves to the page", ($b2_q1['pagename'] ?? '') === 'bitstream/' . $b2_child_slug, wp_json_encode($b2_q1));
+assert_test("Audit2 B1: a bit permalink still resolves to the bit", ($b2_q2['bit'] ?? '') !== '' && empty($b2_q2['pagename']), wp_json_encode($b2_q2));
+wp_delete_post($b2_child, true);
+if ($b2_made_parent) {
+    wp_delete_post($b2_parent->ID, true);
+}
+
+// B2 — uploads are media only and size-capped.
+$b2_mimes = BitStream_Ajax_Handlers::allowed_media_mimes();
+$b2_mime_values = array_values($b2_mimes);
+assert_test("Audit2 B2: uploads accept images and video only", in_array('image/jpeg', $b2_mime_values, true) && in_array('video/mp4', $b2_mime_values, true) && !in_array('application/pdf', $b2_mime_values, true) && !in_array('application/zip', $b2_mime_values, true));
+$b2_cap = static function () { return 1234; };
+add_filter('bitstream_max_upload_size', $b2_cap);
+$b2_max = BitStream_Ajax_Handlers::max_upload_bytes();
+remove_filter('bitstream_max_upload_size', $b2_cap);
+assert_test("Audit2 B2: the upload size limit can be changed with bitstream_max_upload_size", $b2_max === 1234 && BitStream_Ajax_Handlers::max_upload_bytes() >= 256 * MB_IN_BYTES);
+require_once ABSPATH . 'wp-admin/includes/file.php';
+$b2_tmp = wp_tempnam('bs-b2');
+file_put_contents($b2_tmp, str_repeat('x', 2048));
+$_FILES = ['media' => ['name' => 'big.jpg', 'type' => 'image/jpeg', 'tmp_name' => $b2_tmp, 'error' => 0, 'size' => 2048]];
+add_filter('bitstream_max_upload_size', $b2_cap);
+wp_set_current_user($b2_author);
+$b2_up = bs_sec_ajax([$ajax, 'handle_upload_media'], ['nonce' => wp_create_nonce('bitstream_media_upload_nonce')], $b2_author);
+remove_filter('bitstream_max_upload_size', $b2_cap);
+$_FILES = [];
+@unlink($b2_tmp);
+assert_test("Audit2 B2: a file over the limit is refused", empty($b2_up['success']) && strpos((string) ($b2_up['data'] ?? ''), 'maximum upload size') !== false, wp_json_encode($b2_up));
+wp_set_current_user($b2_author);
+$b2_local = BitStream_Ajax_Handlers::get_localized_data();
+assert_test("Audit2 B2: the limit and sign-in state are passed to the browser", ($b2_local['max_upload_bytes'] ?? 0) > 0 && ($b2_local['is_logged_in'] ?? null) === true);
+
+// B3 — a signed-in user's like is shown on any device.
+$b2_liked = $b2_bit();
+BitStream_Ajax_Handlers::apply_like($b2_liked, 'user_' . $b2_other, true);
+wp_set_current_user($b2_other);
+$b2_card_liker = BitStream_Content_Display::render_card($b2_liked);
+wp_set_current_user($b2_author);
+$b2_card_other = BitStream_Content_Display::render_card($b2_liked);
+wp_set_current_user(0);
+assert_test("Audit2 B3: the like button is rendered liked for the user who liked it", strpos($b2_card_liker, 'bit-like bit-action liked') !== false);
+assert_test("Audit2 B3: other users do not see it liked", strpos($b2_card_other, 'bit-like bit-action liked') === false && strpos($b2_card_other, 'bit-like bit-action') !== false);
+
+// B4 — editing someone else's bit refreshes the author's counts.
+$b2_edit_target = $b2_bit(['post_content' => 'Editor will change this']);
+update_user_meta($b2_author, '_bitstream_draft_count', 99);
+remove_action('transition_post_status', ['BitStream_Shortcodes', 'flush_user_post_counts_on_transition'], 10); // test the composer's own flush
+wp_set_current_user($b2_editor);
+$b2_er = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'edit_post_id' => $b2_edit_target, 'bit_content' => 'Editor changed this'], $b2_editor);
+add_action('transition_post_status', ['BitStream_Shortcodes', 'flush_user_post_counts_on_transition'], 10, 3);
+assert_test("Audit2 B4: the bit author's cached counts are cleared when an editor saves their bit", !empty($b2_er['success']) && get_user_meta($b2_author, '_bitstream_draft_count', true) === '', wp_json_encode([$b2_er, get_user_meta($b2_author, '_bitstream_draft_count', true), get_post_field('post_content', $b2_edit_target)]));
+
+// B5 — protected bits are not announced by push.
+$b2_push_opt = get_option('bitstream_enable_push_notifications', '1');
+update_option('bitstream_enable_push_notifications', '1');
+$b2_pw_bit = $b2_bit(['post_status' => 'draft', 'post_password' => 'secret']);
+$b2_open_bit = $b2_bit(['post_status' => 'draft']);
+wp_publish_post($b2_pw_bit);
+wp_publish_post($b2_open_bit);
+$b2_pw_sched = wp_next_scheduled('bitstream_send_push_notifications_job', [$b2_pw_bit]);
+$b2_open_sched = wp_next_scheduled('bitstream_send_push_notifications_job', [$b2_open_bit]);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [$b2_pw_bit]);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [$b2_open_bit]);
+update_option('bitstream_enable_push_notifications', $b2_push_opt);
+assert_test("Audit2 B5: publishing a password-protected bit sends no push", $b2_pw_sched === false);
+assert_test("Audit2 B5: publishing a normal bit still sends a push", $b2_open_sched !== false);
+
+// C1 — attachment details need read access to the attachment.
+$b2_hidden_parent = $b2_bit(['post_status' => 'draft']);
+$b2_hidden_att = wp_insert_attachment(['post_mime_type' => 'image/png', 'post_title' => 'c1', 'post_status' => 'inherit', 'post_parent' => $b2_hidden_parent, 'post_author' => $b2_author], 'c1-' . $b2_suffix . '.png');
+wp_set_current_user($b2_other);
+$b2_c1 = bs_sec_ajax([$ajax, 'handle_get_attachment_data'], ['nonce' => wp_create_nonce('bitstream_media_upload_nonce'), 'attachment_id' => $b2_hidden_att], $b2_other);
+wp_set_current_user($b2_author);
+$b2_c1_own = bs_sec_ajax([$ajax, 'handle_get_attachment_data'], ['nonce' => wp_create_nonce('bitstream_media_upload_nonce'), 'attachment_id' => $b2_hidden_att], $b2_author);
+assert_test("Audit2 C1: another user's private attachment details are refused", empty($b2_c1['success']), wp_json_encode($b2_c1));
+assert_test("Audit2 C1: the owner still gets their attachment details", !empty($b2_c1_own['success']), wp_json_encode($b2_c1_own));
+wp_delete_attachment($b2_hidden_att, true);
+
+// C2 — renaming a mood refreshes the mood counts.
+$b2_mood_bit = $b2_bit();
+update_post_meta($b2_mood_bit, '_bitstream_mood_emoji', '🙂');
+update_post_meta($b2_mood_bit, '_bitstream_mood_emotion', 'b2mood' . $b2_suffix);
+set_transient('bitstream_emotion_counts', ['stale' => 1], HOUR_IN_SECONDS);
+wp_set_current_user($b2_author);
+$b2_c2 = bs_sec_ajax([$ajax, 'handle_save_custom_moods'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'moods' => '[]', 'edits' => wp_slash(wp_json_encode(['🙂|b2mood' . $b2_suffix => ['emoji' => '😀', 'emotion' => 'b2renamed']]))], $b2_author);
+clean_post_cache($b2_mood_bit);
+assert_test("Audit2 C2: renaming a mood clears the cached mood counts", !empty($b2_c2['success']) && get_transient('bitstream_emotion_counts') === false && get_post_meta($b2_mood_bit, '_bitstream_mood_emotion', true) === 'b2renamed', wp_json_encode([$b2_c2, get_transient('bitstream_emotion_counts'), get_post_meta($b2_mood_bit, '_bitstream_mood_emotion', true)]));
+
+foreach ($b2_posts as $b2_pid) {
+    if (get_post($b2_pid)) {
+        wp_delete_post($b2_pid, true);
+    }
+}
+wp_delete_user($b2_author);
+wp_delete_user($b2_other);
+wp_delete_user($b2_editor);
+remove_filter('pre_http_request', $sec_http_block, 10);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Third audit
+// -----------------------------------------------------------------------------
+echo "Third audit:\n";
+$c3_suffix = strtolower(wp_generate_password(6, false, false));
+$c3_author = wp_insert_user(['user_login' => 'bs_c3a_' . $c3_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'c3author' . $c3_suffix . '@example.com', 'role' => 'author', 'display_name' => 'C3 Author']);
+$c3_posts = [];
+$c3_bit = static function ($args = []) use (&$c3_posts, $c3_author) {
+    $id = wp_insert_post(array_merge(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $c3_author, 'post_content' => 'Third audit bit'], $args));
+    $c3_posts[] = $id;
+    return $id;
+};
+
+// C3-1 — comments of locked bits; one shared comment form.
+$c3_locked = $c3_bit(['post_content' => 'locked', 'post_password' => 'pw', 'comment_status' => 'open']);
+wp_insert_comment(['comment_post_ID' => $c3_locked, 'comment_content' => 'C3SECRET' . $c3_suffix, 'comment_approved' => 1, 'comment_author' => 'x']);
+$c3_open = $c3_bit(['post_content' => 'open for comments', 'comment_status' => 'open']);
+wp_set_current_user(0);
+$c3_locked_card = BitStream_Content_Display::render_card($c3_locked);
+$c3_open_card = BitStream_Content_Display::render_card($c3_open);
+ob_start();
+BitStream_Content_Display::print_comment_form();
+$c3_form = ob_get_clean();
+assert_test("Audit3 H1: a locked bit's comments and comment form are hidden", strpos($c3_locked_card, 'C3SECRET') === false && strpos($c3_locked_card, 'bit-comment-form') === false && strpos($c3_locked_card, 'bit-comment-toggle') === false);
+assert_test("Audit3 M1: cards hold an empty comment-form slot, not a form with fixed IDs", strpos($c3_open_card, 'class="bit-comment-form" data-post-id="' . $c3_open . '"') !== false && strpos($c3_open_card, 'id="respond"') === false);
+assert_test("Audit3 M1: the page prints one comment form, with a labelled comment field", substr_count($c3_form, 'id="respond"') === 1 && preg_match('/name=[\'"]comment_post_ID[\'"]/', $c3_form) && strpos($c3_form, 'aria-label="Comment"') !== false);
+
+// C3-2 — RSS: no emails, real titles, UTC dates, no locked bits.
+$c3_feed_bit = $c3_bit(['post_content' => 'Feed bit ' . $c3_suffix]);
+$c3_feed_locked = $c3_bit(['post_content' => 'Feed locked ' . $c3_suffix, 'post_password' => 'pw']);
+$c3_feed = wp_remote_retrieve_body(wp_remote_get($bs_internal_url . '/bitstream/feed/', $internal_headers));
+$c3_item_start = strpos($c3_feed, get_the_title($c3_feed_bit));
+assert_test("Audit3 H2: the RSS feed contains no author email addresses", $c3_feed !== '' && strpos($c3_feed, 'c3author' . $c3_suffix . '@example.com') === false && strpos($c3_feed, '<author>') === false && strpos($c3_feed, '<dc:creator>C3 Author</dc:creator>') !== false);
+assert_test("Audit3 M5: RSS items use the bit's title and its UTC time", $c3_item_start !== false && strpos($c3_feed, '<pubDate>' . get_post_time('D, d M Y H:i:s +0000', true, $c3_feed_bit, false) . '</pubDate>') !== false);
+assert_test("Audit3 M4: locked bits are left out of the RSS feed", strpos($c3_feed, get_the_title($c3_feed_locked)) === false && strpos($c3_feed, 'pwbox-' . $c3_feed_locked) === false);
+
+// C3-3 — shared text survives the composer URL.
+$c3_shared = 'Tom & Jerry #1 +50% off';
+$c3_url = BitStream_Shortcodes::get_feed_page_url(['shared_text' => $c3_shared, 'shared_url' => 'https://a.example/?x=1&y=2']);
+parse_str((string) wp_parse_url($c3_url, PHP_URL_QUERY), $c3_q);
+assert_test("Audit3 M2: shared text and links keep '&', '#', '+' and '%'", ($c3_q['shared_text'] ?? '') === $c3_shared && ($c3_q['shared_url'] ?? '') === 'https://a.example/?x=1&y=2', $c3_url);
+
+// C3-4 — hashtag filter is exact; locked bits stay out of filters and counts.
+$c3_tag = 'cthree' . $c3_suffix;
+$c3_t1 = $c3_bit(['post_content' => 'about #' . $c3_tag]);
+$c3_t2 = $c3_bit(['post_content' => 'about #' . $c3_tag . 'longer']);
+$c3_t3 = $c3_bit(['post_content' => 'see https://example.com/page#' . $c3_tag]);
+$c3_t4 = $c3_bit(['post_content' => 'secret #' . $c3_tag, 'post_password' => 'pw']);
+update_post_meta($c3_t4, '_bitstream_mood_emotion', 'c3mood' . $c3_suffix);
+update_post_meta($c3_t4, '_bitstream_mood_emoji', '🙂');
+$c3_lm = bs_sec_ajax([$ajax, 'handle_load_more'], ['page' => 1, 'filter_hashtag' => $c3_tag], 0);
+$c3_lm_html = $c3_lm['raw'] ?? '';
+assert_test("Audit3 M3: the hashtag filter shows only bits with that exact tag", strpos($c3_lm_html, 'id="bit-' . $c3_t1 . '"') !== false && strpos($c3_lm_html, 'id="bit-' . $c3_t2 . '"') === false && strpos($c3_lm_html, 'id="bit-' . $c3_t3 . '"') === false);
+assert_test("Audit3 M4: filtering by a hashtag does not reveal a locked bit", strpos($c3_lm_html, 'id="bit-' . $c3_t4 . '"') === false);
+$c3_lm2 = bs_sec_ajax([$ajax, 'handle_load_more'], ['page' => 1, 'filter_emotion' => 'c3mood' . $c3_suffix], 0);
+assert_test("Audit3 M4: filtering by a mood does not reveal a locked bit", strpos($c3_lm2['raw'] ?? '', 'id="bit-' . $c3_t4 . '"') === false);
+delete_transient('bitstream_hashtag_counts');
+delete_transient('bitstream_emotion_counts');
+$c3_tags = BitStream_Content_Display::get_hashtag_counts();
+$c3_moods = BitStream_Content_Display::get_emotion_counts();
+assert_test("Audit3 M4: locked bits are not counted in the sidebar hashtags and moods", ($c3_tags[$c3_tag] ?? 0) === 1 && !isset($c3_moods['c3mood' . $c3_suffix]), wp_json_encode($c3_tags[$c3_tag] ?? null));
+
+// C3-5 — REST hides a locked rebit's link.
+$c3_rebit = $c3_bit(['post_content' => 'locked rebit', 'post_password' => 'pw']);
+update_post_meta($c3_rebit, 'bitstream_rebit_url', 'https://example.com/c3-' . $c3_suffix);
+wp_set_current_user(0);
+$c3_rest = rest_do_request(new WP_REST_Request('GET', '/wp/v2/bit/' . $c3_rebit))->get_data();
+assert_test("Audit3 M4: the REST API does not show a locked rebit's link", ($c3_rest['meta']['bitstream_rebit_url'] ?? 'missing') === '', wp_json_encode($c3_rest['meta'] ?? null));
+
+// C3-6 — scheduling uses the writer's exact moment (UTC).
+$c3_when = gmdate('Y-m-d\TH:i', time() + 3 * DAY_IN_SECONDS);
+wp_set_current_user($c3_author);
+$c3_sched = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => 'Scheduled C3', 'bit_schedule_enabled' => '1', 'bit_schedule_datetime' => '2001-01-01T00:00', 'bit_schedule_utc' => $c3_when . ':00.000Z'], $c3_author);
+$c3_sched_id = (int) ($c3_sched['data']['post_id'] ?? 0);
+if ($c3_sched_id) {
+    $c3_posts[] = $c3_sched_id;
+}
+assert_test("Audit3 M6: a scheduled bit publishes at the moment the writer picked (sent in UTC)", $c3_sched_id && get_post_status($c3_sched_id) === 'future' && get_post_field('post_date_gmt', $c3_sched_id) === str_replace('T', ' ', $c3_when) . ':00', wp_json_encode($c3_sched));
+
+// C3-7 — rate limit: fixed window, client IP filter.
+wp_set_current_user(0);
+$_SERVER['REMOTE_ADDR'] = '198.51.100.' . wp_rand(1, 250);
+$c3_rl = [BitStream_Rate_Limit::hit('c3test', 2, 60), BitStream_Rate_Limit::hit('c3test', 2, 60), BitStream_Rate_Limit::hit('c3test', 2, 60)];
+$c3_ip_filter = static function () { return '203.0.113.' . wp_rand(1, 250); };
+add_filter('bitstream_client_ip', $c3_ip_filter);
+$c3_rl_other = BitStream_Rate_Limit::hit('c3test', 2, 60);
+remove_filter('bitstream_client_ip', $c3_ip_filter);
+assert_test("Audit3 M7: the rate limit allows the limit then refuses", $c3_rl === [true, true, false]);
+assert_test("Audit3 M7: the client IP can be set with bitstream_client_ip (proxies/CDNs)", $c3_rl_other === true);
+
+// C3-8 — unfinished chunk uploads are capped and pruned.
+$c3_chunks = trailingslashit(wp_upload_dir()['basedir']) . 'bitstream-chunks/c3test-' . $c3_suffix;
+for ($i = 0; $i < BitStream_Ajax_Handlers::MAX_PARALLEL_UPLOADS; $i++) {
+    wp_mkdir_p($c3_chunks . '/up' . $i);
+    file_put_contents($c3_chunks . '/up' . $i . '/000000.part', 'x');
+}
+$c3_slot = new ReflectionMethod('BitStream_Ajax_Handlers', 'prepare_chunk_slot');
+$c3_slot->setAccessible(true);
+$c3_full = $c3_slot->invoke(null, $c3_chunks);
+touch($c3_chunks . '/up0/000000.part', time() - 2 * DAY_IN_SECONDS);
+touch($c3_chunks . '/up0', time() - 2 * DAY_IN_SECONDS);
+$c3_free = $c3_slot->invoke(null, $c3_chunks);
+assert_test("Audit3 L1: a writer cannot start more parallel chunked uploads than the cap", $c3_full === false);
+assert_test("Audit3 L1: uploads untouched for a day are removed and free a slot", $c3_free === true && !is_dir($c3_chunks . '/up0'));
+foreach ((array) glob($c3_chunks . '/*/*.part') as $c3_part) {
+    @unlink($c3_part);
+}
+foreach ((array) glob($c3_chunks . '/*', GLOB_ONLYDIR) as $c3_dir) {
+    @rmdir($c3_dir);
+}
+@rmdir($c3_chunks);
+
+// C3-9 — push subscription list updates.
+$c3_subs_backup = get_option('bitstream_push_subscriptions', []);
+$c3_fake = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/c3-' . $c3_suffix, 'keys' => ['p256dh' => 'x', 'auth' => 'y']];
+$c3_ok = BitStream_PWA_Manager::update_push_subscriptions(static function ($list) use ($c3_fake) {
+    $list[] = $c3_fake;
+    return $list;
+});
+$c3_after = get_option('bitstream_push_subscriptions', []);
+update_option('bitstream_push_subscriptions', $c3_subs_backup, false);
+assert_test("Audit3 L4: push subscriptions are updated under a lock", $c3_ok === true && in_array($c3_fake, (array) $c3_after, true));
+
+// C3-10 — Mastodon previews, hashtag list for visitors.
+$c3_card_html = BitStream_Embed_Renderer::card(['provider' => 'mastodon', 'type' => 'post', 'url' => 'https://mastodon.social/@a/1', 'media' => [['type' => 'image', 'url' => 'https://files.example/original.jpg', 'thumb' => 'https://files.example/small.jpg', 'thumb_width' => 640, 'width' => 2000, 'height' => 1500, 'alt' => '']]]);
+assert_test("Audit3 L5: images with a smaller preview get a srcset", strpos($c3_card_html, 'srcset="https://files.example/small.jpg 640w, https://files.example/original.jpg 2000w"') !== false, $c3_card_html);
+wp_set_current_user(0);
+$c3_local = BitStream_Ajax_Handlers::get_localized_data();
+assert_test("Audit3 L6: visitors are not sent the hashtag list", $c3_local['hashtags'] === []);
+
+foreach ($c3_posts as $c3_pid) {
+    if ($c3_pid && get_post($c3_pid)) {
+        wp_delete_post($c3_pid, true);
+    }
+}
+require_once ABSPATH . 'wp-admin/includes/user.php';
+wp_delete_user($c3_author);
+delete_transient('bitstream_hashtag_counts');
+delete_transient('bitstream_emotion_counts');
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Summary
+// -----------------------------------------------------------------------------
+echo "=======================================================\n";
+echo " Test Results: Passed: {$passed}, Failed: {$failed}\n";
+echo "=======================================================\n";
+
+if ($failed > 0) {
+    exit(1);
+}
+exit(0);

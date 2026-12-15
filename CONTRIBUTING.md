@@ -1,0 +1,109 @@
+# Contributing to BitStream
+
+Thanks for helping. This guide covers how the code is organised, how to set up a test site, and how
+to run the test suites — for your own fork, or to back a bug report with a failing test.
+
+> **Pull requests:** see README → [Contributing](README.md#-contributing) for whether they are
+> currently accepted. Bug reports and ideas are always welcome in GitHub Issues and Discussions.
+
+## Before you start
+
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** is the map of the codebase: every file, class, hook and
+  test is listed there. Read it to find the code you need, and update it when you add or move
+  something.
+- **[AGENTS.md](AGENTS.md)** holds the project rules (they apply to people as much as to AI
+  assistants). The ones that trip people up most:
+  - Colours only through the `--bitstream-*` tokens in `assets/css/bitstream-colors.css`; no
+    hard-coded colours and no separate dark-mode rules.
+  - New modals use the `bitstream-composer-modal-*` design system.
+  - Icons must work with both the Font Awesome webfont and its "SVG with JavaScript" mode.
+  - No CDNs: libraries are bundled in `assets/vendor/` and managed only with
+    `tools/vendor/vendor.json` + `npm run vendor:sync`.
+  - New features go in new files rather than growing the large ones.
+- **[CHANGELOG.md](CHANGELOG.md)**: add user-facing changes under the version in development. Don't
+  log fixes to bugs that were never released.
+- Don't change the plugin version; that happens at release time.
+
+## Setting up a test site
+
+The tests create and delete users, bits and settings, so **use a throwaway WordPress site, never a
+real one**. Any local setup works (Docker, [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/), LocalWP…).
+The suites are currently run against WordPress 7.2 and PHP 8.2.
+
+1. Put this repository in the site's `wp-content/plugins/bitstream/` and activate **BitStream**.
+2. Use pretty permalinks (*Settings → Permalinks → Post name*).
+3. Create a page with the slug `bitstream` containing the shortcode `[bitstream infinite_scroll="true"]`.
+4. Create an administrator account just for the tests.
+5. PHP needs the Imagick extension (image tests) and OpenSSL (push-notification tests).
+   Some browser tests fetch public posts from Mastodon, Bluesky and other sites, so the site needs
+   internet access.
+
+## Configuring the tests
+
+```sh
+cp tests/.env.example tests/.env
+```
+
+Fill in `tests/.env` (it is git-ignored):
+
+| Variable | What it is |
+|---|---|
+| `BITSTREAM_E2E_URL` | Address of the test site, e.g. `http://localhost:8080` |
+| `BITSTREAM_E2E_USER` / `BITSTREAM_E2E_PASS` | The test administrator |
+| `BITSTREAM_WP_CONTAINER` | Docker container running the site's PHP; leave empty to use your local `php` |
+| `BITSTREAM_WP_PLUGIN_DIR` | Plugin path inside that container (default `/var/www/html/wp-content/plugins/bitstream`) |
+
+The other variables in `tests/.env.example` are optional. Values already set in your shell take
+precedence over the file.
+
+**Never commit `tests/.env` or `tests/.auth/`.** The first browser test run logs in and saves the
+session in `tests/.auth/admin.json`; anyone with that file is logged in as your test administrator.
+Both are in `.gitignore`. Delete `tests/.auth/admin.json` to force a new login.
+
+## Running the tests
+
+Install the browser test runner once:
+
+```sh
+npm install
+npx playwright install chromium
+```
+
+| Command | Runs |
+|---|---|
+| `npm run test:syntax` | `php -l` on every plugin PHP file |
+| `npm run test:backend` | The PHP integration suite (`tests/backend/run-backend-tests.php`, inside WordPress) |
+| `npm run test:quick` | Syntax + backend |
+| `npm run test:desktop` | All browser tests at desktop size (`tests/e2e/`) |
+| `npm run test:mobile` | The mobile-layout browser tests |
+| `npm test` | Syntax + backend + desktop |
+
+Run `npm test` before you share a change, and `npm run test:mobile` too if you changed anything
+visible on phones. All tests must pass.
+
+Notes:
+- The backend suite only runs from the command line; opened in a browser it returns 404.
+- Browser tests run one at a time against the same site, so don't use the site while they run.
+- Screenshots of failures go to `test-results/` (or `BITSTREAM_E2E_OUTPUT_DIR`).
+
+## Writing tests
+
+- **PHP behaviour** (AJAX handlers, permissions, rendering, data): add assertions to
+  `tests/backend/run-backend-tests.php` in a new section. Use `bs_sec_ajax()` to call AJAX handlers
+  as a given user, make your own users and bits, and delete them at the end of the section (users
+  created by the suite are also removed if it crashes).
+- **Anything in the browser**: add a numbered spec in `tests/e2e/` and clean up what it creates.
+- For a bug fix, write the test first and check that it fails without your fix.
+- List new specs and backend sections in ARCHITECTURE.md.
+
+## Submitting changes
+
+- Keep each change focused on one thing, and explain what it fixes or adds and how you tested it.
+- Update ARCHITECTURE.md and CHANGELOG.md with the change.
+- If the plugin starts contacting a new outside service, disclose it in README → "External Services".
+
+## Reporting security issues
+
+Please don't open a public issue for a security problem. Contact the maintainer privately through
+GitHub (the repository's *Security* tab, or the maintainer's profile) and allow time for a fix
+before disclosing it.

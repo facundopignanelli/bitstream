@@ -24,6 +24,7 @@ Repository-wide instructions for BitStream work in this workspace.
 
 ## Editing, automated testing & self-healing workflow (MANDATORY)
 - Validate touched PHP files with `php -l` after changes (via `npm run test:syntax`).
+- Test setup and commands are in CONTRIBUTING.md; the suites read `tests/.env` (git-ignored). Never commit `tests/.env` or `tests/.auth/`, and never hard-code credentials, session data or private host names in tests.
 - **Continuous Automated Verification**: Always run the automated test suite before completing any turn (`npm test` for broad changes, `npm run test:quick` for backend/syntax, `npm run test:desktop` or `npm run test:mobile` for frontend/responsive work).
 - **Proactive Self-Fixing Loop**: If any test fails, do NOT stop to ask the user for permission. Proactively inspect the failure log or captured screenshot, identify the root cause, implement the fix, re-run tests until 100% green, and report back the results.
 - **Maintain Test Integrity**: When modifying UI behavior or backend routes, update or add the corresponding tests in `tests/e2e/` or `tests/backend/run-backend-tests.php`.

@@ -1,0 +1,21 @@
+{
+  "name": "bitstream",
+  "version": "4.0.0",
+  "private": true,
+  "description": "BitStream WordPress Plugin",
+  "scripts": {
+    "test": "npm run test:syntax && npm run test:backend && npm run test:desktop",
+    "test:syntax": "bash tools/test/syntax.sh",
+    "test:backend": "bash tools/test/backend.sh",
+    "test:desktop": "bash tools/test/playwright.sh --project=desktop-chrome",
+    "test:mobile": "bash tools/test/playwright.sh tests/e2e/04-mobile-sticky-bottom-bar.spec.ts --project=mobile-chrome",
+    "test:all": "bash tools/test/playwright.sh",
+    "test:quick": "npm run test:syntax && npm run test:backend",
+    "vendor:sync": "node tools/vendor/sync.mjs",
+    "vendor:outdated": "node tools/vendor/sync.mjs --outdated",
+    "build:zip": "bash tools/build-zip.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

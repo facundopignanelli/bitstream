@@ -22,10 +22,10 @@ node_modules/
 test-results/
 playwright-report/
 .playwright/
-package.json
 package-lock.json
-playwright.config.ts
-tests/
+# Local test settings and the saved login session: never commit these.
+tests/.env
+tests/.auth/
 
 
 /dist/

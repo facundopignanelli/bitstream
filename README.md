@@ -282,6 +282,8 @@ The entire codebase has been developed through advanced autonomous AI coding age
 - **Open GitHub Issues** to report bugs or unexpected behavior.
 - **Join GitHub Discussions** to share feature ideas and feedback.
 
+To set up a test site and run the test suites (e.g. on your fork, or to attach a failing test to a bug report), see **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+
 ---
 
 ## 🙏 Credits & Third-Party Services

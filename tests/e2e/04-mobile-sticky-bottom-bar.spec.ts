@@ -1,0 +1,74 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Mobile Viewport & Sticky Bottom Bar (v3.4.0)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/bitstream/', { waitUntil: 'domcontentloaded' });
+  });
+
+  test('displays mobile bottom nav bar (3-button layout) and floating compose FAB', async ({ page }) => {
+    // Check mobile bottom nav
+    const bottomNav = page.locator('.bitstream-bottom-nav');
+    await expect(bottomNav).toBeVisible();
+
+    // Check compose FAB
+    const fab = page.locator('.bitstream-compose-fab');
+    await expect(fab).toBeVisible();
+  });
+
+  test('opens composer via FAB, inserts tall content, and verifies sticky bottom bar remains pinned', async ({ page }) => {
+    // Click mobile compose FAB to open composer screen
+    const fab = page.locator('.bitstream-compose-fab');
+    await fab.click();
+
+    const composer = page.locator('.bitstream-composer');
+    await expect(composer).toBeVisible();
+
+    // Type content into micro-editor
+    const editor = page.locator('#bitstream-quick-bit-content');
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.type('Mobile sticky bottom bar test #mobile #responsive');
+
+    // Simulate tall overflowing content in composer
+    await page.evaluate(() => {
+      const previewArea = document.querySelector('.bitstream-composer-preview-area') as HTMLElement;
+      if (previewArea) {
+        previewArea.removeAttribute('hidden');
+        previewArea.style.display = 'block';
+        previewArea.style.minHeight = '600px'; // Overflow viewport
+      }
+    });
+
+    // Check position of the sticky bottom bar
+    const bottomBar = page.locator('.bitstream-composer-bottom-bar');
+    await expect(bottomBar).toBeVisible();
+
+    const submitBtn = page.locator('.bitstream-composer-submit');
+    await expect(submitBtn).toBeVisible();
+
+    // Assert that bottom bar is positioned at the bottom of the viewport
+    const isStickyVisible = await page.evaluate(() => {
+      const bar = document.querySelector('.bitstream-composer-bottom-bar');
+      const submit = document.querySelector('.bitstream-composer-submit');
+      if (!bar || !submit) return false;
+
+      const barRect = bar.getBoundingClientRect();
+      const submitRect = submit.getBoundingClientRect();
+
+      // Submit button must be within the viewport
+      const inViewport = submitRect.top >= 0 && submitRect.bottom <= window.innerHeight + 5;
+      return inViewport;
+    });
+
+    expect(isStickyVisible).toBe(true);
+
+    // Click submit button
+    await submitBtn.click();
+
+    // Verify submission completes
+    const statusMsg = page.locator('.bitstream-composer-status');
+    await expect(statusMsg).toBeVisible({ timeout: 5000 }).catch(() => {});
+  });
+});

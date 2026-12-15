@@ -1,0 +1,54 @@
+{
+ "id": 18066,
+ "date": "2024-11-12T21:35:22",
+ "date_gmt": "2024-11-12T21:35:22",
+ "link": "https://wordpress.org/news/2024/11/rollins/",
+ "title": {
+  "rendered": "WordPress 6.7 &#8220;Rollins&#8221;"
+ },
+ "excerpt": {
+  "rendered": "<p>WordPress 6.7, code-named &#8216;Rollins,&#8217; celebrates legendary jazz saxophonist Sonny Rollins and debuts the sleek, versatile Twenty Twenty-Five theme, designed for any blog, any scale. Dive into new font management features and gain a macro perspective on your site with the Zoom Out feature. Embrace the spirit of creativity and bold expression that defines Rollins&#8217; music as you explore WordPress 6.7’s latest innovations.</p>\n",
+  "protected": false
+ },
+ "author": 1,
+ "featured_media": 18085,
+ "content": {
+  "rendered": "<p>word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word</p>",
+  "protected": false
+ },
+ "_embedded": {
+  "author": [
+   {
+    "id": 1,
+    "name": "Matt Mullenweg",
+    "link": "https://profiles.wordpress.org/matt/",
+    "avatar_urls": {
+     "24": "https://secure.gravatar.com/avatar/33252cd1f33526af53580fcb1736172f06e6716f32afdd1be19ec3096d15dea5?s=24&d=mm&r=g",
+     "48": "https://secure.gravatar.com/avatar/33252cd1f33526af53580fcb1736172f06e6716f32afdd1be19ec3096d15dea5?s=48&d=mm&r=g",
+     "96": "https://secure.gravatar.com/avatar/33252cd1f33526af53580fcb1736172f06e6716f32afdd1be19ec3096d15dea5?s=96&d=mm&r=g"
+    }
+   }
+  ],
+  "wp:featuredmedia": [
+   {
+    "id": 18085,
+    "source_url": "https://wordpress.org/news/files/2024/11/Release-Edition-Featured-Image.png",
+    "alt_text": "",
+    "media_details": {
+     "width": 2680,
+     "height": 1400,
+     "sizes": {
+      "large": {
+       "file": "Release-Edition-Featured-Image-1024x535.png",
+       "width": 1024,
+       "height": 535,
+       "filesize": 240295,
+       "mime_type": "image/png",
+       "source_url": "https://i0.wp.com/wordpress.org/news/files/2024/11/Release-Edition-Featured-Image.png?fit=1024%2C535&ssl=1"
+      }
+     }
+    }
+   }
+  ]
+ }
+}
