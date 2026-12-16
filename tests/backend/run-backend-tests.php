@@ -1941,6 +1941,58 @@ assert_test("5d: changing a bit refreshes the count", BitStream_Shortcodes::user
 assert_test("5d: an unknown status counts nothing", BitStream_Shortcodes::user_bit_count($d5_author, 'publish') === 0 && BitStream_Shortcodes::user_bit_count(0, 'draft') === 0);
 assert_test("5d: the unused quick-action builders are gone", !method_exists('BitStream_Shortcodes', 'get_quick_actions') && !method_exists('BitStream_Shortcodes', 'render_quick_action_links'));
 assert_test("5d: the unused wrappers and bulk mapping save are gone", !function_exists('bitstream_render_rebit_section') && !function_exists('bitstream_render_nested_quoted_card') && !method_exists('BitStream_ReBit_Mappings', 'save_mappings') && function_exists('bitstream_render_card'));
+
+// One "published" / "public" check.
+$d5_pub = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $d5_author, 'post_content' => 'Public']);
+$d5_locked = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $d5_author, 'post_content' => 'Locked', 'post_password' => 'pw']);
+$d5_page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Not a bit ' . $d5_suffix]);
+array_push($d5_posts, $d5_pub, $d5_locked, $d5_page);
+assert_test("5d: is_published() accepts published bits only", BitStream_Bit::is_published($d5_pub) && BitStream_Bit::is_published($d5_locked) && !BitStream_Bit::is_published($d5_posts[1]) && !BitStream_Bit::is_published($d5_page) && !BitStream_Bit::is_published(0));
+assert_test("5d: is_public() also leaves out password-protected bits", BitStream_Bit::is_public($d5_pub) && !BitStream_Bit::is_public($d5_locked) && BitStream_Bit_API::is_public_bit($d5_pub) === true && BitStream_Bit_API::is_public_bit($d5_locked) === false);
+
+// The edit/delete handlers stop with the same answer when the bit is not theirs.
+$d5_other = wp_insert_user(['user_login' => 'bs_d5o_' . $d5_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'd5o' . $d5_suffix . '@example.com', 'role' => 'author']);
+$d5_ajax = bitstream_component('ajax_handlers');
+wp_set_current_user($d5_other);
+$d5_edit_nonce = wp_create_nonce('bitstream_composer_submit_nonce');
+$d5_del_nonce = wp_create_nonce('bitstream_delete_post_nonce');
+$d5_load = bs_sec_ajax([$d5_ajax, 'handle_get_post_edit_data'], ['post_id' => (string) $d5_pub, 'nonce' => $d5_edit_nonce], $d5_other);
+$d5_del = bs_sec_ajax([$d5_ajax, 'handle_delete_post'], ['post_id' => (string) $d5_pub, 'nonce' => $d5_del_nonce], $d5_other);
+wp_set_current_user(0);
+assert_test("5d: another author cannot load or delete the bit", ($d5_load['data'] ?? '') === 'Insufficient permissions.' && ($d5_del['data'] ?? '') === 'Insufficient permissions.' && get_post_status($d5_pub) === 'publish', wp_json_encode([$d5_load, $d5_del]));
+
+// Settings: classes on the colour tokens, BitStream's own confirm dialog.
+$d5_admin = wp_insert_user(['user_login' => 'bs_d5a_' . $d5_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'd5a' . $d5_suffix . '@example.com', 'role' => 'administrator']);
+wp_set_current_user($d5_admin);
+$d5_settings = (new BitStream_Shortcodes())->render_settings([]);
+wp_set_current_user(0);
+// The panels this audit restyled (the Colours section's swatches carry their colour as data).
+$d5_panels = '';
+foreach (['render_settings_rss', 'render_settings_push', 'render_settings_advanced'] as $d5_m) {
+    $d5_rm = new ReflectionMethod('BitStream_Shortcodes', $d5_m);
+    $d5_rm->setAccessible(true);
+    wp_set_current_user($d5_admin);
+    ob_start();
+    $d5_rm->invoke(new BitStream_Shortcodes());
+    $d5_panels .= ob_get_clean();
+}
+wp_set_current_user(0);
+$d5_intro = substr($d5_settings, strpos($d5_settings, 'id="bitstream-settings-panel-personalisation"'));
+$d5_intro = substr($d5_intro, 0, (int) strpos($d5_intro, 'bitstream-colors'));
+$d5_panels .= $d5_intro;
+preg_match_all('/style="[^"]*"/', $d5_panels, $d5_styles);
+assert_test("5d: Settings markup has no hard-coded colours", !preg_match('/#(?:[0-9a-f]{3}){1,2}\b/i', preg_replace('/value="[^"]*"|href="[^"]*"/', '', $d5_panels)));
+assert_test("5d: Settings buttons and fields use classes, not inline styles", $d5_styles[0] === ['style="display: none;"'], implode(' | ', $d5_styles[0]));
+assert_test("5d: destructive Settings buttons use BitStream's confirm dialog", strpos($d5_settings, 'return confirm(') === false && substr_count($d5_settings, 'data-bitstream-confirm="') === 3 && substr_count($d5_settings, 'button-danger') >= 2);
+
+// One empty-feed message.
+$d5_empty = new ReflectionMethod('BitStream_Shortcodes', 'render_empty_feed');
+$d5_empty->setAccessible(true);
+ob_start();
+$d5_empty->invoke(null, 'Nothing <here>');
+$d5_empty_html = ob_get_clean();
+assert_test("5d: the empty feed message is one escaped block", $d5_empty_html === '<div class="bitstream-feed-empty"><p>Nothing &lt;here&gt;</p></div>');
+assert_test("5d: the dark palette has a text colour for danger buttons", isset(BitStream_Colors::dark_tokens()['danger-contrast']) && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-colors.css'), '--bitstream-danger-contrast') !== false);
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

@@ -99,7 +99,7 @@
                     if (!previewMood) return;
                     if (emotion) {
                         if (previewMoodEmoji) previewMoodEmoji.textContent = emoji || '';
-                        if (previewMoodText) previewMoodText.innerHTML = `feeling <strong>${emotion}</strong>`;
+                        if (previewMoodText) previewMoodText.innerHTML = `feeling <strong>${window.BitStream.escapeHtml(emotion)}</strong>`;
                         if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
                             if (previewMoodEmoji) window.BitStream.Timeline?.parseEmojis(previewMoodEmoji);
                             if (previewMoodText) window.BitStream.Timeline?.parseEmojis(previewMoodText);
@@ -1432,7 +1432,7 @@
                         const isSelected = (currentEmotion && currentEmotion.toLowerCase() === mood.emotion.toLowerCase() && currentEmoji === mood.emoji);
                         if (isSelected && !moodEditMode) btn.classList.add('is-active');
 
-                        btn.innerHTML = `<span class="bitstream-mood-reaction-emoji">${mood.emoji}</span>`;
+                        btn.innerHTML = `<span class="bitstream-mood-reaction-emoji">${window.BitStream.escapeHtml(mood.emoji)}</span>`;
 
                         // Delete badge
                         const badge = document.createElement('span');
@@ -1708,7 +1708,7 @@
                     showMoodView('creator');
                     if (creatorEmojiInput) creatorEmojiInput.value = mood.emoji;
                     if (creatorEmojiTrigger) {
-                        creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${mood.emoji}</span>`;
+                        creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${window.BitStream.escapeHtml(mood.emoji)}</span>`;
                         if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
                     }
                     if (creatorEmotionInput) {
@@ -1765,7 +1765,7 @@
                         e.stopPropagation();
                         moodEmojiPicker.open(creatorEmojiTrigger, (emoji) => {
                             if (creatorEmojiInput) creatorEmojiInput.value = emoji;
-                            creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${emoji}</span>`;
+                            creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${window.BitStream.escapeHtml(emoji)}</span>`;
                             if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
                         });
                     });
@@ -3372,7 +3372,7 @@
                 function onComposerVisibilityChange() {
                     const isMobile = window.BitStream.isMobileLayout();
                     const isOpen = !composerRoot.hidden;
-                    document.body.classList.toggle('bitstream-composer-open', !!(isOpen && isMobile));
+                    // syncBottomNav() sets body.bitstream-composer-open (used by the mobile CSS only).
                     if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
                         window.BitStream.Timeline?.syncBottomNav();
                     }

@@ -3569,6 +3569,198 @@ video {
     color: var(--bitstream-heading) !important;
 }
 
+/* Feed and preview grid with no bits (BitStream_Shortcodes::render_empty_feed()) */
+.bitstream-feed-empty {
+    grid-column: 1 / -1;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    border: 1px solid var(--bitstream-border);
+    border-radius: 15px;
+    background: var(--bitstream-surface);
+}
+
+.bitstream-feed-empty p {
+    margin: 0;
+    color: var(--bitstream-text-muted);
+    font-size: 1.05rem;
+}
+
+/* Settings: a class picks the button style over the submit-button default above */
+.bitstream-settings button.button-primary {
+    border: none;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+}
+
+.bitstream-settings button.button-secondary {
+    border: 1.5px solid var(--bitstream-border);
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary) !important;
+    box-shadow: none;
+}
+
+.bitstream-settings button.button-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    background: var(--bitstream-danger-strong);
+    color: var(--bitstream-danger-contrast) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-danger) 22%, transparent);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    white-space: nowrap;
+}
+
+.bitstream-settings button.button-danger:hover {
+    background: var(--bitstream-danger);
+    transform: translateY(-1px);
+}
+
+.bitstream-settings button:disabled,
+.bitstream-settings button:disabled:hover {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.bitstream-settings .button-secondary.is-small {
+    padding: 0.3rem 0.75rem;
+    font-size: 0.85rem;
+    border-radius: 8px;
+}
+
+/* Settings fields, rows and boxes */
+.bitstream-settings-field {
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.bitstream-settings-field label {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-settings-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.bitstream-settings-check label {
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.bitstream-settings-help {
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bitstream-settings-actions .bitstream-settings-code {
+    flex: 1;
+    min-width: 200px;
+    width: auto;
+}
+
+.bitstream-settings input.bitstream-settings-code {
+    font-family: monospace;
+}
+
+.bitstream-settings-subscribe {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bitstream-settings-form-gap {
+    margin-bottom: 1rem;
+}
+
+.bitstream-settings-box {
+    padding: 1rem;
+    background: var(--bitstream-surface-alt);
+    border: 1px solid var(--bitstream-border-subtle);
+    border-radius: 10px;
+}
+
+.bitstream-settings-box.is-danger {
+    background: var(--bitstream-danger-soft);
+    border-color: var(--bitstream-danger-border);
+    margin-bottom: 1rem;
+}
+
+.bitstream-settings-box > h3:first-child {
+    margin-top: 0;
+}
+
+.bitstream-settings-box > p:last-child {
+    margin-bottom: 0;
+}
+
+.bitstream-settings .bitstream-settings-warning {
+    color: var(--bitstream-danger-strong);
+    font-weight: 600;
+}
+
+.bitstream-settings-log {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid var(--bitstream-border-subtle);
+    border-radius: 8px;
+}
+
+.bitstream-settings-log table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.bitstream-settings-log th {
+    padding: 0.5rem;
+    text-align: left;
+    background: var(--bitstream-surface-muted);
+    border-bottom: 1px solid var(--bitstream-border);
+}
+
+.bitstream-settings-log td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-settings-log .is-time {
+    white-space: nowrap;
+}
+
+.bitstream-settings-log .is-level {
+    font-weight: 600;
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-settings-log .is-level.is-error {
+    color: var(--bitstream-danger-strong);
+}
+
 /* Specific view link button (RSS Feeds) */
 .bitstream-settings a[target="_blank"] {
     display: inline-flex;
@@ -5789,17 +5981,18 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bitstream-composer-modal-confirm.is-delete {
-    background: #d32f2f;
-    box-shadow: 0 4px 14px rgba(211, 47, 47, 0.22);
+    background: var(--bitstream-danger-strong);
+    color: var(--bitstream-danger-contrast);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-danger) 22%, transparent);
 }
 
 .bitstream-composer-modal-confirm.is-delete:hover {
-    background: #b71c1c;
-    box-shadow: 0 6px 18px rgba(211, 47, 47, 0.32);
+    background: var(--bitstream-danger);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-danger) 32%, transparent);
 }
 
 .bitstream-composer-modal-confirm.is-delete:active {
-    box-shadow: 0 2px 8px rgba(211, 47, 47, 0.18);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--bitstream-danger) 18%, transparent);
 }
 
 /* BitStream Media Gallery Grid Styles */

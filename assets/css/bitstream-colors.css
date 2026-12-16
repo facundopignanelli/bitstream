@@ -46,6 +46,7 @@
     --bitstream-danger-strong: #c81e1e;
     --bitstream-danger-soft: #fef2f2;
     --bitstream-danger-border: #fca5a5;
+    --bitstream-danger-contrast: #ffffff; /* text on a danger-strong fill */
     --bitstream-info-soft: #eff6ff;
     --bitstream-info-fg: #1e3a8a;
 

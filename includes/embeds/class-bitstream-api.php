@@ -76,8 +76,7 @@ class BitStream_Bit_API
 
     public static function is_public_bit($post_id)
     {
-        $post = get_post($post_id);
-        return $post instanceof WP_Post && $post->post_type === 'bit' && $post->post_status === 'publish' && $post->post_password === '';
+        return BitStream_Bit::is_public($post_id);
     }
 
     /**

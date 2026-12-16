@@ -325,6 +325,7 @@ class BitStream_Colors
             'danger-strong' => '#fca5a5',
             'danger-soft' => self::mix('#ef4444', $surface, 0.15),
             'danger-border' => self::mix('#ef4444', $surface, 0.45),
+            'danger-contrast' => $surface,
             'info-soft' => self::mix('#3b82f6', $surface, 0.18),
             'info-fg' => '#bfdbfe',
             'badge-mood-bg' => '#451a03',

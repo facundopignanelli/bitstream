@@ -243,6 +243,7 @@
         const modal = document.createElement('div');
         modal.id = 'bitstream-share-image-modal';
         modal.className = 'bitstream-composer-modal bitstream-composer-modal-share-image';
+        modal.hidden = true;
 
         modal.innerHTML = `
             <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="share-image"></div>
@@ -270,7 +271,9 @@
             </div>`;
 
         document.body.appendChild(modal);
-        requestAnimationFrame(() => modal.removeAttribute('hidden'));
+        window.BitStream.modal(modal, {
+            onClose: () => setTimeout(() => { modal.remove(); URL.revokeObjectURL(imgUrl); }, 300)
+        }).open();
 
         modal.querySelector('#bitstream-share-download').addEventListener('click', () => {
             const a = document.createElement('a');
@@ -286,13 +289,6 @@
                 setTimeout(() => {
                     copyBtn.innerHTML = '<i class="fa-solid fa-link" style="margin-right:0.4rem;"></i>Copy Link';
                 }, 1800);
-            });
-        });
-
-        modal.querySelectorAll('[data-composer-modal-close="share-image"]').forEach(el => {
-            el.addEventListener('click', () => {
-                modal.setAttribute('hidden', '');
-                setTimeout(() => { modal.remove(); URL.revokeObjectURL(imgUrl); }, 300);
             });
         });
     }
@@ -1147,7 +1143,7 @@
                                 if (span) span.textContent = 'SW Active Check Failed';
                             } else {
                                 btn.textContent = 'Service Worker inactive. Visit homepage feed once.';
-                                btn.style.background = '#666';
+                                setSubscribeButtonStyle(btn, 'button-secondary');
                             }
                         });
                         return;
@@ -1271,6 +1267,12 @@
         }
     }
 
+    // The Settings button's look: button-primary, button-secondary or button-danger.
+    function setSubscribeButtonStyle(btn, style) {
+        btn.classList.remove('button-primary', 'button-secondary', 'button-danger');
+        btn.classList.add(style);
+    }
+
     function updateSubscriptionButton(btn, isSubscribed, isBlocked) {
         const span = btn.querySelector('span');
         let icon = bsFindIcon(btn);
@@ -1279,11 +1281,10 @@
             if (btn.classList.contains('bitstream-filter-link')) {
                 if (span) span.textContent = 'Notifications Blocked';
                 if (icon) icon = bsSetIcon(icon, 'fa-solid fa-bell-slash');
-                btn.style.background = '';
                 btn.title = 'Notifications are blocked. Go to your browser\'s site settings to re-enable them.';
             } else {
                 btn.textContent = 'Notifications Blocked — Enable in Browser Settings';
-                btn.style.background = '#e67e22';
+                setSubscribeButtonStyle(btn, 'button-secondary');
                 btn.title = 'Tap to learn how to re-enable notifications for this site in your browser settings.';
             }
             return;
@@ -1292,17 +1293,14 @@
         if (btn.classList.contains('bitstream-filter-link')) {
             if (span) span.textContent = isSubscribed ? 'Mute Notifications' : 'Get Notifications';
             if (icon) icon = bsSetIcon(icon, isSubscribed ? 'fa-solid fa-bell-slash' : 'fa-solid fa-bell');
-            btn.style.background = '';
             btn.title = '';
         } else {
             if (isSubscribed) {
                 btn.textContent = 'Unsubscribe this Device';
-                btn.style.background = '#dc3545';
-                btn.style.color = '#fff';
+                setSubscribeButtonStyle(btn, 'button-danger');
             } else {
                 btn.textContent = 'Subscribe this Device';
-                btn.style.background = 'var(--bitstream-accent, #2c6e49)';
-                btn.style.color = 'var(--bitstream-accent-contrast, #fff)';
+                setSubscribeButtonStyle(btn, 'button-primary');
             }
             btn.title = '';
         }
@@ -1630,15 +1628,15 @@
         const aboutTrigger = document.getElementById('bs-more-about-trigger');
         const aboutModal   = document.getElementById('bs-about-modal');
 
+        const aboutDialog = aboutModal ? window.BitStream.modal(aboutModal, {
+            closeSelector: '#bs-about-modal-close-btn, #bs-about-modal-cancel-btn, #bs-about-modal-close-backdrop',
+            onClose: syncBottomNav
+        }) : null;
+
         function openAboutModal() {
             closeMore();
-            if (aboutModal) aboutModal.hidden = false;
-            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
-        }
-
-        function closeAboutModal() {
-            if (aboutModal) aboutModal.hidden = true;
-            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
+            if (aboutDialog) aboutDialog.open();
+            syncBottomNav();
         }
 
         if (aboutTrigger) {
@@ -1647,14 +1645,6 @@
                 openAboutModal();
             });
         }
-
-        const aboutCloseBtn = document.getElementById('bs-about-modal-close-btn');
-        const aboutCancelBtn = document.getElementById('bs-about-modal-cancel-btn');
-        const aboutBackdrop = document.getElementById('bs-about-modal-close-backdrop');
-
-        if (aboutCloseBtn)  aboutCloseBtn.addEventListener('click', closeAboutModal);
-        if (aboutCancelBtn) aboutCancelBtn.addEventListener('click', closeAboutModal);
-        if (aboutBackdrop)  aboutBackdrop.addEventListener('click', closeAboutModal);
     }
 
     const PROTECTED_IMAGE_AREAS = '.bitstream-lightbox, .bit-card-content, .bitstream-gallery, .bitstream-quoted-preview, .bit-rebit-preview, .bitstream-media-preview-item';

@@ -83,6 +83,24 @@
                 });
             });
         });
+
+        // Buttons with data-bitstream-confirm ask first (BitStream.confirm), then submit their form.
+        settingsRoot.querySelectorAll('button[data-bitstream-confirm]').forEach(function (btn) {
+            btn.addEventListener('click', function (event) {
+                if (!btn.form) return;
+                event.preventDefault();
+                var danger = btn.classList.contains('button-danger');
+                window.BitStream.confirm({
+                    kind: danger ? 'delete' : 'settings',
+                    title: btn.textContent.trim() + '?',
+                    message: btn.dataset.bitstreamConfirm,
+                    confirmLabel: btn.dataset.bitstreamConfirmLabel || 'Confirm',
+                    onConfirm: function () {
+                        btn.form.requestSubmit(btn);
+                    }
+                });
+            });
+        });
     }
 
     var Settings = {
@@ -335,13 +353,6 @@
                     self.closeIconPicker();
                 });
             }
-
-            // Close icon picker on Escape key
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && self.iconModal && !self.iconModal.hidden) {
-                    self.closeIconPicker();
-                }
-            });
 
             // Icon picker category tabs (rebuilt from the loaded catalogue, so delegate)
             var iconTabsWrap = document.querySelector('.bitstream-icon-picker-tabs');
@@ -641,15 +652,13 @@
             if (this.previewLabel) this.previewLabel.textContent = label;
             if (this.previewIcon) this.previewIcon.className = icon;
             if (this.iconPreviewMini) {
-                this.iconPreviewMini.innerHTML = '<i class="' + this.escapeAttr(icon) + '" aria-hidden="true"></i>';
+                this.iconPreviewMini.innerHTML = '<i class="' + window.BitStream.escapeHtml(icon) + '" aria-hidden="true"></i>';
             }
         },
 
         openIconPicker: function () {
             if (!this.iconModal) return;
-            this.iconModal.hidden = false;
-            this.iconModal.classList.add('is-open');
-            document.body.style.overflow = 'hidden';
+            window.BitStream.modal(this.iconModal, { closeSelector: null }).open();
 
             if (this.iconSearch) {
                 this.iconSearch.value = '';
@@ -676,9 +685,7 @@
 
         closeIconPicker: function () {
             if (!this.iconModal) return;
-            this.iconModal.hidden = true;
-            this.iconModal.classList.remove('is-open');
-            document.body.style.overflow = '';
+            window.BitStream.modal(this.iconModal, { closeSelector: null }).close();
         },
 
         loadFontAwesomeIcons: function () {
@@ -830,7 +837,7 @@
                 return { key: t.key, label: t.label, count: t.classes.length };
             })).map(function (t) {
                 return '<button type="button" class="bitstream-icon-category' + (t.key === active ? ' is-active' : '') +
-                    '" data-category="' + self.escapeAttr(t.key) + '">' + self.escapeHtml(t.label) +
+                    '" data-category="' + window.BitStream.escapeHtml(t.key) + '">' + window.BitStream.escapeHtml(t.label) +
                     ' <span class="bitstream-icon-cat-count">(' + t.count.toLocaleString() + ')</span></button>';
             }).join('');
             wrap.innerHTML = html;
@@ -863,7 +870,7 @@
                 this.iconGrid.innerHTML =
                     '<div class="bitstream-icon-empty">' +
                     '<i class="fa-solid fa-face-meh" style="font-size: 2rem; color: var(--bitstream-text-subtle, #94a3b8);"></i>' +
-                    '<span>No icons found matching "' + this.escapeHtml(q) + '". You can type any Font Awesome class directly in the input.</span>' +
+                    '<span>No icons found matching "' + window.BitStream.escapeHtml(q) + '". You can type any Font Awesome class directly in the input.</span>' +
                     '</div>';
                 if (this.iconStatus) this.iconStatus.textContent = '0 icons found';
                 return;
@@ -888,9 +895,9 @@
                 var name = String(cls).split(/\s+/).pop().replace(/^fa-/, '').replace(/-/g, ' ');
                 var isSelected = (cls === currentVal) ? ' is-selected' : '';
                 html +=
-                    '<button type="button" class="bitstream-icon-option' + isSelected + '" data-class="' + self.escapeAttr(cls) + '" title="' + self.escapeAttr(cls) + '">' +
-                    '<i class="' + self.escapeAttr(cls) + '" aria-hidden="true"></i>' +
-                    '<small>' + self.escapeHtml(name) + '</small>' +
+                    '<button type="button" class="bitstream-icon-option' + isSelected + '" data-class="' + window.BitStream.escapeHtml(cls) + '" title="' + window.BitStream.escapeHtml(cls) + '">' +
+                    '<i class="' + window.BitStream.escapeHtml(cls) + '" aria-hidden="true"></i>' +
+                    '<small>' + window.BitStream.escapeHtml(name) + '</small>' +
                     '</button>';
             }
 
@@ -1165,11 +1172,11 @@
 
             row.innerHTML =
                 '<div class="bitstream-rebit-item-badge">' +
-                '<i class="' + this.escapeAttr(mapping.icon) + '" aria-hidden="true"></i>' +
+                '<i class="' + window.BitStream.escapeHtml(mapping.icon) + '" aria-hidden="true"></i>' +
                 '</div>' +
                 '<div class="bitstream-rebit-item-details">' +
-                '<span class="bitstream-rebit-item-label">' + this.escapeHtml(mapping.label) + '</span>' +
-                '<span class="bitstream-rebit-item-domain">' + this.escapeHtml(mapping.domain) + '</span>' +
+                '<span class="bitstream-rebit-item-label">' + window.BitStream.escapeHtml(mapping.label) + '</span>' +
+                '<span class="bitstream-rebit-item-domain">' + window.BitStream.escapeHtml(mapping.domain) + '</span>' +
                 '</div>' +
                 '<div class="bitstream-rebit-item-actions">' +
                 '<button type="button" class="bitstream-rebit-action-btn bitstream-rebit-action-edit" title="Edit mapping" aria-label="Edit">' +
@@ -1283,19 +1290,6 @@
             }
         },
 
-        escapeHtml: function (str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        },
-
-        escapeAttr: function (str) {
-            return this.escapeHtml(str);
-        }
     };
 
     window.BitStream.Settings = Settings;

@@ -11,6 +11,29 @@ if (!defined('ABSPATH')) {
 
 class BitStream_Bit
 {
+    /** The post for an ID or post object; null for 0 (get_post(0) would return the global post). */
+    private static function post($post)
+    {
+        if ($post instanceof WP_Post) {
+            return $post;
+        }
+        return (int) $post > 0 ? get_post((int) $post) : null;
+    }
+
+    /** A published bit (what can be quoted or shared). Password-protected bits count. */
+    public static function is_published($post)
+    {
+        $post = self::post($post);
+        return $post instanceof WP_Post && $post->post_type === 'bit' && $post->post_status === 'publish';
+    }
+
+    /** A published bit without a password: safe to show anyone (embeds, push). */
+    public static function is_public($post)
+    {
+        $post = self::post($post);
+        return self::is_published($post) && $post->post_password === '';
+    }
+
     /**
      * Whether the bit shares a link (a rebit). A bit that quotes another and also has a link
      * still counts: callers that need "rebit without quote" check quote_id() as well.

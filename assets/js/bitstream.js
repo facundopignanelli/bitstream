@@ -3,38 +3,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const urlParams = new URLSearchParams(window.location.search);
     const isShareTarget = urlParams.has('url') || urlParams.has('shared_url') || urlParams.has('share_target') || urlParams.has('media_ids');
 
-    if (isShareTarget) {
-        console.log('BitStream: PWA Share target detected');
-
-        const notification = document.createElement('div');
-        notification.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: var(--bitstream-accent, #2c6e49);
-            color: var(--bitstream-accent-contrast, #fff);
-            padding: 12px 20px;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent, #2c6e49) 30%, transparent);
-            z-index: 100002;
-            font-size: 14px;
-            opacity: 0;
-            transform: translateY(-20px);
-            transition: all 0.3s ease;
-        `;
-        notification.textContent = 'Content shared to BitStream!';
-        document.body.appendChild(notification);
-
-        setTimeout(() => {
-            notification.style.opacity = '1';
-            notification.style.transform = 'translateY(0)';
-        }, 100);
-
-        setTimeout(() => {
-            notification.style.opacity = '0';
-            notification.style.transform = 'translateY(-20px)';
-            setTimeout(() => notification.remove(), 300);
-        }, 3000);
+    if (isShareTarget && window.BitStream && typeof window.BitStream.notify === 'function') {
+        window.BitStream.notify('Content shared to BitStream!', { type: 'success' });
     }
 
     // Initialize modules

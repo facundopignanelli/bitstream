@@ -546,8 +546,7 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('Invalid post ID.');
             }
 
-            $post = get_post($post_id);
-            if (!$post || $post->post_type !== 'bit' || $post->post_status !== 'publish') {
+            if (!BitStream_Bit::is_published($post_id)) {
                 wp_send_json_error('Post not found.');
             }
 
@@ -1367,14 +1366,7 @@ class BitStream_Ajax_Handlers
             $editing_post = null;
 
             if ($edit_post_id > 0) {
-                $editing_post = get_post($edit_post_id);
-                if (!$editing_post || $editing_post->post_type !== 'bit') {
-                    wp_send_json_error('Post not found for editing.');
-                }
-
-                if (!current_user_can('edit_post', $edit_post_id)) {
-                    wp_send_json_error('Insufficient permissions to edit this post.');
-                }
+                $editing_post = $this->bit_user_can_or_stop($edit_post_id, 'edit_post');
 
                 // The page's auto-save on leave only ever updates drafts: it must never turn a
                 // published or scheduled bit back into a draft or save half-finished edits to it.
@@ -1557,8 +1549,7 @@ class BitStream_Ajax_Handlers
     private function save_quoted_bit($post_id, $quote_post_id, $clear_if_none)
     {
         if ($quote_post_id > 0) {
-            $quoted_post = get_post($quote_post_id);
-            if ($quoted_post && $quoted_post->post_type === 'bit' && $quoted_post->post_status === 'publish') {
+            if (BitStream_Bit::is_published($quote_post_id)) {
                 update_post_meta($post_id, '_bitstream_quoted_bit', $quote_post_id);
             }
         } elseif ($clear_if_none) {
@@ -1797,7 +1788,7 @@ class BitStream_Ajax_Handlers
         }
 
         $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
-        if (!$post_id || get_post_type($post_id) !== 'bit' || get_post_status($post_id) !== 'publish' || post_password_required($post_id)) {
+        if (!$post_id || !BitStream_Bit::is_published($post_id) || post_password_required($post_id)) {
             wp_send_json_error('Post not found or not published.');
         }
 
@@ -1931,14 +1922,7 @@ class BitStream_Ajax_Handlers
             }
 
             $post_id = intval($_POST['post_id']);
-            $post = get_post($post_id);
-            if (!$post || $post->post_type !== 'bit') {
-                wp_send_json_error('Post not found.');
-            }
-
-            if (!current_user_can('delete_post', $post_id)) {
-                wp_send_json_error('Insufficient permissions.');
-            }
+            $this->bit_user_can_or_stop($post_id, 'delete_post');
 
             // Moved to the Trash (restorable from WP Admin); media is cleaned up when the
             // Trash is emptied. Sites with EMPTY_TRASH_DAYS = 0 delete immediately.
@@ -2154,20 +2138,29 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('Invalid post ID.');
             }
 
-            $post = get_post($post_id);
-            if (!$post || $post->post_type !== 'bit') {
-                wp_send_json_error('Post not found.');
-            }
-
-            if (!current_user_can('edit_post', $post_id)) {
-                wp_send_json_error('You do not have permission to edit this post.');
-            }
-
-            wp_send_json_success($this->build_edit_data($post));
+            wp_send_json_success($this->build_edit_data($this->bit_user_can_or_stop($post_id, 'edit_post')));
         }
         catch (Exception $e) {
             wp_send_json_error($e->getMessage() ?: 'Could not load post data.');
         }
+    }
+
+    /**
+     * The bit, if the current user may do $cap ('edit_post', 'delete_post') to it; otherwise
+     * answers the AJAX request with an error and stops.
+     *
+     * @return WP_Post
+     */
+    private function bit_user_can_or_stop($post_id, $cap)
+    {
+        $post = get_post((int) $post_id);
+        if (!$post || $post->post_type !== 'bit') {
+            wp_send_json_error('Post not found.');
+        }
+        if (!current_user_can($cap, $post->ID)) {
+            wp_send_json_error('Insufficient permissions.', 403);
+        }
+        return $post;
     }
 
     /**
@@ -2261,8 +2254,7 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('Invalid post ID.');
             }
 
-            $post = get_post($post_id);
-            if (!$post || $post->post_type !== 'bit' || $post->post_status !== 'publish') {
+            if (!BitStream_Bit::is_published($post_id)) {
                 wp_send_json_error('Post not found.');
             }
 

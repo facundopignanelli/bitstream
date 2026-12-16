@@ -269,8 +269,7 @@ class BitStream_Shortcodes
         $edit_post_id = isset($_GET['edit_post_id']) ? intval($_GET['edit_post_id']) : 0;
         $quote_post_id_prefill = isset($_GET['quote_post_id']) ? intval($_GET['quote_post_id']) : 0;
         if ($quote_post_id_prefill > 0) {
-            $quoted_check = get_post($quote_post_id_prefill);
-            if (!$quoted_check || $quoted_check->post_type !== 'bit' || $quoted_check->post_status !== 'publish') {
+            if (!BitStream_Bit::is_published($quote_post_id_prefill)) {
                 $quote_post_id_prefill = 0;
             }
         }
@@ -1247,9 +1246,7 @@ class BitStream_Shortcodes
             }
         } else {
             echo '<div class="' . $feed_classes . '">';
-            echo '<div class="bit-card" style="padding: 3rem 1.5rem; text-align: center; border-radius: 15px; background: var(--bitstream-surface, #fff);">';
-            echo '<p style="margin: 0; color: var(--bitstream-text-muted, #666); font-size: 1.05rem;">No Bits found for this filter.</p>';
-            echo '</div>';
+            self::render_empty_feed('No Bits found for this filter.');
             echo '</div>';
         }
         echo '</main>';
@@ -1487,7 +1484,7 @@ class BitStream_Shortcodes
                 echo BitStream_Content_Display::render_card(get_the_ID(), false, ['comment_action' => 'link', 'is_preview' => true]);
             }
         } else {
-            echo '<p style="grid-column:1/-1;text-align:center;color:var(--bitstream-text-muted, #666);">No Bits found.</p>';
+            self::render_empty_feed('No Bits found.');
         }
 
         echo '</div>';
@@ -1595,7 +1592,7 @@ class BitStream_Shortcodes
         $intro_text = get_option('bitstream_feed_intro_text', self::DEFAULT_INTRO_TEXT);
         $hide_intro = get_option('bitstream_hide_intro_for_logged_in', '0');
 
-        echo '<h2 style="margin-top: 0;">Feed Intro</h2>';
+        echo '<h2>Feed Intro</h2>';
         echo '<p>Edit the intro text shown in the BitStream feed sidebar.</p>';
 
         BitStream_Settings_Actions::render_notice('personalisation');
@@ -1604,23 +1601,23 @@ class BitStream_Shortcodes
         wp_nonce_field('bitstream_feed_intro_save', 'bitstream_feed_intro_nonce');
         echo '<input type="hidden" name="settings_tab" value="personalisation">';
 
-        echo '<div style="margin-bottom: 1rem;">';
-        echo '<label for="bitstream-feed-intro-title" style="display: block; font-weight: 600; margin-bottom: 0.5rem;">Title</label>';
-        echo '<input id="bitstream-feed-intro-title" name="bitstream_feed_intro_title" type="text" style="width: 100%; padding: 0.5rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 8px; box-sizing: border-box;" value="' . esc_attr($intro_title) . '">';
+        echo '<div class="bitstream-settings-field">';
+        echo '<label for="bitstream-feed-intro-title">Title</label>';
+        echo '<input id="bitstream-feed-intro-title" name="bitstream_feed_intro_title" type="text" value="' . esc_attr($intro_title) . '">';
         echo '</div>';
 
-        echo '<div style="margin-bottom: 1rem;">';
-        echo '<label for="bitstream-feed-intro-text" style="display: block; font-weight: 600; margin-bottom: 0.5rem;">Description</label>';
-        echo '<textarea id="bitstream-feed-intro-text" name="bitstream_feed_intro_text" rows="5" style="width: 100%; padding: 0.5rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 8px; box-sizing: border-box;">' . esc_textarea($intro_text) . '</textarea>';
+        echo '<div class="bitstream-settings-field">';
+        echo '<label for="bitstream-feed-intro-text">Description</label>';
+        echo '<textarea id="bitstream-feed-intro-text" name="bitstream_feed_intro_text" rows="5">' . esc_textarea($intro_text) . '</textarea>';
         echo '</div>';
 
-        echo '<div style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">';
+        echo '<div class="bitstream-settings-check">';
         $checked = ($hide_intro === '1') ? ' checked' : '';
         echo '<input id="bitstream-hide-intro-for-logged-in" name="bitstream_hide_intro_for_logged_in" type="checkbox" value="1"' . $checked . '>';
-        echo '<label for="bitstream-hide-intro-for-logged-in" style="font-weight: 600; cursor: pointer; user-select: none;">Hide intro box for logged-in users</label>';
+        echo '<label for="bitstream-hide-intro-for-logged-in">Hide intro box for logged-in users</label>';
         echo '</div>';
 
-        echo '<button type="submit" name="bitstream_save_feed_intro" style="background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 10px; padding: 0.6rem 1.5rem; cursor: pointer; font-weight: 600; font-size: 0.95rem;">Save Intro</button>';
+        echo '<button type="submit" name="bitstream_save_feed_intro">Save Intro</button>';
         echo '</form>';
 
         if (class_exists('BitStream_Colors')) {
@@ -1665,7 +1662,7 @@ class BitStream_Shortcodes
             ]
         ];
 
-        echo '<h2 style="margin-top: 0;">RSS Feeds</h2>';
+        echo '<h2>RSS Feeds</h2>';
         echo '<p>BitStream provides multiple RSS feeds for different content types.</p>';
 
         foreach ($feeds as $name => $feed) {
@@ -1673,12 +1670,13 @@ class BitStream_Shortcodes
             echo '<h3>' . esc_html($name) . '</h3>';
             echo '<p>' . esc_html($feed['description']) . '</p>';
 
-            echo '<div style="margin-bottom: 0.75rem;">';
-            echo '<label style="font-weight: 600; display: block; margin-bottom: 0.4rem;">Feed URL:</label>';
-            echo '<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">';
-            echo '<input type="text" value="' . esc_attr($feed['url']) . '" readonly style="flex: 1; min-width: 200px; padding: 0.5rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 8px; font-family: monospace; background: var(--bitstream-surface-alt, #f9f9f9); box-sizing: border-box;" onclick="this.select();" />';
-            echo '<button type="button" class="bitstream-copy-btn" data-copy-text="' . esc_attr($feed['url']) . '" style="background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600; white-space: nowrap;">Copy</button>';
-            echo '<a href="' . esc_url($feed['url']) . '" target="_blank" style="display: inline-block; padding: 0.5rem 1rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 8px; text-decoration: none; color: #333; font-weight: 600; white-space: nowrap;">View Feed</a>';
+            $field_id = 'bitstream-feed-url-' . sanitize_html_class(sanitize_title($name));
+            echo '<div class="bitstream-settings-field">';
+            echo '<label for="' . esc_attr($field_id) . '">Feed URL:</label>';
+            echo '<div class="bitstream-settings-actions">';
+            echo '<input id="' . esc_attr($field_id) . '" type="text" class="bitstream-settings-code" value="' . esc_attr($feed['url']) . '" readonly onclick="this.select();" />';
+            echo '<button type="button" class="bitstream-copy-btn" data-copy-text="' . esc_attr($feed['url']) . '">Copy</button>';
+            echo '<a href="' . esc_url($feed['url']) . '" target="_blank" rel="noopener" class="button-secondary">View Feed</a>';
             echo '</div>';
             echo '</div>';
 
@@ -1690,11 +1688,11 @@ class BitStream_Shortcodes
                 'Pocket' => 'https://getpocket.com/edit?url=' . $feed_url_encoded
             ];
 
-            echo '<div style="margin-top: 0.5rem;">';
+            echo '<div class="bitstream-settings-subscribe">';
             echo '<strong>Subscribe with:</strong> ';
-            echo '<span style="display: inline-flex; gap: 6px; flex-wrap: wrap; margin-top: 0.4rem;">';
+            echo '<span class="bitstream-settings-actions">';
             foreach ($subscribe_links as $service => $link) {
-                echo '<a href="' . esc_url($link) . '" target="_blank" style="display: inline-block; padding: 0.3rem 0.7rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 6px; text-decoration: none; color: #333; font-size: 0.85rem;">' . esc_html($service) . '</a>';
+                echo '<a href="' . esc_url($link) . '" target="_blank" rel="noopener" class="button-secondary is-small">' . esc_html($service) . '</a>';
             }
             echo '</span>';
             echo '</div>';
@@ -1703,13 +1701,13 @@ class BitStream_Shortcodes
 
         // Troubleshooting
         if (current_user_can('manage_options')) {
-            echo '<div style="padding: 1rem; background: var(--bitstream-surface-alt, #f9f9f9); border: 1px solid var(--bitstream-border-subtle, #eee); border-radius: 10px;">';
-            echo '<h3 style="margin-top: 0;">Troubleshooting</h3>';
+            echo '<div class="bitstream-settings-box">';
+            echo '<h3>Troubleshooting</h3>';
             echo '<p>If the RSS feeds are showing 404 errors, try flushing the rewrite rules:</p>';
             echo BitStream_Settings_Actions::form_open();
             wp_nonce_field('bitstream_flush_feeds', 'bitstream_flush_feeds_nonce');
             echo '<input type="hidden" name="settings_tab" value="rss">';
-            echo '<button type="submit" name="flush_feeds" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Flush Rewrite Rules</button>';
+            echo '<button type="submit" name="flush_feeds" class="button-secondary">Flush Rewrite Rules</button>';
             echo '</form>';
             echo '</div>';
         }
@@ -1735,20 +1733,20 @@ class BitStream_Shortcodes
         $subscriptions = get_option('bitstream_push_subscriptions', []);
         $subscriber_count = is_array($subscriptions) ? count($subscriptions) : 0;
 
-        echo '<h2 style="margin-top: 0;">Push Notifications</h2>';
+        echo '<h2>Push Notifications</h2>';
         echo '<p>Configure push notifications for your installed BitStream PWA application.</p>';
 
         BitStream_Settings_Actions::render_notice('push');
 
         // Section 1: Device Subscription (Available for any logged-in settings user)
-        echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
+        echo '<div class="bitstream-settings-section">';
         echo '<h3>This Device</h3>';
         echo '<p>Subscribe or unsubscribe this specific device from push notifications.</p>';
-        echo '<div id="bitstream-push-device-unsupported" style="display: none; padding: 10px; border-left: 4px solid #dc3545; background: var(--bitstream-danger-soft, #fff5f5); margin-bottom: 1rem;">';
-        echo '<p style="margin: 0;"><strong>Unsupported Browser:</strong> Push notifications are not supported on this browser or connection. Service workers require a secure HTTPS context or localhost.</p>';
+        echo '<div id="bitstream-push-device-unsupported" class="bitstream-settings-box is-danger" style="display: none;">';
+        echo '<p><strong>Unsupported Browser:</strong> Push notifications are not supported on this browser or connection. Service workers require a secure HTTPS context or localhost.</p>';
         echo '</div>';
-        echo '<div id="bitstream-push-device-control" style="margin-top: 1rem;">';
-        echo '<button type="button" id="bitstream-push-subscribe-btn" class="bitstream-push-subscribe-btn" data-vapid-public="' . esc_attr($vapid_public) . '" style="background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 10px; padding: 0.6rem 1.5rem; cursor: pointer; font-weight: 600; font-size: 0.95rem;" disabled>Checking status...</button>';
+        echo '<div id="bitstream-push-device-control">';
+        echo '<button type="button" id="bitstream-push-subscribe-btn" class="bitstream-push-subscribe-btn button-primary" data-vapid-public="' . esc_attr($vapid_public) . '" disabled>Checking status...</button>';
         echo '</div>';
         echo '</div>';
 
@@ -1758,34 +1756,34 @@ class BitStream_Shortcodes
             wp_nonce_field('bitstream_push_settings_save', 'bitstream_push_settings_nonce');
             echo '<input type="hidden" name="settings_tab" value="push">';
 
-            echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
+            echo '<div class="bitstream-settings-section">';
             echo '<h3>Global Settings</h3>';
 
-            echo '<div style="margin-bottom: 1rem; display: flex; align-items: center; gap: 8px;">';
-            echo '<input type="checkbox" id="bitstream_enable_push_notifications" name="bitstream_enable_push_notifications" value="1" ' . ($enable_push ? 'checked' : '') . ' style="width: auto;">';
-            echo '<label for="bitstream_enable_push_notifications" style="font-weight: 600; margin-bottom: 0;">Enable Push Notifications globally</label>';
+            echo '<div class="bitstream-settings-check">';
+            echo '<input type="checkbox" id="bitstream_enable_push_notifications" name="bitstream_enable_push_notifications" value="1" ' . ($enable_push ? 'checked' : '') . '>';
+            echo '<label for="bitstream_enable_push_notifications">Enable Push Notifications globally</label>';
             echo '</div>';
 
-            echo '<div style="margin-bottom: 1rem;">';
-            echo '<label for="bitstream_push_subject" style="display: block; font-weight: 600; margin-bottom: 0.5rem;">VAPID Subject (Email or URL)</label>';
-            echo '<input id="bitstream_push_subject" name="bitstream_push_subject" type="text" style="width: 100%; padding: 0.5rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 8px; box-sizing: border-box;" value="' . esc_attr($push_subject) . '" required>';
-            echo '<small style="color: var(--bitstream-text-muted, #666); display: block; margin-top: 0.25rem;">Required by browser push endpoints to contact the sender. Format: <code>mailto:your@email.com</code> or <code>https://yoursite.com</code></small>';
+            echo '<div class="bitstream-settings-field">';
+            echo '<label for="bitstream_push_subject">VAPID Subject (Email or URL)</label>';
+            echo '<input id="bitstream_push_subject" name="bitstream_push_subject" type="text" value="' . esc_attr($push_subject) . '" required>';
+            echo '<small class="bitstream-settings-help">Required by browser push endpoints to contact the sender. Format: <code>mailto:your@email.com</code> or <code>https://yoursite.com</code></small>';
             echo '</div>';
 
-            echo '<button type="submit" name="bitstream_save_push_settings" style="background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 10px; padding: 0.6rem 1.5rem; cursor: pointer; font-weight: 600; font-size: 0.95rem;">Save Push Settings</button>';
+            echo '<button type="submit" name="bitstream_save_push_settings">Save Push Settings</button>';
             echo '</div>';
 
-            echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
+            echo '<div class="bitstream-settings-section">';
             echo '<h3>VAPID Key Configuration</h3>';
             echo '<p>VAPID keys authenticate your server with push servers.</p>';
 
-            echo '<div style="margin-bottom: 1rem;">';
-            echo '<label style="display: block; font-weight: 600; margin-bottom: 0.5rem;">VAPID Public Key</label>';
-            echo '<input type="text" value="' . esc_attr($vapid_public) . '" readonly style="width: 100%; padding: 0.5rem; border: 1px solid var(--bitstream-border-strong, #ccc); border-radius: 8px; font-family: monospace; background: var(--bitstream-surface-alt, #f9f9f9); box-sizing: border-box;" onclick="this.select();" />';
+            echo '<div class="bitstream-settings-field">';
+            echo '<label for="bitstream-vapid-public">VAPID Public Key</label>';
+            echo '<input id="bitstream-vapid-public" type="text" class="bitstream-settings-code" value="' . esc_attr($vapid_public) . '" readonly onclick="this.select();" />';
             echo '</div>';
 
-            echo '<div style="display: flex; gap: 8px; flex-wrap: wrap;">';
-            echo '<button type="submit" name="bitstream_regenerate_vapid" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1.2rem; cursor: pointer; font-weight: 600; font-size: 0.875rem;" onclick="return confirm(\'Regenerating VAPID keys will invalidate all existing subscribers. They will need to re-subscribe. Are you sure?\');">Regenerate VAPID Keys</button>';
+            echo '<div class="bitstream-settings-actions">';
+            echo '<button type="submit" name="bitstream_regenerate_vapid" class="button-secondary" data-bitstream-confirm="Regenerating VAPID keys will invalidate all existing subscribers. They will need to re-subscribe." data-bitstream-confirm-label="Regenerate">Regenerate VAPID Keys</button>';
             echo '</div>';
             echo '</div>';
 
@@ -1794,9 +1792,9 @@ class BitStream_Shortcodes
             echo '<p>Currently active subscriber devices: <strong>' . intval($subscriber_count) . '</strong></p>';
 
             if ($subscriber_count > 0) {
-                echo '<button type="submit" name="bitstream_send_test_push" style="background: #007cba; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1.2rem; cursor: pointer; font-weight: 600; font-size: 0.875rem;">Send Test Push Notification</button>';
+                echo '<button type="submit" name="bitstream_send_test_push" class="button-secondary">Send Test Push Notification</button>';
             } else {
-                echo '<button type="button" style="background: #ccc; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1.2rem; cursor: not-allowed; font-weight: 600; font-size: 0.875rem;" disabled>Send Test Push Notification</button>';
+                echo '<button type="button" class="button-secondary" disabled>Send Test Push Notification</button>';
             }
             echo '</div>';
             echo '</form>';
@@ -1816,50 +1814,50 @@ class BitStream_Shortcodes
         BitStream_Settings_Actions::render_notice('advanced');
 
         // --- Application Cache & Updates Section ---
-        echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
-        echo '<h2 style="margin-top: 0;">Application Cache & Updates</h2>';
+        echo '<div class="bitstream-settings-section">';
+        echo '<h2>Application Cache & Updates</h2>';
         echo '<p>Forces the PWA to check for updates, clears the client-side service worker cache, and hard reloads the application to ensure you are running the latest version.</p>';
-        echo '<button type="button" id="bitstream-force-update-btn" style="background: var(--bitstream-accent, #2c6e49); color: var(--bitstream-accent-contrast, #fff); border: none; border-radius: 10px; padding: 0.6rem 1.5rem; cursor: pointer; font-weight: 600; font-size: 0.95rem; display: inline-flex; align-items: center; gap: 8px;">';
+        echo '<button type="button" id="bitstream-force-update-btn" class="button-primary">';
         echo '<i class="fa-solid fa-rotate" aria-hidden="true"></i> Force App Update';
         echo '</button>';
         echo '</div>';
 
         // --- Share Image Cache Section ---
-        echo '<div class="bitstream-settings-section" style="margin-bottom: 2rem;">';
-        echo '<h2 style="margin-top: 0;">Share Image Cache</h2>';
+        echo '<div class="bitstream-settings-section">';
+        echo '<h2>Share Image Cache</h2>';
         echo '<p>Deletes all cached PNG post cards generated for the "Share as Image" feature, forcing a fresh, high-resolution render using your updated profile pictures next time they are shared.</p>';
 
         echo BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_clear_share_images_action', 'bitstream_clear_share_images_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
-        echo '<button type="submit" name="bitstream_clear_share_images" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Clear Cached Share Images</button>';
+        echo '<button type="submit" name="bitstream_clear_share_images" class="button-secondary">Clear Cached Share Images</button>';
         echo '</form>';
         echo '</div>';
 
         // --- Debug Logs Section ---
         echo '<div class="bitstream-settings-section">';
-        echo '<h2 style="margin-top: 0;">Debug Logs</h2>';
+        echo '<h2>Debug Logs</h2>';
 
 
         $logs = get_option('bitstream_debug_logs', []);
         if (empty($logs)) {
             echo '<p>No logs found.</p>';
         } else {
-            echo BitStream_Settings_Actions::form_open('style="margin-bottom: 1rem;"');
+            echo BitStream_Settings_Actions::form_open('class="bitstream-settings-form-gap"');
             wp_nonce_field('bitstream_clear_logs');
             echo '<input type="hidden" name="settings_tab" value="advanced">';
-            echo '<button type="submit" name="clear_logs" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Clear Logs</button>';
+            echo '<button type="submit" name="clear_logs" class="button-secondary">Clear Logs</button>';
             echo '</form>';
 
-            echo '<div style="max-height: 300px; overflow-y: auto; border: 1px solid var(--bitstream-border-subtle, #eee); border-radius: 8px;">';
-            echo '<table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">';
-            echo '<thead><tr style="background: var(--bitstream-surface-muted, #f5f5f5);"><th style="padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--bitstream-border, #ddd);">Time</th><th style="padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--bitstream-border, #ddd);">Level</th><th style="padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--bitstream-border, #ddd);">Message</th></tr></thead>';
+            echo '<div class="bitstream-settings-log">';
+            echo '<table>';
+            echo '<thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead>';
             echo '<tbody>';
             foreach ($logs as $log) {
-                $color = ($log['level'] === 'error') ? '#dc3545' : '#555';
-                echo '<tr><td style="padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--bitstream-border-subtle, #f0f0f0); white-space: nowrap;">' . esc_html($log['time']) . '</td>';
-                echo '<td style="padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--bitstream-border-subtle, #f0f0f0); color: ' . $color . '; font-weight: 600;">' . esc_html(strtoupper($log['level'])) . '</td>';
-                echo '<td style="padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--bitstream-border-subtle, #f0f0f0);">' . esc_html($log['message']) . '</td></tr>';
+                $level_class = ($log['level'] === 'error') ? 'is-error' : '';
+                echo '<tr><td class="is-time">' . esc_html($log['time']) . '</td>';
+                echo '<td class="is-level ' . $level_class . '">' . esc_html(strtoupper($log['level'])) . '</td>';
+                echo '<td>' . esc_html($log['message']) . '</td></tr>';
             }
             echo '</tbody></table>';
             echo '</div>';
@@ -1879,27 +1877,35 @@ class BitStream_Shortcodes
             echo '<p><strong>Last weekly cleanup:</strong> ' . esc_html($run_time) . ' — Scanned: ' . intval($last_weekly['scanned'] ?? 0) . ', Deleted: ' . intval($last_weekly['deleted'] ?? 0) . ', Protected: ' . intval($last_weekly['protected'] ?? 0) . '</p>';
         }
 
-        echo BitStream_Settings_Actions::form_open('style="display: flex; gap: 8px; flex-wrap: wrap;"');
+        echo BitStream_Settings_Actions::form_open('class="bitstream-settings-actions"');
         wp_nonce_field('bitstream_media_cleanup', 'bitstream_media_cleanup_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
-        echo '<button type="submit" name="bitstream_media_scan" style="background: #666; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;">Scan Only</button>';
-        echo '<button type="submit" name="bitstream_media_delete" style="background: #dc3545; color: #fff; border: none; border-radius: 8px; padding: 0.5rem 1rem; cursor: pointer; font-weight: 600;" onclick="return confirm(\'Delete all currently detected orphaned BitStream media? This cannot be undone.\');">Scan and Delete Orphans</button>';
+        echo '<button type="submit" name="bitstream_media_scan" class="button-secondary">Scan Only</button>';
+        echo '<button type="submit" name="bitstream_media_delete" class="button-danger" data-bitstream-confirm="Delete all currently detected orphaned BitStream media? This cannot be undone." data-bitstream-confirm-label="Delete">Scan and Delete Orphans</button>';
         echo '</form>';
         echo '</div>';
 
         // --- Reset Section ---
         echo '<div class="bitstream-settings-section">';
         echo '<h2>Reset BitStream</h2>';
-        echo '<div style="padding: 1rem; background: var(--bitstream-danger-soft, #fff5f5); border: 1px solid #dc3545; border-radius: 10px;">';
-        echo '<p style="color: #dc3545; font-weight: 600;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> WARNING: This will permanently delete all Bits, ReBits, associated media files, and plugin settings. This cannot be undone!</p>';
+        echo '<div class="bitstream-settings-box is-danger">';
+        echo '<p class="bitstream-settings-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> WARNING: This will permanently delete all Bits, ReBits, associated media files, and plugin settings. This cannot be undone!</p>';
 
-        echo BitStream_Settings_Actions::form_open('style="margin-top: 1rem;"');
+        echo BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_reset', 'bitstream_reset_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
-        echo '<button type="submit" name="bitstream_confirm_reset" style="background: #dc3545; color: #fff; border: none; border-radius: 8px; padding: 0.6rem 1.5rem; cursor: pointer; font-weight: 600;" onclick="return confirm(\'Permanently delete ALL BitStream data and reset to virgin state? This cannot be undone.\');">Reset Everything</button>';
+        echo '<button type="submit" name="bitstream_confirm_reset" class="button-danger" data-bitstream-confirm="Permanently delete ALL BitStream data and reset to virgin state? This cannot be undone." data-bitstream-confirm-label="Reset everything">Reset Everything</button>';
         echo '</form>';
         echo '</div>';
         echo '</div>';
+    }
+
+    /**
+     * The "nothing here" card of the feed and the preview grid.
+     */
+    private static function render_empty_feed($message)
+    {
+        echo '<div class="bitstream-feed-empty"><p>' . esc_html($message) . '</p></div>';
     }
 
     /**

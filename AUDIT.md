@@ -618,6 +618,10 @@ Found by checking every selector the scripts look up against the markup PHP prin
 against the source, every PHP function against its callers, and the remaining repeated patterns.
 Line numbers are as of commit `be91bf7`.
 
+**Done 2026-12-16**: all items below. Backend 398/398 ("More duplicate and dead code" block), plus
+an E2E check that destructive Settings buttons ask first. CSS changes were checked by comparing
+the computed style of every element before and after.
+
 ### Bugs caused by this
 
 - [x] **Media Library replaces the attached media.** The composer's *WordPress Media Library* button
@@ -694,39 +698,60 @@ Line numbers are as of commit `be91bf7`.
 
 ### Backend (PHP)
 
-- [ ] **Settings buttons and fields.** The Settings screen has 97 inline styles. The buttons come in
+- [x] **Settings buttons and fields.** The Settings screen has 97 inline styles. The buttons come in
   five inline styles, four with hard-coded colours (`#666`, `#007cba`, `#ccc`, `#dc3545`) that ignore
   dark mode and the colour tokens. Fields, labels and tables repeat their own inline styles. The
   Colours section already uses a class (`.bitstream-settings-save-btn`). Fix: button and field
   classes (primary, secondary, danger) built on the tokens.
-- [ ] **Native `confirm()` in Settings.** *Delete unused media* and *Reset* use `onclick="return
+  *Done:* `button-primary/-secondary/-danger`, `.bitstream-settings-field/-check/-actions/-box/
+  -log/-code/-help` on the tokens; a new `--bitstream-danger-contrast` token (text on a danger fill,
+  dark grey in dark mode). The push "Subscribe" button and the confirm dialog's delete button use the
+  same classes/tokens instead of `#dc3545`/`#e67e22`/`#d32f2f`. Only the push "unsupported" box keeps
+  `display: none` (shown by script). Checked in a browser in light and dark.
+- [x] **Native `confirm()` in Settings.** *Delete unused media* and *Reset* use `onclick="return
   confirm(...)"`, while `BitStream.confirm()` exists.
-- [ ] **"Is this bit public / quotable".** Checked by hand in several places:
+  *Done:* `data-bitstream-confirm` buttons (media delete, reset, and also *Regenerate VAPID keys*) ask
+  with `BitStream.confirm()` and then submit (`bitstream-settings.js`).
+- [x] **"Is this bit public / quotable".** Checked by hand in several places:
   - public (published, no password): `BitStream_Bit_API::is_public_bit()`, the like handler, push;
   - quotable (published bit): composer prefill, `save_quoted_bit()`, the quote preview,
     `render_nested_quoted_card()`.
 
   Move both to `BitStream_Bit`.
-- [ ] **"Get a bit the user may edit, or stop".** The same `get_post` + `post_type === 'bit'` +
+  *Done:* `BitStream_Bit::is_published()` and `is_public()`. The like handler and quoted cards still
+  add `post_password_required()` (it depends on the visitor's password cookie). The push job now
+  also stops when the bit was deleted (it sent before).
+- [x] **"Get a bit the user may edit, or stop".** The same `get_post` + `post_type === 'bit'` +
   `current_user_can()` + `wp_send_json_error` steps appear in about six AJAX handlers. Fix: one
   private helper.
-- [ ] **Empty feed message** is printed twice with different inline styles (feed, preview mode).
+  *Done:* `bit_user_can_or_stop($post_id, $cap)` in the save, delete and load-for-edit handlers
+  (the other places check different things). Its permission error now has HTTP status 403.
+- [x] **Empty feed message** is printed twice with different inline styles (feed, preview mode).
+  *Done:* `render_empty_feed()` + `.bitstream-feed-empty`.
 
 ### Frontend (JS)
 
-- [ ] **One more toast.** `bitstream.js` builds its own "Content shared to BitStream!" toast. Use
+- [x] **One more toast.** `bitstream.js` builds its own "Content shared to BitStream!" toast. Use
   `BitStream.notify()`.
-- [ ] **Opening and closing modals.** The composer modals, Share-as-image, About, the icon picker and
+  *Done.*
+- [x] **Opening and closing modals.** The composer modals, Share-as-image, About, the icon picker and
   the confirm dialog each set `hidden`, lock page scrolling (`body.style.overflow` or a class),
   wire their close buttons and handle Escape their own way. About has no Escape at all. Fix: a
   small `BitStream.modal(el)` helper in `bitstream-helpers.js`.
-- [ ] **HTML escaping ×2.** `escapeHTML()` (editor) and `escapeHtml()` (settings). Also, four
+  *Done:* `BitStream.modal(el, opts)` and `BitStream.lockScroll()` (`bitstream-helpers.js`), used by
+  the confirm dialog, Share as image, About (which now also closes on Escape) and the icon picker.
+  The scroll lock is counted, so closing the confirm dialog over another dialog no longer unlocks
+  the page. The composer's own modals (Settings, Drafts, Scheduled) keep `openModal()`/
+  `closeModal()`: they double as phone screens.
+- [x] **HTML escaping ×2.** `escapeHTML()` (editor) and `escapeHtml()` (settings). Also, four
   template strings put mood names and emoji into `innerHTML` unescaped (`bitstream-composer.js` 110,
   1541, 1817, 1874). The server strips tags from mood names, so this is hardening, not an open hole.
   Add `BitStream.escapeHtml()` and use `textContent` there.
-- [ ] **Two writers of `body.bitstream-composer-open`.** The composer sets it only on phones, then
+  *Done:* `BitStream.escapeHtml()` in `bitstream-helpers.js`; the mood HTML is escaped.
+- [x] **Two writers of `body.bitstream-composer-open`.** The composer sets it only on phones, then
   calls `syncBottomNav()`, which sets it on every screen size. It is harmless today (the CSS is
   phone-only); keep one writer.
+  *Done:* only `syncBottomNav()` sets it (the composer's write was overwritten right after anyway).
 
 ---
 

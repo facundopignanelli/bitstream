@@ -6,15 +6,7 @@
 (function () {
     'use strict';
 
-    function escapeHTML(str) {
-        if (!str) return '';
-        return str
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-    }
+    const escapeHTML = (str) => window.BitStream.escapeHtml(str);
 
     // Extract plain text representation from contenteditable element
     function getTextContent(editor) {

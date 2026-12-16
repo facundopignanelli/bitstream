@@ -40,4 +40,28 @@ test.describe('Settings forms (v4.0.0)', () => {
     ]);
     await expect(page.locator('#bitstream-feed-intro-title')).toHaveValue(original);
   });
+
+  test('asks with the BitStream dialog before a destructive action', async ({ page }) => {
+    // Nothing here may reach the server: settings posts are aborted, and the button is renamed
+    // and its form pointed at a dummy URL before it is clicked.
+    let posted = false;
+    await page.route(/admin-post\.php|bitstream-e2e-dummy/, (route) => { posted = true; return route.abort(); });
+    await page.goto('/bitstream/?show_settings=1&settings_tab=advanced', { waitUntil: 'domcontentloaded' });
+    const panel = page.locator('#bitstream-settings-panel-advanced');
+    await expect(panel).toBeVisible();
+    await page.evaluate(() => {
+      const btn = document.querySelector('button[name="bitstream_media_delete"]') as HTMLButtonElement;
+      btn.form!.action = '/bitstream-e2e-dummy';
+      btn.name = 'bitstream_e2e_dummy';
+    });
+
+    await panel.locator('button[name="bitstream_e2e_dummy"]').click();
+    const confirm = page.locator('.bitstream-composer-modal-delete-confirm');
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('cannot be undone');
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(panel).toBeVisible();
+    expect(posted).toBe(false);
+  });
 });

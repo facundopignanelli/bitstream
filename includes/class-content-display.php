@@ -512,7 +512,7 @@ class BitStream_Content_Display
     {
         $quoted_post = get_post($post_id);
         $is_protected = $quoted_post instanceof WP_Post && post_password_required($quoted_post);
-        if (!($quoted_post instanceof WP_Post) || $quoted_post->post_type !== 'bit' || $quoted_post->post_status !== 'publish' || $is_protected) {
+        if (!BitStream_Bit::is_published($quoted_post) || $is_protected) {
             $unavailable_text = $is_protected ? __('This bit is password protected.', 'bitstream') : __('Original Bit unavailable.', 'bitstream');
             ob_start();
         ?>

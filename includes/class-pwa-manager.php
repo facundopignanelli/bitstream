@@ -1247,9 +1247,9 @@ class BitStream_PWA_Manager {
      * WP Cron job to send push notifications
      */
     public function send_push_notifications_cron($post_id) {
-        // Re-checked at send time: the bit may have been unpublished or protected since.
-        $bit = $post_id ? get_post($post_id) : null;
-        if ($bit && ($bit->post_status !== 'publish' || $bit->post_password !== '')) {
+        // Re-checked at send time: the bit may have been deleted, unpublished or protected since.
+        // (0 = a test push from Settings when there are no bits yet.)
+        if ($post_id && !BitStream_Bit::is_public($post_id)) {
             return;
         }
 

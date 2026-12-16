@@ -14,6 +14,14 @@
  *                                          returns a function that stops listening.
  * - BitStream.twemojiBase()                base URL of the pinned Twemoji image release.
  * - BitStream.emojiFallback(img)           show the emoji as text if its Twemoji image fails.
+ * - BitStream.escapeHtml(str)              escape text for use in HTML or an attribute value.
+ * - BitStream.lockScroll(lock)             lock (true) or release (false) page scrolling; counted,
+ *                                          so nested dialogs only release it when the last closes.
+ * - BitStream.modal(el, opts)              open()/close()/isOpen() for a dialog element: toggles
+ *                                          `hidden` and `.is-open`, locks scrolling, and Escape
+ *                                          closes the dialog opened last. Clicks on
+ *                                          [data-composer-modal-close] inside it close it (opts.closeSelector
+ *                                          changes that; null wires nothing). opts.onClose runs after closing.
  */
 (function () {
     'use strict';
@@ -55,6 +63,64 @@
         const changes = {};
         (names || []).forEach(function (name) { changes[name] = null; });
         window.BitStream.updateUrlParams(changes);
+    };
+
+    window.BitStream.escapeHtml = function (str) {
+        if (str === undefined || str === null) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    };
+
+    let scrollLocks = 0;
+    window.BitStream.lockScroll = function (lock) {
+        scrollLocks = Math.max(0, scrollLocks + (lock ? 1 : -1));
+        document.body.style.overflow = scrollLocks > 0 ? 'hidden' : '';
+    };
+
+    const openModals = [];
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && openModals.length) {
+            openModals[openModals.length - 1].close();
+        }
+    });
+
+    window.BitStream.modal = function (el, opts) {
+        if (el.bitstreamModal) return el.bitstreamModal;
+        const options = opts || {};
+        const modal = {
+            el: el,
+            isOpen: function () { return openModals.indexOf(modal) !== -1; },
+            open: function () {
+                if (modal.isOpen()) return;
+                el.hidden = false;
+                el.classList.add('is-open');
+                openModals.push(modal);
+                window.BitStream.lockScroll(true);
+            },
+            close: function () {
+                if (!modal.isOpen()) return;
+                openModals.splice(openModals.indexOf(modal), 1);
+                el.hidden = true;
+                el.classList.remove('is-open');
+                window.BitStream.lockScroll(false);
+                if (typeof options.onClose === 'function') options.onClose();
+            }
+        };
+        const closeSelector = options.closeSelector === undefined ? '[data-composer-modal-close]' : options.closeSelector;
+        if (closeSelector) {
+            el.querySelectorAll(closeSelector).forEach(function (closer) {
+                closer.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    modal.close();
+                });
+            });
+        }
+        el.bitstreamModal = modal;
+        return modal;
     };
 
     window.BitStream.copyText = function (text) {

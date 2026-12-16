@@ -92,10 +92,6 @@
         const kind = opts.kind || 'delete';
         const name = kind + '-confirm';
         let confirmModal = document.querySelector('.bitstream-composer-modal-' + name);
-        const close = function () {
-            confirmModal.hidden = true;
-            document.body.style.overflow = '';
-        };
 
         if (!confirmModal) {
             confirmModal = document.createElement('div');
@@ -121,16 +117,9 @@
                 </div>
             `;
             document.body.appendChild(confirmModal);
-
-            confirmModal.querySelectorAll('[data-composer-modal-close="' + name + '"]').forEach(function (el) {
-                el.addEventListener('click', close);
-            });
-            document.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape' && !confirmModal.hidden) {
-                    close();
-                }
-            });
         }
+        const dialog = window.BitStream.modal(confirmModal);
+        const close = dialog.close;
 
         const title = opts.title || 'Are you sure?';
         confirmModal.querySelector('h3').textContent = title;
@@ -155,8 +144,7 @@
             confirmModal.querySelector('.bitstream-composer-save-draft-action').style.display = 'none';
         }
 
-        confirmModal.hidden = false;
-        document.body.style.overflow = 'hidden';
+        dialog.open();
     };
 
     window.BitStream.setStatus = function (element, message, isError) {
