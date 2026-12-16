@@ -63,6 +63,7 @@ function bs_src($rel) {
         'includes/class-content-display.php' => 'includes/display/*.php',
         'assets/js/bitstream-composer.js' => 'assets/js/composer/*.js',
         'assets/js/bitstream-timeline.js' => 'assets/js/timeline/*.js',
+        'assets/js/bitstream-settings.js' => 'assets/js/settings/*.js',
     ];
     $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
     foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
@@ -2066,7 +2067,7 @@ assert_test("5f: the block editor script has no debug logging and uses wp.blockE
 echo "\n";
 // Code nothing reaches (AUDIT.md 5g)
 echo "Testing code nothing reaches (AUDIT.md 5g)...\n";
-$g5_settings = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-settings.js');
+$g5_settings = (string) bs_src('assets/js/bitstream-settings.js');
 $g5_timeline = (string) bs_src('assets/js/bitstream-timeline.js');
 assert_test("5g: the one-click preset endpoint and its unused script are gone", !method_exists('BitStream_Rebit_Mappings_Ajax', 'handle_add_rebit_preset') && !has_action('wp_ajax_bitstream_add_rebit_preset') && strpos($g5_settings, 'addPreset') === false && strpos($g5_settings, 'presetsShelf') === false);
 assert_test("5g: the bottom nav script only looks for buttons the page prints", strpos($g5_timeline, 'bs-nav-drafts') === false && strpos($g5_timeline, 'bs-nav-compose') === false);

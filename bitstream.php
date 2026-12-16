@@ -126,7 +126,14 @@ class BitStream_Plugin
         }
         wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $timeline_parts), bitstream_asset_version('assets/js/bitstream-timeline.js'), true);
         wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], bitstream_asset_version('assets/js/bitstream-embeds.js'), true);
-        wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-settings.js'), true);
+        // Methods of BitStream.Settings (assets/js/settings/), merged in by bitstream-settings.js.
+        $settings_parts = [];
+        foreach (['icon-picker', 'mapping-list'] as $part) {
+            $file = 'assets/js/settings/settings-' . $part . '.js';
+            wp_register_script('bitstream-settings-' . $part, BITSTREAM_PLUGIN_URL . $file, ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version($file), true);
+            $settings_parts[] = 'bitstream-settings-' . $part;
+        }
+        wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $settings_parts), bitstream_asset_version('assets/js/bitstream-settings.js'), true);
         wp_register_script('bitstream-appearance', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-appearance.js', [], bitstream_asset_version('assets/js/bitstream-appearance.js'), true);
         wp_register_script('bitstream-colors-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-colors-settings.js', [], bitstream_asset_version('assets/js/bitstream-colors-settings.js'), true);
 

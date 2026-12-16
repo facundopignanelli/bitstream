@@ -273,7 +273,7 @@ A full map of every file, class, hook and test is kept in **[ARCHITECTURE.md](AR
   - [assets/js/bitstream-uploader.js](assets/js/bitstream-uploader.js) — Multi-part chunked media uploader.
   - [assets/js/bitstream-lightbox.js](assets/js/bitstream-lightbox.js) — Fullscreen media gallery.
   - [assets/js/bitstream-cropper.js](assets/js/bitstream-cropper.js) — Canvas-based image cropper.
-  - [assets/js/bitstream-settings.js](assets/js/bitstream-settings.js) — ReBit mappings hub and frontend settings.
+  - [assets/js/bitstream-settings.js](assets/js/bitstream-settings.js) — ReBit mappings hub and frontend settings; the icon picker and mapping list are in [assets/js/settings/](assets/js/settings/).
 
 ### Automated Tests
 - **Backend suite** ([tests/backend/run-backend-tests.php](tests/backend/run-backend-tests.php)): several hundred PHP integration checks that run inside WordPress — permissions and security of every AJAX handler, rendering, privacy of protected bits, feeds, embeds (against saved API responses), colours and bundled libraries.
