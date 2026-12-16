@@ -114,7 +114,7 @@
         if (!val) return '';
 
         // Same pattern as BitStream_Content_Display::HASHTAG_PATTERN (PHP).
-        const hashtagRegex = /(^|[^\w&])(#([A-Za-z][A-Za-z0-9_\u00C0-\u024F]*))/gu;
+        const hashtagRegex = /(^|[^\w&])(#([A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F][A-Za-z0-9_\u00C0-\u024F]*))/gu;
         const urlRegex = /(https?:\/\/[^\s<]+)/gi;
 
         let result = '';

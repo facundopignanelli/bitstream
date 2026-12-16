@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pages Under /bitstream/ Returned 404**: Pages placed under the feed's address (e.g. `/bitstream/settings/`) showed "not found"; they now open normally.
 - **Hashtags**:
   - Filtering by `#cat` also showed bits tagged `#category` and links ending in `#cat`; it now shows exactly the bits counted next to the tag in the sidebar.
+  - Hashtags starting with an accented letter, such as `#ñoquis` or `#Éxito`, were not recognised at all (no link, no highlight while typing, not listed in the sidebar). Existing bits are indexed again once after updating.
   - Hashtags inside bits link to the feed with all of its current filters (including the mood, and searches containing "&"), also in bits added by *Load More*.
 - **Search**: Searching bits matches each word anywhere in the bit or its link preview (e.g. one word in the text and another in the link title). After searching for text that contains `&` or `#`, the type, month, hashtag and mood links in the sidebar no longer drop part of the search.
 - **Load More**: When a feed shows a number of bits other than 10 (`[bitstream posts_per_page="…"]`), *Load More* and infinite scroll no longer skip bits.

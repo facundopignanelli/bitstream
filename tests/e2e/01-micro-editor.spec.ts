@@ -45,6 +45,18 @@ test.describe('Contenteditable Micro-Editor & Formatting (v3.4.0)', () => {
     await expect(hashtagSpan).toContainText('#foodie');
   });
 
+  test('highlights hashtags that start with an accented letter (v4.0.0)', async ({ page }) => {
+    const editor = page.locator('#bitstream-quick-bit-content');
+    await editor.click();
+    await editor.fill('');
+    await page.keyboard.type('Domingo de #ñoquis y #Éxito ');
+
+    const hashtagSpan = editor.locator('.bs-editor-hashtag');
+    await expect(hashtagSpan).toHaveCount(2);
+    await expect(hashtagSpan.first()).toHaveText('#ñoquis');
+    await expect(hashtagSpan.nth(1)).toHaveText('#Éxito');
+  });
+
   test('displays caret-anchored hashtag autocomplete popup and inserts selection', async ({ page }) => {
     const editor = page.locator('#bitstream-quick-bit-content');
     await editor.click();

@@ -13,8 +13,14 @@ if (!defined('ABSPATH'))
 
 class BitStream_Content_Display
 {
-    /** A hashtag's name (without "#"); bitstream-editor.js highlights the same pattern. */
-    const HASHTAG_NAME = '[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*';
+    /**
+     * A hashtag's name (without "#"): starts with a letter, accented ones included (#éxito,
+     * #ñoquis); bitstream-editor.js highlights the same pattern.
+     */
+    const HASHTAG_NAME = '[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{024F}][A-Za-z0-9_\x{00C0}-\x{024F}]*';
+
+    /** Version of the hashtag rule the stored _bitstream_hashtag index was built with. */
+    const HASHTAG_INDEX_VERSION = '2';
 
     /** "#name" in text, not inside a word or an HTML entity (&#039;). Group 1 is the name. */
     const HASHTAG_PATTERN = '/(?<![a-zA-Z0-9_&])#(' . self::HASHTAG_NAME . ')/u';
@@ -317,7 +323,8 @@ class BitStream_Content_Display
      */
     public static function ensure_hashtags_indexed()
     {
-        if (!get_option('bitstream_hashtags_indexed')) {
+        // Built again when the hashtag rule changes (version 2: tags may start with an accented letter).
+        if (get_option('bitstream_hashtags_indexed') !== self::HASHTAG_INDEX_VERSION) {
             self::index_existing_hashtags();
         }
     }
@@ -334,7 +341,8 @@ class BitStream_Content_Display
                 self::index_hashtags($post->ID, $post->post_content);
             }
         }
-        update_option('bitstream_hashtags_indexed', '1');
+        update_option('bitstream_hashtags_indexed', self::HASHTAG_INDEX_VERSION);
+        delete_transient('bitstream_hashtag_counts');
     }
 
     /**
