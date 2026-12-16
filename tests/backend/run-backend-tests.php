@@ -60,6 +60,7 @@ function bs_src($rel) {
     $dirs = [
         'includes/class-shortcodes.php' => 'includes/shortcodes/*.php',
         'includes/class-pwa-manager.php' => 'includes/pwa/*.php',
+        'includes/class-content-display.php' => 'includes/display/*.php',
     ];
     $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
     foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
@@ -89,7 +90,8 @@ echo "\n";
 // 2. Hashtag Processing & Regex (Emoji, Punctuation, Lookbehinds)
 // -----------------------------------------------------------------------------
 echo "2. Hashtag Processing & Lookbehinds:\n";
-$display = new BitStream_Content_Display();
+$hashtags = bitstream_component('hashtags');
+$single_bit = bitstream_component('single_bit');
 
 // Set up mock post object so linkify_hashtags activates
 $GLOBALS['post'] = (object)[
@@ -99,22 +101,22 @@ $GLOBALS['post'] = (object)[
 
 // Standard hashtag
 $text1 = "Hello #world this is great";
-$linkified1 = $display->linkify_hashtags($text1);
+$linkified1 = $hashtags->linkify_hashtags($text1);
 assert_test("Linkifies standard hashtag #world", strpos($linkified1, 'class="bitstream-hashtag-link"') !== false && strpos($linkified1, 'bitstream_hashtag=world') !== false, "Result: " . $linkified1);
 
 // Hashtag preceded by emoji without space (Fixed in 3.4.0)
 $text2 = "Delicious food! 😋#yum";
-$linkified2 = $display->linkify_hashtags($text2);
+$linkified2 = $hashtags->linkify_hashtags($text2);
 assert_test("Linkifies hashtag preceded by emoji 😋#yum", strpos($linkified2, 'bitstream_hashtag=yum') !== false, "Result: " . $linkified2);
 
 // Hashtag preceded by quote
 $text3 = 'A quote "#wisdom" here';
-$linkified3 = $display->linkify_hashtags($text3);
+$linkified3 = $hashtags->linkify_hashtags($text3);
 assert_test('Linkifies hashtag preceded by quote "#wisdom"', strpos($linkified3, 'bitstream_hashtag=wisdom') !== false, "Result: " . $linkified3);
 
 // Hashtag inside code/entity should not double linkify
 $text4 = 'Already linked <a href="#">#test</a>';
-$linkified4 = $display->linkify_hashtags($text4);
+$linkified4 = $hashtags->linkify_hashtags($text4);
 assert_test("Does not corrupt existing <a> tags", substr_count($linkified4, '<a') === 1, "Result: " . $linkified4);
 
 echo "\n";
@@ -235,7 +237,7 @@ $attachment_id = wp_insert_attachment([
 
 if ($attachment_id > 0) {
     // Verify is_attachment_used returns false when not linked to any post
-    $is_used = BitStream_Content_Display::is_attachment_used($attachment_id);
+    $is_used = BitStream_Media::is_attachment_used($attachment_id);
     assert_test("Unlinked attachment is_attachment_used returns false", $is_used === false);
 
     // Attach to a post
@@ -247,11 +249,11 @@ if ($attachment_id > 0) {
         'post_author'  => 1,
     ]);
 
-    $is_used_now = BitStream_Content_Display::is_attachment_used($attachment_id);
+    $is_used_now = BitStream_Media::is_attachment_used($attachment_id);
     assert_test("Linked attachment is_attachment_used returns true", $is_used_now === true);
 
     // Exclude the parent post (e.g. during deletion check)
-    $is_used_excluded = BitStream_Content_Display::is_attachment_used($attachment_id, [$post_with_attach]);
+    $is_used_excluded = BitStream_Media::is_attachment_used($attachment_id, [$post_with_attach]);
     assert_test("Attachment excluded parent returns false", $is_used_excluded === false);
 
     // Clean up
@@ -1405,7 +1407,7 @@ assert_test("Audit2 A3: a rebit without link data still gets it filled in on sav
 $a2_trash_bit = $a2_bit();
 $a2_att = wp_insert_attachment(['post_mime_type' => 'image/png', 'post_title' => 'a2', 'post_status' => 'inherit', 'post_parent' => $a2_trash_bit], 'a2-' . $a2_suffix . '.png');
 wp_trash_post($a2_trash_bit);
-assert_test("Audit2 A4: media of a bit in the Trash counts as used", BitStream_Content_Display::is_attachment_used($a2_att));
+assert_test("Audit2 A4: media of a bit in the Trash counts as used", BitStream_Media::is_attachment_used($a2_att));
 wp_delete_post($a2_trash_bit, true);
 assert_test("Audit2 A4: emptying the Trash still removes the bit's media", get_post($a2_att) === null);
 
@@ -1573,7 +1575,7 @@ wp_set_current_user(0);
 $c3_locked_card = BitStream_Content_Display::render_card($c3_locked);
 $c3_open_card = BitStream_Content_Display::render_card($c3_open);
 ob_start();
-BitStream_Content_Display::print_comment_form();
+BitStream_Comments::print_comment_form();
 $c3_form = ob_get_clean();
 assert_test("Audit3 H1: a locked bit's comments and comment form are hidden", strpos($c3_locked_card, 'C3SECRET') === false && strpos($c3_locked_card, 'bit-comment-form') === false && strpos($c3_locked_card, 'bit-comment-toggle') === false);
 assert_test("Audit3 M1: cards hold an empty comment-form slot, not a form with fixed IDs", strpos($c3_open_card, 'class="bit-comment-form" data-post-id="' . $c3_open . '"') !== false && strpos($c3_open_card, 'id="respond"') === false);
@@ -1610,8 +1612,8 @@ $c3_lm2 = bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['
 assert_test("Audit3 M4: filtering by a mood does not reveal a locked bit", strpos($c3_lm2['raw'] ?? '', 'id="bit-' . $c3_t4 . '"') === false);
 delete_transient('bitstream_hashtag_counts');
 delete_transient('bitstream_emotion_counts');
-$c3_tags = BitStream_Content_Display::get_hashtag_counts();
-$c3_moods = BitStream_Content_Display::get_emotion_counts();
+$c3_tags = BitStream_Hashtags::get_hashtag_counts();
+$c3_moods = BitStream_Moods::get_emotion_counts();
 assert_test("Audit3 M4: locked bits are not counted in the sidebar hashtags and moods", ($c3_tags[$c3_tag] ?? 0) === 1 && !isset($c3_moods['c3mood' . $c3_suffix]), wp_json_encode($c3_tags[$c3_tag] ?? null));
 
 // C3-5 — REST hides a locked rebit's link.
@@ -2022,7 +2024,7 @@ assert_test("5e: a Settings notice uses the notice classes, not inline colours",
 $e5_src = bs_src('includes/class-shortcodes.php');
 preg_match_all('/style="[^"]*"/', $e5_src, $e5_styles);
 assert_test("5e: the feed and composer markup has no inline styles except hidden-until-JS ones", count(array_diff(array_unique($e5_styles[0]), ['style="display: none;"', 'style="display:none;"'])) === 0, implode(' | ', array_unique($e5_styles[0])));
-$e5_cd = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php');
+$e5_cd = bs_src('includes/class-content-display.php');
 assert_test("5e: link previews and unavailable quotes are styled by classes", strpos($e5_cd, 'bit-card-quoted-unavailable" style=') === false && strpos($e5_cd, 'bit-rebit-preview-desc') !== false && !preg_match('/#(?:[0-9a-f]{3}){1,2}\b\)/i', $e5_cd));
 $e5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css');
 preg_match('/\.bitstream-single-wrapper \.bit-card \{[^}]*\}/', $e5_css, $e5_single);
@@ -2105,14 +2107,14 @@ global $post;
 $j5_prev_post = $post;
 query_posts(['p' => $j5_pid, 'post_type' => 'bit']);
 $post = get_post($j5_pid);
-$display->handle_single_bit_display();
+$single_bit->handle_single_bit_display();
 $j5_tpl = apply_filters('comments_template', '/theme/comments.php');
 $j5_block = apply_filters('render_block_core/comments', '<div id="respond"></div>', []);
 assert_test("5j: a bit's page leaves out the theme's comment form", $j5_tpl === BITSTREAM_PLUGIN_PATH . 'includes/no-comments-template.php' && is_readable($j5_tpl) && $j5_block === '');
-assert_test("5j: the card on a bit's page opens its comments", preg_match('/class="bit-comments[^"]*\bopen\b/', $display->single_bit_content('')) === 1);
-remove_filter('comments_template', ['BitStream_Content_Display', 'no_comments_template'], 99);
+assert_test("5j: the card on a bit's page opens its comments", preg_match('/class="bit-comments[^"]*\bopen\b/', $single_bit->single_bit_content('')) === 1);
+remove_filter('comments_template', ['BitStream_Single_Bit', 'no_comments_template'], 99);
 foreach (['core/comments', 'core/post-comments', 'core/post-comments-form'] as $j5_b) { remove_filter('render_block_' . $j5_b, '__return_empty_string', 99); }
-remove_filter('the_content', [$display, 'single_bit_content']);
+remove_filter('the_content', [$single_bit, 'single_bit_content']);
 wp_reset_query();
 $post = $j5_prev_post;
 wp_delete_post($j5_pid, true);
@@ -2162,11 +2164,11 @@ echo "Testing filters and links (AUDIT.md 5m)...\n";
 $m5_prev = [$GLOBALS['post'] ?? null, $_GET, $_POST];
 $GLOBALS['post'] = (object) ['ID' => 999998, 'post_type' => 'bit'];
 $_GET = ['bitstream_type' => 'bits', 'bitstream_search' => 'a&b', 'bitstream_emotion' => 'happy'];
-$m5_first = $display->linkify_hashtags('Hello #m5tag');
+$m5_first = $hashtags->linkify_hashtags('Hello #m5tag');
 $_GET = [];
 $_POST = ['filter_type' => 'rebits', 'filter_month' => '2026-01'];
 add_filter('wp_doing_ajax', '__return_true');
-$m5_more = $display->linkify_hashtags('Hello #m5tag');
+$m5_more = $hashtags->linkify_hashtags('Hello #m5tag');
 remove_filter('wp_doing_ajax', '__return_true');
 [$GLOBALS['post'], $_GET, $_POST] = $m5_prev;
 $m5_href = static function ($html) { return preg_match('/href="([^"]+)"/', $html, $m) ? html_entity_decode($m[1]) : ''; };
@@ -2269,7 +2271,7 @@ wp_delete_post($bh_bit, true);
 $bh_page = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'bh page']);
 assert_test("Bug hunt: saving a page clears the cached feed address", get_option('bitstream_feed_page_url', '') === '');
 wp_delete_post($bh_page, true);
-$bh_display = bitstream_component('content_display');
+$bh_display = bitstream_component('hashtags');
 $bh_tag_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_content' => 'Domingo de #ñoquis y #Éxito, no #×tag']);
 $GLOBALS['post'] = get_post($bh_tag_bit);
 $bh_linked = $bh_display->linkify_hashtags('Domingo de #ñoquis y #Éxito, no #×tag');
@@ -2280,8 +2282,8 @@ assert_test("Bug hunt: hashtags may start with an accented letter (linked and in
 assert_test("Bug hunt: the feed filters by a hashtag that starts with an accented letter", BitStream_Feed_Query::read_filters(['bitstream_hashtag' => 'ñoquis'], 'bitstream_')['hashtag'] === 'ñoquis');
 delete_post_meta($bh_tag_bit, '_bitstream_hashtag');
 update_option('bitstream_hashtags_indexed', '1');
-BitStream_Content_Display::ensure_hashtags_indexed();
-assert_test("Bug hunt: bits indexed with the old hashtag rule are indexed again once", get_option('bitstream_hashtags_indexed') === BitStream_Content_Display::HASHTAG_INDEX_VERSION && count(get_post_meta($bh_tag_bit, '_bitstream_hashtag', false)) === 2);
+BitStream_Hashtags::ensure_hashtags_indexed();
+assert_test("Bug hunt: bits indexed with the old hashtag rule are indexed again once", get_option('bitstream_hashtags_indexed') === BitStream_Hashtags::HASHTAG_INDEX_VERSION && count(get_post_meta($bh_tag_bit, '_bitstream_hashtag', false)) === 2);
 wp_delete_post($bh_tag_bit, true);
 $bh_share = static function ($text) { return BitStream_Share_Target::share_fields('', '', $text); };
 $bh_s1 = $bh_share('Great read: https://example.com/article.');

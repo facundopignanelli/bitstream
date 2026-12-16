@@ -47,7 +47,7 @@ class BitStream_Client_Data
             'preset_moods'       => BitStream_Moods::PRESET_MOODS,
             'custom_moods'       => is_user_logged_in() ? (get_user_meta(get_current_user_id(), '_bitstream_custom_moods', true) ?: []) : [],
             // Only the composer's autocomplete uses it: visitors get none, writers the 500 most used.
-            'hashtags'           => current_user_can('edit_posts') ? array_slice(BitStream_Content_Display::get_hashtag_counts(), 0, 500, true) : [],
+            'hashtags'           => current_user_can('edit_posts') ? array_slice(BitStream_Hashtags::get_hashtag_counts(), 0, 500, true) : [],
             'embeds_i18n'        => ['more' => __('Show more', 'bitstream'), 'less' => __('Show less', 'bitstream')],
         ];
     }

@@ -434,7 +434,7 @@ class BitStream_Media_Ajax
             // Check if we should delete the original to save space
             // Only delete if it was a temporary upload via composer and NOT used elsewhere
             $was_temp = get_post_meta($attachment_id, '_bitstream_uploaded_via_composer', true);
-            if ($was_temp && current_user_can('delete_post', $attachment_id) && !BitStream_Content_Display::is_attachment_used($attachment_id)) {
+            if ($was_temp && current_user_can('delete_post', $attachment_id) && !BitStream_Media::is_attachment_used($attachment_id)) {
                 wp_delete_attachment($attachment_id, true);
             }
 

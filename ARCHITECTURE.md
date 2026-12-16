@@ -22,7 +22,7 @@ This index serves as the primary map for understanding the backend and frontend 
   * `bitstream_asset_version($relative_path)`: `BITSTREAM_VERSION . '.' . filemtime()` for a plugin file, used as every asset's version string.
   * `bitstream_vendor($library, $key = 'version')`: Returns bundled third-party library info (`version`, `package`, Twemoji `assets_base`) from the generated [includes/vendor-manifest.php](includes/vendor-manifest.php). Used for asset version strings and localized vendor URLs.
   * `bitstream_vendor_url($library, $file)`: Public URL of a file in `assets/vendor/<library>/`, with `?ver=<library version>` for cache busting.
-  * `bitstream_comment_callback($comment, $args, $depth)`: Delegation wrapper calling `BitStream_Content_Display::comment_callback($comment, $args, $depth)`.
+  * `bitstream_comment_callback($comment, $args, $depth)`: Delegation wrapper calling `BitStream_Comments::comment_callback($comment, $args, $depth)`.
   * `bitstream_render_card($post_id, $skip_content_filter, $options)`: Delegation wrapper calling `BitStream_Content_Display::render_card($post_id, $skip_content_filter, $options)`.
   * `bitstream_plugin_activate()`: Triggered on plugin activation; flushes rewrite rules, maps default domains, and schedules crons.
   * `bitstream_plugin_deactivate()`: Triggered on deactivation; calls `bitstream_unschedule_events()` and flushes rewrite rules.
@@ -75,6 +75,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `get_best_preview_url($attachment_id, $fallback_url)`: Resolves highest-quality browser-safe preview image URL for media attachments. `get_highest_res_web_url()` gives the full-size web image (HEIC: largest JPEG size); both pick sizes with `first_size_url($attachment_id, $sizes)`.
     * `build_media_markup($attachment_ids)` (static): The media stored in a bit's content: one image (one image-tag builder with the `?t=` cache buster) or video, or a gallery whose items past the fourth carry `.bitstream-gallery-item-hidden` (styled in CSS; no inline styles or `data-mime`).
     * `filename_with_extension($filename, $mime)` (static): Adds the extension of an allowed MIME type (`.mp4` for unknown videos); shared by the uploader and the PWA share target.
+    * `is_attachment_used($attachment_id, $exclude_post_ids)` (static): Whether an attachment is still referenced (as a parent, in BitStream meta or inline in post content); media cleanup and crops only delete unused files.
 
 ### [includes/class-bit-media.php](includes/class-bit-media.php)
 * **Description**: Which attachments belong to a bit: records them when the bit is saved and deletes BitStream uploads when it is permanently deleted.
@@ -115,6 +116,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `PRESET_MOODS`: The moods every composer offers (sent as `bitstream_ajax.preset_moods`).
     * `handle_save_custom_moods()`: Persists user-defined emotion overrides; renames (`edits`, sent by the composer's mood editor) update the author's bits and clear `bitstream_emotion_counts`.
     * `maybe_save_custom_mood_to_list($user_id, $emoji, $emotion)` (static): Adds a mood used in a bit to its author's custom moods (called when a bit is saved).
+    * `get_emotion_counts()` (static): Mood counts for the sidebar (published, unprotected bits; cached in `bitstream_emotion_counts`).
 * **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_save_custom_moods`
 
@@ -411,16 +413,10 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * Filter: `query_vars` -> `add_query_vars`
 
 ### [includes/class-content-display.php](includes/class-content-display.php)
-* **Description**: Resolves custom template routing and processes post contents before display.
+* **Description**: Bit cards (`render_card()`), quoted and link cards, and the `the_content` filters for quotes and media cache busters. Hashtags, comments and a bit's own page are in `includes/display/` (below).
 * **Classes & Functions**:
   * `BitStream_Content_Display`:
-    * `handle_single_bit_display()`: Hooks timeline assets onto pages rendering single posts. The card shows its comments open, so the theme's comments area is left out: `comments_template` returns `no_comments_template()` (the empty `includes/no-comments-template.php`) and the `core/comments`, `core/post-comments` and `core/post-comments-form` blocks render empty (one `#respond` per page).
     * `refresh_media_cache_busters($content)`: Updates cache busters on embedded images.
-    * `linkify_hashtags($content)`: Scans contents to hyperlink terms; each link is `BitStream_Feed_Sidebar::url(['hashtag' => …])` with the feed's current filters (`$_GET` `bitstream_*`, or `filter_*` during Load more). `HASHTAG_PATTERN` / `HASHTAG_NAME`: the one hashtag rule (the micro-editor's JS regex matches it); `index_hashtags($post_id, $content)` (private static) writes `_bitstream_hashtag` for both saving a bit and indexing old ones.
-    * `get_hashtag_counts()` / `get_emotion_counts()`: Generates list maps for widgets (published, unprotected bits). `ensure_hashtags_indexed()`: `_bitstream_hashtag` index of existing bits, rebuilt once whenever `HASHTAG_INDEX_VERSION` changes (option `bitstream_hashtags_indexed`; clears the `bitstream_hashtag_counts` transient); `HASHTAG_NAME` allows an accented first letter; the feed and "load more" filter hashtags on that meta (exact tag), and add `has_password => false` to hashtag/mood filters.
-    * `print_comment_form()` (`wp_footer`): the page's single comment form, hidden in `#bitstream-comment-form-home`, for the first card that takes comments. Cards only have an empty `.bit-comment-form[data-post-id]` slot (none for locked bits, which also hide comments and the comment button); the timeline moves `#respond` into the opened slot.
-    * `flush_hashtag_cache($post_id)`: Clears widgets transient records on modifications.
-    * `is_attachment_used($attachment_id, $exclude_post_ids)`: Checks if an attachment is still referenced by parent relations, metadata, or post content inline tags. Bits in the Trash count as users (only auto-drafts are ignored), so their media survives until the Trash is emptied.
     * `render_card($post_id, $skip_content_filter, $options)`: Primary generator of timeline card HTML (option `comments_open`: the comments section starts open, used on a bit's own page). Password-protected bits (`post_password_required()`) render only `get_the_password_form()`: no text, mood, rebit or quote. Comments come from `comment_query_args($post_id)` (private static): approved ones plus the current visitor's own comments awaiting moderation (`include_unapproved`, user ID or the unapproved-author cookie email).
     * `card_parts($post_id)`, `card_meta_html($post_id, $card, $with_tooltip)`, `card_body_html($card)` (private static): Card data, author/date line and body shared by `render_card()` and `render_nested_quoted_card()`.
     * `render_nested_quoted_card($post_id, $depth)`: Renders recursively quoted posts (up to depth of 1) with specific display constraints; a protected bit shows "This bit is password protected.".
@@ -428,13 +424,43 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `render_link_card($rebit_url, $og_img, $og_title, $og_desc)`: The OpenGraph link card markup, from values (also used by the live preview); its label comes from `BitStream_Embed_Renderer::label()`.
     * `quoted_box($quoted_id, $inner, $extra_class)` (static): The `.bitstream-quoted-preview[data-permalink]` wrapper for every quoted-bit box.
     * `save_rebit_og_data($post_id)`: On `save_post_bit` (saves outside the composer), saves the link through `BitStream_Link_Data::save()`, or clears it when the bit has no link. A rebit that already has its own link title (the author's edits) or a card for the same URL is left alone.
-    * `comment_callback($comment, $args, $depth)`: Custom walker callback for modern, semantic comment layout rendering on frontend posts.
 * **Registered Hooks**:
-  * Action: `template_redirect` -> `handle_single_bit_display`
   * Filter: `the_content` -> `display_quoted_content`
-  * Filter: `the_content` -> `linkify_hashtags` (priority 20)
   * Filter: `the_content` -> `refresh_media_cache_busters` (priority 30)
   * Action: `save_post_bit` -> `save_rebit_og_data`
+
+### [includes/display/class-hashtags.php](includes/display/class-hashtags.php)
+* **Description**: Hashtags: the rule (`HASHTAG_NAME`, `HASHTAG_PATTERN`, mirrored in `bitstream-editor.js`), links in bit text, the `_bitstream_hashtag` index and the counts.
+* **Classes & Functions**:
+  * `BitStream_Hashtags` (component `hashtags`)
+    * `linkify_hashtags($content)`: Scans contents to hyperlink terms; each link is `BitStream_Feed_Sidebar::url(['hashtag' => …])` with the feed's current filters (`$_GET` `bitstream_*`, or `filter_*` during Load more). `HASHTAG_PATTERN` / `HASHTAG_NAME`: the one hashtag rule (the micro-editor's JS regex matches it); `index_hashtags($post_id, $content)` (private static) writes `_bitstream_hashtag` for both saving a bit and indexing old ones.
+    * `get_hashtag_counts()`: Hashtag counts for the sidebar and composer autocomplete (published, unprotected bits; mood counts are `BitStream_Moods::get_emotion_counts()`). `ensure_hashtags_indexed()`: `_bitstream_hashtag` index of existing bits, rebuilt once whenever `HASHTAG_INDEX_VERSION` changes (option `bitstream_hashtags_indexed`; clears the `bitstream_hashtag_counts` transient); `HASHTAG_NAME` allows an accented first letter; the feed and "load more" filter hashtags on that meta (exact tag), and add `has_password => false` to hashtag/mood filters.
+    * `flush_hashtag_cache($post_id)`: Clears widgets transient records on modifications.
+    * `save_post_hashtags($post_id, $post)` / `index_hashtags()` / `index_existing_hashtags()`: Keep the index in step with each bit.
+* **Registered Hooks**:
+  * Filter: `the_content` -> `linkify_hashtags` (priority 20)
+  * Action: `save_post_bit` -> `save_post_hashtags`, `flush_hashtag_cache`
+  * Action: `trashed_post` / `deleted_post` -> `flush_hashtag_cache`
+
+### [includes/display/class-comments.php](includes/display/class-comments.php)
+* **Description**: Comments under a bit's card.
+* **Classes & Functions**:
+  * `BitStream_Comments` (component `comments`)
+    * `comment_callback($comment, $args, $depth)`: Custom walker callback for modern, semantic comment layout rendering on frontend posts.
+    * `comment_query_args($post_id)` (static): Approved comments plus the current visitor's own comments awaiting moderation (`include_unapproved`).
+    * `claim_comment_form($post_id)` (static): Called by `render_card()`; the first card with open comments hosts the form at first.
+    * `print_comment_form()` (`wp_footer`): the page's single comment form, hidden in `#bitstream-comment-form-home`, for the first card that takes comments. Cards only have an empty `.bit-comment-form[data-post-id]` slot (none for locked bits, which also hide comments and the comment button); the timeline moves `#respond` into the opened slot.
+* **Registered Hooks**:
+  * Action: `wp_footer` -> `print_comment_form`
+
+### [includes/display/class-single-bit.php](includes/display/class-single-bit.php)
+* **Description**: A bit's own page.
+* **Classes & Functions**:
+  * `BitStream_Single_Bit` (component `single_bit`)
+    * `handle_single_bit_display()`: Hooks timeline assets onto pages rendering single posts. The card shows its comments open, so the theme's comments area is left out: `comments_template` returns `no_comments_template()` (the empty `includes/no-comments-template.php`) and the `core/comments`, `core/post-comments` and `core/post-comments-form` blocks render empty (one `#respond` per page).
+    * `single_bit_content($content)` / `no_comments_template()`: The card (comments open) as the page content, and the empty comments template.
+* **Registered Hooks**:
+  * Action: `template_redirect` -> `handle_single_bit_display`
   * Filters (single bit pages only): `comments_template` -> `no_comments_template` (priority 99); `render_block_core/comments`, `render_block_core/post-comments`, `render_block_core/post-comments-form` -> `__return_empty_string` (priority 99)
 
 ### [includes/no-comments-template.php](includes/no-comments-template.php)

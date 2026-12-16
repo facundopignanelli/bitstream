@@ -226,7 +226,7 @@ class BitStream_Admin_Interface
                 continue;
             }
 
-            if (BitStream_Content_Display::is_attachment_used($attachment_id)) {
+            if (BitStream_Media::is_attachment_used($attachment_id)) {
                 $results['protected']++;
                 continue;
             }
@@ -341,7 +341,7 @@ class BitStream_Admin_Interface
 
         // 2. Delete that media unless something other than a bit uses it.
         foreach ($media_ids as $attachment_id) {
-            if (get_post($attachment_id) && !BitStream_Content_Display::is_attachment_used($attachment_id)) {
+            if (get_post($attachment_id) && !BitStream_Media::is_attachment_used($attachment_id)) {
                 wp_delete_attachment($attachment_id, true);
             }
         }

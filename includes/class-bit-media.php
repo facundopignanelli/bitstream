@@ -140,7 +140,7 @@ class BitStream_Bit_Media
                 continue;
             }
 
-            if (BitStream_Content_Display::is_attachment_used($attachment_id, array_merge([$post_id], $excluded_reference_posts))) {
+            if (BitStream_Media::is_attachment_used($attachment_id, array_merge([$post_id], $excluded_reference_posts))) {
                 continue;
             }
 

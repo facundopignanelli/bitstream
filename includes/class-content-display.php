@@ -13,37 +13,12 @@ if (!defined('ABSPATH'))
 
 class BitStream_Content_Display
 {
-    /**
-     * A hashtag's name (without "#"): starts with a letter, accented ones included (#éxito,
-     * #ñoquis); bitstream-editor.js highlights the same pattern.
-     */
-    const HASHTAG_NAME = '[A-Za-z\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{024F}][A-Za-z0-9_\x{00C0}-\x{024F}]*';
-
-    /** Version of the hashtag rule the stored _bitstream_hashtag index was built with. */
-    const HASHTAG_INDEX_VERSION = '2';
-
-    /** "#name" in text, not inside a word or an HTML entity (&#039;). Group 1 is the name. */
-    const HASHTAG_PATTERN = '/(?<![a-zA-Z0-9_&])#(' . self::HASHTAG_NAME . ')/u';
-
-    /**
-     * A bit on this page that takes comments: the page's one shared comment form is printed for it
-     * in the footer and moved into whichever bit's comments are opened (see print_comment_form()).
-     *
-     * @var int
-     */
-    private static $comment_form_post_id = 0;
-
     public function __construct()
     {
-        add_action('template_redirect', [$this, 'handle_single_bit_display']);
-        add_action('wp_footer', [__CLASS__, 'print_comment_form']);
         add_filter('the_content', [$this, 'display_quoted_content']);
-        add_filter('the_content', [$this, 'linkify_hashtags'], 20);
         add_filter('the_content', [$this, 'refresh_media_cache_busters'], 30);
         add_action('save_post_bit', [$this, 'save_rebit_og_data']);
-        add_action('save_post_bit', [$this, 'save_post_hashtags'], 10, 2);
     }
-
     /**
      * Update any BitStream image cache busters in content to match latest attachment timestamps.
      */
@@ -84,82 +59,6 @@ class BitStream_Content_Display
             
             return '<img ' . $new_attrs_str . '>';
         }, $content);
-    }
-
-    /**
-     * Handle single bit post display using theme template
-     */
-    public function handle_single_bit_display()
-    {
-        global $post;
-
-        if (is_single() && $post && $post->post_type === 'bit') {
-            // Ensure assets are loaded with proper priority
-            wp_enqueue_style('bitstream-css');
-            wp_enqueue_script('bitstream-js');
-
-            // Add body class for better targeting
-            add_filter('body_class', function ($classes) {
-                $classes[] = 'bitstream-single-bit';
-                return $classes;
-            });
-
-            // Use the theme's page template by filtering the content
-            add_filter('the_content', [$this, 'single_bit_content']);
-
-            // The card shows the comments (opened, with BitStream's comment form): leave out the
-            // theme's comments area, whose form would share the IDs WordPress's reply script and
-            // the card rely on (respond, commentform, comment_post_ID…).
-            add_filter('comments_template', [__CLASS__, 'no_comments_template'], 99);
-            foreach (['core/comments', 'core/post-comments', 'core/post-comments-form'] as $block) {
-                add_filter('render_block_' . $block, '__return_empty_string', 99);
-            }
-        }
-    }
-
-    /**
-     * The empty comments template used on a single bit's page (see handle_single_bit_display()).
-     */
-    public static function no_comments_template()
-    {
-        return BITSTREAM_PLUGIN_PATH . 'includes/no-comments-template.php';
-    }
-
-    /**
-     * Filter content for single bit posts
-     */
-    public function single_bit_content($content)
-    {
-        global $post;
-
-        // Prevent infinite loop by checking if we're already processing
-        static $processing = false;
-        if ($processing) {
-            return $content;
-        }
-
-        if (is_single() && $post && $post->post_type === 'bit') {
-            $processing = true;
-
-            // Temporarily remove our filter to prevent infinite loop
-            remove_filter('the_content', [$this, 'single_bit_content']);
-
-            ob_start(); ?>
-            <div class="bitstream-single-wrapper">
-                <a href="<?php echo esc_url(BitStream_Shortcodes::get_feed_page_url()); ?>" class="bitstream-back-link">← Back to BitStream</a>
-                 <?php echo self::render_card($post->ID, true, ['comments_open' => true]); ?>
-            </div>
-            <?php
-            $output = ob_get_clean();
-
-            // Re-add our filter
-            add_filter('the_content', [$this, 'single_bit_content']);
-
-            $processing = false;
-            return $output;
-        }
-
-        return $content;
     }
 
     /**
@@ -226,224 +125,6 @@ class BitStream_Content_Display
         }
         $already_rendered[$post->ID] = true;
         return $content;
-    }
-
-    /**
-     * Convert #hashtag text in bit content to clickable filter links.
-     */
-    public function linkify_hashtags($content)
-    {
-        global $post;
-
-        // Only process bit post type content
-        if (!isset($post) || !is_object($post) || $post->post_type !== 'bit') {
-            return $content;
-        }
-
-        // Skip inside admin / block editor
-        if (is_admin() && !wp_doing_ajax()) {
-            return $content;
-        }
-
-        // Hashtag links keep the feed's current filters, like the sidebar's (the first page reads
-        // them from the URL, "load more" from its filter_* fields).
-        $filters = wp_doing_ajax()
-            ? BitStream_Feed_Query::read_filters($_POST, 'filter_')
-            : BitStream_Feed_Query::read_filters($_GET, 'bitstream_');
-        $links = new BitStream_Feed_Sidebar($filters, BitStream_Shortcodes::get_feed_page_url());
-
-        // Split content by HTML tags so we only process text nodes
-        $parts = preg_split('/(<[^>]*>)/i', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
-        $inside_anchor = 0;
-
-        foreach ($parts as &$part) {
-            // Track anchor nesting
-            if (preg_match('/<a\s/i', $part)) {
-                $inside_anchor++;
-                continue;
-            }
-            if (preg_match('/<\/a>/i', $part)) {
-                $inside_anchor--;
-                continue;
-            }
-            // Skip HTML tags and anything inside anchors
-            if ($part !== '' && $part[0] === '<') {
-                continue;
-            }
-            if ($inside_anchor > 0) {
-                continue;
-            }
-
-            // Replace #hashtag patterns in text nodes
-            $part = preg_replace_callback(
-                self::HASHTAG_PATTERN,
-                function ($matches) use ($links) {
-                $tag = $matches[1];
-                $url = $links->url(['hashtag' => $tag]);
-                return '<a class="bitstream-hashtag-link" href="' . esc_url($url) . '">#' . esc_html($tag) . '</a>';
-            },
-                $part
-            );
-        }
-        unset($part);
-
-        return implode('', $parts);
-    }
-
-    /**
-     * Parse and save hashtags for a bit post.
-     */
-    public function save_post_hashtags($post_id, $post = null)
-    {
-        if (!$post || !is_object($post)) {
-            $post = get_post($post_id);
-        }
-        if (!$post || wp_is_post_revision($post_id) || $post->post_status === 'auto-draft') {
-            return;
-        }
-
-        self::index_hashtags($post_id, $post->post_content);
-    }
-
-    /**
-     * Store the hashtags of a bit's content (one _bitstream_hashtag meta row per tag).
-     */
-    private static function index_hashtags($post_id, $content)
-    {
-        delete_post_meta($post_id, '_bitstream_hashtag');
-        if (preg_match_all(self::HASHTAG_PATTERN, wp_strip_all_tags((string) $content), $m)) {
-            foreach (array_unique($m[1]) as $tag) {
-                add_post_meta($post_id, '_bitstream_hashtag', $tag);
-            }
-        }
-    }
-
-    /**
-     * Makes sure existing bits' hashtags are indexed (once per site).
-     */
-    public static function ensure_hashtags_indexed()
-    {
-        // Built again when the hashtag rule changes (version 2: tags may start with an accented letter).
-        if (get_option('bitstream_hashtags_indexed') !== self::HASHTAG_INDEX_VERSION) {
-            self::index_existing_hashtags();
-        }
-    }
-
-    /**
-     * One-time indexing of hashtags for existing bits.
-     */
-    private static function index_existing_hashtags()
-    {
-        global $wpdb;
-        $posts = $wpdb->get_results("SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = 'bit'");
-        if (!empty($posts)) {
-            foreach ($posts as $post) {
-                self::index_hashtags($post->ID, $post->post_content);
-            }
-        }
-        update_option('bitstream_hashtags_indexed', self::HASHTAG_INDEX_VERSION);
-        delete_transient('bitstream_hashtag_counts');
-    }
-
-    /**
-     * Extract all hashtags from published bit content with counts.
-     *
-     * Returns an associative array of tag => count, sorted descending.
-     * Results are cached via a transient for 1 hour.
-     */
-    public static function get_hashtag_counts()
-    {
-        $cached = get_transient('bitstream_hashtag_counts');
-        if (is_array($cached)) {
-            return $cached;
-        }
-
-        self::ensure_hashtags_indexed();
-
-        global $wpdb;
-        $results = $wpdb->get_results(
-            "SELECT pm.meta_value AS tag, COUNT(p.ID) AS count
-             FROM {$wpdb->postmeta} pm
-             JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-             WHERE pm.meta_key = '_bitstream_hashtag'
-               AND p.post_type = 'bit'
-               AND p.post_status = 'publish'
-               AND p.post_password = ''
-             GROUP BY pm.meta_value
-             ORDER BY count DESC"
-        );
-
-        $result = [];
-        if (!empty($results)) {
-            foreach ($results as $row) {
-                $result[$row->tag] = intval($row->count);
-            }
-        }
-
-        set_transient('bitstream_hashtag_counts', $result, HOUR_IN_SECONDS);
-        return $result;
-    }
-
-    /**
-     * Get counts of active emotions from published bits.
-     *
-     * Returns an array of arrays containing 'emotion', 'emoji', and 'count'.
-     * Cached via transient.
-     */
-    public static function get_emotion_counts()
-    {
-        $cached = get_transient('bitstream_emotion_counts');
-        if (is_array($cached)) {
-            return $cached;
-        }
-
-        global $wpdb;
-        $results = $wpdb->get_results(
-            "SELECT pm_emotion.meta_value AS emotion, pm_emoji.meta_value AS emoji, COUNT(p.ID) AS count
-             FROM {$wpdb->posts} p
-             JOIN {$wpdb->postmeta} pm_emotion ON p.ID = pm_emotion.post_id AND pm_emotion.meta_key = '_bitstream_mood_emotion'
-             LEFT JOIN {$wpdb->postmeta} pm_emoji ON p.ID = pm_emoji.post_id AND pm_emoji.meta_key = '_bitstream_mood_emoji'
-             WHERE p.post_type = 'bit' AND p.post_status = 'publish' AND p.post_password = '' AND pm_emotion.meta_value != ''
-             GROUP BY pm_emotion.meta_value, pm_emoji.meta_value
-             ORDER BY count DESC"
-        );
-
-        $emotions = [];
-        foreach ($results as $row) {
-            $emotion = trim($row->emotion);
-            $emoji = trim($row->emoji);
-            $count = intval($row->count);
-            
-            $key = mb_strtolower($emotion, 'UTF-8');
-            if (isset($emotions[$key])) {
-                $emotions[$key]['count'] += $count;
-            } else {
-                $emotions[$key] = [
-                    'emotion' => $emotion,
-                    'emoji'   => $emoji,
-                    'count'   => $count
-                ];
-            }
-        }
-
-        // Sort by count descending
-        uasort($emotions, function ($a, $b) {
-            return $b['count'] - $a['count'];
-        });
-
-        set_transient('bitstream_emotion_counts', $emotions, HOUR_IN_SECONDS);
-        return $emotions;
-    }
-
-    /**
-     * Invalidate the hashtag and emotion counts cache when a bit is saved.
-     */
-    public static function flush_hashtag_cache($post_id)
-    {
-        if (get_post_type($post_id) === 'bit') {
-            delete_transient('bitstream_hashtag_counts');
-            delete_transient('bitstream_emotion_counts');
-        }
     }
 
     /**
@@ -540,9 +221,9 @@ class BitStream_Content_Display
         global $post;
         $original_post = $post;
         $post = $quoted_post;
-        $display = bitstream_component('content_display');
-        if ($display) {
-            $content = $display->linkify_hashtags($content);
+        $hashtags = bitstream_component('hashtags');
+        if ($hashtags) {
+            $content = $hashtags->linkify_hashtags($content);
         }
         $post = $original_post;
 
@@ -637,56 +318,6 @@ class BitStream_Content_Display
         }
 
         return $html;
-    }
-
-    /**
-     * Custom walker callback for modern, comment layouts
-     */
-    public static function comment_callback($comment, $args, $depth)
-    {
-        $GLOBALS['comment'] = $comment;
-        $tag = ('div' === $args['style']) ? 'div' : 'li';
-    ?>
-        <<?php echo $tag; ?> id="comment-<?php comment_ID(); ?>" <?php comment_class(empty($args['has_children']) ? '' : 'parent'); ?>>
-            <article id="div-comment-<?php comment_ID(); ?>" class="bit-modern-comment">
-                <div class="bit-modern-comment-avatar">
-                    <?php if (0 != $args['avatar_size'])
-            echo get_avatar($comment, $args['avatar_size']); ?>
-                </div>
-                <div class="bit-modern-comment-content">
-                    <div class="bit-modern-comment-header">
-                        <cite class="fn bit-modern-comment-author"><?php echo get_comment_author_link(); ?></cite>
-                        <span class="bit-modern-comment-date">
-                            <a href="<?php echo esc_url(get_comment_link($comment, $args)); ?>">
-                                <?php printf('%s', get_comment_date()); ?>
-                            </a>
-                        </span>
-                    </div>
-                    
-                    <?php if ('0' == $comment->comment_approved): ?>
-                        <p class="comment-awaiting-moderation"><?php esc_html_e('Your comment is awaiting moderation.', 'bitstream'); ?></p>
-                    <?php
-        endif; ?>
-
-                    <div class="bit-modern-comment-text">
-                        <?php comment_text(); ?>
-                    </div>
-
-                    <div class="bit-modern-comment-actions">
-                        <?php edit_comment_link(esc_html__('Edit', 'bitstream'), '<span class="edit-link">', '</span>'); ?>
-                        <?php
-        comment_reply_link(array_merge($args, [
-            'add_below' => 'div-comment',
-            'depth' => $depth,
-            'max_depth' => $args['max_depth'],
-            'before' => '<span class="reply-link">',
-            'after' => '</span>'
-        ]));
-    ?>
-                    </div>
-                </div>
-            </article>
-        <?php
     }
 
     /**
@@ -873,12 +504,10 @@ class BitStream_Content_Display
         <?php if (!$is_locked): ?>
         <div id="comments-<?php echo esc_attr($post_id); ?>" class="bit-comments<?php echo $options['comments_open'] ? ' open' : ''; ?>">
             <ol class="comment-list">
-                <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Content_Display', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(self::comment_query_args($post_id))); ?>
+                <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Comments', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(BitStream_Comments::comment_query_args($post_id))); ?>
             </ol>
             <?php if (comments_open($post_id)):
-                if (!self::$comment_form_post_id) {
-                    self::$comment_form_post_id = (int) $post_id;
-                } ?>
+                BitStream_Comments::claim_comment_form($post_id); ?>
             <div class="bit-comment-form" data-post-id="<?php echo esc_attr($post_id); ?>"></div>
             <?php endif; ?>
         </div>
@@ -886,131 +515,5 @@ class BitStream_Content_Display
     </article>
     <?php
         return ob_get_clean();
-    }
-
-    /**
-     * The comments shown on a card: approved ones, plus the visitor's own comments still
-     * awaiting moderation (shown with a note, as WordPress's own comment lists do).
-     */
-    private static function comment_query_args($post_id)
-    {
-        $args = ['post_id' => $post_id, 'status' => 'approve'];
-        if (is_user_logged_in()) {
-            $args['include_unapproved'] = [get_current_user_id()];
-        } else {
-            $email = wp_get_unapproved_comment_author_email();
-            if ($email) {
-                $args['include_unapproved'] = [$email];
-            }
-        }
-        return $args;
-    }
-
-    /**
-     * Prints the page's single comment form (hidden), for a bit that takes comments.
-     *
-     * Cards only hold an empty `.bit-comment-form` slot: one form per card repeated the form's
-     * element IDs (`respond`, `commentform`, `comment_post_ID`…), so WordPress's reply script used
-     * the first card's form. The timeline moves this form into the bit whose comments are opened and
-     * sets its `comment_post_ID`; replying moves it under the comment.
-     */
-    public static function print_comment_form()
-    {
-        if (!self::$comment_form_post_id) {
-            return;
-        }
-        echo '<div id="bitstream-comment-form-home" hidden><div class="bit-comment-form">';
-        comment_form([
-            'comment_notes_after' => '',
-            'title_reply'         => __('Leave a Comment', 'bitstream'),
-            'logged_in_as'        => '',
-            'comment_field'       => '<p><textarea id="comment" name="comment" required aria-label="' . esc_attr__('Comment', 'bitstream') . '"></textarea></p>',
-        ], self::$comment_form_post_id);
-        echo '</div></div>';
-    }
-
-    /**
-     * Check if an attachment is still referenced by any post on the site.
-     *
-     * @param int   $attachment_id The attachment ID to check.
-     * @param array $exclude_post_ids Optional array of post IDs to exclude.
-     * @return bool
-     */
-    public static function is_attachment_used($attachment_id, $exclude_post_ids = [])
-    {
-        global $wpdb;
-
-        $attachment_id = intval($attachment_id);
-        if ($attachment_id <= 0) {
-            return false;
-        }
-
-        $attachment = get_post($attachment_id);
-        if (!$attachment || $attachment->post_type !== 'attachment') {
-            return true; // Return true as a safeguard if post is not valid attachment
-        }
-
-        $exclude_post_ids = is_array($exclude_post_ids) ? $exclude_post_ids : [];
-        $exclude_post_ids = array_values(array_unique(array_filter(array_map('intval', $exclude_post_ids))));
-        if (empty($exclude_post_ids)) {
-            $exclude_post_ids = [0];
-        }
-
-        // 1. Check parent post relation
-        $parent_id = intval($attachment->post_parent);
-        if ($parent_id > 0 && !in_array($parent_id, $exclude_post_ids, true)) {
-            $parent = get_post($parent_id);
-            // A bit in the Trash can still be restored, so its media stays until the Trash is emptied.
-            if ($parent && $parent->post_status !== 'auto-draft') {
-                return true;
-            }
-        }
-
-        // 2. Check metadata references (e.g. attached via composer postmeta like _bitstream_attachment_ids, etc.)
-        $excluded_placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
-        $meta_query = $wpdb->prepare(
-            "SELECT pm.post_id
-             FROM {$wpdb->postmeta} pm
-             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-             WHERE pm.meta_value = %s
-               AND pm.post_id NOT IN ({$excluded_placeholders})
-               AND p.post_status <> 'auto-draft'
-             LIMIT 1",
-            array_merge([strval($attachment_id)], $exclude_post_ids)
-        );
-        $meta_ref = $wpdb->get_var($meta_query);
-        if (!empty($meta_ref)) {
-            return true;
-        }
-
-        // 3. Check inline references inside post_content (combined into one query)
-        $clauses = [];
-        $args = [];
-
-        $placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
-        $args = array_merge($args, $exclude_post_ids);
-
-        $class_like = '%wp-image-' . $attachment_id . '%';
-        $clauses[] = "post_content LIKE %s";
-        $args[] = $class_like;
-
-        $attachment_url = wp_get_attachment_url($attachment_id);
-        if ($attachment_url) {
-            $url_like = '%' . $wpdb->esc_like($attachment_url) . '%';
-            $clauses[] = "post_content LIKE %s";
-            $args[] = $url_like;
-        }
-
-        $clauses_str = implode(' OR ', $clauses);
-        
-        $query = "SELECT ID FROM {$wpdb->posts} 
-                  WHERE ID NOT IN ({$placeholders}) 
-                    AND post_status NOT IN ('auto-draft','inherit') 
-                    AND ({$clauses_str}) 
-                  LIMIT 1";
-
-        $content_ref = $wpdb->get_var($wpdb->prepare($query, $args));
-
-        return !empty($content_ref);
     }
 }

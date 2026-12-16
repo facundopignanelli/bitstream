@@ -177,4 +177,55 @@ class BitStream_Moods
             update_user_meta($user_id, '_bitstream_custom_moods', $custom_moods);
         }
     }
+
+    /**
+     * Get counts of active emotions from published bits.
+     *
+     * Returns an array of arrays containing 'emotion', 'emoji', and 'count'.
+     * Cached via transient.
+     */
+    public static function get_emotion_counts()
+    {
+        $cached = get_transient('bitstream_emotion_counts');
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        global $wpdb;
+        $results = $wpdb->get_results(
+            "SELECT pm_emotion.meta_value AS emotion, pm_emoji.meta_value AS emoji, COUNT(p.ID) AS count
+             FROM {$wpdb->posts} p
+             JOIN {$wpdb->postmeta} pm_emotion ON p.ID = pm_emotion.post_id AND pm_emotion.meta_key = '_bitstream_mood_emotion'
+             LEFT JOIN {$wpdb->postmeta} pm_emoji ON p.ID = pm_emoji.post_id AND pm_emoji.meta_key = '_bitstream_mood_emoji'
+             WHERE p.post_type = 'bit' AND p.post_status = 'publish' AND p.post_password = '' AND pm_emotion.meta_value != ''
+             GROUP BY pm_emotion.meta_value, pm_emoji.meta_value
+             ORDER BY count DESC"
+        );
+
+        $emotions = [];
+        foreach ($results as $row) {
+            $emotion = trim($row->emotion);
+            $emoji = trim($row->emoji);
+            $count = intval($row->count);
+            
+            $key = mb_strtolower($emotion, 'UTF-8');
+            if (isset($emotions[$key])) {
+                $emotions[$key]['count'] += $count;
+            } else {
+                $emotions[$key] = [
+                    'emotion' => $emotion,
+                    'emoji'   => $emoji,
+                    'count'   => $count
+                ];
+            }
+        }
+
+        // Sort by count descending
+        uasort($emotions, function ($a, $b) {
+            return $b['count'] - $a['count'];
+        });
+
+        set_transient('bitstream_emotion_counts', $emotions, HOUR_IN_SECONDS);
+        return $emotions;
+    }
 }

@@ -287,8 +287,8 @@ class BitStream_Shortcodes
         echo '<div class="bitstream-feed-sidebar-left">';
 
         // Hashtag counts needed for sidebar and search screen
-        $hashtag_counts = BitStream_Content_Display::get_hashtag_counts();
-        $emotion_counts = BitStream_Content_Display::get_emotion_counts();
+        $hashtag_counts = BitStream_Hashtags::get_hashtag_counts();
+        $emotion_counts = BitStream_Moods::get_emotion_counts();
 
 
         echo '<div class="bitstream-feed-sidebar-tabs">';

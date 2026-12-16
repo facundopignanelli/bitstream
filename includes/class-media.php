@@ -402,4 +402,89 @@ class BitStream_Media
         $html .= '</div>';
         return $html;
     }
+
+    /**
+     * Check if an attachment is still referenced by any post on the site.
+     *
+     * @param int   $attachment_id The attachment ID to check.
+     * @param array $exclude_post_ids Optional array of post IDs to exclude.
+     * @return bool
+     */
+    public static function is_attachment_used($attachment_id, $exclude_post_ids = [])
+    {
+        global $wpdb;
+
+        $attachment_id = intval($attachment_id);
+        if ($attachment_id <= 0) {
+            return false;
+        }
+
+        $attachment = get_post($attachment_id);
+        if (!$attachment || $attachment->post_type !== 'attachment') {
+            return true; // Return true as a safeguard if post is not valid attachment
+        }
+
+        $exclude_post_ids = is_array($exclude_post_ids) ? $exclude_post_ids : [];
+        $exclude_post_ids = array_values(array_unique(array_filter(array_map('intval', $exclude_post_ids))));
+        if (empty($exclude_post_ids)) {
+            $exclude_post_ids = [0];
+        }
+
+        // 1. Check parent post relation
+        $parent_id = intval($attachment->post_parent);
+        if ($parent_id > 0 && !in_array($parent_id, $exclude_post_ids, true)) {
+            $parent = get_post($parent_id);
+            // A bit in the Trash can still be restored, so its media stays until the Trash is emptied.
+            if ($parent && $parent->post_status !== 'auto-draft') {
+                return true;
+            }
+        }
+
+        // 2. Check metadata references (e.g. attached via composer postmeta like _bitstream_attachment_ids, etc.)
+        $excluded_placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
+        $meta_query = $wpdb->prepare(
+            "SELECT pm.post_id
+             FROM {$wpdb->postmeta} pm
+             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+             WHERE pm.meta_value = %s
+               AND pm.post_id NOT IN ({$excluded_placeholders})
+               AND p.post_status <> 'auto-draft'
+             LIMIT 1",
+            array_merge([strval($attachment_id)], $exclude_post_ids)
+        );
+        $meta_ref = $wpdb->get_var($meta_query);
+        if (!empty($meta_ref)) {
+            return true;
+        }
+
+        // 3. Check inline references inside post_content (combined into one query)
+        $clauses = [];
+        $args = [];
+
+        $placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
+        $args = array_merge($args, $exclude_post_ids);
+
+        $class_like = '%wp-image-' . $attachment_id . '%';
+        $clauses[] = "post_content LIKE %s";
+        $args[] = $class_like;
+
+        $attachment_url = wp_get_attachment_url($attachment_id);
+        if ($attachment_url) {
+            $url_like = '%' . $wpdb->esc_like($attachment_url) . '%';
+            $clauses[] = "post_content LIKE %s";
+            $args[] = $url_like;
+        }
+
+        $clauses_str = implode(' OR ', $clauses);
+        
+        $query = "SELECT ID FROM {$wpdb->posts} 
+                  WHERE ID NOT IN ({$placeholders}) 
+                    AND post_status NOT IN ('auto-draft','inherit') 
+                    AND ({$clauses_str}) 
+                  LIMIT 1";
+
+        $content_ref = $wpdb->get_var($wpdb->prepare($query, $args));
+
+        return !empty($content_ref);
+    }
 }

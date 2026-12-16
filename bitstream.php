@@ -185,6 +185,9 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-push-crypto.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rss-feeds.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php';
+        foreach (['hashtags', 'comments', 'single-bit'] as $display_part) {
+            require_once BITSTREAM_PLUGIN_PATH . 'includes/display/class-' . $display_part . '.php';
+        }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rebit-mappings.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-font-awesome.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-colors.php';
@@ -234,13 +237,11 @@ class BitStream_Plugin
         $this->components['push_notifications'] = new BitStream_Push_Notifications();
         $this->components['rss_feeds'] = new BitStream_RSS_Feeds();
         $this->components['content_display'] = new BitStream_Content_Display();
+        $this->components['hashtags'] = new BitStream_Hashtags();
+        $this->components['comments'] = new BitStream_Comments();
+        $this->components['single_bit'] = new BitStream_Single_Bit();
         $this->components['embeds'] = new BitStream_Embeds();
         $this->components['bit_api'] = new BitStream_Bit_API();
-
-        // Invalidate hashtag count cache when bits are created/updated/deleted
-        add_action('save_post_bit', ['BitStream_Content_Display', 'flush_hashtag_cache']);
-        add_action('trashed_post', ['BitStream_Content_Display', 'flush_hashtag_cache']);
-        add_action('deleted_post', ['BitStream_Content_Display', 'flush_hashtag_cache']);
 
     // ReBit mappings is a utility class, no need to instantiate
     }
@@ -453,7 +454,7 @@ class BitStream_Plugin
 if (!function_exists('bitstream_comment_callback')) {
     function bitstream_comment_callback($comment, $args, $depth)
     {
-        BitStream_Content_Display::comment_callback($comment, $args, $depth);
+        BitStream_Comments::comment_callback($comment, $args, $depth);
     }
 }
 
