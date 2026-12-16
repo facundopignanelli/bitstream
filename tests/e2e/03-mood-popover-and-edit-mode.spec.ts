@@ -80,4 +80,41 @@ test.describe('Mood Reaction Popover & Inline Edit Mode (v3.4.0)', () => {
     await moodTrigger.click();
     await expect(reactionsList).not.toHaveClass(/is-edit-mode/);
   });
+
+  test('renaming a mood asks the server to update earlier bits too (v4.0.0)', async ({ page }) => {
+    // The save is checked and then aborted, so the site's moods are not changed.
+    const saved: string[] = [];
+    await page.route('**/admin-ajax.php', async (route) => {
+      const body = route.request().postData() || '';
+      if (body.includes('bitstream_save_custom_moods')) {
+        saved.push(body);
+        return route.abort();
+      }
+      return route.continue();
+    });
+
+    await page.locator('[data-composer-popover-trigger="mood"]').click();
+    await page.locator('#bitstream-mood-edit-trigger').click();
+    const first = page.locator('#bitstream-mood-reactions-list .bitstream-mood-reaction-btn').first();
+    const oldLabel = (await first.getAttribute('title')) || (await first.getAttribute('aria-label')) || '';
+    await first.click();
+
+    const emotionInput = page.locator('#bitstream-mood-custom-emotion');
+    await expect(emotionInput).toBeVisible();
+    await emotionInput.fill(oldLabel + ' renamed');
+    await page.locator('#bitstream-mood-creator-confirm').click();
+
+    await expect.poll(() => saved.length).toBeGreaterThan(0);
+    const edits = JSON.parse(new URLSearchParams(saved[0]).get('edits') || decodeMultipart(saved[0], 'edits') || 'null');
+    expect(edits).not.toBeNull();
+    const [oldKey] = Object.keys(edits);
+    expect(oldKey.endsWith('|' + oldLabel)).toBe(true);
+    expect(edits[oldKey].emotion).toBe(oldLabel + ' renamed');
+  });
 });
+
+// BitStream.ajax() sends multipart form data: read one field from the raw body.
+function decodeMultipart(body: string, name: string): string | null {
+  const match = body.match(new RegExp('name="' + name + '"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--'));
+  return match ? match[1] : null;
+}

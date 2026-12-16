@@ -2060,6 +2060,14 @@ $h5_save = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => (function 
 $h5_pid = (int) ($h5_save['data']['post_id'] ?? 0);
 assert_test("5h: the composer reply holds only what the script reads", !empty($h5_save['success']) && array_keys($h5_save['data']) === ['message', 'post_id', 'is_scheduled'] && $h5_save['data']['message'] === 'Saved as draft.', wp_json_encode($h5_save));
 if ($h5_pid) { wp_delete_post($h5_pid, true); }
+$i5_block = static function () { return ['headers' => [], 'body' => '<html><head><title>i5</title></head></html>', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null]; };
+add_filter('pre_http_request', $i5_block, 5);
+$i5_when = gmdate('Y-m-d\TH:i:s\Z', time() + 3 * DAY_IN_SECONDS);
+$i5_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => (function () use ($h5_admin) { wp_set_current_user($h5_admin); return wp_create_nonce('bitstream_composer_submit_nonce'); })(), 'composer_type' => 'rebit', 'rebit_url' => 'https://example.com/i5-' . wp_generate_password(4, false), 'bit_content' => 'i5 note', 'bit_schedule_enabled' => '1', 'bit_schedule_datetime' => '2030-01-01T10:00', 'bit_schedule_utc' => $i5_when], $h5_admin);
+remove_filter('pre_http_request', $i5_block, 5);
+$i5_pid = (int) ($i5_res['data']['post_id'] ?? 0);
+assert_test("5i: a rebit is scheduled from the composer's schedule fields", !empty($i5_res['data']['is_scheduled']) && get_post_status($i5_pid) === 'future' && strpos((string) get_post_field('post_content', $i5_pid), 'i5 note') !== false, wp_json_encode($i5_res));
+if ($i5_pid) { wp_delete_post($i5_pid, true); }
 $h5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream.js');
 $h5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
 $h5_emb = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-embeds.js');

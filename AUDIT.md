@@ -947,6 +947,37 @@ block), desktop E2E 57/57, mobile 2/2.
 
 - `collect_bit_attachment_ids()` and the other items kept in 5f and 5g.
 
+## 5i. Ninth pass: request fields (audit 2026-12-16)
+
+Found by listing every `$_POST`/`$_REQUEST` key the server reads and every field the scripts send,
+and matching the two lists. Line numbers are as of commit `34ad895`.
+
+**Done 2026-12-16**: all items below. Backend 419/419, desktop E2E 58/58 (new: "renaming a mood
+asks the server to update earlier bits too"), mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **Renamed moods no longer updated earlier bits.** The README promises that changing a custom
+  mood's label updates the author's earlier bits, and `handle_save_custom_moods()` still does it
+  from an `edits` field. But since the mood editor moved into the popover (`42ed64e`), the script
+  sent only `moods`. Already in 3.4.1. *Done:* the in-place mood editor sends the rename as
+  `edits` again.
+
+### Fields only one side knows
+
+- [x] `build_schedule_args($enabled_key, $datetime_key)` read `rebit_schedule_enabled`,
+  `_datetime` and `_utc` as fallbacks; the form only has `bit_schedule_*` (bits and rebits).
+  *Done:* it reads `bit_schedule_*` only and takes no arguments.
+- [x] The rebit save read `rebit_commentary` before `bit_content`; only the link preview request
+  sent `rebit_commentary`, and that endpoint ignores it. *Done:* the save reads `bit_content`; the
+  preview request no longer sends the text.
+
+### Kept on purpose
+
+- `text`/`title` (the browser's share target POST), `chunk`/`media` (`$_FILES`), `filter_*`
+  (read through `BitStream_Feed_Query::read_filters()` with a prefix) and URL parameters such as
+  `show_drafts`.
+
 ---
 
 ## Plan

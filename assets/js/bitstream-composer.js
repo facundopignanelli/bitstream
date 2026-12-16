@@ -1366,9 +1366,13 @@
                     return getAllMoods(); // already defined above
                 }
 
-                function saveMoodsToServer(moodsArray) {
+                // edits: { "oldEmoji|oldEmotion": {emoji, emotion} } — the server also updates the
+                // author's earlier bits that used a renamed mood.
+                function saveMoodsToServer(moodsArray, edits) {
                     if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !submitNonce) return;
-                    window.BitStream.ajax('bitstream_save_custom_moods', { nonce: submitNonce, moods: JSON.stringify(moodsArray) }).catch(err => console.error('BitStream: Error saving moods:', err));
+                    const fields = { nonce: submitNonce, moods: JSON.stringify(moodsArray) };
+                    if (edits) fields.edits = JSON.stringify(edits);
+                    window.BitStream.ajax('bitstream_save_custom_moods', fields).catch(err => console.error('BitStream: Error saving moods:', err));
                 }
 
                 function renderMoodReactions() {
@@ -1784,11 +1788,15 @@
                     if (moodEditingIndex !== null) {
                         // Editing an existing mood in-place
                         const all = getAllMoodsLive();
+                        let edits = null;
                         if (moodEditingIndex >= 0 && moodEditingIndex < all.length) {
                             const oldMood = all[moodEditingIndex];
                             // Update customMoods (which now holds all moods after any prior reorder/delete)
                             customMoods = all;
                             customMoods[moodEditingIndex] = { emoji, emotion };
+                            if (oldMood.emoji !== emoji || oldMood.emotion !== emotion) {
+                                edits = { [oldMood.emoji + '|' + oldMood.emotion]: { emoji, emotion } };
+                            }
 
                             // Update selection if this mood was selected
                             if (hMoodEmoji && hMoodEmotion && hMoodEmoji.value === oldMood.emoji && hMoodEmotion.value === oldMood.emotion) {
@@ -1796,7 +1804,7 @@
                             }
                         }
                         moodEditingIndex = null;
-                        saveMoodsToServer(customMoods);
+                        saveMoodsToServer(customMoods, edits);
                         // Return to reaction bar, stay in edit mode
                         showMoodView('reactions');
                         renderMoodReactions();
@@ -2172,7 +2180,6 @@
                     fd.append('action', 'bitstream_render_rebit_preview');
                     fd.append('nonce', bitstream_ajax.og_fetch_nonce);
                     fd.append('rebit_url', url);
-                    fd.append('rebit_commentary', textarea ? (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || '')) : '');
                     fd.append('rebit_og_title', (inlineRebitTitle && inlineRebitTitle.value) || (hRebitOgTitle ? hRebitOgTitle.value : ''));
                     fd.append('rebit_og_desc', (inlineRebitDesc && inlineRebitDesc.value) || (hRebitOgDesc ? hRebitOgDesc.value : ''));
                     fd.append('rebit_og_image', hRebitOgImage ? hRebitOgImage.value : '');

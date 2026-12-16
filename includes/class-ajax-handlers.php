@@ -814,13 +814,12 @@ class BitStream_Ajax_Handlers
 
 
     /**
-     * Build post status and date args from schedule form inputs
+     * Build post status and date args from the composer's schedule fields (bit_schedule_*, the
+     * same for bits and rebits).
      */
-    private function build_schedule_args($schedule_enabled_key, $schedule_datetime_key)
+    private function build_schedule_args()
     {
-        $schedule_enabled = (!empty($_POST[$schedule_enabled_key]) && $_POST[$schedule_enabled_key] === '1')
-                         || (!empty($_POST['bit_schedule_enabled']) && $_POST['bit_schedule_enabled'] === '1')
-                         || (!empty($_POST['rebit_schedule_enabled']) && $_POST['rebit_schedule_enabled'] === '1');
+        $schedule_enabled = ($_POST['bit_schedule_enabled'] ?? '') === '1';
 
         if (!$schedule_enabled) {
             return [
@@ -831,7 +830,7 @@ class BitStream_Ajax_Handlers
             ];
         }
 
-        $datetime_raw = sanitize_text_field(wp_unslash($_POST[$schedule_datetime_key] ?? $_POST['bit_schedule_datetime'] ?? $_POST['rebit_schedule_datetime'] ?? ''));
+        $datetime_raw = sanitize_text_field(wp_unslash($_POST['bit_schedule_datetime'] ?? ''));
         if (empty($datetime_raw)) {
             throw new Exception('Please choose a date and time to schedule this post.');
         }
@@ -839,7 +838,7 @@ class BitStream_Ajax_Handlers
         $timezone = wp_timezone();
         // The composer also sends the exact moment in UTC (from the writer's own clock); the
         // local value is read in the site's timezone only when that is missing.
-        $utc_raw = sanitize_text_field(wp_unslash($_POST['bit_schedule_utc'] ?? $_POST['rebit_schedule_utc'] ?? ''));
+        $utc_raw = sanitize_text_field(wp_unslash($_POST['bit_schedule_utc'] ?? ''));
         if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?Z$/', $utc_raw)) {
             $dt = new DateTime($utc_raw);
             $dt->setTimezone($timezone);
@@ -1392,7 +1391,7 @@ class BitStream_Ajax_Handlers
                 $rebit_url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
 
                 $quote_post_id = intval($_POST['quote_post_id'] ?? 0);
-                $schedule = $this->build_schedule_args('bit_schedule_enabled', 'bit_schedule_datetime');
+                $schedule = $this->build_schedule_args();
 
                 $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
@@ -1429,11 +1428,11 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('A valid URL is required for Rebit.');
             }
 
-            $commentary = wp_kses_post(wp_unslash($_POST['rebit_commentary'] ?? $_POST['bit_content'] ?? ''));
+            $commentary = wp_kses_post(wp_unslash($_POST['bit_content'] ?? ''));
 
             $attachment_ids = $this->read_attachment_ids($edit_post_id);
 
-            $schedule = $this->build_schedule_args('rebit_schedule_enabled', 'rebit_schedule_datetime');
+            $schedule = $this->build_schedule_args();
 
             $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
