@@ -109,7 +109,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Feed, Links & Filters
 - **Feeds Not at /bitstream/**: When the `[bitstream]` feed was on another page, links to quoted bits, hashtags, comments, the single bit's *Back* link and notification clicks opened `/bitstream/` instead of the feed.
-- **Links Labelled as X Posts**: A ReBit Mapping also matched any site whose address merely contained its domain, so links to `netflix.com`, `dropbox.com` or `box.com` showed "shared a post" with the X logo. Mappings now apply to their own domain and its subdomains only.
 - **Pages Under /bitstream/ Returned 404**: Pages placed under the feed's address (e.g. `/bitstream/settings/`) showed "not found"; they now open normally.
 - **Hashtags**:
   - Filtering by `#cat` also showed bits tagged `#category` and links ending in `#cat`; it now shows exactly the bits counted next to the tag in the sidebar.
@@ -123,6 +122,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deleted Moods Came Back**: Deleting a custom mood and then leaving the mood editor before the Undo message disappeared kept the mood.
 - **Drafts Count**: The Drafts badge no longer stops at 50 when you have more drafts.
 - **Editing Another Author's Bit**: The author's draft and scheduled counts are now refreshed when an editor saves their bit.
+
+#### ReBit Mappings
+- **Links Labelled as X Posts**: A ReBit Mapping also matched any site whose address merely contained its domain, so links to `netflix.com`, `dropbox.com` or `box.com` showed "shared a post" with the X logo. Mappings now apply to their own domain and its subdomains only.
+- **Quotes in Mapping Labels**: A label with an apostrophe or quotes (e.g. *shared Tom's pick*) was saved with backslashes (`Tom\'s`), and saving a mapping without changing anything reported "Failed to update mapping".
 
 #### Icons, Emoji & Branding
 - **Icons With Font Awesome's "SVG with JavaScript" Mode**: Sites whose Font Awesome plugin uses SVG mode lost BitStream's icon sizing and colors, and some icon changes (share confirmation, image-share spinner, notification bell, edited ReBit badges) did not appear. Icon styles and icon swaps now work in both webfont and SVG modes, and loading spinners no longer depend on Font Awesome.

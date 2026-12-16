@@ -2353,10 +2353,10 @@ class BitStream_Ajax_Handlers
         }
 
         $mode = sanitize_key($_POST['mode'] ?? 'add');
-        $domain = sanitize_text_field($_POST['domain'] ?? '');
-        $label = sanitize_text_field($_POST['label'] ?? '');
-        $icon = sanitize_text_field($_POST['icon'] ?? '');
-        $original_domain = sanitize_text_field($_POST['original_domain'] ?? '');
+        $domain = sanitize_text_field(wp_unslash($_POST['domain'] ?? ''));
+        $label = sanitize_text_field(wp_unslash($_POST['label'] ?? ''));
+        $icon = sanitize_text_field(wp_unslash($_POST['icon'] ?? ''));
+        $original_domain = sanitize_text_field(wp_unslash($_POST['original_domain'] ?? ''));
 
         if (empty($domain) || empty($label) || empty($icon)) {
             wp_send_json_error(['message' => __('Domain, label, and icon are all required.', 'bitstream')], 400);
@@ -2401,7 +2401,7 @@ class BitStream_Ajax_Handlers
             wp_send_json_error(['message' => __('You do not have permission to manage ReBit mappings.', 'bitstream')], 403);
         }
 
-        $domain = sanitize_text_field($_POST['domain'] ?? '');
+        $domain = sanitize_text_field(wp_unslash($_POST['domain'] ?? ''));
         if (empty($domain)) {
             wp_send_json_error(['message' => __('Domain is required.', 'bitstream')], 400);
         }

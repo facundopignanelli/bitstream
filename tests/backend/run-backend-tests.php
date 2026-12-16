@@ -2234,7 +2234,17 @@ BitStream_ReBit_Mappings::reset_default_mappings();
 $bh_map = static function ($host) { $m = BitStream_ReBit_Mappings::get_mapping_for_domain($host, 'https://' . $host . '/a'); return $m ? $m['domain'] : null; };
 assert_test("Bug hunt: links to netflix.com, dropbox.com or box.com are not labelled as X posts", $bh_map('netflix.com') === null && $bh_map('dropbox.com') === null && $bh_map('box.com') === null);
 assert_test("Bug hunt: a mapping still covers its subdomains and www", $bh_map('x.com') === 'x.com' && $bh_map('mobile.x.com') === 'x.com' && $bh_map('www.github.com') === 'github.com' && $bh_map('m.youtube.com') === 'youtube.com' && $bh_map('youtube-nocookie.com') === 'youtube.com');
+$bh_save = static function ($fields) use ($ajax, $bh_admin) {
+    wp_set_current_user($bh_admin);
+    return bs_sec_ajax([$ajax, 'handle_save_rebit_mapping'], wp_slash($fields + ['nonce' => wp_create_nonce('bitstream_rebit_mappings_nonce')]), $bh_admin);
+};
+$bh_r1 = $bh_save(['mode' => 'add', 'domain' => 'bh-test.example', 'label' => "shared Tom's \"pick\"", 'icon' => 'fa-solid fa-link']);
+$bh_saved = BitStream_ReBit_Mappings::get_mapping_for_domain('bh-test.example');
+assert_test("Bug hunt: a mapping label with quotes is saved without backslashes", !empty($bh_r1['success']) && $bh_saved && $bh_saved['label'] === "shared Tom's \"pick\"", json_encode([$bh_r1, $bh_saved]));
+$bh_r2 = $bh_save(['mode' => 'edit', 'original_domain' => 'bh-test.example', 'domain' => 'bh-test.example', 'label' => "shared Tom's \"pick\"", 'icon' => 'fa-solid fa-link']);
+assert_test("Bug hunt: saving a mapping without changes succeeds", !empty($bh_r2['success']), json_encode($bh_r2));
 //@@BH_MORE@@
+wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);
 echo "\n";
 //@@D5_MORE@@

@@ -234,7 +234,9 @@ class BitStream_ReBit_Mappings {
         }
         
         if ($found) {
-            return update_option(self::OPTION_KEY, $mappings);
+            // update_option() is false when nothing changed; saving an unchanged mapping is fine.
+            update_option(self::OPTION_KEY, $mappings);
+            return true;
         }
         
         return false;
