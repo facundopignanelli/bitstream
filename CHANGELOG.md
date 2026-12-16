@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Documentation & Tooling
 - **Credits & Third-Party Services**: README section crediting every bundled library and Twemoji's graphics, and disclosing every external service BitStream contacts (link previews, social embed sources, media hosts, jsDelivr, browser push services) with when it is used, what data is sent, and terms/privacy links.
 - **Vendor Sync & Release Tooling** (developers): `tools/vendor/vendor.json` pins every bundled library; `node tools/vendor/sync.mjs` rebuilds `assets/vendor/` from npm and `--outdated` reports available updates; `tools/build-zip.sh` builds the distributable zip using `.distignore` and enforces the WordPress.org 10 MB limit.
+- **Modular Code** (developers): the large files are split by concern. PHP: the AJAX handlers become one class per area in `includes/ajax/` plus domain classes (media, likes, moods, share images); the shortcodes, content display and PWA classes gain `includes/shortcodes/`, `includes/display/` and `includes/pwa/`. JavaScript: the composer, timeline and settings scripts load their parts from `assets/js/composer/`, `assets/js/timeline/` and `assets/js/settings/`. CSS: `assets/css/bitstream.css` is replaced by one file per component in `assets/css/bitstream/`; keep enqueuing (or dequeuing) the `bitstream-css` handle, which now loads them in order. `ARCHITECTURE.md` maps every file.
 
 ### Changed
 

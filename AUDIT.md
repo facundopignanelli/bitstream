@@ -314,8 +314,9 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
 
 ## 5. Code quality & maintainability
 
-- [ ] Monoliths: `bitstream.css` (9.7k lines), `bitstream-composer.js` (4.2k), `bitstream-timeline.js`
+- [x] Monoliths: `bitstream.css` (9.7k lines), `bitstream-composer.js` (4.2k), `bitstream-timeline.js`
   (3.7k), `class-ajax-handlers.php` (3k), `class-shortcodes.php` (2.8k, mostly HTML-in-PHP).
+  Split by concern (see ARCHITECTURE.md): no source file is over ~1k lines.
 - [ ] Duplicated and dead code: moved to section 5b.
 - [ ] Project rules not followed in older code: 177 hex colours in PHP, 46 in `bitstream.css`
   (e.g. `#dc3545`), 168 inline `style=` in PHP, 10 inline `<script>` blocks.
