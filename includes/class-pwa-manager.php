@@ -479,8 +479,7 @@ class BitStream_PWA_Manager {
      * and the "New ReBit" shortcut.
      */
     private function share_composer_url($shared_url, $shared_title, $shared_text, array $media_ids = [], $default_tab = 'bit') {
-        $final_url = (string) self::extract_share_url($shared_url, $shared_text, $shared_title);
-        $clean_text = (string) self::clean_share_text($shared_text, $final_url);
+        ['url' => $final_url, 'text' => $clean_text] = self::share_fields($shared_url, $shared_title, $shared_text);
         $args = ['composer_tab' => $final_url !== '' ? 'rebit' : $default_tab];
         if ($media_ids) {
             $args['media_ids'] = implode(',', array_map('intval', $media_ids));
@@ -495,6 +494,39 @@ class BitStream_PWA_Manager {
             }
         }
         return BitStream_Shortcodes::get_feed_page_url($args);
+    }
+
+    /**
+     * The text, title and URL fields of a share (the share target's POST, or the GET of the
+     * "New ReBit" shortcut), sanitized and capped in length.
+     *
+     * @param array $source $_POST or $_GET.
+     * @return array{text: string, title: string, url: string}
+     */
+    private static function read_share_request(array $source) {
+        $field = static function ($key) use ($source) {
+            return isset($source[$key]) && is_string($source[$key]) ? wp_unslash($source[$key]) : '';
+        };
+        return [
+            'text'  => mb_substr(sanitize_textarea_field($field('text')), 0, 5000),
+            'title' => mb_substr(sanitize_text_field($field('title')), 0, 500),
+            'url'   => mb_substr(esc_url_raw($field('url')), 0, 2000),
+        ];
+    }
+
+    /**
+     * A share as the composer takes it: its link (extract_share_url()), its title, and its text
+     * without that link (clean_share_text()).
+     *
+     * @return array{url: string, title: string, text: string}
+     */
+    public static function share_fields($shared_url, $shared_title, $shared_text) {
+        $url = (string) self::extract_share_url($shared_url, $shared_text, $shared_title);
+        return [
+            'url'   => $url,
+            'title' => (string) $shared_title,
+            'text'  => (string) self::clean_share_text($shared_text, $url),
+        ];
     }
 
     /**
@@ -526,7 +558,7 @@ class BitStream_PWA_Manager {
         return '';
     }
 
-    /** A share's text without its link, on one line. */
+    /** A share's text without its link (line breaks kept). */
     public static function clean_share_text($shared_text, $final_url) {
         $normalized_text = sanitize_textarea_field((string) $shared_text);
 
@@ -535,10 +567,13 @@ class BitStream_PWA_Manager {
         }
 
         if (!empty($final_url)) {
-            $normalized_text = trim(str_replace($final_url, '', $normalized_text));
+            $normalized_text = str_replace($final_url, '', $normalized_text);
         }
 
-        return sanitize_textarea_field(preg_replace('/\s+/', ' ', $normalized_text));
+        // Tidy the spaces left by the link; keep line breaks (at most one empty line).
+        $normalized_text = preg_replace('/[^\S\n]+/u', ' ', str_replace("\r", '', $normalized_text));
+        $normalized_text = preg_replace(['/ *\n */', '/\n{3,}/'], ["\n", "\n\n"], $normalized_text);
+        return sanitize_textarea_field(trim($normalized_text));
     }
 
     /**
@@ -583,16 +618,9 @@ class BitStream_PWA_Manager {
                 wp_die(esc_html__('Too many shares. Please try again later.', 'bitstream'), '', ['response' => 429]);
             }
 
-            $raw_text = isset($_POST['text']) ? mb_substr(sanitize_textarea_field(wp_unslash($_POST['text'])), 0, 5000) : '';
-            $raw_title = isset($_POST['title']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['title'])), 0, 500) : '';
-            $raw_url = isset($_POST['url']) ? mb_substr(esc_url_raw(wp_unslash($_POST['url'])), 0, 2000) : '';
-            $final_url = (string) self::extract_share_url($raw_url, $raw_text, $raw_title);
-            $pending_share = [
-                'url' => $final_url,
-                'title' => $raw_title,
-                'text' => (string) self::clean_share_text($raw_text, $final_url),
-                'timestamp' => time(),
-            ];
+            $shared = self::read_share_request($_POST);
+            $pending_share = self::share_fields($shared['url'], $shared['title'], $shared['text']) + ['timestamp' => time()];
+            $final_url = $pending_share['url'];
 
             $transient_key = 'bitstream_shared_' . wp_generate_password(16, false);
             set_transient($transient_key, $pending_share, 15 * MINUTE_IN_SECONDS);
@@ -631,9 +659,7 @@ class BitStream_PWA_Manager {
         // Handle file uploads
         $attachment_ids = [];
         $upload_has_size_error = false;
-        $shared_text = isset($_POST['text']) ? sanitize_textarea_field(wp_unslash($_POST['text'])) : '';
-        $shared_title = isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '';
-        $shared_url = isset($_POST['url']) ? esc_url_raw(wp_unslash($_POST['url'])) : '';
+        ['text' => $shared_text, 'title' => $shared_title, 'url' => $shared_url] = self::read_share_request($_POST);
 
         BitStream_Error_Logger::debug('BitStream: share payload parsed');
         
@@ -796,10 +822,8 @@ class BitStream_PWA_Manager {
                     break;
                 case 'new-rebit':
                     // Shared from the share sheet (GET), or the "New ReBit" shortcut.
-                    $shared_url = isset($_GET['url']) ? sanitize_url(wp_unslash($_GET['url'])) : '';
-                    $shared_title = isset($_GET['title']) ? sanitize_text_field(wp_unslash($_GET['title'])) : '';
-                    $shared_text = isset($_GET['text']) ? sanitize_text_field(wp_unslash($_GET['text'])) : '';
-                    wp_redirect($this->share_composer_url($shared_url, $shared_title, $shared_text, [], 'rebit'));
+                    $shared = self::read_share_request($_GET);
+                    wp_redirect($this->share_composer_url($shared['url'], $shared['title'], $shared['text'], [], 'rebit'));
                     break;
                 default:
                     // Default to BitStream feed

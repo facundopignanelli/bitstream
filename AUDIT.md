@@ -978,6 +978,77 @@ asks the server to update earlier bits too"), mobile 2/2.
   (read through `BitStream_Feed_Query::read_filters()` with a prefix) and URL parameters such as
   `show_drafts`.
 
+## 5j. Tenth pass: one of each on a page (audit 2026-12-16)
+
+Found by listing every element ID that appears more than once on the feed (desktop and mobile,
+signed in and out), Settings and a single bit's page, and by matching the keys of
+`get_localized_data()` against what the scripts read. Line numbers are as of commit `33a97ab`.
+
+**Done 2026-12-16**: all items below. Backend 424/424, desktop E2E 59/59 (new: "a bit's page has
+one comment form, in the card"), mobile 2/2.
+
+### Two comment forms on a bit's page
+
+- [x] A single bit's page printed the theme's comments area (the `core/comments` block or
+  `comments.php`) as well as BitStream's shared comment form, so `respond`, `commentform`,
+  `comment_post_ID` and the rest appeared twice. Opening the card's comments moved the theme's
+  form into the card and left an empty "Comments" section below. New in 4.0 (the shared form), so
+  not in the changelog. *Done:* `handle_single_bit_display()` swaps the theme's comments template
+  for the empty `includes/no-comments-template.php` and empties the `core/comments`,
+  `core/post-comments` and `core/post-comments-form` blocks. The card opens its comments
+  (`render_card()` option `comments_open`), and the timeline puts the form in it on load. A theme
+  group left empty by this is hidden (`.wp-site-blocks > .wp-block-group:empty`).
+
+### Repeated or unused
+
+- [x] The push notification widget printed `id="bitstream-push-widget-container"` once for each
+  place it appears (three on the feed). The script finds it by class. *Done:* the ID is gone.
+- [x] `get_localized_data()` sent `admin_url`; no script reads it (they use `ajax_url`).
+  *Done:* removed.
+
+### Kept on purpose
+
+- No other ID repeats on any of the pages checked.
+
+## 5k. Eleventh pass: same job, one way (audit 2026-12-16)
+
+Found by matching every option read against its writers, every AJAX / `admin-post` action and nonce
+against its callers, every CSS class against the markup, every PHP function against its callers,
+and every request field read outside the AJAX handlers. Line numbers are as of commit `33a97ab`.
+
+**Done 2026-12-16**: all items below. Backend 430/430, desktop E2E 60/60 (new: "shared text keeps
+its line breaks"; the accent test also checks the redirect and notice), mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **Shared text lost its line breaks.** `clean_share_text()` (and its browser copy in
+  `bitstream-composer.js`) collapsed all whitespace to tidy the gap left by the removed link, so a
+  multi-line note shared from another app became one line. Already in 3.4.1. *Done:* both collapse
+  only spaces and tabs, trim each line and keep at most one empty line.
+
+### Same job, two ways
+
+- [x] The Colours form posted to the page itself and was saved on `init` by
+  `BitStream_Colors::maybe_save_settings()`, with its own "Colours updated." flag and notice; every
+  other Settings form posts to `admin-post.php` through `BitStream_Settings_Actions` and redirects
+  back (a reload repeats nothing). *Done:* the Colours form uses `form_open()`, `dispatch()` saves it
+  (`BitStream_Colors::save_settings_from_post()`), and the tab shows the notice through
+  `render_notice()`. The `init` hook and `$just_saved` are gone.
+- [x] The share's text, title and URL were read from the request in three places (logged-out share,
+  logged-in share, the `new-rebit` shortcut), with length caps only in the first and a one-line text
+  in the last. *Done:* `read_share_request($_POST|$_GET)`.
+- [x] "Find the link, then the text without it" was written out three times (logged-out hand-off,
+  `share_composer_url()`, `render_composer_form()`). *Done:* `share_fields()`.
+
+### Kept on purpose
+
+- Options, AJAX and `admin-post` actions, nonces and stylesheet classes all match (classes built from
+  a prefix, such as `bs-embed--{provider}` or `bitstream-gallery-{n}`, and theme classes styled on a
+  bit's page are used). `BitStream_Colors::reset_cache()` and `contrast_ratio()` are only called by
+  tests; they are small and keep the tests free of reflection.
+- The browser copy of the share rule in `bitstream-composer.js` stays: files shared through the
+  service worker never reach the server as a share.
+
 ---
 
 ## Plan

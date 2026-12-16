@@ -52,4 +52,18 @@ test.describe('Comments (v4.0.0)', () => {
       await confirm.click();
     }
   });
+
+  // A bit's own page shows its comments open in the card, with the card's form only: the theme's
+  // comments area (a second form with the same IDs) is left out.
+  test("a bit's page has one comment form, in the card", async ({ page }) => {
+    await page.goto('/bitstream/', { waitUntil: 'domcontentloaded' });
+    const card = page.locator('.bit-card').filter({ has: page.locator('.bit-comment-toggle') }).first();
+    const postId = (await card.getAttribute('id'))!.replace('bit-', '');
+    await page.goto(`/?p=${postId}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body.bitstream-single-bit')).toHaveCount(1);
+    await expect(page.locator('[id="respond"]')).toHaveCount(1);
+    const own = page.locator(`#bit-${postId} .bit-comments.open #respond`);
+    await expect(own).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#comment_post_ID')).toHaveValue(postId);
+  });
 });

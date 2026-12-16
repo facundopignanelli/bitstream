@@ -143,7 +143,6 @@ class BitStream_Ajax_Handlers
     {
         return [
             'ajax_url'           => admin_url('admin-ajax.php'),
-            'admin_url'          => admin_url(),
             'like_nonce'         => wp_create_nonce('bitstream_like_nonce'),
             'load_more_nonce'    => wp_create_nonce('bitstream_load_more_nonce'),
             'og_fetch_nonce'     => wp_create_nonce('bitstream_og_fetch_nonce'),

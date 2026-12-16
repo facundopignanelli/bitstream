@@ -73,6 +73,12 @@ class BitStream_Settings_Actions
      */
     private function dispatch()
     {
+        // Personalisation → Colours.
+        if (isset($_POST['bitstream_save_accent']) && self::verify('bitstream_accent_save', 'bitstream_accent_nonce') && class_exists('BitStream_Colors')) {
+            BitStream_Colors::save_settings_from_post();
+            return self::result('personalisation', 'success', __('Colours updated.', 'bitstream'));
+        }
+
         // Personalisation → Feed intro.
         if (isset($_POST['bitstream_save_feed_intro']) && self::verify('bitstream_feed_intro_save', 'bitstream_feed_intro_nonce')) {
             $title = sanitize_text_field(wp_unslash($_POST['bitstream_feed_intro_title'] ?? ''));

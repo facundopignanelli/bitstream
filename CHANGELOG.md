@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drafts Count**: The Drafts badge no longer stops at 50 when you have more drafts.
 - **Renamed Moods**: Changing a custom mood's emoji or label updates your earlier bits that use it again, as it did before 3.4.
 - **Load More**: When a feed shows a number of bits other than 10 (`[bitstream posts_per_page="…"]`), *Load More* and infinite scroll no longer skip bits.
+- **Shared Text**: Text shared to BitStream from another app keeps its line breaks instead of arriving as one line.
 - **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
 - **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
 

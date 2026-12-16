@@ -100,7 +100,23 @@ class BitStream_Content_Display
 
             // Use the theme's page template by filtering the content
             add_filter('the_content', [$this, 'single_bit_content']);
+
+            // The card shows the comments (opened, with BitStream's comment form): leave out the
+            // theme's comments area, whose form would share the IDs WordPress's reply script and
+            // the card rely on (respond, commentform, comment_post_ID…).
+            add_filter('comments_template', [__CLASS__, 'no_comments_template'], 99);
+            foreach (['core/comments', 'core/post-comments', 'core/post-comments-form'] as $block) {
+                add_filter('render_block_' . $block, '__return_empty_string', 99);
+            }
         }
+    }
+
+    /**
+     * The empty comments template used on a single bit's page (see handle_single_bit_display()).
+     */
+    public static function no_comments_template()
+    {
+        return BITSTREAM_PLUGIN_PATH . 'includes/no-comments-template.php';
     }
 
     /**
@@ -125,7 +141,7 @@ class BitStream_Content_Display
             ob_start(); ?>
             <div class="bitstream-single-wrapper">
                 <a href="<?php echo esc_url(BitStream_Shortcodes::get_feed_page_url()); ?>" class="bitstream-back-link">← Back to BitStream</a>
-                 <?php echo self::render_card($post->ID, true); ?>
+                 <?php echo self::render_card($post->ID, true, ['comments_open' => true]); ?>
             </div>
             <?php
             $output = ob_get_clean();
@@ -689,6 +705,7 @@ class BitStream_Content_Display
     {
         $options = wp_parse_args($options, [
             'comment_action' => 'toggle',
+            'comments_open'  => false,
             'is_preview'     => false,
         ]);
 
@@ -858,7 +875,7 @@ class BitStream_Content_Display
         </footer>
 
         <?php if (!$is_locked): ?>
-        <div id="comments-<?php echo esc_attr($post_id); ?>" class="bit-comments">
+        <div id="comments-<?php echo esc_attr($post_id); ?>" class="bit-comments<?php echo $options['comments_open'] ? ' open' : ''; ?>">
             <ol class="comment-list">
                 <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Content_Display', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(['post_id' => $post_id, 'status' => 'approve'])); ?>
             </ol>

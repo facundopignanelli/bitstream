@@ -48,9 +48,6 @@ class BitStream_Colors
 
     private static $resolved = null;
 
-    /** True once the accent settings were saved during this request (for the settings notice). */
-    public static $just_saved = false;
-
     public function __construct()
     {
         add_action('wp_enqueue_scripts', [__CLASS__, 'register_style'], 6);
@@ -60,26 +57,21 @@ class BitStream_Colors
         add_action('wp_print_styles', [__CLASS__, 'attach_to_styles'], 1);
         add_action('admin_print_styles', [__CLASS__, 'attach_to_styles'], 1);
         add_action('wp_print_footer_scripts', [__CLASS__, 'attach_to_styles'], 1);
-        // Save before any output so the page rendered after saving already uses the new accent.
-        add_action('init', [__CLASS__, 'maybe_save_settings']);
         add_action('wp_head', [__CLASS__, 'print_visitor_scheme_script'], 0);
     }
 
-    public static function maybe_save_settings()
+    /**
+     * Saves the Colours form. Called by BitStream_Settings_Actions, which checks the capability
+     * and nonce and redirects back to the tab.
+     */
+    public static function save_settings_from_post()
     {
-        if (!isset($_POST['bitstream_save_accent']) || !current_user_can('manage_options')) {
-            return;
-        }
-        if (!isset($_POST['bitstream_accent_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['bitstream_accent_nonce'])), 'bitstream_accent_save')) {
-            return;
-        }
         self::save_from_request(
             wp_unslash($_POST['bitstream_accent_source'] ?? ''),
             wp_unslash($_POST['bitstream_accent_color'] ?? ''),
             wp_unslash($_POST['bitstream_color_scheme'] ?? 'theme')
         );
         update_option(self::OPTION_VISITOR_TOGGLE, isset($_POST['bitstream_visitor_scheme_toggle']) ? '1' : '0', true);
-        self::$just_saved = true;
     }
 
     public static function register_style()
@@ -553,11 +545,7 @@ class BitStream_Colors
 
         echo '<h2 class="bitstream-settings-section-title">Colours</h2>';
 
-        if (self::$just_saved) {
-            echo '<div class="notice notice-success bitstream-settings-notice"><p>Colours updated.</p></div>';
-        }
-
-        echo '<form method="post" class="bitstream-colors-form">';
+        echo BitStream_Settings_Actions::form_open('class="bitstream-colors-form"');
         wp_nonce_field('bitstream_accent_save', 'bitstream_accent_nonce');
         echo '<input type="hidden" name="settings_tab" value="personalisation">';
 

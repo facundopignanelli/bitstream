@@ -222,7 +222,7 @@ class BitStream_Shortcodes
 
         ob_start();
         ?>
-        <div id="bitstream-push-widget-container" class="bitstream-push-widget-container" style="display: none;">
+        <div class="bitstream-push-widget-container" style="display: none;">
             <a href="#" role="button" data-vapid-public="<?php echo esc_attr($vapid_public); ?>"
                 class="<?php echo esc_attr(trim($class . ' bitstream-quick-action-link bitstream-push-subscribe-btn')); ?>">
                 <i class="fa-solid fa-bell" aria-hidden="true"></i>
@@ -287,10 +287,8 @@ class BitStream_Shortcodes
 
         // A link inside the shared text or title becomes the bit's link (same rule as the share target).
         if ($shared_url === '' && ($shared_text !== '' || $shared_title !== '')) {
-            $shared_url = esc_url_raw(BitStream_PWA_Manager::extract_share_url('', $shared_text, $shared_title));
-            if ($shared_url !== '') {
-                $shared_text = BitStream_PWA_Manager::clean_share_text($shared_text, $shared_url);
-            }
+            ['url' => $shared_url, 'text' => $shared_text] = BitStream_PWA_Manager::share_fields('', $shared_title, $shared_text);
+            $shared_url = esc_url_raw($shared_url);
         }
 
         $bit_attachment_id_prefill = 0;

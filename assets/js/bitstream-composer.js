@@ -2945,7 +2945,7 @@
                                 if (finalUrl) {
                                     clean = clean.replace(finalUrl, '');
                                 }
-                                return clean.replace(/\s+/g, ' ').trim();
+                                return clean.replace(/\r/g, '').replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
                             };
 
                             const finalUrl = extractShareUrl(payload.url, payload.text, payload.title);

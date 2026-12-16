@@ -149,6 +149,9 @@ test.describe('Accent colour (v4.0.0)', () => {
         page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
         form.locator('button[name="bitstream_save_accent"]').click(),
       ]);
+      // Saved like the other Settings forms: redirected back (a reload repeats nothing), with the notice.
+      expect(page.url()).toContain('settings_tab=personalisation');
+      await expect(page.locator('.bitstream-settings-notice', { hasText: 'Colours updated.' })).toHaveCount(1);
       const after = await openPersonalisation(page);
       await expect(after.locator('input[name="bitstream_accent_color"]')).toHaveValue('#1E88E5');
       await expect(after.locator('input[name="bitstream_accent_source"][value="custom"]')).toBeChecked();

@@ -7544,6 +7544,11 @@ img.emoji {
     display: block !important;
 }
 
+/* The theme's comments section, left empty on a bit's page (the card shows the comments). */
+.bitstream-single-bit .wp-site-blocks > .wp-block-group:empty {
+    display: none;
+}
+
 .bitstream-single-bit .entry-content > p:empty,
 .bitstream-single-bit .entry-content > div:empty:not(.bitstream-single-wrapper) {
     display: none !important;

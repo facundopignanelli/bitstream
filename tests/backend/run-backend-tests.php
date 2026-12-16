@@ -2074,6 +2074,62 @@ $h5_emb = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstrea
 assert_test("5h: scripts add no globals besides window.BitStream", !preg_match('/^function\s/m', $h5_main) && strpos($h5_emb, 'window.BitStreamEmbeds') === false && preg_match('/let renderRebitLivePreview, updateModalImagePreview, openRebitMetaEditor, closeRebitMetaEditor, updateRebitEditVisibility;/', $h5_comp) === 1);
 wp_set_current_user(0);
 echo "\n";
+// One of each on a page (AUDIT.md 5j)
+echo "Testing one of each on a page (AUDIT.md 5j)...\n";
+assert_test("5j: the localized data holds no unused admin_url", !array_key_exists('admin_url', BitStream_Ajax_Handlers::get_localized_data()));
+$j5_push = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php');
+assert_test("5j: the push widget (printed several times a page) carries no id", strpos($j5_push, 'id="bitstream-push-widget-container"') === false);
+$j5_pid = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_content' => 'j5 single page', 'comment_status' => 'open']);
+$j5_closed = BitStream_Content_Display::render_card($j5_pid, true);
+$j5_open = BitStream_Content_Display::render_card($j5_pid, true, ['comments_open' => true]);
+assert_test("5j: a card's comments start closed, and open on request", preg_match('/class="bit-comments(?! open)[^"]*"/', $j5_closed) === 1 && preg_match('/class="bit-comments[^"]*\bopen\b/', $j5_open) === 1);
+global $post;
+$j5_prev_post = $post;
+query_posts(['p' => $j5_pid, 'post_type' => 'bit']);
+$post = get_post($j5_pid);
+$display->handle_single_bit_display();
+$j5_tpl = apply_filters('comments_template', '/theme/comments.php');
+$j5_block = apply_filters('render_block_core/comments', '<div id="respond"></div>', []);
+assert_test("5j: a bit's page leaves out the theme's comment form", $j5_tpl === BITSTREAM_PLUGIN_PATH . 'includes/no-comments-template.php' && is_readable($j5_tpl) && $j5_block === '');
+assert_test("5j: the card on a bit's page opens its comments", preg_match('/class="bit-comments[^"]*\bopen\b/', $display->single_bit_content('')) === 1);
+remove_filter('comments_template', ['BitStream_Content_Display', 'no_comments_template'], 99);
+foreach (['core/comments', 'core/post-comments', 'core/post-comments-form'] as $j5_b) { remove_filter('render_block_' . $j5_b, '__return_empty_string', 99); }
+remove_filter('the_content', [$display, 'single_bit_content']);
+wp_reset_query();
+$post = $j5_prev_post;
+wp_delete_post($j5_pid, true);
+echo "\n";
+// Same job, one way (AUDIT.md 5k)
+echo "Testing same job, one way (AUDIT.md 5k)...\n";
+$k5_keep = [];
+foreach (['bitstream_accent_source', 'bitstream_accent_color', 'bitstream_color_scheme', 'bitstream_visitor_scheme_toggle'] as $k5_o) { $k5_keep[$k5_o] = get_option($k5_o, null); }
+$k5_admin = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ids'])[0] ?? 0;
+wp_set_current_user($k5_admin);
+$k5_post = $_POST;
+$_POST = ['bitstream_save_accent' => '1', 'bitstream_accent_nonce' => wp_create_nonce('bitstream_accent_save'), 'bitstream_accent_source' => 'custom', 'bitstream_accent_color' => 'rgb(30, 136, 229)', 'bitstream_color_scheme' => 'dark'];
+$k5_dispatch = new ReflectionMethod('BitStream_Settings_Actions', 'dispatch');
+$k5_dispatch->setAccessible(true);
+$k5_res = $k5_dispatch->invoke(new BitStream_Settings_Actions());
+$k5_saved = [get_option('bitstream_accent_source'), get_option('bitstream_accent_color'), get_option('bitstream_color_scheme'), get_option('bitstream_visitor_scheme_toggle')];
+$_POST['bitstream_accent_nonce'] = 'bad';
+$k5_bad = $k5_dispatch->invoke(new BitStream_Settings_Actions());
+$_POST = $k5_post;
+foreach ($k5_keep as $k5_o => $k5_v) { if ($k5_v === null) { delete_option($k5_o); } else { update_option($k5_o, $k5_v, true); } }
+BitStream_Colors::reset_cache();
+wp_set_current_user(0);
+assert_test("5k: the Colours form is saved by the Settings actions (redirect and notice like the other forms)", ($k5_res['tab'] ?? '') === 'personalisation' && ($k5_res['message'] ?? '') === 'Colours updated.' && $k5_saved === ['custom', '#1e88e5', 'dark', '0'] && $k5_bad === null, wp_json_encode([$k5_res, $k5_saved, $k5_bad]));
+ob_start(); BitStream_Colors::render_settings_section(); $k5_form = ob_get_clean();
+assert_test("5k: the Colours form posts to admin-post.php; no save on init", strpos($k5_form, 'admin-post.php') !== false && strpos($k5_form, 'name="action" value="bitstream_settings"') !== false && !method_exists('BitStream_Colors', 'maybe_save_settings') && !has_action('init', ['BitStream_Colors', 'maybe_save_settings']));
+$k5_clean = BitStream_PWA_Manager::clean_share_text("First line\r\nsecond   line\n\n\n\nafter gap https://example.com/x  ", 'https://example.com/x');
+assert_test("5k: shared text keeps its line breaks (spaces tidied, at most one empty line)", $k5_clean === "First line\nsecond line\n\nafter gap", wp_json_encode($k5_clean));
+assert_test("5k: one share rule for the share target, the shortcut and the composer", BitStream_PWA_Manager::share_fields('', 'Title', "Look https://example.com/k5\nnice") === ['url' => 'https://example.com/k5', 'title' => 'Title', 'text' => "Look\nnice"]);
+$k5_read = new ReflectionMethod('BitStream_PWA_Manager', 'read_share_request');
+$k5_read->setAccessible(true);
+$k5_req = $k5_read->invoke(null, ['text' => str_repeat('a', 6000), 'title' => ['not a string'], 'url' => 'https://example.com/r']);
+assert_test("5k: one reader for share requests (POST and GET), capped in length", mb_strlen($k5_req['text']) === 5000 && $k5_req['title'] === '' && $k5_req['url'] === 'https://example.com/r');
+$k5_pwa = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+assert_test("5k: the share fields are read in one place", substr_count($k5_pwa, "\$_POST['text']") === 0 && substr_count($k5_pwa, "\$_GET['text']") === 0);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

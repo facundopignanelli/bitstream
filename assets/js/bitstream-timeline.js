@@ -51,6 +51,12 @@
         const highlightScheduled = parseInt(params.get('highlight_scheduled') || '0', 10);
         const openComments = parseInt(params.get('open_comments') || '0', 10);
 
+        // A bit's own page prints its comments already open: give them the comment form.
+        const openedSection = document.querySelector('.bit-comments.open');
+        if (openedSection) {
+            attachCommentForm(openedSection);
+        }
+
         if (openComments > 0) {
             const targetSection = document.getElementById('comments-' + openComments);
             if (targetSection) {
