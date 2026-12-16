@@ -33,7 +33,7 @@ class BitStream_Composer_Form
         $author_id = get_current_user_id();
 
         // Prefill values
-        ['url' => $shared_url, 'title' => $shared_title, 'text' => $shared_text] = BitStream_PWA_Manager::read_share_request($_GET, 'shared_');
+        ['url' => $shared_url, 'title' => $shared_title, 'text' => $shared_text] = BitStream_Share_Target::read_share_request($_GET, 'shared_');
         $edit_post_id = isset($_GET['edit_post_id']) ? intval($_GET['edit_post_id']) : 0;
         $quote_post_id_prefill = isset($_GET['quote_post_id']) ? intval($_GET['quote_post_id']) : 0;
         if ($quote_post_id_prefill > 0) {
@@ -56,7 +56,7 @@ class BitStream_Composer_Form
 
         // A link inside the shared text or title becomes the bit's link (same rule as the share target).
         if ($shared_url === '' && ($shared_text !== '' || $shared_title !== '')) {
-            ['url' => $shared_url, 'text' => $shared_text] = BitStream_PWA_Manager::share_fields('', $shared_title, $shared_text);
+            ['url' => $shared_url, 'text' => $shared_text] = BitStream_Share_Target::share_fields('', $shared_title, $shared_text);
             $shared_url = esc_url_raw($shared_url);
         }
 

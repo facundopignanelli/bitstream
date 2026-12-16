@@ -264,7 +264,7 @@ A full map of every file, class, hook and test is kept in **[ARCHITECTURE.md](AR
 - **Domain Helpers**: [includes/class-media.php](includes/class-media.php), [class-bit-media.php](includes/class-bit-media.php), [class-likes.php](includes/class-likes.php), [class-moods.php](includes/class-moods.php), [class-share-images.php](includes/class-share-images.php), [class-client-data.php](includes/class-client-data.php) — media rules, a bit's attachments, likes, moods, share-image cache and the data sent to the browser.
 - **OpenGraph Scraper**: [includes/class-og-fetcher.php](includes/class-og-fetcher.php) — SSRF-safe OpenGraph scraper for ordinary links.
 - **Social Embeds**: [includes/embeds/](includes/embeds/) — one provider per network, a shared card renderer, background refresh of expiring media, and the public bit API.
-- **PWA Manager**: [includes/class-pwa-manager.php](includes/class-pwa-manager.php) & [sw.js](sw.js) — Service worker lifecycle, Web Share Target, and VAPID push notifications.
+- **PWA**: [includes/class-pwa-manager.php](includes/class-pwa-manager.php) & [sw.js](sw.js) — manifest and service worker; [includes/pwa/](includes/pwa/) — Web Share Target / shortcuts and VAPID push notifications.
 - **Client Modules**:
   - [assets/js/bitstream.js](assets/js/bitstream.js) — Lightweight bootstrap router.
   - [assets/js/bitstream-composer.js](assets/js/bitstream-composer.js) — Inline composer, popovers, and edit/quote state machine.

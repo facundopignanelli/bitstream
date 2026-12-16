@@ -2826,7 +2826,7 @@
                                 return;
                             }
 
-                            // Same rule as BitStream_PWA_Manager::extract_share_url() / clean_share_text():
+                            // Same rule as BitStream_Share_Target::extract_share_url() / clean_share_text():
                             // files shared through the service worker never reach the server as a share.
                             const extractShareUrl = (url, text, title) => {
                                 if (url && url.startsWith('http')) return url;
@@ -2835,7 +2835,7 @@
                                 const match = allContent.match(/https?:\/\/[^\s]+/);
                                 return match ? trimUrlPunctuation(match[0]) : '';
                             };
-                            // Same as BitStream_PWA_Manager::trim_url_punctuation().
+                            // Same as BitStream_Share_Target::trim_url_punctuation().
                             function trimUrlPunctuation(link) {
                                 const count = (ch) => link.split(ch).length - 1;
                                 while (link) {

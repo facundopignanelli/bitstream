@@ -59,6 +59,7 @@ function assert_test($description, $condition, $failure_details = '') {
 function bs_src($rel) {
     $dirs = [
         'includes/class-shortcodes.php' => 'includes/shortcodes/*.php',
+        'includes/class-pwa-manager.php' => 'includes/pwa/*.php',
     ];
     $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
     foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
@@ -905,35 +906,35 @@ assert_test("Security: test users created", !in_array(true, array_map('is_wp_err
 $sec_posts = [];
 
 // C1 — share-target uploads keep WordPress's file-type check and refuse cross-site POSTs.
-$pwa_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+$pwa_src = bs_src('includes/class-pwa-manager.php');
 assert_test("Security C1: share-target upload no longer disables the file-type check", strpos($pwa_src, "'test_type' => false") === false);
 $sec_server = $_SERVER;
 unset($_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_REFERER']);
 $_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
-$sec_cross = BitStream_PWA_Manager::is_trusted_share_request();
+$sec_cross = BitStream_Share_Target::is_trusted_share_request();
 $_SERVER['HTTP_SEC_FETCH_SITE'] = 'none';
-$sec_sheet = BitStream_PWA_Manager::is_trusted_share_request();
+$sec_sheet = BitStream_Share_Target::is_trusted_share_request();
 $_SERVER['HTTP_SEC_FETCH_SITE'] = 'same-origin';
-$sec_sw = BitStream_PWA_Manager::is_trusted_share_request();
+$sec_sw = BitStream_Share_Target::is_trusted_share_request();
 unset($_SERVER['HTTP_SEC_FETCH_SITE']);
 $_SERVER['HTTP_ORIGIN'] = 'https://evil.example';
-$sec_legacy_cross = BitStream_PWA_Manager::is_trusted_share_request();
+$sec_legacy_cross = BitStream_Share_Target::is_trusted_share_request();
 $_SERVER['HTTP_ORIGIN'] = home_url();
-$sec_legacy_same = BitStream_PWA_Manager::is_trusted_share_request();
+$sec_legacy_same = BitStream_Share_Target::is_trusted_share_request();
 $_SERVER = $sec_server;
 assert_test("Security C1: cross-site share POSTs are refused, share-sheet and same-origin ones accepted", !$sec_cross && $sec_sheet && $sec_sw && !$sec_legacy_cross && $sec_legacy_same);
 
 // C2 — push subscriptions only on known push services.
 $sec_keys = ['p256dh' => 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', 'auth' => 'tBHItJI5svbpez7KI4CCXg'];
-$sec_ok = BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc', 'keys' => $sec_keys, 'extra' => str_repeat('x', 5000)]);
+$sec_ok = BitStream_Push_Notifications::sanitize_push_subscription(['endpoint' => 'https://fcm.googleapis.com/fcm/send/abc', 'keys' => $sec_keys, 'extra' => str_repeat('x', 5000)]);
 assert_test("Security C2: a browser push endpoint is accepted and only endpoint + keys are kept", is_array($sec_ok) && array_keys($sec_ok) === ['endpoint', 'keys'] && $sec_ok['keys']['auth'] === $sec_keys['auth']);
-assert_test("Security C2: Apple and Windows push endpoints are accepted", BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://web.push.apple.com/abc']) !== null && BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://wns2-par02p.notify.windows.com/w/?token=x']) !== null);
+assert_test("Security C2: Apple and Windows push endpoints are accepted", BitStream_Push_Notifications::sanitize_push_subscription(['endpoint' => 'https://web.push.apple.com/abc']) !== null && BitStream_Push_Notifications::sanitize_push_subscription(['endpoint' => 'https://wns2-par02p.notify.windows.com/w/?token=x']) !== null);
 $sec_bad_endpoints = ['http://fcm.googleapis.com/fcm/send/abc', 'https://169.254.169.254/latest/meta-data', 'https://localhost/wp-admin/', 'https://fcm.googleapis.com.evil.example/x', 'https://evilfcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'https://user:pw@fcm.googleapis.com/x', 'gopher://fcm.googleapis.com/x'];
 $sec_bad_accepted = array_filter($sec_bad_endpoints, static function ($e) {
-    return BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => $e]) !== null;
+    return BitStream_Push_Notifications::sanitize_push_subscription(['endpoint' => $e]) !== null;
 });
 assert_test("Security C2: internal, plain-HTTP, look-alike and non-standard-port endpoints are refused", empty($sec_bad_accepted), implode(', ', $sec_bad_accepted));
-assert_test("Security C2: malformed subscription keys are refused", BitStream_PWA_Manager::sanitize_push_subscription(['endpoint' => 'https://fcm.googleapis.com/x', 'keys' => ['auth' => '<script>']]) === null);
+assert_test("Security C2: malformed subscription keys are refused", BitStream_Push_Notifications::sanitize_push_subscription(['endpoint' => 'https://fcm.googleapis.com/x', 'keys' => ['auth' => '<script>']]) === null);
 
 $sec_prev_subs = get_option('bitstream_push_subscriptions', null);
 update_option('bitstream_push_subscriptions', [
@@ -941,7 +942,7 @@ update_option('bitstream_push_subscriptions', [
     ['endpoint' => 'https://fcm.googleapis.com/fcm/send/test-device', 'keys' => $sec_keys],
 ], false);
 $sec_http_log = [];
-(new BitStream_PWA_Manager())->send_push_notifications_cron(0);
+bitstream_component('push_notifications')->send_push_notifications_cron(0);
 $sec_after_subs = get_option('bitstream_push_subscriptions', []);
 assert_test("Security C2: sending never contacts a stored non-push endpoint", !in_array('http://127.0.0.1:8080/internal', $sec_http_log, true), implode(', ', $sec_http_log));
 assert_test("Security C2: stored invalid subscriptions are dropped, valid ones kept", count($sec_after_subs) === 1 && $sec_after_subs[0]['endpoint'] === 'https://fcm.googleapis.com/fcm/send/test-device');
@@ -1100,7 +1101,7 @@ $sw_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'sw.js');
 assert_test("Audit SW: leftover /pup-coupons/ exception and invalid 480 status are gone", strpos($sw_src, 'pup-coupons') === false && strpos($sw_src, '480') === false);
 assert_test("Audit SW: cache name follows the served version and runtime cache is bounded", strpos($sw_src, 'BITSTREAM_CACHE_VERSION') !== false && strpos($sw_src, 'MAX_RUNTIME_ENTRIES') !== false && strpos($sw_src, "'bitstream-v4.0.0'") === false);
 assert_test("Audit SW: other sites' fonts, CDNs and other plugins' files are not cached", strpos($sw_src, 'fontawesome.com') === false && strpos($sw_src, "url.origin !== self.location.origin") !== false);
-$pwa_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+$pwa_src = bs_src('includes/class-pwa-manager.php');
 assert_test("Audit SW: only BitStream's own old workers are unregistered", strpos($pwa_src, 'registration.scope === location.origin + "/"') === false && strpos($pwa_src, 'bitstream_sw=') !== false);
 $_COOKIE[BitStream_PWA_Manager::CACHE_PURGE_COOKIE] = '1';
 wp_set_current_user(0);
@@ -1257,7 +1258,7 @@ assert_test("Audit settings: a bad nonce does nothing", $m_bad === null);
 assert_test("Audit settings: the handler is registered on admin_post", has_action('admin_post_bitstream_settings') !== false);
 
 // j — logger.
-assert_test("Audit logger: no call passes the level first", !preg_match("/Error_Logger::log\('(error|warning|info)',/", file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php')));
+assert_test("Audit logger: no call passes the level first", !preg_match("/Error_Logger::log\('(error|warning|info)',/", bs_src('includes/class-pwa-manager.php')));
 assert_test("Audit logger: unused debug page and unreachable AJAX action are gone", !method_exists('BitStream_Error_Logger', 'debug_page') && !has_action('wp_ajax_bitstream_clear_logs'));
 
 // k — OG fetcher.
@@ -1278,7 +1279,7 @@ $m_ua = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OP
 $m_ua_d = openssl_pkey_get_details($m_ua);
 $m_ua_pub = "\x04" . str_pad($m_ua_d['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad($m_ua_d['ec']['y'], 32, "\0", STR_PAD_LEFT);
 $m_auth = random_bytes(16);
-$m_body = BitStream_Push_Crypto::encrypt('{"post_id":42}', BitStream_PWA_Manager::base64url_encode($m_ua_pub), BitStream_PWA_Manager::base64url_encode($m_auth));
+$m_body = BitStream_Push_Crypto::encrypt('{"post_id":42}', BitStream_Push_Notifications::base64url_encode($m_ua_pub), BitStream_Push_Notifications::base64url_encode($m_auth));
 $m_plain_text = false;
 if (is_string($m_body) && strlen($m_body) > 86) {
     $m_salt = substr($m_body, 0, 16);
@@ -1293,7 +1294,7 @@ assert_test("Audit push: payloads are encrypted so the subscriber's browser can 
 $m_push_a = $m_bit(['post_content' => 'First quick bit']);
 $m_push_b = $m_bit(['post_content' => 'Second quick bit']);
 $m_push_pw = $m_bit(['post_content' => 'Protected secret text', 'post_password' => 'pw']);
-$m_pwa = new BitStream_PWA_Manager();
+$m_pwa = bitstream_component('push_notifications');
 $_GET = ['post_id' => $m_push_a];
 $m_n1 = bs_sec_ajax([$m_pwa, 'handle_get_latest_notification'], [], 0);
 $_GET = ['post_id' => $m_push_pw];
@@ -1666,7 +1667,7 @@ foreach ((array) glob($c3_chunks . '/*', GLOB_ONLYDIR) as $c3_dir) {
 // C3-9 — push subscription list updates.
 $c3_subs_backup = get_option('bitstream_push_subscriptions', []);
 $c3_fake = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/c3-' . $c3_suffix, 'keys' => ['p256dh' => 'x', 'auth' => 'y']];
-$c3_ok = BitStream_PWA_Manager::update_push_subscriptions(static function ($list) use ($c3_fake) {
+$c3_ok = BitStream_Push_Notifications::update_push_subscriptions(static function ($list) use ($c3_fake) {
     $list[] = $c3_fake;
     return $list;
 });
@@ -1803,7 +1804,7 @@ assert_test("5c: links to a bit use the feed page", BitStream_Bit::url($e5_quote
 // The gallery's "+N" overlay is not text anywhere.
 $e5_gal = $e5_bit(['post_content' => $e5_gallery]);
 $_GET = ['post_id' => (string) $e5_gal];
-$e5_note = bs_sec_ajax([bitstream_component('pwa_manager'), 'handle_get_latest_notification'], [], 0);
+$e5_note = bs_sec_ajax([bitstream_component('push_notifications'), 'handle_get_latest_notification'], [], 0);
 $_GET = [];
 assert_test("5c: push notifications leave out the gallery's '+N'", ($e5_note['body'] ?? '') === 'Gallery text ' . $e5_suffix && ($e5_note['url'] ?? '') === BitStream_Bit::url($e5_gal), wp_json_encode($e5_note));
 $e5_preview = new ReflectionMethod('BitStream_Composer_Form', 'render_composer_item_preview');
@@ -1911,9 +1912,9 @@ $e5_tags = get_post_meta($e5_tag_bit, '_bitstream_hashtag');
 assert_test("5c: saving a bit indexes its hashtags once each", in_array('other' . $e5_suffix, array_map('strtolower', $e5_tags), true) && count($e5_tags) >= 2, wp_json_encode($e5_tags));
 
 // Shares: one builder for the composer link.
-$e5_pwa = bitstream_component('pwa_manager');
+$e5_pwa = bitstream_component('share_target');
 if ($e5_pwa) {
-    $e5_share = new ReflectionMethod('BitStream_PWA_Manager', 'share_composer_url');
+    $e5_share = new ReflectionMethod('BitStream_Share_Target', 'share_composer_url');
     $e5_share->setAccessible(true);
     $e5_share_url = $e5_share->invoke($e5_pwa, '', 'A title', 'Look https://example.org/a', [5, 6]);
     parse_str((string) parse_url($e5_share_url, PHP_URL_QUERY), $e5_q);
@@ -2040,7 +2041,7 @@ echo "\n";
 // Rewrite rules are refreshed in one place (AUDIT.md 5f)
 echo "Testing one rewrite refresh path (AUDIT.md 5f)...\n";
 assert_test("5f: no permalink warning or debug flush handlers are left", !method_exists('BitStream_Admin_Interface', 'permalink_admin_notice') && !method_exists('BitStream_Admin_Interface', 'flush_permalinks_ajax') && !method_exists('BitStream_PWA_Manager', 'handle_debug_requests') && !method_exists('BitStream_RSS_Feeds', 'flush_feeds') && !has_action('wp_ajax_bitstream_flush_permalinks'));
-assert_test("5f: rewrite rules are refreshed automatically for this version", get_option('bitstream_flushed_version') === BITSTREAM_VERSION && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php'), "option_name = 'bitstream_permalinks_flushed'") !== false);
+assert_test("5f: rewrite rules are refreshed automatically for this version", get_option('bitstream_flushed_version') === BITSTREAM_VERSION && strpos((string) bs_src('includes/class-pwa-manager.php'), "option_name = 'bitstream_permalinks_flushed'") !== false);
 $f5_block = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-block.js');
 $f5_post = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_title' => 'f5', 'post_content' => 'f5']);
 $f5_saved = BitStream_Link_Data::save_summary($f5_post, ['title' => " A <b>title</b> ", 'description' => "Line one\nline two", 'image' => 'javascript:alert(1)']);
@@ -2050,9 +2051,9 @@ assert_test("5f: the summary reader returns what was stored", BitStream_Link_Dat
 wp_delete_post($f5_post, true);
 $f5_subject = get_option('bitstream_push_subject', null);
 delete_option('bitstream_push_subject');
-$f5_default = BitStream_PWA_Manager::push_subject();
+$f5_default = BitStream_Push_Notifications::push_subject();
 update_option('bitstream_push_subject', 'https://example.com/contact', false);
-$f5_custom = BitStream_PWA_Manager::push_subject();
+$f5_custom = BitStream_Push_Notifications::push_subject();
 if ($f5_subject === null) { delete_option('bitstream_push_subject'); } else { update_option('bitstream_push_subject', $f5_subject, false); }
 assert_test("5f: one push subject rule (Settings value, else the admin email)", $f5_default === 'mailto:' . get_option('admin_email') && $f5_custom === 'https://example.com/contact');
 assert_test("5f: the block editor script has no debug logging and uses wp.blockEditor", strpos($f5_block, 'console.log') === false && strpos($f5_block, 'wp.editor') === false);
@@ -2137,19 +2138,19 @@ wp_set_current_user(0);
 assert_test("5k: the Colours form is saved by the Settings actions (redirect and notice like the other forms)", ($k5_res['tab'] ?? '') === 'personalisation' && ($k5_res['message'] ?? '') === 'Colours updated.' && $k5_saved === ['custom', '#1e88e5', 'dark', '0'] && $k5_bad === null, wp_json_encode([$k5_res, $k5_saved, $k5_bad]));
 ob_start(); BitStream_Colors::render_settings_section(); $k5_form = ob_get_clean();
 assert_test("5k: the Colours form posts to admin-post.php; no save on init", strpos($k5_form, 'admin-post.php') !== false && strpos($k5_form, 'name="action" value="bitstream_settings"') !== false && !method_exists('BitStream_Colors', 'maybe_save_settings') && !has_action('init', ['BitStream_Colors', 'maybe_save_settings']));
-$k5_clean = BitStream_PWA_Manager::clean_share_text("First line\r\nsecond   line\n\n\n\nafter gap https://example.com/x  ", 'https://example.com/x');
+$k5_clean = BitStream_Share_Target::clean_share_text("First line\r\nsecond   line\n\n\n\nafter gap https://example.com/x  ", 'https://example.com/x');
 assert_test("5k: shared text keeps its line breaks (spaces tidied, at most one empty line)", $k5_clean === "First line\nsecond line\n\nafter gap", wp_json_encode($k5_clean));
-assert_test("5k: one share rule for the share target, the shortcut and the composer", BitStream_PWA_Manager::share_fields('', 'Title', "Look https://example.com/k5\nnice") === ['url' => 'https://example.com/k5', 'title' => 'Title', 'text' => "Look\nnice"]);
-$k5_read = new ReflectionMethod('BitStream_PWA_Manager', 'read_share_request');
+assert_test("5k: one share rule for the share target, the shortcut and the composer", BitStream_Share_Target::share_fields('', 'Title', "Look https://example.com/k5\nnice") === ['url' => 'https://example.com/k5', 'title' => 'Title', 'text' => "Look\nnice"]);
+$k5_read = new ReflectionMethod('BitStream_Share_Target', 'read_share_request');
 $k5_read->setAccessible(true);
 $k5_req = $k5_read->invoke(null, ['text' => str_repeat('a', 6000), 'title' => ['not a string'], 'url' => 'https://example.com/r']);
 assert_test("5k: one reader for share requests (POST and GET), capped in length", mb_strlen($k5_req['text']) === 5000 && $k5_req['title'] === '' && $k5_req['url'] === 'https://example.com/r');
-$k5_pwa = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+$k5_pwa = (string) bs_src('includes/class-pwa-manager.php');
 assert_test("5k: the share fields are read in one place", substr_count($k5_pwa, "\$_POST['text']") === 0 && substr_count($k5_pwa, "\$_GET['text']") === 0);
 echo "\n";
 // One helper per job (AUDIT.md 5l)
 echo "Testing one helper per job (AUDIT.md 5l)...\n";
-$l5_req = BitStream_PWA_Manager::read_share_request(['shared_url' => 'https://example.com/?q=a%26b', 'url' => 'https://example.com/other', 'title' => 'Plain title', 'shared_text' => ''], 'shared_');
+$l5_req = BitStream_Share_Target::read_share_request(['shared_url' => 'https://example.com/?q=a%26b', 'url' => 'https://example.com/other', 'title' => 'Plain title', 'shared_text' => ''], 'shared_');
 assert_test("5l: the composer reads shared_* first, then the plain names, without decoding again", $l5_req === ['text' => '', 'title' => 'Plain title', 'url' => 'https://example.com/?q=a%26b'], wp_json_encode($l5_req));
 $l5_sc = bs_src('includes/class-shortcodes.php');
 assert_test("5l: no second urldecode of share fields", strpos($l5_sc, 'urldecode(') === false);
@@ -2282,7 +2283,7 @@ update_option('bitstream_hashtags_indexed', '1');
 BitStream_Content_Display::ensure_hashtags_indexed();
 assert_test("Bug hunt: bits indexed with the old hashtag rule are indexed again once", get_option('bitstream_hashtags_indexed') === BitStream_Content_Display::HASHTAG_INDEX_VERSION && count(get_post_meta($bh_tag_bit, '_bitstream_hashtag', false)) === 2);
 wp_delete_post($bh_tag_bit, true);
-$bh_share = static function ($text) { return BitStream_PWA_Manager::share_fields('', '', $text); };
+$bh_share = static function ($text) { return BitStream_Share_Target::share_fields('', '', $text); };
 $bh_s1 = $bh_share('Great read: https://example.com/article.');
 $bh_s2 = $bh_share('(see https://example.com/x)');
 $bh_s3 = $bh_share('Wiki https://en.wikipedia.org/wiki/Foo_(bar) is good');
@@ -2300,7 +2301,7 @@ set_query_var('bitstream_action', 'new-bit');
 $bh_redirect = '';
 $bh_catch = static function ($location) use (&$bh_redirect) { $bh_redirect = $location; throw new BitStream_Test_Ajax_Done(); };
 add_filter('wp_redirect', $bh_catch, 1);
-try { bitstream_component('pwa_manager')->handle_shortcut_requests(); } catch (BitStream_Test_Ajax_Done $e) {}
+try { bitstream_component('share_target')->handle_shortcut_requests(); } catch (BitStream_Test_Ajax_Done $e) {}
 remove_filter('wp_redirect', $bh_catch, 1);
 remove_filter('home_url', $bh_home);
 set_query_var('bitstream_action', '');

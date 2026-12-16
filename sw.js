@@ -306,7 +306,7 @@ async function handleShareTargetPost(request) {
 
     // NETWORK FALLBACK:
     // If local Service Worker formData has 0 files, forward the untouched POST request directly to the server.
-    // The server's BitStream_PWA_Manager::handle_media_share() processes $_FILES, uploads the media attachment to WordPress,
+    // The server's BitStream_Share_Target::handle_media_share() processes $_FILES, uploads the media attachment to WordPress,
     // and redirects to the composer feed with media_ids.
     if (fileCandidates.length === 0) {
       console.log('BitStream SW: No files found in local formData. Forwarding POST request to network server for server-side processing...', {

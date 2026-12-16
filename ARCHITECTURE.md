@@ -104,7 +104,7 @@ This index serves as the primary map for understanding the backend and frontend 
 * **Description**: Likes and their counts.
 * **Classes & Functions**:
   * `BitStream_Likes`
-    * `handle_like()`: Like/unlike. Logged-in users need the like nonce; logged-out visitors need none (cached pages) but must pass `BitStream_PWA_Manager::is_trusted_share_request()` and the `like` rate limit (60/hour per IP), and are identified by a random `bitstream_voter` cookie stored only as an HMAC. `apply_like($post_id, $identifier, $like)` (static) keeps one `_bitstream_like_voter` meta row per voter and recounts `_bitstream_likes` under a MySQL named lock; `migrate_legacy_likes()` converts the pre-4.0 `_bitstream_liked_by` array. `render_card()` adds `liked` to the button for the signed-in user who liked it; the timeline uses the returned `liked` and keeps `localStorage` only for logged-out visitors (cached pages).
+    * `handle_like()`: Like/unlike. Logged-in users need the like nonce; logged-out visitors need none (cached pages) but must pass `BitStream_Share_Target::is_trusted_share_request()` and the `like` rate limit (60/hour per IP), and are identified by a random `bitstream_voter` cookie stored only as an HMAC. `apply_like($post_id, $identifier, $like)` (static) keeps one `_bitstream_like_voter` meta row per voter and recounts `_bitstream_likes` under a MySQL named lock; `migrate_legacy_likes()` converts the pre-4.0 `_bitstream_liked_by` array. `render_card()` adds `liked` to the button for the signed-in user who liked it; the timeline uses the returned `liked` and keeps `localStorage` only for logged-out visitors (cached pages).
 * **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_like`, `wp_ajax_nopriv_bitstream_like`
 
@@ -205,7 +205,7 @@ This index serves as the primary map for understanding the backend and frontend 
 * **Description**: The composer markup printed by the feed, its Drafts and Scheduled lists, and the cached draft/scheduled counts on their buttons.
 * **Classes & Functions**:
   * `BitStream_Composer_Form` (component `composer_form`)
-    * `render_composer_form()` (static): The composer. Reads shares from the URL or a `shared_key` hand-off (read with `BitStream_PWA_Manager::read_share_request($_GET, 'shared_')`; a link inside shared text becomes the link: `BitStream_PWA_Manager::share_fields()`), and prefills the text box, link field and media; the browser only reacts to those fields.
+    * `render_composer_form()` (static): The composer. Reads shares from the URL or a `shared_key` hand-off (read with `BitStream_Share_Target::read_share_request($_GET, 'shared_')`; a link inside shared text becomes the link: `BitStream_Share_Target::share_fields()`), and prefills the text box, link field and media; the browser only reacts to those fields.
     * `render_post_list_modal($kind, $query, $highlight_id)` (static): Prints the Drafts (`'drafts'`) and Scheduled (`'scheduled'`) list modals (same tabs, rows and empty state).
     * `render_composer_item_preview($post_id, $context)` (static): One row of those lists (text trimmed after escaping, badges, `time.bitstream-local-time` for the schedule/modified time).
     * `user_bit_count($author_id, $status)` (static): How many of an author's bits are `draft` or `future` (one SQL count, cached in `_bitstream_draft_count`/`_bitstream_scheduled_count` user meta until one of their bits changes: `flush_user_post_counts()`). Used for the composer's Drafts/Scheduled badges.
@@ -335,29 +335,18 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * Filter: `rest_prepare_bit` -> `hide_locked_rest_meta`
 
 ### [includes/class-pwa-manager.php](includes/class-pwa-manager.php)
-* **Description**: Oversees dynamic PWA generation, Web Share Target processing, and Web Push notifications.
+* **Description**: The installable app: branding, head tags, manifest, service worker and their rewrites. Shares and shortcuts are in `includes/pwa/class-share-target.php`, push in `includes/pwa/class-push-notifications.php` (below).
 * **Component Interactions**: Intercepts queries to render [manifest.json](manifest.json) or [sw.js](sw.js).
 * **Classes & Functions**:
+  * `BitStream_PWA_Manager` (component `pwa_manager`)
     * `release_channel()`: `'nightly'`, `'beta'` or `''` (stable), opt-in only via the `BITSTREAM_NIGHTLY` / `BITSTREAM_BETA` constants in `wp-config.php` (never derived from the host name).
     * `branding()` (static): The one place that picks the release channel's name, app name, logos (192/512/SVG) and theme colour; used by the head tags, manifest, notifications, service worker (`BITSTREAM_BRAND_NAME` / `BITSTREAM_BRAND_LOGO`), the embed label logo and the share-image watermark.
     * `pwa_assets()`: On BitStream pages (`BitStream_Shortcodes::is_bitstream_request()`), prints manifest URLs, apple touch icons, theme colors, and registers the service worker. Only BitStream's own legacy registrations (script `?bitstream_sw=` outside its scope) are unregistered.
     * `flag_cache_purge()` / `print_cache_purge_script()`: On `wp_logout`, sets the `bitstream_sw_purge` cookie; the next page (or the "logged out" login screen) deletes the `bitstream-*` Cache Storage entries and clears the cookie.
     * `service_worker_version()`: Plugin version + `sw.js` mtime; used in the worker URL and served as `BITSTREAM_CACHE_VERSION` (the cache name).
     * `service_worker_url()` / `service_worker_scope()`: The single service worker script URL (`?bitstream_sw=main&v=<version>.<mtime>`) and scope. Every registration (head script, push button in `bitstream-timeline.js` via `bitstream_ajax.sw_url`) must use this URL — a second URL for the same scope swaps workers mid-navigation.
-    * `is_trusted_share_request()`: Share-target POSTs must come from the OS share sheet (`Sec-Fetch-Site: none`) or this site (`same-origin`); without Fetch Metadata, by Origin/Referer host.
     * `serve_service_worker()` / `serve_manifest()`: Renders files on query matches.
-    * `handle_shortcut_requests()`: Intercepts shortcut paths to load the composer.
-    * `handle_media_share()` / `handle_single_file_upload()`: Processes Web Share Target upload items (cross-site POSTs refused; files go through `BitStream_Media::create_attachment()`; logged-out hand-offs rate-limited and stored in `bitstream_shared_*` transients with the extracted link and cleaned text).
-    * `share_composer_url($url, $title, $text, $media_ids, $default_tab)` (private): The composer link for a share (POST share target and the `new-rebit` shortcut). `read_share_request($_POST|$_GET, $prefix)` (static): the share's text/title/url (`{$prefix}text` first), sanitized and capped (5000/500/2000 characters) and never decoded twice, for the share target (logged in or out), the `new-rebit` shortcut and the composer (`shared_*`). `share_fields($url, $title, $text)` (static): the share as the composer takes it (also used by `render_composer_form()`). `extract_share_url()` / `clean_share_text()` (static): the share's link (trailing sentence punctuation and unbalanced brackets dropped by `trim_url_punctuation($url)`) and the text without it or the punctuation after it, line breaks kept (also used by the composer; the browser copy in `bitstream-composer.js` handles files shared through the service worker).
-    * `generate_vapid_keys()` / `get_vapid_keys()`: Encryption key utilities.
-    * `push_subject()` (static): The VAPID subject: the Settings value, or `mailto:` + the admin email (sending and Settings → Notifications).
-    * `push_service_hosts()` (filter `bitstream_push_service_hosts`) / `sanitize_push_subscription($data)`: Subscriptions must be HTTPS endpoints on a browser push service (FCM, Mozilla, Apple, WNS); only `endpoint` + `keys` are stored.
-    * `update_push_subscriptions(callable $mutate)` (static): read-modify-write of `bitstream_push_subscriptions` under a MySQL named lock; used by subscribe/unsubscribe and the send job's pruning.
-    * `handle_save_push_subscription()`: Registers/removes subscriptions (validated, rate-limited, at most `MAX_PUSH_SUBSCRIPTIONS`, never evicting existing ones).
-    * `on_post_status_transition($new_status, $old_status, $post)`: Fires a cron dispatch event on bit publication (not for password-protected bits; `send_push_notifications_cron()` re-checks status and password when it runs).
     * `maybe_flush_rewrites()`: The one automatic rewrite refresh: flushes once per plugin version (`bitstream_flushed_version`) and prunes old flags (including 3.x's `bitstream_permalinks_flushed`). The manual way is Settings → Advanced → *Flush Rewrite Rules*.
-    * `send_push_notifications_cron($post_id)`: Background worker dispatching notifications with `wp_safe_remote_post` (no redirects); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
-    * `handle_get_latest_notification()`: Public endpoint the service worker calls on `push`: returns title/body/url/image for `?post_id=` (published, not password-protected) or else the latest such bit.
 * **Registered Hooks**:
   * Action: `wp_head` -> `pwa_assets`
   * Action: `wp_logout` -> `flag_cache_purge`
@@ -366,8 +355,33 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * Action: `init` -> `add_shortcut_rewrite`
   * Action: `template_redirect` -> `serve_service_worker`
   * Action: `template_redirect` -> `serve_manifest`
-  * Action: `template_redirect` -> `handle_shortcut_requests`
   * Filter: `query_vars` -> `add_query_vars`
+
+### [includes/pwa/class-share-target.php](includes/pwa/class-share-target.php)
+* **Description**: The Web Share Target and the app shortcuts (`/bitstream/new-bit/`, `/new-rebit/`).
+* **Classes & Functions**:
+  * `BitStream_Share_Target` (component `share_target`)
+    * `is_trusted_share_request()`: Share-target POSTs must come from the OS share sheet (`Sec-Fetch-Site: none`) or this site (`same-origin`); without Fetch Metadata, by Origin/Referer host.
+    * `handle_shortcut_requests()`: Intercepts shortcut paths to load the composer.
+    * `handle_media_share()` / `handle_single_file_upload()`: Processes Web Share Target upload items (cross-site POSTs refused; files go through `BitStream_Media::create_attachment()`; logged-out hand-offs rate-limited and stored in `bitstream_shared_*` transients with the extracted link and cleaned text).
+    * `share_composer_url($url, $title, $text, $media_ids, $default_tab)` (private): The composer link for a share (POST share target and the `new-rebit` shortcut). `read_share_request($_POST|$_GET, $prefix)` (static): the share's text/title/url (`{$prefix}text` first), sanitized and capped (5000/500/2000 characters) and never decoded twice, for the share target (logged in or out), the `new-rebit` shortcut and the composer (`shared_*`). `share_fields($url, $title, $text)` (static): the share as the composer takes it (also used by `render_composer_form()`). `extract_share_url()` / `clean_share_text()` (static): the share's link (trailing sentence punctuation and unbalanced brackets dropped by `trim_url_punctuation($url)`) and the text without it or the punctuation after it, line breaks kept (also used by the composer; the browser copy in `bitstream-composer.js` handles files shared through the service worker).
+    * `trim_url_punctuation($url)` (static): Drops sentence punctuation and unbalanced closing brackets after a shared link.
+* **Registered Hooks**:
+  * Action: `template_redirect` -> `handle_shortcut_requests`
+
+### [includes/pwa/class-push-notifications.php](includes/pwa/class-push-notifications.php)
+* **Description**: Web push: VAPID keys and JWTs (`sign_jwt()`, `der_to_p1363()`, `base64url_encode()`/`_decode()`), browser subscriptions and sending (payload encryption in `BitStream_Push_Crypto`).
+* **Classes & Functions**:
+  * `BitStream_Push_Notifications` (component `push_notifications`; `MAX_PUSH_SUBSCRIPTIONS` = 5000)
+    * `generate_vapid_keys()` / `get_vapid_keys()`: Encryption key utilities.
+    * `push_subject()` (static): The VAPID subject: the Settings value, or `mailto:` + the admin email (sending and Settings → Notifications).
+    * `push_service_hosts()` (filter `bitstream_push_service_hosts`) / `sanitize_push_subscription($data)`: Subscriptions must be HTTPS endpoints on a browser push service (FCM, Mozilla, Apple, WNS); only `endpoint` + `keys` are stored.
+    * `update_push_subscriptions(callable $mutate)` (static): read-modify-write of `bitstream_push_subscriptions` under a MySQL named lock; used by subscribe/unsubscribe and the send job's pruning.
+    * `handle_save_push_subscription()`: Registers/removes subscriptions (validated, rate-limited, at most `MAX_PUSH_SUBSCRIPTIONS`, never evicting existing ones).
+    * `on_post_status_transition($new_status, $old_status, $post)`: Fires a cron dispatch event on bit publication (not for password-protected bits; `send_push_notifications_cron()` re-checks status and password when it runs).
+    * `send_push_notifications_cron($post_id)`: Background worker dispatching notifications with `wp_safe_remote_post` (no redirects); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
+    * `handle_get_latest_notification()`: Public endpoint the service worker calls on `push`: returns title/body/url/image for `?post_id=` (published, not password-protected) or else the latest such bit.
+* **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_save_push_subscription`, `wp_ajax_nopriv_bitstream_save_push_subscription`, `wp_ajax_bitstream_get_latest_notification`, `wp_ajax_nopriv_bitstream_get_latest_notification`
   * Action: `transition_post_status` -> `on_post_status_transition`
   * Action: `bitstream_send_push_notifications_job` -> `send_push_notifications_cron`
@@ -446,7 +460,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 * **Description**: Service worker tracking lifecycle caching.
 * **Configuration Details**:
   * Cache Registry: `CACHE_NAME` is `bitstream-<BITSTREAM_CACHE_VERSION>` (old ones deleted on activate). `ASSETS_TO_CACHE` precaches the feed page, primary stylesheet, scripts, manifest and logos. At runtime only same-origin plugin files and `wp-includes` static files are cached (stale-while-revalidate) through `putRuntime()`, which keeps one copy per file path and at most `MAX_RUNTIME_ENTRIES` (80) runtime entries. Feed navigations are network-first with the cached feed as offline fallback; caches are purged after logout (`BitStream_PWA_Manager::print_cache_purge_script()`).
-  * Interceptor: Hijacks `/new-bit/` and `/new-rebit/` POST requests to parse incoming files. If local `formData` contains media, buffers streams into detached `Blob` handles via `slice()`, commits payloads safely with `transaction.oncomplete` in IndexedDB (`bitstream-pwa-share-db`), releases locks immediately with `db.close()`, and redirects directly to the composer feed. If local `formData` contains 0 files (e.g. mobile streaming limitations), cleanly falls back to forwarding the untouched POST request directly to the server (`fetch(request)`) where `BitStream_PWA_Manager::handle_media_share()` saves attachments and redirects via `media_ids`.
+  * Interceptor: Hijacks `/new-bit/` and `/new-rebit/` POST requests to parse incoming files. If local `formData` contains media, buffers streams into detached `Blob` handles via `slice()`, commits payloads safely with `transaction.oncomplete` in IndexedDB (`bitstream-pwa-share-db`), releases locks immediately with `db.close()`, and redirects directly to the composer feed. If local `formData` contains 0 files (e.g. mobile streaming limitations), cleanly falls back to forwarding the untouched POST request directly to the server (`fetch(request)`) where `BitStream_Share_Target::handle_media_share()` saves attachments and redirects via `media_ids`.
   * Notifications: On `push`, reads `post_id` from the (browser-decrypted) payload, fetches `bitstream_get_latest_notification&post_id=…` and shows it tagged `bitstream-bit-<id>`; payload-free pushes show the latest bit. Click routing focuses/navigates an open feed window.
 
 ---

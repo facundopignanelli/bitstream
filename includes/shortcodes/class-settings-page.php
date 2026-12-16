@@ -242,9 +242,9 @@ class BitStream_Settings_Page
     private function render_settings_push()
     {
         $enable_push = get_option('bitstream_enable_push_notifications', '1') === '1';
-        $push_subject = BitStream_PWA_Manager::push_subject();
+        $push_subject = BitStream_Push_Notifications::push_subject();
 
-        $keys = BitStream_PWA_Manager::get_vapid_keys();
+        $keys = BitStream_Push_Notifications::get_vapid_keys();
         $vapid_public = isset($keys['public_key']) ? $keys['public_key'] : '';
 
         $subscriptions = get_option('bitstream_push_subscriptions', []);

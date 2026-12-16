@@ -1,0 +1,583 @@
+<?php
+/**
+ * Web push: VAPID keys and JWTs, browser subscriptions, and sending a notification when a
+ * bit is published (in a cron job).
+ *
+ * @package BitStream
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class BitStream_Push_Notifications
+{
+    /** Most push subscriptions stored; new devices are refused (never evicting others) beyond it. */
+    const MAX_PUSH_SUBSCRIPTIONS = 5000;
+
+    public function __construct()
+    {
+        add_action('wp_ajax_bitstream_save_push_subscription', [$this, 'handle_save_push_subscription']);
+        add_action('wp_ajax_nopriv_bitstream_save_push_subscription', [$this, 'handle_save_push_subscription']);
+        add_action('wp_ajax_bitstream_get_latest_notification', [$this, 'handle_get_latest_notification']);
+        add_action('wp_ajax_nopriv_bitstream_get_latest_notification', [$this, 'handle_get_latest_notification']);
+        add_action('transition_post_status', [$this, 'on_post_status_transition'], 10, 3);
+        add_action('bitstream_send_push_notifications_job', [$this, 'send_push_notifications_cron']);
+    }
+
+    /**
+     * The VAPID subject push services can contact: the Settings value, or the site admin's email.
+     */
+    public static function push_subject() {
+        $subject = get_option('bitstream_push_subject');
+        return empty($subject) ? 'mailto:' . get_option('admin_email') : $subject;
+    }
+
+    /**
+     * Get or generate VAPID keys
+     */
+    public static function get_vapid_keys() {
+        $public_key = get_option('bitstream_vapid_public_key');
+        $private_key = get_option('bitstream_vapid_private_key');
+        
+        if (empty($public_key) || empty($private_key)) {
+            $keys = self::generate_vapid_keys();
+            if ($keys) {
+                update_option('bitstream_vapid_public_key', $keys['public_key'], false);
+                update_option('bitstream_vapid_private_key', $keys['private_key'], false);
+                return $keys;
+            }
+        }
+        
+        return [
+            'public_key' => $public_key,
+            'private_key' => $private_key
+        ];
+    }
+
+    /**
+     * Generate VAPID key pair
+     */
+    public static function generate_vapid_keys() {
+        if (!extension_loaded('openssl')) {
+            BitStream_Error_Logger::log('BitStream Push: OpenSSL extension is not enabled. VAPID keys cannot be generated.', 'error');
+            return false;
+        }
+
+        $cnf_path = tempnam(sys_get_temp_dir(), 'openssl_');
+        $config = [
+            "private_key_type" => OPENSSL_KEYTYPE_EC,
+            "curve_name" => "prime256v1",
+            "private_key_bits" => 384,
+        ];
+        
+        if ($cnf_path) {
+            $cnf_content = "[req]\ndistinguished_name = req_distinguished_name\n[req_distinguished_name]\n";
+            file_put_contents($cnf_path, $cnf_content);
+            $config['config'] = str_replace('/', DIRECTORY_SEPARATOR, $cnf_path);
+        }
+
+        $res = openssl_pkey_new($config);
+        if (!$res) {
+            if ($cnf_path) {
+                @unlink($cnf_path);
+            }
+            BitStream_Error_Logger::log('BitStream Push: Failed to generate EC key pair using OpenSSL. ' . openssl_error_string(), 'error');
+            return false;
+        }
+        
+        $private_key_pem = '';
+        $export_opts = [];
+        if ($cnf_path) {
+            $export_opts['config'] = str_replace('/', DIRECTORY_SEPARATOR, $cnf_path);
+        }
+        $export_res = openssl_pkey_export($res, $private_key_pem, null, $export_opts);
+        
+        if ($cnf_path) {
+            @unlink($cnf_path);
+        }
+
+        if (!$export_res) {
+            BitStream_Error_Logger::log('BitStream Push: Failed to export EC private key. ' . openssl_error_string(), 'error');
+            return false;
+        }
+        
+        $details = openssl_pkey_get_details($res);
+        if (!isset($details['ec'])) {
+            BitStream_Error_Logger::log('BitStream Push: Failed to get EC details from key.', 'error');
+            return false;
+        }
+        
+        $x = $details['ec']['x'];
+        $y = $details['ec']['y'];
+        
+        $public_key_bin = "\x04" . $x . $y;
+        $public_key_b64url = self::base64url_encode($public_key_bin);
+        
+        return [
+            'public_key' => $public_key_b64url,
+            'private_key' => $private_key_pem,
+        ];
+    }
+
+    /**
+     * Base64URL encode helper
+     */
+    public static function base64url_encode($data) {
+        return rtrim(str_replace(['+', '/'], ['-', '_'], base64_encode($data)), '=');
+    }
+
+    /**
+     * Base64URL decode helper
+     */
+    public static function base64url_decode($data) {
+        return base64_decode(str_replace(['-', '_'], ['+', '/'], $data));
+    }
+
+    /**
+     * Convert DER signature format to IEEE P1363 (concatenated R and S)
+     */
+    private static function der_to_p1363($der) {
+        if (ord($der[0]) !== 0x30) return false;
+        
+        $offset = 2;
+        if (ord($der[1]) & 0x80) {
+            $offset += ord($der[1]) & 0x7f;
+        }
+        
+        if (ord($der[$offset]) !== 0x02) return false;
+        $r_len = ord($der[$offset + 1]);
+        $r = substr($der, $offset + 2, $r_len);
+        $offset += 2 + $r_len;
+        
+        if (ord($der[$offset]) !== 0x02) return false;
+        $s_len = ord($der[$offset + 1]);
+        $s = substr($der, $offset + 2, $s_len);
+        
+        if (ord($r[0]) === 0 && strlen($r) > 32) {
+            $r = substr($r, 1);
+        }
+        if (ord($s[0]) === 0 && strlen($s) > 32) {
+            $s = substr($s, 1);
+        }
+        
+        $r = str_pad($r, 32, "\x00", STR_PAD_LEFT);
+        $s = str_pad($s, 32, "\x00", STR_PAD_LEFT);
+        
+        return $r . $s;
+    }
+
+    /**
+     * Sign JWT using EC private key (ES256)
+     */
+    public static function sign_jwt($private_key_pem, $claims) {
+        if (!extension_loaded('openssl')) {
+            return false;
+        }
+        $header = self::base64url_encode(json_encode(['alg' => 'ES256', 'typ' => 'JWT']));
+        $payload = self::base64url_encode(json_encode($claims));
+        $input = $header . '.' . $payload;
+        
+        $signature = '';
+        $success = openssl_sign($input, $signature, $private_key_pem, OPENSSL_ALGO_SHA256);
+        if (!$success) {
+            return false;
+        }
+        
+        $p1363_signature = self::der_to_p1363($signature);
+        if (!$p1363_signature) {
+            return false;
+        }
+        
+        return $input . '.' . self::base64url_encode($p1363_signature);
+    }
+
+    /**
+     * Hosts of the browsers' Web Push services. Subscription endpoints must be HTTPS URLs on one
+     * of these (an entry starting with "." matches any subdomain), so the server never sends
+     * requests to addresses chosen by a visitor. Filter: `bitstream_push_service_hosts`.
+     */
+    public static function push_service_hosts() {
+        return (array) apply_filters('bitstream_push_service_hosts', [
+            'fcm.googleapis.com',               // Chrome, Edge (Chromium), Opera, Samsung Internet
+            'android.googleapis.com',           // Legacy Chrome endpoints
+            'updates.push.services.mozilla.com', // Firefox
+            'push.services.mozilla.com',
+            '.notify.windows.com',              // Legacy Edge
+            'web.push.apple.com',               // Safari
+            '.push.apple.com',
+        ]);
+    }
+
+    /**
+     * Validate and normalise a push subscription (PushSubscription.toJSON()).
+     * Returns ['endpoint' => …, 'keys' => ['p256dh' => …, 'auth' => …]] or null.
+     */
+    public static function sanitize_push_subscription($data) {
+        if (!is_array($data) || empty($data['endpoint']) || !is_string($data['endpoint'])) {
+            return null;
+        }
+        $endpoint = trim($data['endpoint']);
+        if (strlen($endpoint) > 1024 || !wp_http_validate_url($endpoint)) {
+            return null;
+        }
+        $parts = wp_parse_url($endpoint);
+        if (empty($parts['scheme']) || strtolower($parts['scheme']) !== 'https' || empty($parts['host'])
+            || (isset($parts['port']) && (int) $parts['port'] !== 443) || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+        $host = strtolower($parts['host']);
+        $allowed = false;
+        foreach (self::push_service_hosts() as $service_host) {
+            $service_host = strtolower((string) $service_host);
+            if ($service_host === '') {
+                continue;
+            }
+            if ($service_host[0] === '.' ? substr($host, -strlen($service_host)) === $service_host : $host === $service_host) {
+                $allowed = true;
+                break;
+            }
+        }
+        if (!$allowed) {
+            return null;
+        }
+
+        $keys = [];
+        foreach (['p256dh', 'auth'] as $key) {
+            $value = isset($data['keys'][$key]) && is_string($data['keys'][$key]) ? $data['keys'][$key] : '';
+            if ($value !== '' && (strlen($value) > 200 || !preg_match('/^[A-Za-z0-9_\-=]+$/', $value))) {
+                return null;
+            }
+            $keys[$key] = $value;
+        }
+
+        return ['endpoint' => $endpoint, 'keys' => $keys];
+    }
+
+    /**
+     * AJAX handler to save or remove push subscription
+     */
+    public function handle_save_push_subscription() {
+        $raw_data = file_get_contents('php://input', false, null, 0, 8 * KB_IN_BYTES);
+        if (empty($raw_data)) {
+            wp_send_json_error('Empty payload', 400);
+        }
+        
+        $data = json_decode($raw_data, true);
+        $subscription = self::sanitize_push_subscription($data);
+        if (!$subscription) {
+            wp_send_json_error('Invalid subscription data', 400);
+        }
+
+        if (!BitStream_Rate_Limit::hit('push_subscription', 20, HOUR_IN_SECONDS)) {
+            wp_send_json_error('Too many requests. Please try again later.', 429);
+        }
+        
+        $endpoint = $subscription['endpoint'];
+        $action = isset($data['action']) ? sanitize_key($data['action']) : 'subscribe';
+        
+        $outcome = 'subscribed';
+        $saved = self::update_push_subscriptions(static function ($subscriptions) use ($action, $endpoint, $subscription, &$outcome) {
+            if ($action === 'unsubscribe') {
+                $outcome = 'unsubscribed';
+                return array_values(array_filter($subscriptions, static function ($sub) use ($endpoint) {
+                    return isset($sub['endpoint']) && $sub['endpoint'] !== $endpoint;
+                }));
+            }
+            foreach ($subscriptions as $i => $sub) {
+                if (isset($sub['endpoint']) && $sub['endpoint'] === $endpoint) {
+                    $subscriptions[$i] = $subscription;
+                    return $subscriptions;
+                }
+            }
+            // Never evict existing subscribers to make room for new ones.
+            if (count($subscriptions) >= self::MAX_PUSH_SUBSCRIPTIONS) {
+                $outcome = 'full';
+                return null;
+            }
+            $subscriptions[] = $subscription;
+            return $subscriptions;
+        });
+
+        if (!$saved) {
+            wp_send_json_error('Busy, please try again.', 503);
+        }
+        if ($outcome === 'full') {
+            wp_send_json_error('Subscription limit reached', 503);
+        }
+        wp_send_json_success(['message' => $outcome === 'unsubscribed' ? 'Successfully unsubscribed' : 'Successfully subscribed']);
+    }
+
+    /**
+     * AJAX handler to get latest notification data for service worker
+     */
+    public function handle_get_latest_notification() {
+        $args = [
+            'post_type' => 'bit',
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => 1,
+            'orderby' => 'date',
+            'order' => 'DESC'
+        ];
+
+        // The push message names the bit it is about; fall back to the latest one.
+        $requested_id = isset($_GET['post_id']) ? absint($_GET['post_id']) : 0;
+        if ($requested_id) {
+            $args['p'] = $requested_id;
+        }
+        
+        $query = new WP_Query($args);
+        if ($requested_id && !$query->have_posts()) {
+            unset($args['p']);
+            $query = new WP_Query($args);
+        }
+        
+        $brand = BitStream_PWA_Manager::branding();
+        $icon_file = $brand['logo_192'];
+        $default_title = $brand['channel'] === 'nightly' ? $brand['name'] : get_bloginfo('name');
+        
+        $data = [
+            'title' => $default_title,
+            'body' => 'A new post has been published!',
+            'url' => BitStream_Shortcodes::get_feed_page_url(),
+            'icon' => BITSTREAM_PLUGIN_URL . 'assets/images/' . $icon_file,
+            'badge' => BITSTREAM_PLUGIN_URL . 'assets/images/' . $icon_file
+        ];
+        
+        if ($query->have_posts()) {
+            $query->the_post();
+            $post_id = get_the_ID();
+            
+            // Text without the media gallery (its "+N" overlay is not part of the text).
+            $content = trim(preg_replace('/\s+/u', ' ', BitStream_Bit::text(get_post_field('post_content', $post_id))));
+            
+            if (mb_strlen($content) > 120) {
+                $content = mb_substr($content, 0, 117) . '...';
+            }
+            
+            $is_empty_content = empty($content);
+
+            $mood = BitStream_Bit::mood($post_id);
+            $mood_emoji = $mood['emoji'];
+            $mood_emotion = $mood['emotion'];
+
+            $data['title'] = 'New ' . $brand['name'] . ' Post';
+
+            if ($is_empty_content && !empty($mood_emotion)) {
+                // Mood-only bit: match timeline format
+                $data['body'] = BitStream_Bit::feeling_text(get_the_author(), $mood_emoji, $mood_emotion);
+            } else {
+                if ($is_empty_content) {
+                    $content = 'New update posted!';
+                }
+                $mood_prefix = !empty($mood_emotion) ? trim($mood_emoji . ' ' . $mood_emotion) . ' — ' : '';
+                $data['body'] = $mood_prefix . $content;
+            }
+            $data['url'] = BitStream_Bit::url($post_id);
+            
+            // Check if it's a ReBit
+            $rebit_url = BitStream_Bit::rebit_url($post_id);
+            if ($rebit_url !== '') {
+                $data['title'] = 'New ReBit Post';
+                
+                $summary = BitStream_Link_Data::get_summary($post_id);
+                $rebit_title = $summary['title'] !== '' ? $summary['title'] : $rebit_url;
+                
+                if (!$is_empty_content && $content !== 'New update posted!') {
+                    $data['body'] = $content . ' (shared: ' . $rebit_title . ')';
+                } else {
+                    $data['body'] = 'Shared a link: ' . $rebit_title;
+                }
+                
+                // Add OpenGraph image preview if available
+                if ($summary['image'] !== '') {
+                    $data['image'] = $summary['image'];
+                }
+            } else {
+                // The bit's first image.
+                foreach (BitStream_Bit::media_ids($post_id) as $media_id) {
+                    $img_src = wp_attachment_is_image($media_id) ? wp_get_attachment_image_src($media_id, 'large') : false;
+                    if ($img_src) {
+                        $data['image'] = $img_src[0];
+                        break;
+                    }
+                }
+            }
+        }
+        
+        wp_reset_postdata();
+        wp_send_json($data);
+    }
+
+    /**
+     * Hook to transition_post_status to schedule notification dispatch
+     */
+    public function on_post_status_transition($new_status, $old_status, $post) {
+        if ($post->post_type !== 'bit') {
+            return;
+        }
+        
+        if ($new_status === 'publish' && $old_status !== 'publish') {
+            if (get_option('bitstream_enable_push_notifications', '1') !== '1') {
+                return;
+            }
+            // Password-protected bits are not announced: the notification would reveal their text.
+            if ($post->post_password !== '') {
+                return;
+            }
+            
+            wp_schedule_single_event(time(), 'bitstream_send_push_notifications_job', [$post->ID]);
+        }
+    }
+
+    /**
+     * WP Cron job to send push notifications
+     */
+    public function send_push_notifications_cron($post_id) {
+        // Re-checked at send time: the bit may have been deleted, unpublished or protected since.
+        // (0 = a test push from Settings when there are no bits yet.)
+        if ($post_id && !BitStream_Bit::is_public($post_id)) {
+            return;
+        }
+
+        $subscriptions = get_option('bitstream_push_subscriptions', []);
+        if (empty($subscriptions) || !is_array($subscriptions)) {
+            return;
+        }
+
+        // Drop subscriptions that are not on a known push service (e.g. stored before
+        // endpoints were validated): they are never contacted.
+        $valid = array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $subscriptions)));
+        if (count($valid) !== count($subscriptions)) {
+            self::update_push_subscriptions(static function ($current) {
+                return array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $current)));
+            });
+        }
+        $subscriptions = $valid;
+        if (empty($subscriptions)) {
+            return;
+        }
+        
+        $keys = self::get_vapid_keys();
+        if (!$keys || empty($keys['public_key']) || empty($keys['private_key'])) {
+            return;
+        }
+        
+        $private_key = $keys['private_key'];
+        $public_key = $keys['public_key'];
+        
+        $subject = self::push_subject();
+        
+        $failed_endpoints = [];
+        $jwt_cache = [];
+        
+        foreach ($subscriptions as $sub) {
+            if (empty($sub['endpoint'])) {
+                continue;
+            }
+            
+            $endpoint = $sub['endpoint'];
+            $parsed = wp_parse_url($endpoint);
+            if (empty($parsed['host']) || empty($parsed['scheme'])) {
+                continue;
+            }
+            
+            $origin = $parsed['scheme'] . '://' . $parsed['host'];
+            
+            if (!isset($jwt_cache[$origin])) {
+                $claims = [
+                    'aud' => $origin,
+                    'exp' => time() + 12 * 3600,
+                    'sub' => $subject
+                ];
+                $jwt_cache[$origin] = self::sign_jwt($private_key, $claims);
+            }
+            
+            $jwt = $jwt_cache[$origin];
+            if (!$jwt) {
+                continue;
+            }
+            
+            // Encrypted payload with the bit's ID; empty (payload-free push) if the
+            // subscription has no keys or this server cannot encrypt.
+            $body = '';
+            if ($post_id && !empty($sub['keys']['p256dh']) && !empty($sub['keys']['auth'])) {
+                $body = (string) BitStream_Push_Crypto::encrypt(wp_json_encode(['post_id' => (int) $post_id]), $sub['keys']['p256dh'], $sub['keys']['auth']);
+            }
+
+            $response = self::send_push_request($endpoint, $jwt, $public_key, $body);
+            
+            if (is_wp_error($response)) {
+                continue;
+            }
+            
+            $code = wp_remote_retrieve_response_code($response);
+            if ($code === 410 || $code === 404) {
+                $failed_endpoints[] = $endpoint;
+            }
+        }
+        
+        if (!empty($failed_endpoints)) {
+            self::update_push_subscriptions(static function ($current) use ($failed_endpoints) {
+                return array_values(array_filter($current, static function ($sub) use ($failed_endpoints) {
+                    return isset($sub['endpoint']) && !in_array($sub['endpoint'], $failed_endpoints, true);
+                }));
+            });
+        }
+    }
+
+    /**
+     * Read-modify-write of the subscription list under a MySQL named lock, so two requests at the
+     * same time (two visitors subscribing, or a subscription during a send) cannot overwrite each
+     * other. $mutate gets the current list and returns the new one, or null to leave it unchanged.
+     *
+     * @param callable $mutate
+     * @return bool False when the lock could not be taken.
+     */
+    public static function update_push_subscriptions(callable $mutate)
+    {
+        global $wpdb;
+        if (!(int) $wpdb->get_var("SELECT GET_LOCK('bitstream_push_subscriptions', 5)")) {
+            return false;
+        }
+        try {
+            wp_cache_delete('bitstream_push_subscriptions', 'options');
+            $current = get_option('bitstream_push_subscriptions', []);
+            $next = $mutate(is_array($current) ? $current : []);
+            if (is_array($next)) {
+                update_option('bitstream_push_subscriptions', $next, false);
+            }
+            return true;
+        } finally {
+            $wpdb->query("SELECT RELEASE_LOCK('bitstream_push_subscriptions')");
+        }
+    }
+
+    /**
+     * Send HTTP POST to push service
+     */
+    private static function send_push_request($endpoint, $jwt, $public_key, $body = '') {
+        $headers = [
+            'TTL' => '86400',
+            'Urgency' => 'high',
+            'Authorization' => 'vapid t=' . $jwt . ', k=' . $public_key,
+        ];
+        if ($body !== '') {
+            $headers['Content-Encoding'] = 'aes128gcm';
+            $headers['Content-Type'] = 'application/octet-stream';
+        }
+        
+        $args = [
+            'headers' => $headers,
+            'body' => $body,
+            'timeout' => 5,
+            'redirection' => 0,
+            'httpversion' => '1.1',
+            'blocking' => true,
+        ];
+        
+        // wp_safe_remote_post() refuses private/reserved addresses.
+        return wp_safe_remote_post($endpoint, $args);
+    }
+}

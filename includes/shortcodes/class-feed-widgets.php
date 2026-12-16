@@ -76,7 +76,7 @@ class BitStream_Feed_Widgets
             return '';
         }
 
-        $keys = BitStream_PWA_Manager::get_vapid_keys();
+        $keys = BitStream_Push_Notifications::get_vapid_keys();
         $vapid_public = isset($keys['public_key']) ? $keys['public_key'] : '';
         if (empty($vapid_public)) {
             return '';

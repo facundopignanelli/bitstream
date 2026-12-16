@@ -41,7 +41,7 @@ class BitStream_Likes
     {
         if (is_user_logged_in()) {
             check_ajax_referer('bitstream_like_nonce', 'nonce');
-        } elseif (!BitStream_PWA_Manager::is_trusted_share_request()) {
+        } elseif (!BitStream_Share_Target::is_trusted_share_request()) {
             wp_send_json_error('Invalid request.', 403);
         }
 

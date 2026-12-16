@@ -104,7 +104,7 @@ class BitStream_Settings_Actions
             }
 
             if (isset($_POST['bitstream_regenerate_vapid'])) {
-                $keys = BitStream_PWA_Manager::generate_vapid_keys();
+                $keys = BitStream_Push_Notifications::generate_vapid_keys();
                 if (!$keys) {
                     return self::result('push', 'error', __('Failed to generate VAPID keys. Please check if the PHP OpenSSL extension is enabled and configured correctly on your server.', 'bitstream'));
                 }
@@ -121,7 +121,7 @@ class BitStream_Settings_Actions
                     'posts_per_page' => 1,
                     'fields'         => 'ids',
                 ]);
-                bitstream_component('pwa_manager')->send_push_notifications_cron($latest ? (int) $latest[0] : 0);
+                bitstream_component('push_notifications')->send_push_notifications_cron($latest ? (int) $latest[0] : 0);
                 $subscriptions = get_option('bitstream_push_subscriptions', []);
                 $count = is_array($subscriptions) ? count($subscriptions) : 0;
                 /* translators: %d: number of push subscriptions */

@@ -180,6 +180,8 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-admin-interface.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-block-editor.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/pwa/class-share-target.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/pwa/class-push-notifications.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-push-crypto.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rss-feeds.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php';
@@ -228,6 +230,8 @@ class BitStream_Plugin
         $this->components['admin_interface'] = new BitStream_Admin_Interface();
         $this->components['block_editor'] = new BitStream_Block_Editor();
         $this->components['pwa_manager'] = new BitStream_PWA_Manager();
+        $this->components['share_target'] = new BitStream_Share_Target();
+        $this->components['push_notifications'] = new BitStream_Push_Notifications();
         $this->components['rss_feeds'] = new BitStream_RSS_Feeds();
         $this->components['content_display'] = new BitStream_Content_Display();
         $this->components['embeds'] = new BitStream_Embeds();

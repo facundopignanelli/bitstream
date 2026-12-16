@@ -47,8 +47,8 @@ class BitStream_Push_Crypto
             return false;
         }
 
-        $ua_public = BitStream_PWA_Manager::base64url_decode((string) $p256dh);
-        $auth_secret = BitStream_PWA_Manager::base64url_decode((string) $auth);
+        $ua_public = BitStream_Push_Notifications::base64url_decode((string) $p256dh);
+        $auth_secret = BitStream_Push_Notifications::base64url_decode((string) $auth);
         if (strlen($ua_public) !== 65 || $ua_public[0] !== "\x04" || strlen($auth_secret) < 16) {
             return false;
         }
