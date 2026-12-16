@@ -41,6 +41,23 @@
         window.BitStream.confirm({ kind: 'delete', title: 'Confirm Delete', confirmLabel: 'Delete', message: message, onConfirm: onConfirm });
     }
 
+    /**
+     * Where to go once a bit is deleted: the same page, unless it only showed that bit
+     * (its own page, or the feed's ?highlight_bit= view), which would now be empty or a 404.
+     */
+    function urlAfterDelete(postId) {
+        const url = new URL(window.location.href);
+        if (document.body.classList.contains('single-bit') && window.bitstream_ajax && bitstream_ajax.feed_url) {
+            return bitstream_ajax.feed_url;
+        }
+        if (parseInt(url.searchParams.get('highlight_bit') || '0', 10) === postId) {
+            url.searchParams.delete('highlight_bit');
+            url.searchParams.delete('open_comments');
+        }
+        url.hash = '';
+        return url.toString();
+    }
+
     function showDiscardConfirmation(message, onConfirm, onSaveDraft = null) {
         window.BitStream.confirm({ kind: 'discard', title: 'Discard Changes?', confirmLabel: 'Discard', message: message, onConfirm: onConfirm, onSaveDraft: onSaveDraft });
     }
@@ -547,7 +564,7 @@
                             card.classList.add('bit-card-delete-fade');
                             setTimeout(() => {
                                 card.remove();
-                                window.location.reload();
+                                window.location.href = urlAfterDelete(postId);
                             }, 350);
                         }, 3000);
                     }

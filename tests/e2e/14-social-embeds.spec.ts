@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 // Social embed cards (includes/embeds/): providers, click-to-load players, fallbacks and
 // BitStream-to-BitStream rebits. Uses live public APIs, like the other rebit tests.
@@ -24,12 +25,7 @@ async function publish(page: Page, text: string) {
 }
 
 async function remove(page: Page, card: ReturnType<Page['locator']>) {
-  const del = card.locator('.bit-delete-post');
-  if (await del.isVisible()) {
-    page.once('dialog', (d) => d.accept());
-    await del.click();
-    await expect(card).toBeHidden({ timeout: 10000 });
-  }
+  await deleteBit(page, card);
 }
 
 test.describe('Social embeds', () => {

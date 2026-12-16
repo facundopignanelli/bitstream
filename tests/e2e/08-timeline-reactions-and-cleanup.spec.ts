@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 test.describe('Timeline Reactions, Sharing & Deletion (v3.4.0)', () => {
   test.beforeEach(async ({ page }) => {
@@ -57,23 +58,13 @@ test.describe('Timeline Reactions, Sharing & Deletion (v3.4.0)', () => {
     await editor.click();
     await page.keyboard.type(uniqueText);
     await page.locator('.bitstream-composer-submit').click();
+    await page.waitForURL(/.*highlight_bit=.*/, { timeout: 10000 });
 
     // 2. Wait for card to appear on timeline
     const card = page.locator('.bit-card', { hasText: uniqueText }).first();
     await expect(card).toBeVisible({ timeout: 10000 });
 
     // 3. Click delete action
-    const deleteBtn = card.locator('.bit-delete-post');
-    if (await deleteBtn.isVisible()) {
-      // Setup dialog confirmation handler
-      page.once('dialog', async (dialog) => {
-        await dialog.accept();
-      });
-
-      await deleteBtn.click();
-
-      // Card should be removed from the timeline
-      await expect(card).toBeHidden({ timeout: 10000 });
-    }
+    await deleteBit(page, card);
   });
 });

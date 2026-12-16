@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', () => {
   test.beforeEach(async ({ page }) => {
@@ -85,12 +86,7 @@ test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', 
     await expect(rebitSection.first()).toBeVisible({ timeout: 5000 });
 
     // 5. Cleanup: delete the test ReBit
-    const deleteBtn = rebitCard.locator('.bit-delete-post');
-    if (await deleteBtn.isVisible()) {
-      page.once('dialog', async (dialog) => { await dialog.accept(); });
-      await deleteBtn.click();
-      await expect(rebitCard).toBeHidden({ timeout: 10000 });
-    }
+    await deleteBit(page, rebitCard);
   });
 
   test('handles PWA Web Share Target redirect with shared text', async ({ page }) => {

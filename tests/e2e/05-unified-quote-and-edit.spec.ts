@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 import * as path from 'path';
 
 test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
@@ -73,12 +74,32 @@ test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
     await expect(updatedCard).toBeVisible({ timeout: 10000 });
 
     // 8. Cleanup: delete test bit
-    const deleteBtn = updatedCard.locator('.bit-delete-post');
-    if (await deleteBtn.isVisible()) {
-      page.once('dialog', async (dialog) => { await dialog.accept(); });
-      await deleteBtn.click();
-      await expect(updatedCard).toBeHidden({ timeout: 10000 });
-    }
+    await deleteBit(page, updatedCard);
+  });
+
+  test('keeps "<" and typed tags in a bit as plain text through publish and edit (v4.0.0)', async ({ page }) => {
+    const text = `LT${Date.now()} x<y, a <b>bold</b> tag, I <3 it & more`;
+    const editor = page.locator('#bitstream-quick-bit-content');
+    await editor.click();
+    await editor.fill('');
+    await page.keyboard.type(text);
+    await page.locator('.bitstream-composer-submit').click();
+    await page.waitForURL(/.*highlight_bit=.*/, { timeout: 10000 });
+
+    const card = page.locator('.bit-card', { hasText: text.slice(0, 15) }).first();
+    await expect(card).toBeVisible({ timeout: 10000 });
+    await expect(card.locator('.bit-card-content')).toContainText(text);
+    await expect(card.locator('.bit-card-content b')).toHaveCount(0);
+
+    await card.locator('.bit-edit').click();
+    await expect(page.locator('#bitstream-composer-edit-banner')).toBeVisible({ timeout: 10000 });
+    await expect(editor).toHaveText(text);
+    await page.locator('#bitstream-composer-edit-cancel-btn').click();
+
+    // Deleting the bit shown on its own (?highlight_bit=) returns to the feed, not an empty filter.
+    await deleteBit(page, card);
+    expect(page.url()).not.toContain('highlight_bit=');
+    await expect(page.locator('.bit-card').first()).toBeVisible();
   });
 
   test('completes a full quote bit lifecycle: quotes a bit, writes commentary, posts, and verifies nested quote card', async ({ page }) => {
@@ -114,12 +135,7 @@ test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
       await expect(nestedQuote.first()).toBeVisible({ timeout: 5000 });
 
       // Cleanup: delete the quote bit
-      const deleteBtn = newCard.locator('.bit-delete-post');
-      if (await deleteBtn.isVisible()) {
-        page.once('dialog', async (dialog) => { await dialog.accept(); });
-        await deleteBtn.click();
-        await expect(newCard).toBeHidden({ timeout: 10000 });
-      }
+      await deleteBit(page, newCard);
     }
   });
 
@@ -199,18 +215,8 @@ test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
     expect(Math.abs(nestedImgMargin.marginLeft - nestedImgMargin.marginRight)).toBeLessThanOrEqual(2);
 
     // 6. Cleanup: delete quote card and photo card
-    const deleteQuoteBtn = quoteCard.locator('.bit-delete-post');
-    if (await deleteQuoteBtn.isVisible()) {
-      page.once('dialog', async (dialog) => { await dialog.accept(); });
-      await deleteQuoteBtn.click();
-      await expect(quoteCard).toBeHidden({ timeout: 10000 });
-    }
+    await deleteBit(page, quoteCard);
 
-    const deletePhotoBtn = photoCard.locator('.bit-delete-post');
-    if (await deletePhotoBtn.isVisible()) {
-      page.once('dialog', async (dialog) => { await dialog.accept(); });
-      await deletePhotoBtn.click();
-      await expect(photoCard).toBeHidden({ timeout: 10000 });
-    }
+    await deleteBit(page, photoCard);
   });
 });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 import * as path from 'path';
 
 test.describe('Media Upload, Cropping & Lightbox (v3.4.0)', () => {
@@ -69,12 +70,7 @@ test.describe('Media Upload, Cropping & Lightbox (v3.4.0)', () => {
     await expect(lightbox).toBeHidden({ timeout: 5000 });
 
     // 8. Cleanup: delete the test bit
-    const deleteBtn = card.locator('.bit-delete-post');
-    if (await deleteBtn.isVisible()) {
-      page.once('dialog', async (dialog) => { await dialog.accept(); });
-      await deleteBtn.click();
-      await expect(card).toBeHidden({ timeout: 10000 });
-    }
+    await deleteBit(page, card);
   });
 
   test('opens image cropper modal, inspects crop controls, and applies crop', async ({ page }) => {
