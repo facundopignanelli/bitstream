@@ -24,6 +24,12 @@ test.describe('Media Upload, Cropping & Lightbox (v3.4.0)', () => {
     const previewThumb = page.locator('.bitstream-composer-preview-media-thumb img');
     await expect(previewThumb).toBeVisible({ timeout: 5000 });
 
+    // The composer preview opens the lightbox too (the uploader hands the click to it).
+    await page.locator('.bitstream-media-preview-item img').first().click();
+    await expect(page.locator('.bitstream-lightbox')).toBeVisible({ timeout: 5000 });
+    await page.locator('.bitstream-lightbox-close').click();
+    await expect(page.locator('.bitstream-lightbox')).toBeHidden({ timeout: 5000 });
+
     // 3. Type text into micro-editor
     const editor = page.locator('#bitstream-quick-bit-content');
     await editor.click();

@@ -1545,7 +1545,7 @@
 }
 
 .bitstream-composer-scheduled-info {
-    flex: 1 1 0%;
+    flex: 1 1 auto;
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -1646,11 +1646,6 @@
 
 .bitstream-composer-scheduled-item {
     cursor: default;
-}
-
-.bitstream-composer-scheduled-info {
-    flex: 1 1 auto;
-    min-width: 0;
 }
 
 .bitstream-composer-scheduled-actions {
@@ -2435,16 +2430,13 @@ a.bitstream-filter-chip:hover {
     }
 }
 
-/* Card styling for grid layout */
+/* Card styling for grid layout (the rest of the card: "Step 4: Card Component Styles") */
 .bit-card {
     position: relative;
-    width: 100%;
-    margin: 0;
     height: auto;
     align-self: start;
     border: 1px solid var(--bitstream-border) !important;
     max-width: none !important;
-    box-sizing: border-box;
     z-index: 2;
 }
 
@@ -2600,7 +2592,7 @@ a.bitstream-filter-chip:hover {
 
 .bit-timestamp {
     position: relative;
-    cursor: default;
+    cursor: pointer;
 }
 
 .bit-timestamp[data-timestamp-tooltip]::after {
@@ -2931,8 +2923,6 @@ a.bitstream-filter-chip:hover {
 @media (max-width: 767px) {
     .bitstream-feed-layout {
         grid-template-columns: minmax(0, 1fr) !important;
-        padding-left: 0.5rem !important;
-        padding-right: 0.5rem !important;
     }
 
     .bitstream-feed-layout,
@@ -2962,7 +2952,6 @@ a.bitstream-filter-chip:hover {
         margin: 0 0 1rem 0 !important;
         padding: 1rem !important;
         width: 100% !important;
-        max-width: 100% !important;
         box-sizing: border-box !important;
         position: relative !important;
         left: 0 !important;
@@ -5550,21 +5539,9 @@ iframe[src*="youtube-nocookie.com"] {
     box-sizing: border-box;
 }
 
-.bitstream-quoted-preview img,
-.bit-card-quoted-nested img {
-    max-width: 100%;
-    height: auto;
-    display: block;
-    margin: 0.5em auto;
-    border-radius: 15px;
-}
-
+/* Quoted videos keep the image spacing (the card video rule sets margin: 0 auto). */
 .bitstream-quoted-preview video,
 .bit-card-quoted-nested video {
-    max-width: 100% !important;
-    width: auto !important;
-    height: auto !important;
-    display: block !important;
     margin: 0.5em auto !important;
 }
 
@@ -7260,9 +7237,7 @@ img.emoji {
     margin: 0;
     padding: 1.5rem;
     width: 100%;
-    max-width: none;
     box-sizing: border-box;
-    border: 1px solid var(--bitstream-border-subtle);
     border-radius: 15px;
     background: var(--bitstream-surface);
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
@@ -7309,10 +7284,6 @@ img.emoji {
 
 .bit-mood-status strong {
     color: var(--bitstream-accent);
-}
-
-.bit-timestamp {
-    cursor: pointer;
 }
 
 .bit-card-content {

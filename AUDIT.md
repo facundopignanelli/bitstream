@@ -1110,6 +1110,44 @@ Line numbers are as of commit `b881c04`.
 - `composer_tab`, `post_type` and `post` are read by unrelated screens (the wp-admin "Add New"
   redirect, the block editor, the composer); every other parameter has one reader.
 
+## 5n. Fourteenth pass: code that never runs (audit 2026-12-16)
+
+Found by matching post/user meta keys, transients and scheduled events against their readers and
+writers (all match), listing click selectors handled by more than one script, and listing CSS
+declarations that a later rule for the same selector overrides (or an `!important` one beats).
+Line numbers are as of commit `e57a961`.
+
+**Done 2026-12-16**: all items below. Backend 437/437, desktop E2E 62/62 (the media test now also
+opens the lightbox from the composer preview), mobile 2/2. Computed styles on the feed (desktop,
+mobile, signed in and out) and the Scheduled/Drafts screens are the same before and after (the only
+differences are images still loading, in both directions).
+
+### Same job, two ways
+
+- [x] The lightbox's page-wide click handler had a branch for composer preview items, but the
+  uploader binds the preview itself, opens the lightbox and stops the click, so the branch never
+  ran. *Done:* removed; the uploader's handler (which also keeps the click from the composer) stays.
+
+### CSS declarations that never apply
+
+- [x] `.bit-card` was set up in two top-level rules: the later one's `border` and `max-width` lost
+  to the earlier `!important` ones, and both set `margin`, `width` and `box-sizing`. *Done:* each
+  property once.
+- [x] `.bitstream-quoted-preview img` / `.bit-card-quoted-nested img` repeated the card image rule
+  word for word; the quoted video rule repeated it except for the margin. *Done:* the image rule is
+  gone and the video rule keeps only its margin.
+- [x] `.bitstream-composer-scheduled-info` and `.bit-timestamp` each had a second rule overriding
+  the first (`flex`, `cursor`). *Done:* one rule each, with the value that applied.
+- [x] On phones, `.bitstream-feed-layout` padding (0.5rem, then 0 a few lines later) and `.bit-card`
+  `max-width` were set twice in the same media query. *Done:* once.
+- [x] `bitstream-embeds.css`: the media, player and audio image rules repeated the width, height and
+  corner values the `!important` rule at the top already forces. *Done:* removed.
+
+### Kept on purpose
+
+- `.bitstream-settings table th` after `th, td`, and `.bit-rebit-label img.bs-embed-logo` after the
+  shared logo rule: a shared rule, then one override.
+
 ---
 
 ## Plan

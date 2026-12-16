@@ -2156,6 +2156,13 @@ $m5_q = static function ($url) { parse_str((string) parse_url($url, PHP_URL_QUER
 assert_test("5m: hashtag links in a bit keep the feed's filters (search with \"&\", mood) like the sidebar", $m5_q($m5_href($m5_first)) === ['bitstream_type' => 'bits', 'bitstream_search' => 'a&b', 'bitstream_hashtag' => 'm5tag', 'bitstream_emotion' => 'happy'], $m5_href($m5_first));
 assert_test("5m: hashtag links in bits added by Load more keep the feed's filters", $m5_q($m5_href($m5_more)) === ['bitstream_type' => 'rebits', 'bitstream_month' => '2026-01', 'bitstream_hashtag' => 'm5tag'], $m5_href($m5_more));
 echo "\n";
+// Code that never runs (AUDIT.md 5n)
+echo "Testing code that never runs (AUDIT.md 5n)...\n";
+$n5_lb = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-lightbox.js');
+$n5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css');
+assert_test("5n: composer previews open the lightbox through the uploader only", strpos($n5_lb, "e.target.closest('.bitstream-media-preview-item')") === false);
+assert_test("5n: .bit-timestamp and the scheduled-list info are styled once", preg_match_all('/^\.bit-timestamp\s*\{/m', $n5_css) === 1 && preg_match_all('/^\.bitstream-composer-scheduled-info\s*\{/m', $n5_css) === 1);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

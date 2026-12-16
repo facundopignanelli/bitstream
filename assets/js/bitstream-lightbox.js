@@ -248,7 +248,7 @@
     window.BitStream.Lightbox = {
         init: function () {
             document.body.addEventListener('click', (e) => {
-                // 1. Timeline Gallery / Single Media item clicks
+                // Timeline gallery / single media item clicks
                 let item = e.target.closest('.bitstream-gallery-media, .bitstream-gallery-overlay, .bitstream-gallery-item-has-overlay');
                 let isSingleMedia = false;
 
@@ -303,16 +303,7 @@
                         return;
                     }
                 }
-
-                // 2. Composer/Modal Preview item clicks
-                const previewItem = e.target.closest('.bitstream-media-preview-item');
-                if (previewItem && !e.target.closest('.bitstream-media-preview-remove-item') && !e.target.closest('.bitstream-media-preview-crop-item')) {
-                    if (previewItem.closest('.bitstream-media-preview-grid')) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        openFromPreviewItem(previewItem);
-                    }
-                }
+                // Composer preview items are opened by the uploader (BitStream.Lightbox.openFromPreviewItem).
             });
         },
         open: openLightbox,
