@@ -122,7 +122,7 @@ class BitStream_ReBit_Mappings {
         $mappings = self::get_all_mappings();
 
         // Dynamic path-based mapping for Instagram URLs (posts, reels, stories)
-        if (!empty($url) && stripos($domain, 'instagram.com') !== false) {
+        if (!empty($url) && self::host_matches($domain, 'instagram.com')) {
             $parsed_path = trim(parse_url($url, PHP_URL_PATH) ?? '', '/');
             $segments = explode('/', $parsed_path);
             if (!empty($segments[0])) {
@@ -136,27 +136,36 @@ class BitStream_ReBit_Mappings {
             }
         }
         
+        $host = self::normalize_domain($domain);
         foreach ($mappings as $mapping) {
-            if (stripos($domain, $mapping['domain']) !== false) {
+            if (self::host_matches($host, $mapping['domain'] ?? '')) {
                 return $mapping;
             }
         }
         
         // Fallback domain normalization for YouTube (e.g. youtu.be / youtube-nocookie.com -> youtube.com)
-        $normalized_domain = null;
-        if (stripos($domain, 'youtu.be') !== false || stripos($domain, 'youtube-nocookie.com') !== false) {
-            $normalized_domain = 'youtube.com';
-        }
-        
-        if ($normalized_domain) {
+        if (self::host_matches($host, 'youtu.be') || self::host_matches($host, 'youtube-nocookie.com')) {
             foreach ($mappings as $mapping) {
-                if (stripos($normalized_domain, $mapping['domain']) !== false) {
+                if (self::host_matches('youtube.com', $mapping['domain'] ?? '')) {
                     return $mapping;
                 }
             }
         }
         
         return null;
+    }
+
+    /**
+     * Whether a host is a mapping's domain or one of its subdomains (m.youtube.com matches
+     * youtube.com; netflix.com does not match x.com).
+     */
+    public static function host_matches($host, $domain) {
+        $host = self::normalize_domain($host);
+        $domain = self::normalize_domain($domain);
+        if ($host === '' || $domain === '') {
+            return false;
+        }
+        return $host === $domain || substr($host, -strlen('.' . $domain)) === '.' . $domain;
     }
     
     /**

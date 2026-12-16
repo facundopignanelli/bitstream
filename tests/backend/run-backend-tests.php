@@ -2226,6 +2226,17 @@ wp_delete_attachment($v5_image, true);
 assert_test("5v: videos keep their URL for preview and full display", $v5_vp['url'] !== '' && $v5_vp['preview_url'] === $v5_vp['url'] && $v5_vp['full_web_url'] === $v5_vp['url'] && $v5_vp['mime'] === 'video/mp4');
 assert_test("5v: an image without generated sizes uses its original for both", $v5_ip['url'] !== '' && $v5_ip['preview_url'] === $v5_ip['url'] && $v5_ip['full_web_url'] === $v5_ip['url']);
 echo "\n";
+// Bugs found while polishing 4.0 (release bug hunt)
+echo "Testing release bug hunt fixes...\n";
+$bh_admin = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 0);
+$bh_prev_mappings = get_option(BitStream_ReBit_Mappings::OPTION_KEY, null);
+BitStream_ReBit_Mappings::reset_default_mappings();
+$bh_map = static function ($host) { $m = BitStream_ReBit_Mappings::get_mapping_for_domain($host, 'https://' . $host . '/a'); return $m ? $m['domain'] : null; };
+assert_test("Bug hunt: links to netflix.com, dropbox.com or box.com are not labelled as X posts", $bh_map('netflix.com') === null && $bh_map('dropbox.com') === null && $bh_map('box.com') === null);
+assert_test("Bug hunt: a mapping still covers its subdomains and www", $bh_map('x.com') === 'x.com' && $bh_map('mobile.x.com') === 'x.com' && $bh_map('www.github.com') === 'github.com' && $bh_map('m.youtube.com') === 'youtube.com' && $bh_map('youtube-nocookie.com') === 'youtube.com');
+//@@BH_MORE@@
+$bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {
