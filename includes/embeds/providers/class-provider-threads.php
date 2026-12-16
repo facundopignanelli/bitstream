@@ -33,11 +33,6 @@ class BitStream_Embed_Provider_Threads extends BitStream_Embed_Provider
         return null;
     }
 
-    public static function matches($url)
-    {
-        return self::parse_url($url) !== null;
-    }
-
     public static function fetch($url)
     {
         $parts = self::parse_url($url);

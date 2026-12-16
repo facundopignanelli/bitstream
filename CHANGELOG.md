@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Shared Text**: Text shared to BitStream from another app keeps its line breaks instead of arriving as one line.
 - **Shared Links**: A shared link whose address contains encoded characters (such as `%26`) reaches the composer unchanged.
 - **Hashtag Links**: Hashtags inside bits link to the feed with all of its current filters (including the mood, and searches containing "&"), also in bits added by *Load More*.
+- **Composer Button**: The submit button's label always matches what it will do; for example, it no longer stays on "Publish Rebit" after you remove the link.
 - **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
 - **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
 

@@ -26,11 +26,6 @@ class BitStream_Embed_Provider_Bluesky extends BitStream_Embed_Provider
         return preg_match('#^/profile/([^/]+)/post/([a-z0-9]+)#i', $path, $m) ? [rawurldecode($m[1]), $m[2]] : null;
     }
 
-    public static function matches($url)
-    {
-        return self::parse_url($url) !== null;
-    }
-
     public static function fetch($url)
     {
         $parts = self::parse_url($url);

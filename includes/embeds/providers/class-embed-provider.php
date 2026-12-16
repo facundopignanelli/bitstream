@@ -15,14 +15,15 @@ if (!defined('ABSPATH')) {
 abstract class BitStream_Embed_Provider
 {
     /**
-     * Whether this provider handles the URL.
+     * Whether this provider handles the URL: by default, whether its own static parse_url()
+     * (the post's parts, or null) recognises it.
      *
      * @param string $url
      * @return bool
      */
     public static function matches($url)
     {
-        return false;
+        return method_exists(static::class, 'parse_url') && static::parse_url($url) !== null;
     }
 
     /**

@@ -121,6 +121,18 @@
     }
 
     // --- Capture card as PNG blob ---
+    // The play button drawn over videos and embeds in a shared image (inline styles: the clone is
+    // rendered to a picture, and this is always-dark/light media UI).
+    function sharePlayOverlay() {
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;';
+        const circle = document.createElement('div');
+        circle.style.cssText = 'width:50px;height:50px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
+        circle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--bitstream-accent, #2c6e49)"><path d="M8 5v14l11-7z"/></svg>';
+        overlay.appendChild(circle);
+        return overlay;
+    }
+
     async function captureBitCard(card) {
         await loadHtmlToImage();
         
@@ -171,16 +183,8 @@
             const videoReplaceContainer = document.createElement('div');
             videoReplaceContainer.style.cssText = 'position:relative;width:100%;display:block;border-radius:15px;overflow:hidden;';
 
-            const playOverlay = document.createElement('div');
-            playOverlay.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;';
-
-            const playCircle = document.createElement('div');
-            playCircle.style.cssText = 'width:50px;height:50px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
-            playCircle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--bitstream-accent, #2c6e49)"><path d="M8 5v14l11-7z"/></svg>`;
-
-            playOverlay.appendChild(playCircle);
             videoReplaceContainer.appendChild(img);
-            videoReplaceContainer.appendChild(playOverlay);
+            videoReplaceContainer.appendChild(sharePlayOverlay());
 
             const outerWrapper = clonedVideo.closest('.mejs-container') || clonedVideo.closest('.wp-video') || clonedVideo.parentNode;
             if (outerWrapper && outerWrapper !== clone && outerWrapper.parentNode) {
@@ -196,15 +200,7 @@
             const iframeReplaceContainer = document.createElement('div');
             iframeReplaceContainer.style.cssText = 'position:relative;width:100%;height:0;padding-bottom:56.25%;background:#1e293b;border-radius:15px;overflow:hidden;';
 
-            const playOverlay = document.createElement('div');
-            playOverlay.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;';
-
-            const playCircle = document.createElement('div');
-            playCircle.style.cssText = 'width:50px;height:50px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
-            playCircle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--bitstream-accent, #2c6e49)"><path d="M8 5v14l11-7z"/></svg>`;
-
-            playOverlay.appendChild(playCircle);
-            iframeReplaceContainer.appendChild(playOverlay);
+            iframeReplaceContainer.appendChild(sharePlayOverlay());
 
             const embedWrapper = iframe.closest('.wp-video') || iframe.parentNode;
             if (embedWrapper && embedWrapper !== clone && embedWrapper.parentNode) {

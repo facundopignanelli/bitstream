@@ -81,6 +81,31 @@ test.describe('Composer Inline Popovers (v3.4.0)', () => {
     await expect(scheduleBadge).toBeHidden();
   });
 
+  // One rule for the submit button's label, kept in step with the link and the schedule (v4.0.0).
+  test('the submit button names what it will do', async ({ page }) => {
+    // Offline: the link preview request fails, and the link is attached as a plain card.
+    await page.route(/admin-ajax\.php/, (route) => route.request().postData()?.includes('bitstream_fetch_og_data') ? route.abort() : route.continue());
+    const submit = page.locator('.bitstream-composer-submit');
+    await expect(submit).toHaveText('Post Bit');
+
+    await page.locator('[data-composer-popover-trigger="rebit"]').click();
+    await page.locator('#bitstream-composer-rebit-popover-input').fill('https://example.com/label-test');
+    await page.locator('#bitstream-composer-rebit-popover-input').press('Enter');
+    await expect(page.locator('#bitstream-composer-rebit-url')).toHaveValue('https://example.com/label-test');
+    await expect(submit).toHaveText('Publish Rebit');
+
+    await page.locator('[data-composer-remove="rebit"]').click();
+    await expect(submit).toHaveText('Post Bit');
+
+    await page.locator('[data-composer-popover-trigger="schedule"]').click();
+    await page.locator('#bitstream-popover-schedule-datetime').fill(new Date(Date.now() + 48 * 3600 * 1000).toISOString().slice(0, 16));
+    await page.locator('#bitstream-popover-schedule-set').click();
+    await expect(submit).toHaveText('Schedule Bit');
+
+    await page.locator('[data-composer-remove="schedule"]').click();
+    await expect(submit).toHaveText('Post Bit');
+  });
+
   // One status helper for every status line: an empty message clears it (boxed statuses hide).
   test('clearing a status message hides its box (v4.0.0)', async ({ page }) => {
     const shown = await page.evaluate(() => {

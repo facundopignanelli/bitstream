@@ -155,7 +155,29 @@
                     }
                 }
 
+                // The submit button's label, from the composer's state (new or edited bit, its status,
+                // link, schedule). Called by syncPreviewArea(), which runs after every such change.
+                function updateSubmitLabel() {
+                    if (!submitBtn || submitBtn.dataset.bitstreamBusy === '1') return;
+                    const isEdit = hEditPostId && hEditPostId.value !== '0';
+                    const isRebit = form.dataset.composerType === 'rebit';
+                    const isScheduled = hScheduleEnabled && hScheduleEnabled.value === '1';
+                    const status = form.dataset.editPostStatus || '';
+                    let label;
+                    if (isEdit && status !== '' && status !== 'publish') {
+                        label = isScheduled ? 'Update Scheduled Post' : 'Publish Draft';
+                    } else if (isEdit) {
+                        label = isRebit ? 'Update Rebit' : 'Update Bit';
+                    } else if (isScheduled) {
+                        label = 'Schedule Bit';
+                    } else {
+                        label = isRebit ? 'Publish Rebit' : 'Post Bit';
+                    }
+                    submitBtn.textContent = label;
+                }
+
                 function syncPreviewArea() {
+                    updateSubmitLabel();
                     const hasRebit = previewRebit && !previewRebit.hidden;
                     const hasMedia = previewMedia && !previewMedia.hidden;
                     const hasSched = previewSchedule && !previewSchedule.hidden;
@@ -305,11 +327,12 @@
                     }
 
                     if (hEditPostId) hEditPostId.value = String(postId);
+                    delete form.dataset.editPostStatus; // known once the bit's data has loaded
                     form.dataset.composerType = postType === 'rebit' ? 'rebit' : 'bit';
                     if (postType === 'rebit' && textarea) textarea.required = false;
                     if (editBanner) editBanner.hidden = false;
                     if (editBannerTitle) editBannerTitle.textContent = postType === 'rebit' ? `Editing Rebit #${postId}` : `Editing Bit #${postId}`;
-                    if (submitBtn) submitBtn.textContent = postType === 'rebit' ? 'Update Rebit' : 'Update Bit';
+                    updateSubmitLabel();
                     if (composerSaveDraftActionBtn) composerSaveDraftActionBtn.style.display = 'none';
 
                     showComposer();
@@ -319,7 +342,7 @@
                     if (hEditPostId) hEditPostId.value = '0';
                     delete form.dataset.editPostStatus;
                     if (editBanner) editBanner.hidden = true;
-                    if (submitBtn) submitBtn.textContent = 'Post Bit';
+                    updateSubmitLabel();
                     if (composerSaveDraftActionBtn) composerSaveDraftActionBtn.style.display = 'block';
                     if (scheduleBtn) {
                         scheduleBtn.disabled = false;
@@ -481,7 +504,6 @@
                             form.dataset.composerType = actualPostType === 'rebit' ? 'rebit' : 'bit';
                             if (actualPostType === 'rebit' && textarea) textarea.required = false;
                             if (editBannerTitle) editBannerTitle.textContent = actualPostType === 'rebit' ? `Editing Rebit #${postId}` : `Editing Bit #${postId}`;
-                            if (submitBtn) submitBtn.textContent = actualPostType === 'rebit' ? 'Update Rebit' : 'Update Bit';
 
                             applyEditData(data);
 
@@ -514,10 +536,7 @@
                     if (hEditPostId) hEditPostId.value = '0';
                     if (editBanner) editBanner.hidden = true;
                     form.dataset.composerType = 'bit';
-                    if (submitBtn) {
-                        const isScheduled = hScheduleEnabled && hScheduleEnabled.value === '1';
-                        submitBtn.textContent = isScheduled ? 'Schedule Bit' : 'Post Bit';
-                    }
+                    updateSubmitLabel();
                     if (composerSaveDraftActionBtn) composerSaveDraftActionBtn.style.display = 'block';
 
                     // Clear any previous Rebit state
@@ -611,7 +630,7 @@
                     if (hEditPostId) hEditPostId.value = '0';
                     form.dataset.composerType = 'bit';
                     if (textarea) textarea.required = true;
-                    if (submitBtn) submitBtn.textContent = 'Post Bit';
+                    updateSubmitLabel();
                     if (composerSaveDraftActionBtn) {
                         composerSaveDraftActionBtn.style.display = 'block';
                     }
@@ -780,22 +799,9 @@
                             if (hScheduleEnabled) hScheduleEnabled.value = '0';
                             setScheduleDatetime('');
                             if (previewSchedule) previewSchedule.hidden = true;
-                            if (submitBtn) {
-                                const isEdit = hEditPostId && hEditPostId.value !== '0';
-                                if (isEdit) {
-                                    submitBtn.textContent = 'Publish Draft';
-                                } else {
-                                    const isRebit = form.dataset.composerType === 'rebit';
-                                    submitBtn.textContent = isRebit ? 'Publish Rebit' : 'Post Bit';
-                                }
-                            }
                         }
                         if (type === 'draft') {
                             if (hEditPostId) hEditPostId.value = '0';
-                            if (submitBtn) {
-                                const isRebit = form.dataset.composerType === 'rebit';
-                                submitBtn.textContent = isRebit ? 'Publish Rebit' : 'Post Bit';
-                            }
                         }
                         if (type === 'mood') {
                             if (hMoodEmoji) hMoodEmoji.value = '';
@@ -808,14 +814,6 @@
                             if (previewQuoteCard) previewQuoteCard.innerHTML = '';
                             const hasRebit = hRebitUrl && hRebitUrl.value.trim();
                             form.dataset.composerType = hasRebit ? 'rebit' : 'bit';
-                            if (submitBtn) {
-                                const isEdit = hEditPostId && hEditPostId.value !== '0';
-                                if (isEdit) {
-                                    submitBtn.textContent = hasRebit ? 'Update Rebit' : 'Update Bit';
-                                } else {
-                                    submitBtn.textContent = hasRebit ? 'Publish Rebit' : 'Post Bit';
-                                }
-                            }
                         }
                         syncPreviewArea();
                     });
@@ -1911,16 +1909,7 @@
                                 if (previewSchedule) previewSchedule.hidden = true;
                             }
 
-                            const isScheduled = d.schedule_enabled === '1';
-                            const isPublished = d.post_status === 'publish';
-
-                            if (submitBtn) {
-                                if (isPublished) {
-                                    submitBtn.textContent = d.post_type === 'rebit' ? 'Update Rebit' : 'Update Bit';
-                                } else {
-                                    submitBtn.textContent = isScheduled ? 'Update Scheduled Post' : 'Publish Draft';
-                                }
-                            }
+                            updateSubmitLabel();
 
 
                             syncPreviewArea();
@@ -2199,48 +2188,36 @@
                     window.BitStream.setBusy(rebitPopoverFetchBtn, true, 'Attaching...');
                     setRebitStatus('Fetching link preview...');
 
+                    // Attach the link (with or without the server's preview data) and close the popover.
+                    const attach = (editable, message) => {
+                        if (hRebitUrl) hRebitUrl.value = url;
+                        const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
+                        form.dataset.composerType = hasQuote ? 'bit' : 'rebit';
+                        if (textarea) textarea.required = false;
+                        renderRebitLivePreview(url);
+                        updateRebitEditVisibility(url, editable);
+                        if (previewRebit) previewRebit.hidden = false;
+                        syncPreviewArea();
+                        closeAllPopovers();
+                        if (rebitPopoverInput) rebitPopoverInput.value = '';
+                        setRebitStatus('');
+                        setStatus(message);
+                    };
 
                     window.BitStream.ajax('bitstream_fetch_og_data', { nonce: bitstream_ajax.og_fetch_nonce, url: url, post_id: '0' })
                         .then(data => {
                             if (!data.success) throw new Error(data.data || 'Fetch failed.');
                             const meta = data.data || {};
-                            if (hRebitUrl) hRebitUrl.value = url;
                             if (hRebitOgTitle) hRebitOgTitle.value = meta.title || '';
                             if (hRebitOgDesc) hRebitOgDesc.value = meta.description || '';
                             if (hRebitOgImage) hRebitOgImage.value = meta.image || '';
                             if (hRebitOgImageRemoved) hRebitOgImageRemoved.value = '0';
                             if (inlineRebitTitle) inlineRebitTitle.value = meta.title || '';
                             if (inlineRebitDesc) inlineRebitDesc.value = meta.description || '';
-
-                            const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
-                            form.dataset.composerType = hasQuote ? 'bit' : 'rebit';
-                            if (textarea) textarea.required = false;
-
-                            renderRebitLivePreview(url);
-                            updateRebitEditVisibility(url, meta.is_embeddable);
-                            if (previewRebit) previewRebit.hidden = false;
-                            syncPreviewArea();
-
-                            closeAllPopovers();
-                            if (rebitPopoverInput) rebitPopoverInput.value = '';
-                            setRebitStatus('');
-                            setStatus('Rebit attached.');
+                            attach(meta.is_embeddable, 'Rebit attached.');
                         })
-                        .catch(err => {
-                            if (hRebitUrl) hRebitUrl.value = url;
-                            const hasQuote = hQuotePostId && parseInt(hQuotePostId.value || '0', 10) > 0;
-                            form.dataset.composerType = hasQuote ? 'bit' : 'rebit';
-                            if (textarea) textarea.required = false;
-                            renderRebitLivePreview(url);
-                            // No answer from the server: treat it as a plain link card, which can be edited.
-                            updateRebitEditVisibility(url, false);
-                            if (previewRebit) previewRebit.hidden = false;
-                            syncPreviewArea();
-                            closeAllPopovers();
-                            if (rebitPopoverInput) rebitPopoverInput.value = '';
-                            setRebitStatus('');
-                            setStatus('Link attached.');
-                        })
+                        // No answer from the server: treat it as a plain link card, which can be edited.
+                        .catch(() => attach(false, 'Link attached.'))
                         .finally(() => {
                             window.BitStream.setBusy(rebitPopoverFetchBtn, false);
                         });
@@ -2688,10 +2665,6 @@
                             setScheduleDatetime(dt);
                             if (previewScheduleDate) previewScheduleDate.textContent = new Date(dt).toLocaleString();
                             if (previewSchedule) previewSchedule.hidden = false;
-                            if (submitBtn) {
-                                const isEdit = hEditPostId && hEditPostId.value !== '0';
-                                submitBtn.textContent = isEdit ? 'Update Scheduled Post' : 'Schedule Bit';
-                            }
                             syncPreviewArea();
                             closeAllPopovers();
                             setStatus('Schedule set.');
@@ -2705,10 +2678,6 @@
                             setScheduleDatetime('');
                             if (schedDatetime) schedDatetime.value = '';
                             if (previewSchedule) previewSchedule.hidden = true;
-                            if (submitBtn) {
-                                const isEdit = hEditPostId && hEditPostId.value !== '0';
-                                submitBtn.textContent = isEdit ? 'Publish Draft' : 'Post Bit';
-                            }
                             syncPreviewArea();
                             closeAllPopovers();
                             setStatus('Schedule cleared.');

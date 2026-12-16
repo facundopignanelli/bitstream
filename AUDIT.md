@@ -1148,6 +1148,37 @@ differences are images still loading, in both directions).
 - `.bitstream-settings table th` after `th, td`, and `.bit-rebit-label img.bs-embed-logo` after the
   shared logo rule: a shared rule, then one override.
 
+## 5o. Fifteenth pass: copied blocks (audit 2026-12-16)
+
+Found by comparing every run of six normalized lines (strings and numbers blanked) across the PHP
+and JS files. Line numbers are as of commit `f5bb299`.
+
+**Done 2026-12-16**: all items below. Backend 437/437, desktop E2E 63/63 (new: "the submit button
+names what it will do"), mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **The composer's button label.** Thirteen places set the submit button's text, each with its
+  own rule: removing the quote gave "Publish Rebit", removing the link left it there, attaching a
+  link or clearing a schedule on a new rebit gave "Post Bit", and the label for an edited bit was
+  decided twice (before and after its data loaded). Already in 3.4.1. *Done:* `updateSubmitLabel()`
+  holds the rule and `syncPreviewArea()`, which runs after every composer change, calls it.
+
+### Copied blocks
+
+- [x] `fetchAndAttachRebit()` attached the link with the same eleven lines in its success and
+  failure paths. *Done:* one local `attach(editable, message)`.
+- [x] The shared-image capture drew the same play button for videos and embeds. *Done:*
+  `sharePlayOverlay()`.
+- [x] Bluesky, Instagram, Threads and TikTok each had `matches($url) { return self::parse_url($url)
+  !== null; }`. *Done:* the base provider answers for any provider with a static `parse_url()`.
+
+### Kept on purpose
+
+- Hook lists (`add_action` blocks, `require_once` lists), the cropper's eight handles, and the
+  sidebar and mobile search screen, which print the same filter blocks with different wrappers
+  through `BitStream_Feed_Sidebar`.
+
 ---
 
 ## Plan
