@@ -2515,6 +2515,11 @@
                     const modal = composerRoot.querySelector('.bitstream-composer-modal-' + modalName);
                     if (!modal) return;
                     window.BitStream.Timeline.parseEmojis(modal);
+                    // Times in the writer's own timezone, as the schedule picker shows them.
+                    modal.querySelectorAll('time.bitstream-local-time[datetime]').forEach(el => {
+                        const local = utcToLocalInput(el.getAttribute('datetime'));
+                        if (local) el.textContent = local.replace('T', ' ');
+                    });
                     const filterBtns = modal.querySelectorAll('.' + filterClass);
                     filterBtns.forEach(btn => {
                         btn.addEventListener('click', () => {

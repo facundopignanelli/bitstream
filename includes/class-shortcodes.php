@@ -86,11 +86,12 @@ class BitStream_Shortcodes
             echo '</div>';
         }
 
-        if ($context === 'scheduled') {
-            echo '<small>Scheduled for ' . esc_html(get_the_date('Y-m-d H:i', $post_id)) . '</small>';
-        } else {
-            echo '<small>Last modified ' . esc_html(get_the_modified_date('Y-m-d H:i', $post_id)) . '</small>';
-        }
+        // The exact moment (UTC) is in datetime: the composer shows it in the writer's own
+        // timezone, like the schedule picker (the text is the site's time until then).
+        $scheduled = $context === 'scheduled';
+        $gmt = $scheduled ? get_post_time('Y-m-d\TH:i:s\Z', true, $post_id) : get_post_modified_time('Y-m-d\TH:i:s\Z', true, $post_id);
+        $local = $scheduled ? get_the_date('Y-m-d H:i', $post_id) : get_the_modified_date('Y-m-d H:i', $post_id);
+        echo '<small>' . ($scheduled ? 'Scheduled for ' : 'Last modified ') . '<time class="bitstream-local-time" datetime="' . esc_attr($gmt) . '">' . esc_html($local) . '</time></small>';
     }
 
 
