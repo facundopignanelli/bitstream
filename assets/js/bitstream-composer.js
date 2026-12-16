@@ -1943,6 +1943,14 @@
                         } else if (popoverName === 'mood') {
                             exitMoodEditMode();
                             renderMoodReactions();
+                        } else if (popoverName === 'schedule') {
+                            // Start from the bit's current schedule (not a value left from another bit).
+                            const dtInput = popover.querySelector('.bitstream-composer-schedule-datetime-input');
+                            if (dtInput) {
+                                const scheduled = hScheduleEnabled && hScheduleEnabled.value === '1' && hScheduleDatetime ? hScheduleDatetime.value : '';
+                                dtInput.value = scheduled;
+                                dtInput.min = utcToLocalInput(new Date().toISOString());
+                            }
                         }
                         positionPopover(popover, triggerBtn);
                     }

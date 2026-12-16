@@ -74,11 +74,20 @@ test.describe('Composer Inline Popovers (v3.4.0)', () => {
     const expectedUtc = await page.evaluate((v) => new Date(v).toISOString(), dateString);
     await expect(page.locator('#bitstream-composer-schedule-utc')).toHaveValue(expectedUtc);
 
-    // Reopen popover and clear schedule
+    // Reopen popover: it shows the time already set; clear the schedule
     await scheduleTrigger.click();
     await expect(schedulePopover).toBeVisible();
+    await expect(dateInput).toHaveValue(dateString);
     await page.locator('#bitstream-popover-schedule-clear').click();
     await expect(scheduleBadge).toBeHidden();
+
+    // A schedule removed from the preview is not offered again by the picker
+    await scheduleTrigger.click();
+    await dateInput.fill(dateString);
+    await page.locator('#bitstream-popover-schedule-set').click();
+    await page.locator('.bitstream-composer-preview-remove[data-composer-remove="schedule"]').click();
+    await scheduleTrigger.click();
+    await expect(dateInput).toHaveValue('');
   });
 
   // One rule for the submit button's label, kept in step with the link and the schedule (v4.0.0).
