@@ -258,6 +258,7 @@ A full map of every file, class, hook and test is kept in **[ARCHITECTURE.md](AR
 ### Modular Codebase Structure
 - **Core Controller**: [bitstream.php](bitstream.php) — Bootstraps constants, lifecycle hooks, and helper wrappers.
 - **Custom Post Type**: [includes/class-post-type.php](includes/class-post-type.php) — Registers `bit` CPT, daily auto-titling (`Bit #YYYY-MM-DD:001`), and SQL metadata search.
+- **Feed Views**: [includes/class-shortcodes.php](includes/class-shortcodes.php) and [includes/shortcodes/](includes/shortcodes/) — the `[bitstream]` feed, the composer form, the Settings page and the feed widgets.
 - **Display Engine**: [includes/class-content-display.php](includes/class-content-display.php) — Card markup rendering, nested quote cards, and hashtag linking.
 - **AJAX Endpoints**: [includes/ajax/](includes/ajax/) — one class per area: composer (posting, editing, drafts, deleting), media (uploads, cropping), feed (Load More, quote previews), link previews and ReBit mappings.
 - **Domain Helpers**: [includes/class-media.php](includes/class-media.php), [class-bit-media.php](includes/class-bit-media.php), [class-likes.php](includes/class-likes.php), [class-moods.php](includes/class-moods.php), [class-share-images.php](includes/class-share-images.php), [class-client-data.php](includes/class-client-data.php) — media rules, a bit's attachments, likes, moods, share-image cache and the data sent to the browser.

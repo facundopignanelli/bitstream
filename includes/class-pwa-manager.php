@@ -538,7 +538,7 @@ class BitStream_PWA_Manager {
 
     /**
      * The link in a share: its URL field, or the first URL in its text or title. The composer
-     * (BitStream_Shortcodes::render_composer_form) uses the same rule; for files shared through the
+     * (BitStream_Composer_Form::render_composer_form) uses the same rule; for files shared through the
      * service worker the browser applies it (extractShareUrl() in bitstream-composer.js).
      */
     public static function extract_share_url($shared_url, $shared_text, $shared_title) {

@@ -53,6 +53,20 @@ function assert_test($description, $condition, $failure_details = '') {
     }
 }
 
+/**
+ * Source of a file and of the module files split out of it (for checks that read code).
+ */
+function bs_src($rel) {
+    $dirs = [
+        'includes/class-shortcodes.php' => 'includes/shortcodes/*.php',
+    ];
+    $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
+    foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
+        $src .= "\n" . file_get_contents($file);
+    }
+    return $src;
+}
+
 // -----------------------------------------------------------------------------
 // 1. Core Plugin Loading & Constants
 // -----------------------------------------------------------------------------
@@ -1040,7 +1054,7 @@ $sec_get = $_GET;
 $_GET = ['post_type' => 'bit', 'shared_key' => 'bs_sec_unrelated_' . $sec_suffix];
 wp_set_current_user(1);
 ob_start();
-BitStream_Shortcodes::render_composer_form();
+BitStream_Composer_Form::render_composer_form();
 ob_end_clean();
 $_GET = $sec_get;
 assert_test("Security: shared_key cannot read or delete other transients", get_transient('bs_sec_unrelated_' . $sec_suffix) !== false);
@@ -1222,7 +1236,7 @@ $m_intro = get_option('bitstream_feed_intro_title', '__unset__');
 wp_set_current_user($m_admin);
 $_POST = ['bitstream_save_feed_intro' => '1', 'bitstream_feed_intro_title' => 'Audit intro ' . $m_suffix, 'bitstream_feed_intro_nonce' => wp_create_nonce('bitstream_feed_intro_save')];
 $_REQUEST = $_POST;
-(new BitStream_Shortcodes())->render_settings([]);
+bitstream_component('settings_page')->render_settings([]);
 $m_after_render = get_option('bitstream_feed_intro_title', '__unset__');
 $m_dispatch = new ReflectionMethod('BitStream_Settings_Actions', 'dispatch');
 $m_dispatch->setAccessible(true);
@@ -1483,10 +1497,10 @@ assert_test("Audit2 B3: other users do not see it liked", strpos($b2_card_other,
 // B4 — editing someone else's bit refreshes the author's counts.
 $b2_edit_target = $b2_bit(['post_content' => 'Editor will change this']);
 update_user_meta($b2_author, '_bitstream_draft_count', 99);
-remove_action('transition_post_status', ['BitStream_Shortcodes', 'flush_user_post_counts_on_transition'], 10); // test the composer's own flush
+remove_action('transition_post_status', ['BitStream_Composer_Form', 'flush_user_post_counts_on_transition'], 10); // test the composer's own flush
 wp_set_current_user($b2_editor);
 $b2_er = bs_sec_ajax([bitstream_component('composer_ajax'), 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'edit_post_id' => $b2_edit_target, 'bit_content' => 'Editor changed this'], $b2_editor);
-add_action('transition_post_status', ['BitStream_Shortcodes', 'flush_user_post_counts_on_transition'], 10, 3);
+add_action('transition_post_status', ['BitStream_Composer_Form', 'flush_user_post_counts_on_transition'], 10, 3);
 assert_test("Audit2 B4: the bit author's cached counts are cleared when an editor saves their bit", !empty($b2_er['success']) && get_user_meta($b2_author, '_bitstream_draft_count', true) === '', wp_json_encode([$b2_er, get_user_meta($b2_author, '_bitstream_draft_count', true), get_post_field('post_content', $b2_edit_target)]));
 
 // B5 — protected bits are not announced by push.
@@ -1792,7 +1806,7 @@ $_GET = ['post_id' => (string) $e5_gal];
 $e5_note = bs_sec_ajax([bitstream_component('pwa_manager'), 'handle_get_latest_notification'], [], 0);
 $_GET = [];
 assert_test("5c: push notifications leave out the gallery's '+N'", ($e5_note['body'] ?? '') === 'Gallery text ' . $e5_suffix && ($e5_note['url'] ?? '') === BitStream_Bit::url($e5_gal), wp_json_encode($e5_note));
-$e5_preview = new ReflectionMethod('BitStream_Shortcodes', 'render_composer_item_preview');
+$e5_preview = new ReflectionMethod('BitStream_Composer_Form', 'render_composer_item_preview');
 $e5_preview->setAccessible(true);
 ob_start();
 $e5_preview->invoke(null, $e5_gal, 'draft');
@@ -1935,13 +1949,13 @@ for ($d5_i = 0; $d5_i < 52; $d5_i++) {
     $d5_posts[] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => $d5_author, 'post_content' => 'Draft ' . $d5_i]);
 }
 $d5_posts[] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'future', 'post_author' => $d5_author, 'post_content' => 'Later', 'post_date' => gmdate('Y-m-d H:i:s', time() + 86400 * 3)]);
-BitStream_Shortcodes::flush_user_post_counts($d5_author);
-assert_test("5d: the draft count is not capped at 50", BitStream_Shortcodes::user_bit_count($d5_author, 'draft') === 52, (string) BitStream_Shortcodes::user_bit_count($d5_author, 'draft'));
-assert_test("5d: the scheduled count is counted the same way", BitStream_Shortcodes::user_bit_count($d5_author, 'future') === 1);
+BitStream_Composer_Form::flush_user_post_counts($d5_author);
+assert_test("5d: the draft count is not capped at 50", BitStream_Composer_Form::user_bit_count($d5_author, 'draft') === 52, (string) BitStream_Composer_Form::user_bit_count($d5_author, 'draft'));
+assert_test("5d: the scheduled count is counted the same way", BitStream_Composer_Form::user_bit_count($d5_author, 'future') === 1);
 assert_test("5d: the count is cached until a bit changes", (int) get_user_meta($d5_author, '_bitstream_draft_count', true) === 52);
 wp_trash_post($d5_posts[0]);
-assert_test("5d: changing a bit refreshes the count", BitStream_Shortcodes::user_bit_count($d5_author, 'draft') === 51);
-assert_test("5d: an unknown status counts nothing", BitStream_Shortcodes::user_bit_count($d5_author, 'publish') === 0 && BitStream_Shortcodes::user_bit_count(0, 'draft') === 0);
+assert_test("5d: changing a bit refreshes the count", BitStream_Composer_Form::user_bit_count($d5_author, 'draft') === 51);
+assert_test("5d: an unknown status counts nothing", BitStream_Composer_Form::user_bit_count($d5_author, 'publish') === 0 && BitStream_Composer_Form::user_bit_count(0, 'draft') === 0);
 assert_test("5d: the unused quick-action builders are gone", !method_exists('BitStream_Shortcodes', 'get_quick_actions') && !method_exists('BitStream_Shortcodes', 'render_quick_action_links'));
 assert_test("5d: the unused wrappers and bulk mapping save are gone", !function_exists('bitstream_render_rebit_section') && !function_exists('bitstream_render_nested_quoted_card') && !method_exists('BitStream_ReBit_Mappings', 'save_mappings') && function_exists('bitstream_render_card'));
 
@@ -1967,16 +1981,16 @@ assert_test("5d: another author cannot load or delete the bit", ($d5_load['data'
 // Settings: classes on the colour tokens, BitStream's own confirm dialog.
 $d5_admin = wp_insert_user(['user_login' => 'bs_d5a_' . $d5_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'd5a' . $d5_suffix . '@example.com', 'role' => 'administrator']);
 wp_set_current_user($d5_admin);
-$d5_settings = (new BitStream_Shortcodes())->render_settings([]);
+$d5_settings = bitstream_component('settings_page')->render_settings([]);
 wp_set_current_user(0);
 // The panels this audit restyled (the Colours section's swatches carry their colour as data).
 $d5_panels = '';
 foreach (['render_settings_rss', 'render_settings_push', 'render_settings_advanced'] as $d5_m) {
-    $d5_rm = new ReflectionMethod('BitStream_Shortcodes', $d5_m);
+    $d5_rm = new ReflectionMethod('BitStream_Settings_Page', $d5_m);
     $d5_rm->setAccessible(true);
     wp_set_current_user($d5_admin);
     ob_start();
-    $d5_rm->invoke(new BitStream_Shortcodes());
+    $d5_rm->invoke(bitstream_component('settings_page'));
     $d5_panels .= ob_get_clean();
 }
 wp_set_current_user(0);
@@ -1989,7 +2003,7 @@ assert_test("5d: Settings buttons and fields use classes, not inline styles", $d
 assert_test("5d: destructive Settings buttons use BitStream's confirm dialog", strpos($d5_settings, 'return confirm(') === false && substr_count($d5_settings, 'data-bitstream-confirm="') === 3 && substr_count($d5_settings, 'button-danger') >= 2);
 
 // One empty-feed message.
-$d5_empty = new ReflectionMethod('BitStream_Shortcodes', 'render_empty_feed');
+$d5_empty = new ReflectionMethod('BitStream_Feed_Widgets', 'render_empty_feed');
 $d5_empty->setAccessible(true);
 ob_start();
 $d5_empty->invoke(null, 'Nothing <here>');
@@ -2004,7 +2018,7 @@ ob_start();
 BitStream_Settings_Actions::render_notice('advanced');
 $e5_notice = ob_get_clean();
 assert_test("5e: a Settings notice uses the notice classes, not inline colours", $e5_notice === '<div class="notice notice-error bitstream-settings-notice is-error" role="status"><p>Bad &lt;thing&gt;</p></div>', $e5_notice);
-$e5_src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php');
+$e5_src = bs_src('includes/class-shortcodes.php');
 preg_match_all('/style="[^"]*"/', $e5_src, $e5_styles);
 assert_test("5e: the feed and composer markup has no inline styles except hidden-until-JS ones", count(array_diff(array_unique($e5_styles[0]), ['style="display: none;"', 'style="display:none;"'])) === 0, implode(' | ', array_unique($e5_styles[0])));
 $e5_cd = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php');
@@ -2080,7 +2094,7 @@ echo "\n";
 // One of each on a page (AUDIT.md 5j)
 echo "Testing one of each on a page (AUDIT.md 5j)...\n";
 assert_test("5j: the localized data holds no unused admin_url", !array_key_exists('admin_url', BitStream_Client_Data::get_localized_data()));
-$j5_push = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php');
+$j5_push = bs_src('includes/class-shortcodes.php');
 assert_test("5j: the push widget (printed several times a page) carries no id", strpos($j5_push, 'id="bitstream-push-widget-container"') === false);
 $j5_pid = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_content' => 'j5 single page', 'comment_status' => 'open']);
 $j5_closed = BitStream_Content_Display::render_card($j5_pid, true);
@@ -2137,7 +2151,7 @@ echo "\n";
 echo "Testing one helper per job (AUDIT.md 5l)...\n";
 $l5_req = BitStream_PWA_Manager::read_share_request(['shared_url' => 'https://example.com/?q=a%26b', 'url' => 'https://example.com/other', 'title' => 'Plain title', 'shared_text' => ''], 'shared_');
 assert_test("5l: the composer reads shared_* first, then the plain names, without decoding again", $l5_req === ['text' => '', 'title' => 'Plain title', 'url' => 'https://example.com/?q=a%26b'], wp_json_encode($l5_req));
-$l5_sc = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php');
+$l5_sc = bs_src('includes/class-shortcodes.php');
 assert_test("5l: no second urldecode of share fields", strpos($l5_sc, 'urldecode(') === false);
 $l5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
 assert_test("5l: the composer's modal status uses BitStream.setStatus", strpos($l5_comp, "modalStatusEl.classList.toggle") === false && strpos($l5_comp, "rebitPopoverStatus.classList.remove") === false);
@@ -2344,7 +2358,7 @@ assert_test("Bug hunt: excluding a word with \"&\" leaves the bit out", !in_arra
 wp_delete_post($bh_amp, true);
 // The Drafts list preview keeps a "<" in the text too.
 $bh_dlt = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_content' => 'x&lt;y and I &lt;3 it', 'post_author' => $bh_admin]);
-$bh_prev_m = new ReflectionMethod('BitStream_Shortcodes', 'render_composer_item_preview');
+$bh_prev_m = new ReflectionMethod('BitStream_Composer_Form', 'render_composer_item_preview');
 $bh_prev_m->setAccessible(true);
 ob_start(); $bh_prev_m->invoke(null, $bh_dlt, 'draft'); $bh_prev_html = ob_get_clean();
 assert_test("Bug hunt: the Drafts list preview keeps text after a \"<\"", strpos($bh_prev_html, 'x&lt;y and I &lt;3 it') !== false, $bh_prev_html);

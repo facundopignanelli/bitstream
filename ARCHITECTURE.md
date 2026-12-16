@@ -184,28 +184,52 @@ This index serves as the primary map for understanding the backend and frontend 
   * AJAX: `wp_ajax_bitstream_save_rebit_mapping`, `wp_ajax_bitstream_delete_rebit_mapping`, `wp_ajax_bitstream_reset_rebit_mappings`
 
 ### [includes/class-shortcodes.php](includes/class-shortcodes.php)
-* **Description**: Houses frontend HTML construction and registers the main timeline shortcodes.
+* **Description**: The `[bitstream]` feed shortcode, front-end asset loading and the feed page URL. The parts it prints live in `includes/shortcodes/` (below).
 * **Component Interactions**: Integrates with [assets/js/bitstream.js](assets/js/bitstream.js) and [assets/css/bitstream.css](assets/css/bitstream.css) for client rendering.
 * **Classes & Functions**:
   * `BitStream_Shortcodes`: Core layout compiler.
-    * `__construct()`: Registers frontend assets, footer forms, mobile layout filters, and cash flush triggers.
-    * `register_shortcodes()`: Registers `[bitstream]` and `[bitstream_settings]`.
+    * `__construct()`: Registers `[bitstream]`, the front-end assets, the mobile admin-bar filter and the feed-page cache reset.
+    * `register_shortcodes()`: Registers `[bitstream]` (`[bitstream_settings]` is `BitStream_Settings_Page`).
     * `is_bitstream_request()` (static): Whether the current front-end request is a BitStream page (single bit, bit archive, singular content with `[bitstream]`/`[bitstream_settings]`, or a URL under `/bitstream/`); filter `bitstream_is_bitstream_request`. Gates `enqueue_shortcode_assets()` and `BitStream_PWA_Manager::pwa_assets()`.
-    * `enqueue_shortcode_assets()`: On BitStream pages, loads styles, `bitstream-js`, `comment-reply` and (for editors) WP media frames, tagging their uploads with the `bitstream_upload` plupload param. `render_feed()`/`render_settings()` call `ensure_assets_enqueued()` so shortcodes rendered elsewhere still load them (late, in the footer).
+    * `enqueue_shortcode_assets()`: On BitStream pages, loads styles, `bitstream-js`, `comment-reply` and (for editors) WP media frames, tagging their uploads with the `bitstream_upload` plupload param. `render_feed()`/`BitStream_Settings_Page::render_settings()` call the public `ensure_assets_enqueued()` so shortcodes rendered elsewhere still load them (late, in the footer).
     * `render_feed($atts)`: Reads the filters with `BitStream_Feed_Query::read_filters($_GET, 'bitstream_')`, queries with `build_args()`, and prints the filter blocks through `BitStream_Feed_Sidebar`. Outputs the complete microblogging timeline layout (filters, search, composer modals, scheduled drawers, profiles, and hashtag widgets). The composer form wraps its actions toolbar, status message, and submit button inside a `.bitstream-composer-bottom-bar` container, which becomes a sticky footer on mobile to keep controls visible when tall preview cards overflow the viewport.
-    * `render_settings($atts)`: Emits settings interface panels (personalization, domain mappings, RSS, notifications, advanced options). Markup uses classes on the colour tokens (`button-primary`/`-secondary`/`-danger`, `.bitstream-settings-field`, `-check`, `-actions`, `-box`, `-log`, `-code`, `-help`), not inline styles; destructive buttons carry `data-bitstream-confirm`. It only renders: forms post to `admin-post.php` through `BitStream_Settings_Actions` (see below) and each tab shows its one-time notice with `BitStream_Settings_Actions::render_notice()`.
-    * `get_feed_page_url($args = [])` (static): The page with `[bitstream]` (the one feed/composer URL; all "open the composer" and "highlight a bit" links use it).
-    * `render_composer_form()`: The composer. Reads shares from the URL or a `shared_key` hand-off (read with `BitStream_PWA_Manager::read_share_request($_GET, 'shared_')`; a link inside shared text becomes the link: `BitStream_PWA_Manager::share_fields()`), and prefills the text box, link field and media; the browser only reacts to those fields.
-    * `user_bit_count($author_id, $status)` (static): How many of an author's bits are `draft` or `future` (one SQL count, cached in `_bitstream_draft_count`/`_bitstream_scheduled_count` user meta until one of their bits changes: `flush_user_post_counts()`). Used for the composer's Drafts/Scheduled badges.
-    * `render_empty_feed($message)` (private static): The "no bits" card of the feed and the preview grid (`.bitstream-feed-empty`).
-    * `render_post_list_modal($kind, $query, $highlight_id)` (private): Prints the Drafts (`'drafts'`) and Scheduled (`'scheduled'`) list modals (same tabs, rows and empty state).
+    * `get_feed_page_url($args = [])` (static): The page with `[bitstream]` (the one feed/composer URL; all "open the composer" and "highlight a bit" links use it), cached in `bitstream_feed_page_url` until a page or post changes (`clear_feed_page_url_cache()`).
+    * `render_feed_preview()`: The `[bitstream mode="preview"]` grid.
     * `hide_mobile_admin_bar($show)`: Hides standard administrative bars on mobile timeline layouts.
 * **Registered Hooks**:
   * Action: `wp_enqueue_scripts` -> `enqueue_shortcode_assets`
   * Filter: `show_admin_bar` -> `hide_mobile_admin_bar`
   * Action: `clean_post_cache` -> `clear_feed_page_url_cache`
+
+### [includes/shortcodes/class-composer-form.php](includes/shortcodes/class-composer-form.php)
+* **Description**: The composer markup printed by the feed, its Drafts and Scheduled lists, and the cached draft/scheduled counts on their buttons.
+* **Classes & Functions**:
+  * `BitStream_Composer_Form` (component `composer_form`)
+    * `render_composer_form()` (static): The composer. Reads shares from the URL or a `shared_key` hand-off (read with `BitStream_PWA_Manager::read_share_request($_GET, 'shared_')`; a link inside shared text becomes the link: `BitStream_PWA_Manager::share_fields()`), and prefills the text box, link field and media; the browser only reacts to those fields.
+    * `render_post_list_modal($kind, $query, $highlight_id)` (static): Prints the Drafts (`'drafts'`) and Scheduled (`'scheduled'`) list modals (same tabs, rows and empty state).
+    * `render_composer_item_preview($post_id, $context)` (static): One row of those lists (text trimmed after escaping, badges, `time.bitstream-local-time` for the schedule/modified time).
+    * `user_bit_count($author_id, $status)` (static): How many of an author's bits are `draft` or `future` (one SQL count, cached in `_bitstream_draft_count`/`_bitstream_scheduled_count` user meta until one of their bits changes: `flush_user_post_counts()`). Used for the composer's Drafts/Scheduled badges.
+* **Registered Hooks**:
   * Action: `transition_post_status` -> `flush_user_post_counts_on_transition`
   * Action: `before_delete_post` -> `flush_user_post_counts_on_delete`
+
+### [includes/shortcodes/class-settings-page.php](includes/shortcodes/class-settings-page.php)
+* **Description**: The `[bitstream_settings]` shortcode and its tabs.
+* **Classes & Functions**:
+  * `BitStream_Settings_Page` (component `settings_page`)
+    * `render_settings($atts)` (also printed in the feed's Settings modal): Emits settings interface panels (personalization, domain mappings, RSS, notifications, advanced options). Markup uses classes on the colour tokens (`button-primary`/`-secondary`/`-danger`, `.bitstream-settings-field`, `-check`, `-actions`, `-box`, `-log`, `-code`, `-help`), not inline styles; destructive buttons carry `data-bitstream-confirm`. It only renders: forms post to `admin-post.php` through `BitStream_Settings_Actions` (see below) and each tab shows its one-time notice with `BitStream_Settings_Actions::render_notice()`.
+    * `render_settings_personalisation()`, `render_settings_mappings()`, `render_settings_rss()`, `render_settings_push()`, `render_settings_advanced()` (private): One tab each.
+* **Registered Hooks**:
+  * Shortcode: `bitstream_settings` -> `render_settings`
+
+### [includes/shortcodes/class-feed-widgets.php](includes/shortcodes/class-feed-widgets.php)
+* **Description**: Small blocks printed around the feed.
+* **Classes & Functions**:
+  * `BitStream_Feed_Widgets` (static)
+    * `render_about_box()`: The About box (sidebar and the mobile About modal).
+    * `get_public_rss_links()` / `render_public_rss_links()`: The public RSS feed links.
+    * `render_public_push_subscription_button()`: The "Get Notifications" button.
+    * `render_empty_feed($message)` (static): The "no bits" card of the feed and the preview grid (`.bitstream-feed-empty`).
 
 ### [includes/class-settings-actions.php](includes/class-settings-actions.php)
 * **Description**: Handles the front-end Settings forms (colours, feed intro, RSS flush, push settings/VAPID/test push, share-image cache, debug logs, media cleanup, reset) before any output, then redirects back (post/redirect/get).

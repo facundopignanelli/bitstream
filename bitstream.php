@@ -169,6 +169,9 @@ class BitStream_Plugin
             require_once BITSTREAM_PLUGIN_PATH . 'includes/ajax/class-' . $endpoint . '-ajax.php';
         }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php';
+        foreach (['composer-form', 'settings-page', 'feed-widgets'] as $view) {
+            require_once BITSTREAM_PLUGIN_PATH . 'includes/shortcodes/class-' . $view . '.php';
+        }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-settings-actions.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-og-fetcher.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-error-logger.php';
@@ -215,6 +218,8 @@ class BitStream_Plugin
         $this->components['link_preview_ajax'] = new BitStream_Link_Preview_Ajax();
         $this->components['rebit_mappings_ajax'] = new BitStream_Rebit_Mappings_Ajax();
         $this->components['shortcodes'] = new BitStream_Shortcodes();
+        $this->components['composer_form'] = new BitStream_Composer_Form();
+        $this->components['settings_page'] = new BitStream_Settings_Page();
         $this->components['settings_actions'] = new BitStream_Settings_Actions();
         $this->components['og_fetcher'] = new BitStream_OG_Fetcher();
         $this->components['error_logger'] = new BitStream_Error_Logger();

@@ -359,9 +359,9 @@ class BitStream_Composer_Ajax
         // $author_id is the user saving; when an editor edits someone else's bit,
         // the counts that change are the bit author's.
         $post_author = (int) get_post_field('post_author', $post_id);
-        BitStream_Shortcodes::flush_user_post_counts($post_author ?: $author_id);
+        BitStream_Composer_Form::flush_user_post_counts($post_author ?: $author_id);
         if ($post_author && $post_author !== (int) $author_id) {
-            BitStream_Shortcodes::flush_user_post_counts($author_id);
+            BitStream_Composer_Form::flush_user_post_counts($author_id);
         }
     }
 
