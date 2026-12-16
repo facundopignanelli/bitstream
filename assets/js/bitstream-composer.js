@@ -3065,7 +3065,6 @@
                                 }).filter(Boolean);
 
                                 if (normalizedFiles.length > 0) {
-                                    console.log('BitStream PWA: Passing shared files to uploadComposerMedia:', normalizedFiles);
                                     uploadComposerMedia(normalizedFiles);
                                 } else {
                                     setStatus('Could not read shared video file.', true);

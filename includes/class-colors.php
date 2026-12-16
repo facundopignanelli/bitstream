@@ -32,7 +32,6 @@ class BitStream_Colors
     /** Theme classes that switch BitStream to dark when the scheme is 'theme' or 'device'. */
     const DARK_CLASS_SELECTORS = 'body.dark-mode,.dark-theme,.is-dark-theme';
 
-    /** Pages that show BitStream (feed, single bit, settings): their background follows an explicit Appearance. */
     /** '1' (default) lets visitors and app installs pick their own light/dark mode; '0' hides the switch. */
     const OPTION_VISITOR_TOGGLE = 'bitstream_visitor_scheme_toggle';
 

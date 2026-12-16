@@ -19,13 +19,6 @@ class BitStream_RSS_Feeds {
     }
     
     /**
-     * Flush rewrite rules (call after updating feed rules)
-     */
-    public function flush_feeds() {
-        flush_rewrite_rules();
-    }
-    
-    /**
      * Add custom query variables
      */
     public function add_query_vars($vars) {
@@ -147,8 +140,9 @@ class BitStream_RSS_Feeds {
             // Prepare description - include ReBit info if applicable
             $description = '';
             if ($rebit_url) {
-                $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
-                $og_description = get_post_meta($post_id, '_bitstream_og_desc', true);
+                $summary = BitStream_Link_Data::get_summary($post_id);
+                $og_title = $summary['title'];
+                $og_description = $summary['description'];
                 
                 $description .= '<p><strong>Sharing:</strong> <a href="' . esc_url($rebit_url) . '">' . esc_html($rebit_url) . '</a></p>';
                 if ($og_title) {

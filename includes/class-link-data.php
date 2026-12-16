@@ -59,18 +59,45 @@ class BitStream_Link_Data
         } else {
             delete_post_meta($post_id, '_bitstream_rebit_attachment_id');
         }
-        $title = $link['title'];
-        $description = $link['description'];
-        $image = $link['image'];
-        update_post_meta($post_id, '_bitstream_og_title', $title);
-        update_post_meta($post_id, '_bitstream_og_desc', $description);
-        if ($image !== '') {
-            update_post_meta($post_id, '_bitstream_og_image', $image);
+        return self::save_summary($post_id, $link);
+    }
+
+    /**
+     * Store a link's title, description and image as the bit's summary meta
+     * (_bitstream_og_title/_desc/_image), which feeds, push notifications, search and the block
+     * editor read. Used for plain links and for embed cards.
+     *
+     * @return array{title: string, description: string, image: string} The stored values.
+     */
+    public static function save_summary($post_id, array $summary)
+    {
+        $stored = [
+            'title' => sanitize_text_field((string) ($summary['title'] ?? '')),
+            'description' => sanitize_textarea_field((string) ($summary['description'] ?? '')),
+            'image' => esc_url_raw((string) ($summary['image'] ?? '')),
+        ];
+        update_post_meta($post_id, '_bitstream_og_title', $stored['title']);
+        update_post_meta($post_id, '_bitstream_og_desc', $stored['description']);
+        if ($stored['image'] !== '') {
+            update_post_meta($post_id, '_bitstream_og_image', $stored['image']);
         } else {
             delete_post_meta($post_id, '_bitstream_og_image');
         }
+        return $stored;
+    }
 
-        return ['title' => $title, 'description' => $description, 'image' => $image];
+    /**
+     * The bit's stored link summary (see save_summary()).
+     *
+     * @return array{title: string, description: string, image: string}
+     */
+    public static function get_summary($post_id)
+    {
+        return [
+            'title' => (string) get_post_meta($post_id, '_bitstream_og_title', true),
+            'description' => (string) get_post_meta($post_id, '_bitstream_og_desc', true),
+            'image' => (string) get_post_meta($post_id, '_bitstream_og_image', true),
+        ];
     }
 
     /**

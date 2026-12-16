@@ -58,7 +58,7 @@ class BitStream_Block_Editor {
         wp_register_script(
             'bitstream-block',
             BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-block.js',
-            ['wp-blocks','wp-element','wp-editor','wp-components','wp-data'],
+            ['wp-blocks','wp-element','wp-block-editor','wp-components','wp-data'],
             bitstream_asset_version('assets/js/bitstream-block.js'),
             true
         );

@@ -26,8 +26,8 @@ class BitStream_Shortcodes
 
         $rebit_url = BitStream_Bit::rebit_url($post_id);
         $is_rebit = $rebit_url !== '';
-        $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
-        $rebit_display_title = !empty($og_title) ? $og_title : $rebit_url;
+        $summary = BitStream_Link_Data::get_summary($post_id);
+        $rebit_display_title = $summary['title'] !== '' ? $summary['title'] : $rebit_url;
 
         // Text without media (a gallery's "+N" overlay is not text).
         $clean_content = BitStream_Bit::text(get_post_field('post_content', $post_id));
@@ -39,7 +39,7 @@ class BitStream_Shortcodes
         $quote_id = BitStream_Bit::quote_id($post_id);
 
         $media_count = count(BitStream_Bit::media_ids($post_id));
-        if ($media_count <= 0 && ((int) get_post_meta($post_id, '_bitstream_rebit_attachment_id', true) > 0 || has_post_thumbnail($post_id) || get_post_meta($post_id, '_bitstream_og_image', true) !== '')) {
+        if ($media_count <= 0 && ((int) get_post_meta($post_id, '_bitstream_rebit_attachment_id', true) > 0 || has_post_thumbnail($post_id) || $summary['image'] !== '')) {
             $media_count = 1;
         }
 
@@ -1714,10 +1714,7 @@ class BitStream_Shortcodes
     private function render_settings_push()
     {
         $enable_push = get_option('bitstream_enable_push_notifications', '1') === '1';
-        $push_subject = get_option('bitstream_push_subject');
-        if (empty($push_subject)) {
-            $push_subject = 'mailto:' . get_option('admin_email');
-        }
+        $push_subject = BitStream_PWA_Manager::push_subject();
 
         $vapid_public = '';
         if (class_exists('BitStream_PWA_Manager')) {

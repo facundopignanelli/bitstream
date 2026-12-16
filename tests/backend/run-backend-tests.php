@@ -2020,6 +2020,26 @@ foreach (['bitstream-notify.js', 'bitstream-composer.js', 'bitstream-settings.js
 }
 assert_test("5e: status messages and dialogs are coloured by CSS classes, not inline styles", !preg_match('/style\.color\s*=|style="(?:[^"]*[;\s])?(?:color|margin-right)\s*:[^"]*"/', $e5_js) && strpos($e5_js, 'bitstream-confirm-save-draft') !== false);
 echo "\n";
+// Rewrite rules are refreshed in one place (AUDIT.md 5f)
+echo "Testing one rewrite refresh path (AUDIT.md 5f)...\n";
+assert_test("5f: no permalink warning or debug flush handlers are left", !method_exists('BitStream_Admin_Interface', 'permalink_admin_notice') && !method_exists('BitStream_Admin_Interface', 'flush_permalinks_ajax') && !method_exists('BitStream_PWA_Manager', 'handle_debug_requests') && !method_exists('BitStream_RSS_Feeds', 'flush_feeds') && !has_action('wp_ajax_bitstream_flush_permalinks'));
+assert_test("5f: rewrite rules are refreshed automatically for this version", get_option('bitstream_flushed_version') === BITSTREAM_VERSION && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php'), "option_name = 'bitstream_permalinks_flushed'") !== false);
+$f5_block = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-block.js');
+$f5_post = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_title' => 'f5', 'post_content' => 'f5']);
+$f5_saved = BitStream_Link_Data::save_summary($f5_post, ['title' => " A <b>title</b> ", 'description' => "Line one\nline two", 'image' => 'javascript:alert(1)']);
+assert_test("5f: one writer stores a link summary, sanitized", $f5_saved === ['title' => 'A title', 'description' => "Line one\nline two", 'image' => ''] && BitStream_Link_Data::get_summary($f5_post) === $f5_saved && get_post_meta($f5_post, '_bitstream_og_image', true) === '', wp_json_encode($f5_saved));
+BitStream_Link_Data::save_summary($f5_post, ['title' => 'T', 'description' => 'D', 'image' => 'https://example.com/i.png']);
+assert_test("5f: the summary reader returns what was stored", BitStream_Link_Data::get_summary($f5_post) === ['title' => 'T', 'description' => 'D', 'image' => 'https://example.com/i.png']);
+wp_delete_post($f5_post, true);
+$f5_subject = get_option('bitstream_push_subject', null);
+delete_option('bitstream_push_subject');
+$f5_default = BitStream_PWA_Manager::push_subject();
+update_option('bitstream_push_subject', 'https://example.com/contact', false);
+$f5_custom = BitStream_PWA_Manager::push_subject();
+if ($f5_subject === null) { delete_option('bitstream_push_subject'); } else { update_option('bitstream_push_subject', $f5_subject, false); }
+assert_test("5f: one push subject rule (Settings value, else the admin email)", $f5_default === 'mailto:' . get_option('admin_email') && $f5_custom === 'https://example.com/contact');
+assert_test("5f: the block editor script has no debug logging and uses wp.blockEditor", strpos($f5_block, 'console.log') === false && strpos($f5_block, 'wp.editor') === false);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

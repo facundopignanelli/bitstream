@@ -206,10 +206,7 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Attach media to a Bit post for ownership tracking and cleanup.
-     */
-    /**
-     * Attach multiple media files to a Bit post for ownership tracking and cleanup.
+     * Attach the bit's media (in order) for ownership tracking and cleanup; an empty list removes it.
      */
     private function assign_attachments_to_bit($post_id, $attachment_ids)
     {
@@ -707,9 +704,6 @@ class BitStream_Ajax_Handlers
         ];
     }
 
-    /**
-     * Build media markup for Bit post content
-     */
     /**
      * Build media markup for Bit post content (supports multiple media gallery)
      */
@@ -1586,12 +1580,7 @@ class BitStream_Ajax_Handlers
      */
     private function persist_common_metadata($post_id, $author_id, array $attachment_ids, $mood_emoji, $mood_emotion, $is_update = false)
     {
-        if (!empty($attachment_ids)) {
-            $this->assign_attachments_to_bit($post_id, $attachment_ids);
-        } else {
-            delete_post_meta($post_id, '_bitstream_attachment_id');
-            delete_post_meta($post_id, '_bitstream_attachment_ids');
-        }
+        $this->assign_attachments_to_bit($post_id, $attachment_ids);
 
         if (!empty($mood_emotion)) {
             update_post_meta($post_id, '_bitstream_mood_emoji', $mood_emoji);
@@ -2005,15 +1994,10 @@ class BitStream_Ajax_Handlers
             // Check if we already have this data cached
             if ($post_id > 0) {
                 $cached_url = BitStream_Bit::rebit_url($post_id);
-                $cached_title = get_post_meta($post_id, '_bitstream_og_title', true);
-                $cached_desc = get_post_meta($post_id, '_bitstream_og_desc', true);
-                $cached_image = get_post_meta($post_id, '_bitstream_og_image', true);
+                $cached = BitStream_Link_Data::get_summary($post_id);
 
-                if ($cached_url === $url && !empty($cached_title)) {
-                    wp_send_json_success([
-                        'title' => $cached_title,
-                        'description' => $cached_desc,
-                        'image' => $cached_image,
+                if ($cached_url === $url && $cached['title'] !== '') {
+                    wp_send_json_success($cached + [
                         'url' => $url,
                         'cached' => true,
                         'is_embeddable' => $embed_data['is_embeddable'],
@@ -2223,9 +2207,10 @@ class BitStream_Ajax_Handlers
                 $rebit_attachment_id = $attachment_id;
             }
             $data['rebit_url'] = esc_url_raw($rebit_url);
-            $data['og_title'] = (string) get_post_meta($post_id, '_bitstream_og_title', true);
-            $data['og_desc'] = (string) get_post_meta($post_id, '_bitstream_og_desc', true);
-            $data['og_image'] = (string) get_post_meta($post_id, '_bitstream_og_image', true);
+            $summary = BitStream_Link_Data::get_summary($post_id);
+            $data['og_title'] = $summary['title'];
+            $data['og_desc'] = $summary['description'];
+            $data['og_image'] = $summary['image'];
             $data['rebit_attachment_id'] = $rebit_attachment_id > 0 ? $rebit_attachment_id : 0;
         }
 

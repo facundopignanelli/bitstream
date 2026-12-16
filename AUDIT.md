@@ -820,6 +820,63 @@ after (feed, phone feed, logged-out feed, single bit). The only changes are the 
 - `style="display: none;"` on the push widget, the file input and the unsupported-device box:
   JS shows them.
 
+## 5f. Sixth pass: same job, leftovers (audit 2026-12-16)
+
+Found by listing every rewrite flush, post meta key, option read, AJAX action, `console.log` and
+stacked docblock. Line numbers are as of commit `2851985`.
+
+**Done 2026-12-16**: all items below. Backend 412/412 ("One rewrite refresh path" block), desktop
+E2E 57/57, mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **"Permalink issues detected" after every update.** Rewrite rules are refreshed three ways:
+  - `BitStream_PWA_Manager::maybe_flush_rewrites()`, automatically once per version
+    (`bitstream_flushed_version`);
+  - the admin notice's *Fix Permalinks* button (`class-admin-interface.php` 396–466), which tracks
+    its own option, `bitstream_permalinks_flushed`;
+  - two `?bitstream_debug=flush_rewrite` handlers (the notice and
+    `BitStream_PWA_Manager::handle_debug_requests()`), with no nonce.
+
+  The notice did not know the rules were already refreshed, so admins saw the warning after every
+  update. Already in 3.4.1. *Done:* the notice, its AJAX action and both debug handlers are
+  removed. The automatic refresh stays, and so does Settings → Advanced → *Flush Rewrite Rules*.
+  The stale option is deleted on the next version change. The unused
+  `BitStream_RSS_Feeds::flush_feeds()` is also removed.
+
+### Same job, two places
+
+- [x] **Link summary meta ×2 writers, ×8 readers.** `BitStream_Embeds::attach_to_post()` and
+  `BitStream_Link_Data::save()` each stored `_bitstream_og_title/_desc/_image`, and eight places
+  read the keys one by one. *Done:* `BitStream_Link_Data::save_summary()` (sanitizes and stores)
+  and `get_summary()`, used everywhere.
+- [x] **Push subject ×2.** Sending and the Settings field each worked out "the Settings value, or
+  `mailto:` + the admin email". *Done:* `BitStream_PWA_Manager::push_subject()`.
+- [x] `persist_common_metadata()` repeated `assign_attachments_to_bit()`'s "no media" branch.
+  *Done:* it calls `assign_attachments_to_bit()` only.
+- [x] **Block editor script.** It loaded the old `wp-editor` package as a fallback for
+  `wp.blockEditor`, which every supported WordPress version has. *Done:* depends on
+  `wp-block-editor`. Checked in the bit editor: the ReBit URL block registers with no errors.
+
+### Dead code
+
+- [x] Debug `console.log` calls: seven in `bitstream-block.js` (one printed the nonce) and one in
+  the composer's share handler. *Done:* removed.
+- [x] Docblocks left over from removed code (`class-pwa-manager.php` "Handle media sharing",
+  `class-ajax-handlers.php` ×2 above `build_media_markup()` and `assign_attachments_to_bit()`,
+  `class-colors.php`). *Done:* removed.
+
+### Kept on purpose
+
+- `collect_bit_attachment_ids()` reads both media keys, the thumbnail, child attachments and the
+  content: it decides what to delete with a bit, so it errs on the side of finding more.
+- The composer's `paste` listener next to the editor's: it only acts on pastes the editor did not
+  handle (outside the text box).
+- `style.display` toggles in the scripts: many elements have CSS `display` rules that would beat
+  the `hidden` attribute.
+- The push subscription request (JSON body) and *load more* (HTML reply) keep their own `fetch()`;
+  `BitStream.ajax()` sends form data and expects JSON.
+
 ---
 
 ## Plan

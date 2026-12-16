@@ -87,6 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Media Limit**: The limit of 10 images or videos per bit is now also checked by the server.
 - **Media Library**: Picking media from the WordPress Media Library in the composer now adds it to what is already attached instead of replacing it, and keeps to the limit of 10.
 - **Drafts Count**: The Drafts badge no longer stops at 50 when you have more drafts.
+- **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
 - **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
 
 ### Added

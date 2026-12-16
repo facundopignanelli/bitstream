@@ -163,7 +163,7 @@ class BitStream_Content_Display
         // scheduled rebit, admin edits — never refetch, overwrite the description or bring back a
         // removed image. (Older rebits a provider can now handle are converted in the background
         // by render_rebit_section().)
-        $existing_title = get_post_meta($post_id, '_bitstream_og_title', true);
+        $existing_title = BitStream_Link_Data::get_summary($post_id)['title'];
         $is_placeholder = in_array($existing_title, ['Instagram Reel', 'Instagram Post', 'Instagram Story'], true);
         if (!empty($existing_title) && !$is_placeholder && !$card) {
             return;
@@ -457,12 +457,8 @@ class BitStream_Content_Display
             BitStream_Embeds::maybe_schedule_refresh($post_id, ['expires_at' => 1]);
         }
 
-        return self::render_link_card(
-            $rebit_url,
-            (string) get_post_meta($post_id, '_bitstream_og_image', true),
-            (string) get_post_meta($post_id, '_bitstream_og_title', true),
-            (string) get_post_meta($post_id, '_bitstream_og_desc', true)
-        );
+        $summary = BitStream_Link_Data::get_summary($post_id);
+        return self::render_link_card($rebit_url, $summary['image'], $summary['title'], $summary['description']);
     }
 
     /**

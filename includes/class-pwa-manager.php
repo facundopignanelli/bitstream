@@ -26,7 +26,6 @@ class BitStream_PWA_Manager {
         add_action('template_redirect', [$this, 'serve_manifest']);
         add_action('template_redirect', [$this, 'handle_shortcut_requests']);
         add_filter('query_vars', [$this, 'add_query_vars']);
-        add_action('template_redirect', [$this, 'handle_debug_requests']);
         
         // Push notifications AJAX hooks
         add_action('wp_ajax_bitstream_save_push_subscription', [$this, 'handle_save_push_subscription']);
@@ -261,7 +260,7 @@ class BitStream_PWA_Manager {
             // Clean up old version-specific options from the database
             global $wpdb;
             $wpdb->query(
-                "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'bitstream_sw_rewrite_flushed_%' OR option_name LIKE 'bitstream_rewrite_flushed_%'"
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'bitstream_sw_rewrite_flushed_%' OR option_name LIKE 'bitstream_rewrite_flushed_%' OR option_name = 'bitstream_permalinks_flushed'"
             );
 
             BitStream_Error_Logger::debug('BitStream: PWA rewrite rules flushed dynamically for v' . BITSTREAM_VERSION);
@@ -498,9 +497,6 @@ class BitStream_PWA_Manager {
         return BitStream_Shortcodes::get_feed_page_url($args);
     }
 
-    /**
-     * Handle media sharing from PWA (photos/videos)
-     */
     /**
      * The link in a share: its URL field, or the first URL in its text or title. The composer
      * (BitStream_Shortcodes::render_composer_form) uses the same rule; for files shared through the
@@ -815,23 +811,11 @@ class BitStream_PWA_Manager {
     }
     
     /**
-     * Handle debug requests
+     * The VAPID subject push services can contact: the Settings value, or the site admin's email.
      */
-    public function handle_debug_requests() {
-        if (isset($_GET['bitstream_debug'])) {
-            $debug_type = $_GET['bitstream_debug'];
-            
-            if ($debug_type === 'flush_rewrite') {
-                if (current_user_can('manage_options')) {
-                    delete_option('bitstream_sw_rewrite_flushed_v2');
-                    flush_rewrite_rules(false);
-                    update_option('bitstream_sw_rewrite_flushed_v2', true);
-                    wp_die('BitStream rewrite rules flushed! Service Worker rewrite rules have been refreshed.');
-                } else {
-                    wp_die('Access denied');
-                }
-            }
-        }
+    public static function push_subject() {
+        $subject = get_option('bitstream_push_subject');
+        return empty($subject) ? 'mailto:' . get_option('admin_email') : $subject;
     }
 
     /**
@@ -1190,10 +1174,8 @@ class BitStream_PWA_Manager {
             if ($rebit_url !== '') {
                 $data['title'] = 'New ReBit Post';
                 
-                $rebit_title = get_post_meta($post_id, '_bitstream_og_title', true);
-                if (empty($rebit_title)) {
-                    $rebit_title = $rebit_url;
-                }
+                $summary = BitStream_Link_Data::get_summary($post_id);
+                $rebit_title = $summary['title'] !== '' ? $summary['title'] : $rebit_url;
                 
                 if (!$is_empty_content && $content !== 'New update posted!') {
                     $data['body'] = $content . ' (shared: ' . $rebit_title . ')';
@@ -1202,9 +1184,8 @@ class BitStream_PWA_Manager {
                 }
                 
                 // Add OpenGraph image preview if available
-                $rebit_image = get_post_meta($post_id, '_bitstream_og_image', true);
-                if (!empty($rebit_image)) {
-                    $data['image'] = $rebit_image;
+                if ($summary['image'] !== '') {
+                    $data['image'] = $summary['image'];
                 }
             } else {
                 // The bit's first image.
@@ -1279,10 +1260,7 @@ class BitStream_PWA_Manager {
         $private_key = $keys['private_key'];
         $public_key = $keys['public_key'];
         
-        $subject = get_option('bitstream_push_subject');
-        if (empty($subject)) {
-            $subject = 'mailto:' . get_option('admin_email');
-        }
+        $subject = self::push_subject();
         
         $failed_endpoints = [];
         $jwt_cache = [];

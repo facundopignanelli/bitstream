@@ -18,8 +18,6 @@ class BitStream_Admin_Interface
     {
         add_action('admin_menu', [$this, 'add_admin_menus']);
         add_action('admin_menu', [$this, 'remove_default_add_new'], 99);
-        add_action('admin_notices', [$this, 'permalink_admin_notice']);
-        add_action('wp_ajax_bitstream_flush_permalinks', [$this, 'flush_permalinks_ajax']);
         add_filter('post_row_actions', [$this, 'add_quote_action'], 10, 2);
         add_action('admin_init', [$this, 'redirect_new_bit_creation']);
         add_filter('cron_schedules', [$this, 'register_cron_schedules']);
@@ -389,81 +387,6 @@ class BitStream_Admin_Interface
         flush_rewrite_rules();
     }
 
-
-    /**
-     * Admin notice for permalink issues
-     */
-    public function permalink_admin_notice()
-    {
-        if (!current_user_can('manage_options'))
-            return;
-
-        // Check if we need to flush permalinks due to debug request
-        if (isset($_GET['bitstream_debug']) && $_GET['bitstream_debug'] === 'flush_rewrite') {
-            flush_rewrite_rules();
-            update_option('bitstream_permalinks_flushed', BITSTREAM_VERSION);
-            echo '<div class="notice notice-success is-dismissible">';
-            echo '<p><strong>BitStream:</strong> Rewrite rules have been flushed. Permalinks should now work properly.</p>';
-            echo '</div>';
-            return;
-        }
-
-        if (get_option('bitstream_permalinks_flushed') !== BITSTREAM_VERSION) {
-            echo '<div class="notice notice-warning is-dismissible">';
-            echo '<p><strong>BitStream:</strong> Permalink issues detected after plugin update. ';
-            echo '<button type="button" class="button button-primary" onclick="bitstreamFlushPermalinks()">Fix Permalinks</button> ';
-            echo 'or go to <a href="' . admin_url('options-permalink.php') . '">Settings > Permalinks</a> and click "Save Changes".</p>';
-            echo '</div>';
-
-            // Add JavaScript for AJAX call
-            echo '<script>
-            function bitstreamFlushPermalinks() {
-                const button = event.target;
-                button.disabled = true;
-                button.textContent = "Fixing...";
-                
-                const formData = new FormData();
-                formData.append("action", "bitstream_flush_permalinks");
-                formData.append("nonce", "' . wp_create_nonce('flush_permalinks') . '");
-                
-                fetch("' . admin_url('admin-ajax.php') . '", {
-                    method: "POST",
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        button.textContent = "Fixed!";
-                        setTimeout(() => location.reload(), 1000);
-                    } else {
-                        button.textContent = "Error - Try Settings > Permalinks";
-                        button.disabled = false;
-                        console.error("BitStream permalink flush error:", data.data);
-                    }
-                })
-                .catch(error => {
-                    button.textContent = "Error - Try Settings > Permalinks";
-                    button.disabled = false;
-                    console.error("BitStream permalink flush error:", error);
-                });
-            }
-            </script>';
-        }
-    }
-
-    /**
-     * AJAX handler to flush permalinks
-     */
-    public function flush_permalinks_ajax()
-    {
-        if (!current_user_can('manage_options') || !wp_verify_nonce($_POST['nonce'] ?? '', 'flush_permalinks')) {
-            wp_send_json_error('Unauthorized');
-        }
-
-        flush_rewrite_rules();
-        update_option('bitstream_permalinks_flushed', BITSTREAM_VERSION);
-        wp_send_json_success('Permalinks flushed successfully');
-    }
 
     /**
      * Enhanced ReBit mappings admin page with improved UX

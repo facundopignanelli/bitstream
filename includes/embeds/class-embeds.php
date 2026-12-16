@@ -197,14 +197,7 @@ class BitStream_Embeds
 
         $card['source_url'] = esc_url_raw($url);
         self::store($post_id, $card);
-        $summary = self::summary($card);
-        update_post_meta($post_id, '_bitstream_og_title', sanitize_text_field($summary['title']));
-        update_post_meta($post_id, '_bitstream_og_desc', sanitize_textarea_field($summary['description']));
-        if ($summary['image'] !== '') {
-            update_post_meta($post_id, '_bitstream_og_image', esc_url_raw($summary['image']));
-        } else {
-            delete_post_meta($post_id, '_bitstream_og_image');
-        }
+        BitStream_Link_Data::save_summary($post_id, self::summary($card));
         return $card;
     }
 

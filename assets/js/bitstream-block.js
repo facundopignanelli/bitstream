@@ -1,7 +1,7 @@
 (function(){
     const {registerBlockType} = wp.blocks;
     const {select,useSelect} = wp.data;
-    const {InspectorControls,useBlockProps} = wp.blockEditor||wp.editor;
+    const {InspectorControls,useBlockProps} = wp.blockEditor;
     const {PanelBody,TextControl,Placeholder,Spinner} = wp.components;
     const {useState,useEffect} = wp.element;
     
@@ -38,12 +38,7 @@
                 
                 setLoading(true);
                 setError(null);
-                
-                console.log('Fetching preview for:', url);
-                console.log('Post ID:', bitstream_ajax.post_id);
-                console.log('AJAX URL:', bitstream_ajax.ajax_url);
-                console.log('Nonce:', bitstream_ajax.og_fetch_nonce);
-                
+
                 try {
                     const response = await fetch(bitstream_ajax.ajax_url, {
                         method: 'POST',
@@ -58,9 +53,7 @@
                         })
                     });
                     
-                    console.log('Response status:', response.status);
                     const data = await response.json();
-                    console.log('Response data:', data);
                     
                     if (data.success) {
                         setPreview(data.data);
@@ -94,7 +87,6 @@
             // Sync block attributes with meta if they differ
             useEffect(() => {
                 if (postMeta && postMeta.bitstream_rebit_url && !attributes.bitstream_rebit_url) {
-                    console.log('BitStream: Syncing block attribute with meta value:', postMeta.bitstream_rebit_url);
                     setAttributes({bitstream_rebit_url: postMeta.bitstream_rebit_url});
                 }
             }, [postMeta, attributes.bitstream_rebit_url]);
