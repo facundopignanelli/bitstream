@@ -2040,6 +2040,13 @@ if ($f5_subject === null) { delete_option('bitstream_push_subject'); } else { up
 assert_test("5f: one push subject rule (Settings value, else the admin email)", $f5_default === 'mailto:' . get_option('admin_email') && $f5_custom === 'https://example.com/contact');
 assert_test("5f: the block editor script has no debug logging and uses wp.blockEditor", strpos($f5_block, 'console.log') === false && strpos($f5_block, 'wp.editor') === false);
 echo "\n";
+// Code nothing reaches (AUDIT.md 5g)
+echo "Testing code nothing reaches (AUDIT.md 5g)...\n";
+$g5_settings = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-settings.js');
+$g5_timeline = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js');
+assert_test("5g: the one-click preset endpoint and its unused script are gone", !method_exists('BitStream_Ajax_Handlers', 'handle_add_rebit_preset') && !has_action('wp_ajax_bitstream_add_rebit_preset') && strpos($g5_settings, 'addPreset') === false && strpos($g5_settings, 'presetsShelf') === false);
+assert_test("5g: the bottom nav script only looks for buttons the page prints", strpos($g5_timeline, 'bs-nav-drafts') === false && strpos($g5_timeline, 'bs-nav-compose') === false);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

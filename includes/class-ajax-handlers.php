@@ -199,7 +199,6 @@ class BitStream_Ajax_Handlers
         add_action('wp_ajax_bitstream_save_custom_moods', [$this, 'handle_save_custom_moods']);
         add_action('wp_ajax_bitstream_save_rebit_mapping', [$this, 'handle_save_rebit_mapping']);
         add_action('wp_ajax_bitstream_delete_rebit_mapping', [$this, 'handle_delete_rebit_mapping']);
-        add_action('wp_ajax_bitstream_add_rebit_preset', [$this, 'handle_add_rebit_preset']);
         add_action('wp_ajax_bitstream_reset_rebit_mappings', [$this, 'handle_reset_rebit_mappings']);
         add_action('post_updated', [$this, 'handle_post_updated'], 10, 3);
         add_action('save_post_bit', [$this, 'handle_save_post_bit'], 20, 3);
@@ -2494,38 +2493,6 @@ class BitStream_Ajax_Handlers
         wp_send_json_success([
             'message' => __('Mapping removed.', 'bitstream'),
             'deleted' => $deleted_item,
-            'mappings' => BitStream_ReBit_Mappings::get_all_mappings(),
-        ]);
-    }
-
-    /**
-     * AJAX handler to add a preset mapping
-     */
-    public function handle_add_rebit_preset()
-    {
-        check_ajax_referer('bitstream_rebit_mappings_nonce', 'nonce');
-
-        if (!current_user_can('manage_options')) {
-            wp_send_json_error(['message' => __('You do not have permission to manage ReBit mappings.', 'bitstream')], 403);
-        }
-
-        $preset_key = sanitize_text_field($_POST['preset_key'] ?? '');
-        $presets = BitStream_ReBit_Mappings::get_rebit_presets();
-
-        if (empty($preset_key) || !isset($presets[$preset_key])) {
-            wp_send_json_error(['message' => __('Preset not found.', 'bitstream')], 400);
-        }
-
-        $preset = $presets[$preset_key];
-        $success = BitStream_ReBit_Mappings::add_mapping($preset['domain'], $preset['label'], $preset['icon']);
-
-        if (!$success) {
-            wp_send_json_error(['message' => __('A mapping for this domain already exists.', 'bitstream')], 400);
-        }
-
-        wp_send_json_success([
-            'message'  => sprintf(__('Added %s preset successfully.', 'bitstream'), $preset['label']),
-            'mapping'  => $preset,
             'mappings' => BitStream_ReBit_Mappings::get_all_mappings(),
         ]);
     }

@@ -1302,8 +1302,7 @@
     function initBottomNavAndSheets() {
         const navHome    = document.getElementById('bs-nav-home');
         const navSearch  = document.getElementById('bs-nav-search');
-        const navCompose = document.getElementById('bs-compose-fab') || document.getElementById('bs-nav-compose');
-        const navDrafts  = document.getElementById('bs-nav-drafts');
+        const navCompose = document.getElementById('bs-compose-fab');
         const navMore    = document.getElementById('bs-nav-more');
 
         const searchScreen  = document.getElementById('bs-search-screen');
@@ -1544,26 +1543,6 @@
                     const url = new URL(composerBaseUrl, window.location.origin);
                     url.searchParams.set('composer_tab', 'bit');
                     window.location.href = url.toString();
-                }
-            });
-        }
-
-        if (navDrafts) {
-            navDrafts.addEventListener('click', (e) => {
-                const composerEl = document.querySelector('.bitstream-composer');
-                if (composerEl) {
-                    const draftsModal = composerEl.querySelector('.bitstream-composer-modal-drafts');
-                    if (draftsModal && !draftsModal.hidden) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (typeof window.BitStream.Composer?.closeModal === 'function') {
-                            window.BitStream.Composer?.closeModal('drafts');
-                        } else {
-                            draftsModal.hidden = true;
-                            composerEl.hidden = true;
-                            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
-                        }
-                    }
                 }
             });
         }

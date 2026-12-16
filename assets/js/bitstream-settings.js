@@ -141,7 +141,6 @@
         renderedIconCount: 0,
         currentFilteredIcons: [],
         chunkSize: 120,
-        presetsShelf: null,
         presetsPills: null,
         listContainer: null,
         countBadge: null,
@@ -220,7 +219,7 @@
             this.iconStatus = document.getElementById('bitstream-icon-picker-status');
 
             this.drawerPresets = document.getElementById('bitstream-rebit-drawer-presets');
-            this.presetsPills = document.getElementById('bitstream-rebit-drawer-presets-pills') || document.getElementById('bitstream-rebit-presets-pills');
+            this.presetsPills = document.getElementById('bitstream-rebit-drawer-presets-pills');
             this.listContainer = document.getElementById('bitstream-rebit-list');
             this.countBadge = document.getElementById('bitstream-rebit-count-badge');
             this.noSearchResults = document.getElementById('bitstream-rebit-no-search-results');
@@ -234,13 +233,6 @@
                 return window.bitstream_ajax.rebit_mappings_nonce;
             }
             return this.container ? (this.container.getAttribute('data-nonce') || '') : '';
-        },
-
-        getAjaxUrl: function () {
-            if (window.bitstream_ajax && window.bitstream_ajax.ajax_url) {
-                return window.bitstream_ajax.ajax_url;
-            }
-            return '/wp-admin/admin-ajax.php';
         },
 
         normalizeDomain: function (domain) {
@@ -989,49 +981,6 @@
                 });
         },
 
-        addPreset: function (presetKey, pillElement) {
-            var self = this;
-            if (pillElement) {
-                pillElement.disabled = true;
-                pillElement.classList.add('is-loading');
-            }
-
-
-            window.BitStream.ajax('bitstream_add_rebit_preset', { nonce: this.getNonce(), preset_key: presetKey })
-                .then(function (data) {
-                    if (!data || !data.success) {
-                        if (pillElement) {
-                            pillElement.disabled = false;
-                            pillElement.classList.remove('is-loading');
-                        }
-                        window.BitStream.notify(data && data.data && data.data.message ? data.data.message : 'Error adding preset.', { type: 'error' });
-                        return;
-                    }
-
-                    // Animate removing pill from shelf
-                    if (pillElement) {
-                        pillElement.style.opacity = '0';
-                        pillElement.style.transform = 'scale(0.8)';
-                        setTimeout(function () {
-                            pillElement.remove();
-                            self.checkPresetsShelf();
-                        }, 200);
-                    }
-
-                    var mapping = data.data.mapping;
-                    self.appendRowToList(mapping, true);
-                    window.BitStream.notify(data.data.message || 'Preset added successfully!');
-                })
-                .catch(function (err) {
-                    console.error('Error adding preset:', err);
-                    if (pillElement) {
-                        pillElement.disabled = false;
-                        pillElement.classList.remove('is-loading');
-                    }
-                    window.BitStream.notify('Network error while adding preset.', { type: 'error' });
-                });
-        },
-
         stageDelete: function (row) {
             var self = this;
 
@@ -1238,25 +1187,6 @@
                 targetRow.classList.add('is-highlighted');
                 setTimeout(function () { targetRow.classList.remove('is-highlighted'); }, 1200);
             }
-        },
-
-        removePresetPillByDomain: function (domain) {
-            if (!this.presetsPills) return;
-            var pills = this.presetsPills.querySelectorAll('.bitstream-preset-pill');
-            var norm = this.normalizeDomain(domain);
-            pills.forEach(function (pill) {
-                var pDomain = pill.getAttribute('data-domain');
-                if (pDomain && pDomain.toLowerCase() === norm) {
-                    pill.remove();
-                }
-            });
-            this.checkPresetsShelf();
-        },
-
-        checkPresetsShelf: function () {
-            if (!this.presetsShelf || !this.presetsPills) return;
-            var remaining = this.presetsPills.querySelectorAll('.bitstream-preset-pill');
-            this.presetsShelf.hidden = (remaining.length === 0);
         },
 
         updateCount: function () {

@@ -877,6 +877,39 @@ E2E 57/57, mobile 2/2.
 - The push subscription request (JSON body) and *load more* (HTML reply) keep their own `fetch()`;
   `BitStream.ajax()` sends form data and expects JSON.
 
+## 5g. Seventh pass: code nothing reaches (audit 2026-12-16)
+
+Found by checking every JS method against its callers, every `getElementById`/`#id` and
+`[data-…]` lookup against the markup, every CSS class, id and `@keyframes` against the source, and
+every PHP function against its callers. Line numbers are as of commit `60e4164`.
+
+**Done 2026-12-16**: all items below. Backend 414/414 ("Code nothing reaches" block), desktop
+E2E 57/57, mobile 2/2. The CSS changes were checked by comparing the computed style of every
+element with the old and new stylesheet on the same content: no differences.
+
+### Dead code
+
+- [x] **One-click preset endpoint.** `BitStream_Ajax_Handlers::handle_add_rebit_preset()`
+  (`wp_ajax_bitstream_add_rebit_preset`) and `addPreset()` in `bitstream-settings.js` were left
+  from the old preset shelf; the preset pills now fill in the Add/Edit drawer. With them:
+  `removePresetPillByDomain()`, `checkPresetsShelf()` (its `presetsShelf` was never set),
+  `getAjaxUrl()` and the `bitstream-rebit-presets-pills` fallback id. *Done:* removed.
+- [x] **Bottom nav.** `initBottomNavAndSheets()` looked for `#bs-nav-drafts` (with a 20-line
+  handler) and `#bs-nav-compose`, which the page no longer prints. *Done:* removed.
+- [x] **CSS.** `.bitstream-media-remove`, `.bitstream-rebit-presets-pills`,
+  `.bitstream-rebit-preview-title` and `.bitstream-preset-pill.is-loading` (their markup or script
+  is gone), `@keyframes bitstream-fetch-spin` (unused) and a generic `.embed-container` rule
+  BitStream never printed (it could restyle a theme's own embeds). *Done:* removed.
+- [x] **Composer button ×3.** `.bitstream-composer-submit` was styled in three rules; the later two
+  overrode the first one's padding and corners. *Done:* one rule with the values that applied.
+
+### Kept on purpose
+
+- Classes built at run time (`bitstream-gallery-N`, `bitstream-composer-modal-{name}`,
+  `{prefix}-item`, `is-{kind}`, `notice-{type}`) and WordPress/theme classes the stylesheet
+  adjusts (`entry-*`, `wp-block-post-*`, `comment-reply-title`, `#wpadminbar`…).
+- `BitStream_Colors::reset_cache()` / `contrast_ratio()`: used by the tests.
+
 ---
 
 ## Plan
