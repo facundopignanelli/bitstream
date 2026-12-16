@@ -2341,6 +2341,13 @@ $bh_amp_x = new WP_Query(BitStream_Feed_Query::build_args(['type' => 'all', 'emo
 assert_test("Bug hunt: searching for a word with \"&\" finds the bit", in_array($bh_amp, wp_list_pluck($bh_amp_q->posts, 'ID'), true));
 assert_test("Bug hunt: excluding a word with \"&\" leaves the bit out", !in_array($bh_amp, wp_list_pluck($bh_amp_x->posts, 'ID'), true));
 wp_delete_post($bh_amp, true);
+// The Drafts list preview keeps a "<" in the text too.
+$bh_dlt = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_content' => 'x&lt;y and I &lt;3 it', 'post_author' => $bh_admin]);
+$bh_prev_m = new ReflectionMethod('BitStream_Shortcodes', 'render_composer_item_preview');
+$bh_prev_m->setAccessible(true);
+ob_start(); $bh_prev_m->invoke(null, $bh_dlt, 'draft'); $bh_prev_html = ob_get_clean();
+assert_test("Bug hunt: the Drafts list preview keeps text after a \"<\"", strpos($bh_prev_html, 'x&lt;y and I &lt;3 it') !== false, $bh_prev_html);
+wp_delete_post($bh_dlt, true);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

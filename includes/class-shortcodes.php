@@ -53,7 +53,8 @@ class BitStream_Shortcodes
         }
 
         if ($clean_content !== '') {
-            echo '<p>' . esc_html(wp_trim_words($clean_content, 16)) . '</p>';
+            // Escaped before trimming: wp_trim_words() strips anything tag-like, such as "x<y".
+            echo '<p>' . wp_trim_words(htmlspecialchars($clean_content, ENT_QUOTES, 'UTF-8'), 16) . '</p>';
         } elseif (!$is_rebit && empty($mood_emotion) && $media_count <= 0 && $quote_id <= 0) {
             echo '<p class="bitstream-composer-item-empty">(Empty draft)</p>';
         }
