@@ -397,14 +397,16 @@ class BitStream_Ajax_Handlers
     {
         $url = (string) wp_get_attachment_url($attachment_id);
         $meta = wp_get_attachment_metadata($attachment_id);
+        $mime = (string) get_post_mime_type($attachment_id);
+        $is_image = strpos($mime, 'image/') === 0; // videos are shown and cropped as uploaded
         return [
             'id'           => (int) $attachment_id,
             'url'          => $url,
-            'full_web_url' => self::get_highest_res_web_url($attachment_id, $url),
-            'preview_url'  => self::get_best_preview_url($attachment_id, $url),
+            'full_web_url' => $is_image ? self::get_highest_res_web_url($attachment_id, $url) : $url,
+            'preview_url'  => $is_image ? self::get_best_preview_url($attachment_id, $url) : $url,
             'width'        => !empty($meta['width']) ? (int) $meta['width'] : 0,
             'height'       => !empty($meta['height']) ? (int) $meta['height'] : 0,
-            'mime'         => (string) get_post_mime_type($attachment_id),
+            'mime'         => $mime,
         ];
     }
 
@@ -1075,23 +1077,14 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Get the best preview image URL for an attachment, falling back to full/original URL.
+     * Preview URL of an image: its largest generated size up to "large", else the original.
      *
-     * @param int $attachment_id
-     * @param string $fallback_url
+     * @param int    $attachment_id
+     * @param string $fallback_url The original's URL.
      * @return string
      */
-    private static function get_best_preview_url($attachment_id, $fallback_url = '')
+    private static function get_best_preview_url($attachment_id, $fallback_url)
     {
-        if (empty($fallback_url)) {
-            $fallback_url = wp_get_attachment_url($attachment_id);
-        }
-
-        $mime_type = get_post_mime_type($attachment_id);
-        if (strpos((string)$mime_type, 'image/') !== 0) {
-            return $fallback_url;
-        }
-
         $preview_url = self::first_size_url($attachment_id, ['large', 'medium_large', 'medium', 'thumbnail'])
             ?: wp_get_attachment_image_url($attachment_id, 'full');
         return $preview_url ?: $fallback_url;
@@ -1119,23 +1112,14 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Get the highest resolution web-compatible image URL for cropping and full display.
+     * Highest-resolution URL of an image that browsers can show, for cropping and full display.
      *
-     * @param int $attachment_id
-     * @param string $fallback_url
+     * @param int    $attachment_id
+     * @param string $fallback_url The original's URL.
      * @return string
      */
-    private static function get_highest_res_web_url($attachment_id, $fallback_url = '')
+    private static function get_highest_res_web_url($attachment_id, $fallback_url)
     {
-        if (empty($fallback_url)) {
-            $fallback_url = wp_get_attachment_url($attachment_id);
-        }
-
-        $mime_type = get_post_mime_type($attachment_id);
-        if (strpos((string)$mime_type, 'image/') !== 0) {
-            return $fallback_url;
-        }
-
         // Standard web formats are natively viewable at full resolution
         $path = (string)parse_url($fallback_url, PHP_URL_PATH);
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));

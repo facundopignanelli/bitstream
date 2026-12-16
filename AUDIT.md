@@ -1368,6 +1368,30 @@ depends on. A module that reads it when its file loads gets nothing. Line number
 - The `window.bitstream_ajax && …` checks inside functions. They run after the data is printed and
   are always true, but removing them would touch some 25 lines for no change in behaviour.
 
+## 5v. Twenty-second pass: last copies (audit 2026-12-16)
+
+Found by running the copy finder again after 5r-5u with a five-line window. Line numbers are as of
+commit `6499731`.
+
+**Done 2026-12-16**: all items below. Backend 449/449, desktop E2E 64/64, mobile 2/2.
+
+### Same job, two places
+
+- [x] `get_best_preview_url()` and `get_highest_res_web_url()` (`class-ajax-handlers.php:1084`,
+  `:1128`) each looked up the original URL and the MIME type again and returned early for videos.
+  Their only caller, `attachment_payload()`, already has both. *Done:* it checks once and calls
+  them only for images.
+
+### Kept on purpose
+
+- The desktop sidebar and the mobile Search screen print the same filter sections
+  (`class-shortcodes.php:1103`, `:1304`) through the same `BitStream_Feed_Sidebar` methods. Only
+  the wrappers differ.
+- Threads and Instagram start `parse_url()` with the same two lines (host check, path); the
+  patterns differ.
+- The timeline's `play`, `pause` and `ended` handlers for media sessions, and the composer's Save
+  Draft and submit handlers, look alike but do different things.
+
 ---
 
 ## Plan

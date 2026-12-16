@@ -2215,6 +2215,17 @@ foreach (glob(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-*.js') as $u5_f) {
 }
 assert_test("5u: modules read bitstream_ajax when they need it, not when they load (it is printed after them)", $u5_hits === [], implode(', ', $u5_hits));
 echo "\n";
+// One image check for both attachment URLs (AUDIT.md 5v)
+echo "Testing one image check for both attachment URLs (AUDIT.md 5v)...\n";
+$v5_video = wp_insert_attachment(['post_title' => 'v5-video', 'post_mime_type' => 'video/mp4', 'post_status' => 'inherit'], 'v5-' . wp_generate_password(4, false) . '.mp4');
+$v5_image = wp_insert_attachment(['post_title' => 'v5-image', 'post_mime_type' => 'image/png', 'post_status' => 'inherit'], 'v5-' . wp_generate_password(4, false) . '.png');
+$v5_vp = BitStream_Ajax_Handlers::attachment_payload($v5_video);
+$v5_ip = BitStream_Ajax_Handlers::attachment_payload($v5_image);
+wp_delete_attachment($v5_video, true);
+wp_delete_attachment($v5_image, true);
+assert_test("5v: videos keep their URL for preview and full display", $v5_vp['url'] !== '' && $v5_vp['preview_url'] === $v5_vp['url'] && $v5_vp['full_web_url'] === $v5_vp['url'] && $v5_vp['mime'] === 'video/mp4');
+assert_test("5v: an image without generated sizes uses its original for both", $v5_ip['url'] !== '' && $v5_ip['preview_url'] === $v5_ip['url'] && $v5_ip['full_web_url'] === $v5_ip['url']);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {
