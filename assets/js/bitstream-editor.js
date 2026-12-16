@@ -121,6 +121,7 @@
     function formatHTML(val) {
         if (!val) return '';
 
+        // Same pattern as BitStream_Content_Display::HASHTAG_PATTERN (PHP).
         const hashtagRegex = /(^|[^\w&])(#([A-Za-z][A-Za-z0-9_\u00C0-\u024F]*))/gu;
         const urlRegex = /(https?:\/\/[^\s<]+)/gi;
 
@@ -263,15 +264,10 @@
     function openAutocomplete(editor, query) {
         activeEditor = editor;
 
-        let allTags = [];
-        if (window.BitStream && window.BitStream.Timeline && typeof window.BitStream.Timeline.getHashtags === 'function') {
-            allTags = window.BitStream.Timeline.getHashtags();
-        } else if (window.bitstream_ajax && bitstream_ajax.hashtags) {
-            for (const [tag, count] of Object.entries(bitstream_ajax.hashtags)) {
-                allTags.push({ tag, count: parseInt(count, 10) });
-            }
-            allTags.sort((a, b) => b.count - a.count);
-        }
+        // The site's most used hashtags (bitstream_ajax.hashtags), most used first.
+        const allTags = Object.entries((window.bitstream_ajax && bitstream_ajax.hashtags) || {})
+            .map(([tag, count]) => ({ tag, count: parseInt(count, 10) }))
+            .sort((a, b) => b.count - a.count);
 
         let filtered = [];
         if (!query) {
@@ -322,28 +318,15 @@
         if (sel && sel.rangeCount > 0) {
             const range = sel.getRangeAt(0);
             const rect = range.getBoundingClientRect();
-            const vpW = window.innerWidth;
             const popupW = 200;
-
-            let top = rect.bottom + window.scrollY + 4;
-            let left = rect.left + window.scrollX;
-
-            if (left + popupW > vpW - 12) {
-                left = Math.max(12, vpW - popupW - 12);
-            }
-
-            if (rect.width !== 0 || rect.height !== 0) {
-                popupEl.style.top = top + 'px';
-                popupEl.style.left = left + 'px';
-            } else {
-                const editorRect = editor.getBoundingClientRect();
-                let fallbackLeft = editorRect.left + window.scrollX + 16;
-                if (fallbackLeft + popupW > vpW - 12) {
-                    fallbackLeft = Math.max(12, vpW - popupW - 12);
-                }
-                popupEl.style.top = (editorRect.bottom + window.scrollY - 30) + 'px';
-                popupEl.style.left = fallbackLeft + 'px';
-            }
+            // A collapsed caret in an empty line has no rect: anchor near the editor's bottom instead.
+            const editorRect = editor.getBoundingClientRect();
+            const anchor = (rect.width !== 0 || rect.height !== 0) ? rect
+                : { left: editorRect.left + 16, right: editorRect.left + 16, top: editorRect.bottom - 34, bottom: editorRect.bottom - 34 };
+            // Height 0: the list always opens below the caret, as before.
+            const pos = window.BitStream.placePopup(anchor, popupW, 0, { align: 'start', gap: 4 });
+            popupEl.style.top = (anchor.bottom + 4 + window.scrollY) + 'px';
+            popupEl.style.left = (pos.left + window.scrollX) + 'px';
         }
     }
 
@@ -479,9 +462,9 @@
             syncHiddenInput(editor);
             checkAutocomplete(editor);
 
-            if (window.matchMedia('(max-width: 1023px)').matches) {
-                if (typeof window.bsMobileAutoResize === 'function') {
-                    window.bsMobileAutoResize(editor);
+            if (window.BitStream.isMobileLayout()) {
+                if (typeof window.BitStream.UI?.bsMobileAutoResize === 'function') {
+                    window.BitStream.UI?.bsMobileAutoResize(editor);
                 }
             }
         }

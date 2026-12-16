@@ -13,6 +13,12 @@ if (!defined('ABSPATH'))
 
 class BitStream_Content_Display
 {
+    /** A hashtag's name (without "#"); bitstream-editor.js highlights the same pattern. */
+    const HASHTAG_NAME = '[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*';
+
+    /** "#name" in text, not inside a word or an HTML entity (&#039;). Group 1 is the name. */
+    const HASHTAG_PATTERN = '/(?<![a-zA-Z0-9_&])#(' . self::HASHTAG_NAME . ')/u';
+
     /**
      * A bit on this page that takes comments: the page's one shared comment form is printed for it
      * in the footer and moved into whichever bit's comments are opened (see print_comment_form()).
@@ -83,13 +89,8 @@ class BitStream_Content_Display
 
         if (is_single() && $post && $post->post_type === 'bit') {
             // Ensure assets are loaded with proper priority
-            wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
+            wp_enqueue_style('bitstream-css');
             wp_enqueue_script('bitstream-js');
-            if (class_exists('BitStream_Ajax_Handlers')) {
-                wp_localize_script('bitstream-js', 'bitstream_ajax', array_merge(BitStream_Ajax_Handlers::get_localized_data(), [
-                    'post_id' => $post->ID
-                ]));
-            }
 
             // Add body class for better targeting
             add_filter('body_class', function ($classes) {
@@ -123,7 +124,7 @@ class BitStream_Content_Display
 
             ob_start(); ?>
             <div class="bitstream-single-wrapper">
-                <a href="<?php echo esc_url(home_url('/bitstream/')); ?>" class="bitstream-back-link">← Back to BitStream</a>
+                <a href="<?php echo esc_url(BitStream_Shortcodes::get_feed_page_url()); ?>" class="bitstream-back-link">← Back to BitStream</a>
                  <?php echo self::render_card($post->ID, true); ?>
             </div>
             <?php
@@ -145,16 +146,10 @@ class BitStream_Content_Display
     public function save_rebit_og_data($post_id)
     {
         // Check if this is a ReBit (has a rebit_url)
-        $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
+        $rebit_url = BitStream_Bit::rebit_url($post_id);
 
         if (empty($rebit_url)) {
-            // Not a ReBit, clean up any existing OG data
-            delete_post_meta($post_id, '_bitstream_og_title');
-            delete_post_meta($post_id, '_bitstream_og_desc');
-            delete_post_meta($post_id, '_bitstream_og_image');
-            if (class_exists('BitStream_Embeds')) {
-                BitStream_Embeds::clear_post($post_id);
-            }
+            BitStream_Link_Data::clear($post_id);
             return;
         }
 
@@ -174,32 +169,8 @@ class BitStream_Content_Display
             return;
         }
 
-        // Social posts, videos, music, bits and articles get an embed card (includes/embeds/).
-        if (class_exists('BitStream_Embeds') && BitStream_Embeds::attach_to_post($post_id, $rebit_url)) {
-            return;
-        }
-
-        if (class_exists('BitStream_OG_Fetcher')) {
-            $fetcher = new BitStream_OG_Fetcher();
-            $og_data = $fetcher->fetch_og_data($rebit_url);
-            if (is_array($og_data)) {
-                $fill = static function ($key, $value) use ($post_id) {
-                    if ($value !== '' && $value !== null && (string) get_post_meta($post_id, $key, true) === '') {
-                        update_post_meta($post_id, $key, $value);
-                    }
-                };
-                if (!empty($og_data['title'])) {
-                    update_post_meta($post_id, '_bitstream_og_title', sanitize_text_field($og_data['title']));
-                }
-                $fill('_bitstream_og_desc', sanitize_textarea_field($og_data['description'] ?? ''));
-                $fill('_bitstream_og_image', esc_url_raw($og_data['image'] ?? ''));
-                $fill('_bitstream_og_avatar', esc_url_raw($og_data['avatar'] ?? ''));
-                $fill('_bitstream_og_img_width', !empty($og_data['image_width']) ? intval($og_data['image_width']) : '');
-                $fill('_bitstream_og_img_height', !empty($og_data['image_height']) ? intval($og_data['image_height']) : '');
-                $fill('_bitstream_rebit_embed_html', $og_data['embed_html'] ?? '');
-                update_post_meta($post_id, '_bitstream_og_fetched', time());
-            }
-        }
+        // Never filled in yet (or a placeholder): an embed card or the page's link data.
+        BitStream_Link_Data::save($post_id, $rebit_url);
     }
 
     /**
@@ -220,12 +191,12 @@ class BitStream_Content_Display
         if (!empty($GLOBALS['bitstream_is_rendering_quote']))
             return $content;
 
-        $quoted_id = get_post_meta($post->ID, '_bitstream_quoted_bit', true);
+        $quoted_id = BitStream_Bit::quote_id($post->ID);
         if ($quoted_id) {
             $nested_card = self::render_nested_quoted_card($quoted_id);
 
             if (!empty($nested_card)) {
-                $quoted_box = '<div class="bitstream-quoted-preview" data-permalink="' . esc_url(add_query_arg('highlight_bit', $quoted_id, home_url('/bitstream/'))) . '">' . $nested_card . '</div>';
+                $quoted_box = self::quoted_box($quoted_id, $nested_card);
                 $GLOBALS['bitstream_is_rendering_quote'] = true;
                 $content = $content . $quoted_box; // Put quoted content after new content (social media style)
                 unset($GLOBALS['bitstream_is_rendering_quote']);
@@ -253,7 +224,7 @@ class BitStream_Content_Display
         }
 
         // Build base URL with current filters
-        $feed_url = home_url('/bitstream/');
+        $feed_url = BitStream_Shortcodes::get_feed_page_url();
 
         $requested_type = isset($_GET['bitstream_type']) ? sanitize_key(wp_unslash($_GET['bitstream_type'])) : '';
         $requested_month = isset($_GET['bitstream_month']) ? sanitize_text_field(wp_unslash($_GET['bitstream_month'])) : '';
@@ -293,7 +264,7 @@ class BitStream_Content_Display
 
             // Replace #hashtag patterns in text nodes
             $part = preg_replace_callback(
-                '/(?<![a-zA-Z0-9_&])#([A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*)/u',
+                self::HASHTAG_PATTERN,
                 function ($matches) use ($feed_url) {
                 $tag = $matches[1];
                 $url = add_query_arg('bitstream_hashtag', rawurlencode($tag), $feed_url);
@@ -319,17 +290,17 @@ class BitStream_Content_Display
             return;
         }
 
+        self::index_hashtags($post_id, $post->post_content);
+    }
+
+    /**
+     * Store the hashtags of a bit's content (one _bitstream_hashtag meta row per tag).
+     */
+    private static function index_hashtags($post_id, $content)
+    {
         delete_post_meta($post_id, '_bitstream_hashtag');
-
-        $content = $post->post_content;
-        if (empty($content)) {
-            return;
-        }
-
-        $text = wp_strip_all_tags($content);
-        if (preg_match_all('/(?<![a-zA-Z0-9_&])#([A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*)/u', $text, $m)) {
-            $unique_tags = array_unique($m[1]);
-            foreach ($unique_tags as $tag) {
+        if (preg_match_all(self::HASHTAG_PATTERN, wp_strip_all_tags((string) $content), $m)) {
+            foreach (array_unique($m[1]) as $tag) {
                 add_post_meta($post_id, '_bitstream_hashtag', $tag);
             }
         }
@@ -354,14 +325,7 @@ class BitStream_Content_Display
         $posts = $wpdb->get_results("SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = 'bit'");
         if (!empty($posts)) {
             foreach ($posts as $post) {
-                delete_post_meta($post->ID, '_bitstream_hashtag');
-                $text = wp_strip_all_tags($post->post_content);
-                if (preg_match_all('/(?<![a-zA-Z0-9_&])#([A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*)/u', $text, $m)) {
-                    $unique_tags = array_unique($m[1]);
-                    foreach ($unique_tags as $tag) {
-                        add_post_meta($post->ID, '_bitstream_hashtag', $tag);
-                    }
-                }
+                self::index_hashtags($post->ID, $post->post_content);
             }
         }
         update_option('bitstream_hashtags_indexed', '1');
@@ -380,10 +344,7 @@ class BitStream_Content_Display
             return $cached;
         }
 
-        $indexed = get_option('bitstream_hashtags_indexed');
-        if (!$indexed) {
-            self::index_existing_hashtags();
-        }
+        self::ensure_hashtags_indexed();
 
         global $wpdb;
         $results = $wpdb->get_results(
@@ -479,7 +440,7 @@ class BitStream_Content_Display
      */
     public static function render_rebit_section($post_id)
     {
-        $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
+        $rebit_url = BitStream_Bit::rebit_url($post_id);
         if (empty($rebit_url)) {
             return '';
         }
@@ -515,21 +476,9 @@ class BitStream_Content_Display
      */
     public static function render_link_card($rebit_url, $og_img, $og_title, $og_desc)
     {
-        $host = (string) wp_parse_url($rebit_url, PHP_URL_HOST);
-
         ob_start();
 
-        $map = BitStream_ReBit_Mappings::get_mapping_for_domain($host, $rebit_url);
-        if ($map) {
-            echo '<div class="bit-rebit-label">'
-                . '<i class="' . esc_attr($map['icon']) . '" aria-hidden="true"></i> '
-                . esc_html($map['label'])
-                . '</div>';
-        }
-        else {
-            echo '<div class="bit-rebit-label">'
-                . '<i class="fas fa-link" aria-hidden="true"></i> ' . esc_html__('shared a link', 'bitstream') . '</div>';
-        }
+        echo BitStream_Embed_Renderer::label([], $rebit_url); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in label()
 
         echo '<div class="bit-rebit-preview">';
         if ($og_img) {
@@ -582,8 +531,10 @@ class BitStream_Content_Display
             global $post;
             $original_post = $post;
             $post = $quoted_post;
-            $display = new BitStream_Content_Display();
-            $content = $display->linkify_hashtags($content);
+            $display = bitstream_component('content_display');
+            if ($display) {
+                $content = $display->linkify_hashtags($content);
+            }
             $post = $original_post;
         }
 
@@ -601,20 +552,31 @@ class BitStream_Content_Display
     }
 
     /**
+     * The box around a quoted bit; clicking it opens that bit in the feed.
+     */
+    public static function quoted_box($quoted_id, $inner_html, $extra_class = '')
+    {
+        return '<div class="bitstream-quoted-preview' . ($extra_class !== '' ? ' ' . esc_attr($extra_class) : '') . '" data-permalink="' . esc_url(BitStream_Bit::url($quoted_id)) . '">'
+            . $inner_html
+            . '</div>';
+    }
+
+    /**
      * Data shared by full and quoted cards.
      */
     private static function card_parts($post_id)
     {
         $raw_content = trim((string) get_post_field('post_content', $post_id));
-        $has_attachments = !empty(get_post_meta($post_id, '_bitstream_attachment_id', true)) || !empty(get_post_meta($post_id, '_bitstream_attachment_ids', true));
-        $quoted_id = (int) get_post_meta($post_id, '_bitstream_quoted_bit', true);
-        $is_rebit_card = !empty(get_post_meta($post_id, 'bitstream_rebit_url', true));
-        $mood_emotion = (string) get_post_meta($post_id, '_bitstream_mood_emotion', true);
+        $has_attachments = BitStream_Bit::media_ids($post_id) !== [];
+        $quoted_id = BitStream_Bit::quote_id($post_id);
+        $is_rebit_card = BitStream_Bit::is_rebit($post_id);
+        $mood = BitStream_Bit::mood($post_id);
+        $mood_emotion = $mood['emotion'];
         $is_edited = get_post_modified_time('U', false, $post_id) > get_post_time('U', false, $post_id);
 
         return [
             'author_name' => get_the_author_meta('display_name', get_post_field('post_author', $post_id)),
-            'mood_emoji' => (string) get_post_meta($post_id, '_bitstream_mood_emoji', true),
+            'mood_emoji' => $mood['emoji'],
             'mood_emotion' => $mood_emotion,
             'raw_content' => $raw_content,
             'quoted_id' => $quoted_id,
@@ -663,9 +625,7 @@ class BitStream_Content_Display
         $html .= $card['rebit_markup'];
 
         if (!empty($card['quoted_markup'])) {
-            $html .= '<div class="bitstream-quoted-preview" data-permalink="' . esc_url(add_query_arg('highlight_bit', $card['quoted_id'], home_url('/bitstream/'))) . '">'
-                . $card['quoted_markup']
-                . '</div>';
+            $html .= self::quoted_box($card['quoted_id'], $card['quoted_markup']);
         }
 
         return $html;
@@ -835,9 +795,9 @@ class BitStream_Content_Display
         <?php echo self::card_body_html($card); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in card_body_html() ?>
 
         <?php
-        $is_nightly = class_exists('BitStream_PWA_Manager') && BitStream_PWA_Manager::is_nightly_instance();
-        $watermark_logo = $is_nightly ? 'logo_nightly_192.png' : 'logo_192.png';
-        $watermark_name = $is_nightly ? 'BitStream Nightly' : 'BitStream';
+        $brand = BitStream_PWA_Manager::branding();
+        $watermark_logo = $brand['logo_192'];
+        $watermark_name = $brand['name'];
         ?>
         <div class="bit-card-watermark">
             <img src="<?php echo esc_url(BITSTREAM_PLUGIN_URL . 'assets/images/' . $watermark_logo); ?>" alt="" aria-hidden="true">
@@ -855,10 +815,7 @@ class BitStream_Content_Display
                 <?php if ($is_locked): ?>
                     <?php // Comments of a locked bit stay hidden, like its text. ?>
                 <?php elseif ($options['comment_action'] === 'link'): ?>
-                    <a class="bit-comment-preview-link bit-action" href="<?php echo esc_url(add_query_arg([
-                        'highlight_bit' => $post_id,
-                        'open_comments' => $post_id,
-                    ], home_url('/bitstream/'))); ?>" title="View comments">
+                    <a class="bit-comment-preview-link bit-action" href="<?php echo esc_url(BitStream_Bit::url($post_id, ['open_comments' => $post_id])); ?>" title="View comments">
                         <i class="fas fa-comment-dots"></i> <?php echo esc_html($comments); ?>
                     </a>
                 <?php else: ?>
@@ -872,8 +829,7 @@ class BitStream_Content_Display
                 </button>
 
                 <?php
-                $share_base_url = class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/bitstream/');
-                $share_url      = add_query_arg('highlight_bit', $post_id, $share_base_url);
+                $share_url = BitStream_Bit::url($post_id);
                 ?>
                 <button class="bit-share bit-action" data-post-id="<?php echo esc_attr($post_id); ?>" data-url="<?php echo esc_url($share_url); ?>" data-title="<?php echo esc_attr(get_the_title($post_id)); ?>" data-share-image="<?php echo esc_url(get_post_meta($post_id, '_bitstream_share_image_url', true)); ?>" title="Share this bit">
                     <i class="fa-solid fa-share-nodes"></i>

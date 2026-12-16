@@ -459,7 +459,8 @@ foreach (['alphabeta.blog', 'nightly-news.example', 'example.com'] as $rc_host) 
 }
 if ($rc_saved_host === null) { unset($_SERVER['HTTP_HOST']); } else { $_SERVER['HTTP_HOST'] = $rc_saved_host; }
 if ($rc_saved_name === null) { unset($_SERVER['SERVER_NAME']); } else { $_SERVER['SERVER_NAME'] = $rc_saved_name; }
-assert_test("is_nightly_instance() matches release_channel()", BitStream_PWA_Manager::is_nightly_instance() === ($rc_expected === 'nightly'));
+$rc_brand = BitStream_PWA_Manager::branding();
+assert_test("branding() follows release_channel()", $rc_brand['channel'] === $rc_expected && $rc_brand['name'] === ($rc_expected === 'nightly' ? 'BitStream Nightly' : 'BitStream') && $rc_brand['app_name'] === ($rc_expected === 'beta' ? 'BS BETA' : $rc_brand['name']) && $rc_brand['logo_192'] === ($rc_expected === 'nightly' ? 'logo_nightly_192.png' : 'logo_192.png') && BitStream_Embed_Renderer::logo_url() === BITSTREAM_PLUGIN_URL . 'assets/images/' . $rc_brand['logo_svg'], wp_json_encode($rc_brand));
 // No personal or development hosts in shipped code: the test site's own host, plus any listed in
 // BITSTREAM_TEST_PRIVATE_HOSTS (comma-separated).
 $rc_private_hosts = array_filter(array_map('trim', array_merge(
@@ -1023,21 +1024,21 @@ $ajax->clear_share_image_cache($sec_posts['quoted']);
 
 // Quoted bit preview does not leak other users' drafts.
 wp_set_current_user($sec_users['author']);
-$sec_nonce_o = wp_create_nonce('bitstream_og_fetch_nonce');
-$sec_res = bs_sec_ajax([$ajax, 'handle_get_quoted_bit'], ['nonce' => $sec_nonce_o, 'quoted_bit_id' => $sec_posts['draft2']], $sec_users['author']);
+$sec_nonce_o = wp_create_nonce('bitstream_composer_submit_nonce');
+$sec_res = bs_sec_ajax([$ajax, 'handle_get_quote_preview'], ['nonce' => $sec_nonce_o, 'post_id' => $sec_posts['draft2']], $sec_users['author']);
 assert_test("Security: another user's draft cannot be read through the quote preview", empty($sec_res['success']) && strpos(wp_json_encode($sec_res), 'Private draft') === false, wp_json_encode($sec_res));
 wp_set_current_user($sec_users['author']);
-$sec_res = bs_sec_ajax([$ajax, 'handle_get_quoted_bit'], ['nonce' => $sec_nonce_o, 'quoted_bit_id' => $sec_posts['quoted']], $sec_users['author']);
+$sec_res = bs_sec_ajax([$ajax, 'handle_get_quote_preview'], ['nonce' => $sec_nonce_o, 'post_id' => $sec_posts['quoted']], $sec_users['author']);
 assert_test("Security: published bits still load in the quote preview", !empty($sec_res['success']));
 
 // shared_key only ever touches BitStream share hand-offs.
 set_transient('bs_sec_unrelated_' . $sec_suffix, ['url' => 'https://example.com/secret'], 300);
 $sec_get = $_GET;
 $_GET = ['post_type' => 'bit', 'shared_key' => 'bs_sec_unrelated_' . $sec_suffix];
-wp_set_current_user(0);
-(new BitStream_Block_Editor())->handle_shared_key_restoration();
 wp_set_current_user(1);
-(new BitStream_Block_Editor())->handle_shared_key_restoration();
+ob_start();
+BitStream_Shortcodes::render_composer_form();
+ob_end_clean();
 $_GET = $sec_get;
 assert_test("Security: shared_key cannot read or delete other transients", get_transient('bs_sec_unrelated_' . $sec_suffix) !== false);
 delete_transient('bs_sec_unrelated_' . $sec_suffix);
@@ -1106,7 +1107,7 @@ $GLOBALS['wp_query'] = new WP_Query(['page_id' => $m_plain]);
 $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
 $m_is_plain = BitStream_Shortcodes::is_bitstream_request();
 wp_dequeue_script('bitstream-js');
-(new BitStream_Block_Editor())->enqueue_frontend_assets();
+bitstream_component('shortcodes')->enqueue_shortcode_assets();
 $m_plain_enqueued = wp_script_is('bitstream-js', 'enqueued');
 $GLOBALS['wp_query'] = new WP_Query(['page_id' => $m_feed]);
 $GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
@@ -1709,7 +1710,7 @@ $d5_data = $d5_res['data'] ?? [];
 assert_test("Cleanup: a rebit opens with its own image and an unescaped link", ($d5_data['post_type'] ?? '') === 'rebit' && (int) ($d5_data['rebit_attachment_id'] ?? 0) === 987654 && ($d5_data['rebit_url'] ?? '') === 'https://example.com/page?a=1&b=2', wp_json_encode($d5_data));
 
 $d5_gallery = 'Hello there<div class="bitstream-gallery bitstream-gallery-4" data-attachment-ids="1,2,3,4,5"><div class="bitstream-gallery-item"><img src="a.jpg"></div><div class="bitstream-gallery-item bitstream-gallery-item-has-overlay"><img src="b.jpg"><div class="bitstream-gallery-overlay"><span>+2</span></div></div></div>';
-assert_test("Cleanup: the text to edit leaves out whole media galleries (no '+2' overlay text)", BitStream_Ajax_Handlers::editable_text($d5_gallery) === 'Hello there', BitStream_Ajax_Handlers::editable_text($d5_gallery));
+assert_test("Cleanup: the text to edit leaves out whole media galleries (no '+2' overlay text)", BitStream_Bit::text($d5_gallery) === 'Hello there', BitStream_Bit::text($d5_gallery));
 
 // Feed filters are read and queried in one place.
 $d5_filters = BitStream_Feed_Query::read_filters(['bitstream_type' => 'evil', 'bitstream_month' => '2024-1', 'bitstream_hashtag' => '#bad tag', 'bitstream_search' => '  hi  ', 'bitstream_emotion' => 'happy'], 'bitstream_');
@@ -1751,6 +1752,172 @@ foreach ($d5_posts as $d5_pid) {
     }
 }
 wp_delete_user($d5_author);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Same job, different code (AUDIT.md 5c)
+// -----------------------------------------------------------------------------
+echo "Same job, one place:\n";
+$e5_suffix = strtolower(wp_generate_password(6, false, false));
+$e5_author = wp_insert_user(['user_login' => 'bs_e5_' . $e5_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'e5' . $e5_suffix . '@example.com', 'role' => 'author', 'display_name' => 'E5 Author']);
+$e5_posts = [];
+$e5_bit = static function ($args = []) use (&$e5_posts, $e5_author) {
+    $id = wp_insert_post(array_merge(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $e5_author, 'post_content' => 'Same job bit'], $args));
+    $e5_posts[] = $id;
+    return $id;
+};
+$e5_gallery = 'Gallery text ' . $e5_suffix . '<div class="bitstream-gallery bitstream-gallery-4" data-attachment-ids="1,2,3,4,5"><div class="bitstream-gallery-item"><img src="a.jpg"></div><div class="bitstream-gallery-item bitstream-gallery-item-has-overlay"><img src="b.jpg"><div class="bitstream-gallery-overlay"><span>+2</span></div></div></div>';
+
+// Quoted cards no longer build a second copy of the plugin's classes (which re-registered every hook).
+$e5_quoted = $e5_bit(['post_content' => 'Quoted ' . $e5_suffix]);
+$e5_filters_before = count($GLOBALS['wp_filter']['the_content']->callbacks ?? [], COUNT_RECURSIVE);
+for ($e5_i = 0; $e5_i < 3; $e5_i++) {
+    BitStream_Content_Display::render_nested_quoted_card($e5_quoted);
+}
+$e5_filters_after = count($GLOBALS['wp_filter']['the_content']->callbacks ?? [], COUNT_RECURSIVE);
+assert_test("5c: rendering quoted cards does not register hooks again", $e5_filters_before === $e5_filters_after, "$e5_filters_before -> $e5_filters_after");
+assert_test("5c: bitstream_component() returns the plugin's own instance", bitstream_component('content_display') instanceof BitStream_Content_Display && bitstream_component('content_display') === bitstream_component('content_display') && bitstream_component('nope') === null);
+
+// Links to a bit follow the feed page, wherever it is.
+$e5_feed = BitStream_Shortcodes::get_feed_page_url();
+assert_test("5c: links to a bit use the feed page", BitStream_Bit::url($e5_quoted) === add_query_arg('highlight_bit', $e5_quoted, $e5_feed) && strpos(BitStream_Content_Display::quoted_box($e5_quoted, 'x', 'extra'), 'data-permalink="' . esc_url(BitStream_Bit::url($e5_quoted)) . '"') !== false);
+
+// The gallery's "+N" overlay is not text anywhere.
+$e5_gal = $e5_bit(['post_content' => $e5_gallery]);
+$_GET = ['post_id' => (string) $e5_gal];
+$e5_note = bs_sec_ajax([bitstream_component('pwa_manager'), 'handle_get_latest_notification'], [], 0);
+$_GET = [];
+assert_test("5c: push notifications leave out the gallery's '+N'", ($e5_note['body'] ?? '') === 'Gallery text ' . $e5_suffix && ($e5_note['url'] ?? '') === BitStream_Bit::url($e5_gal), wp_json_encode($e5_note));
+$e5_preview = new ReflectionMethod('BitStream_Shortcodes', 'render_composer_item_preview');
+$e5_preview->setAccessible(true);
+ob_start();
+$e5_preview->invoke(null, $e5_gal, 'draft');
+$e5_preview_html = ob_get_clean();
+assert_test("5c: the Drafts list preview leaves out the gallery's '+N'", strpos($e5_preview_html, 'Gallery text ' . $e5_suffix) !== false && strpos($e5_preview_html, '+2') === false, $e5_preview_html);
+assert_test("5c: the bit API text leaves out the gallery", trim(wp_strip_all_tags(BitStream_Bit::strip_media($e5_gallery))) === 'Gallery text ' . $e5_suffix);
+
+// Saving a bit outside the composer (Classic Editor, REST, wp_update_post) keeps its quote.
+$e5_quoter = $e5_bit(['post_content' => 'Quoting']);
+update_post_meta($e5_quoter, '_bitstream_quoted_bit', $e5_quoted);
+wp_set_current_user($e5_author);
+$_POST = ['post_ID' => $e5_quoter, 'content' => 'Quoting, edited'];
+wp_update_post(['ID' => $e5_quoter, 'post_content' => 'Quoting, edited']);
+$_POST = [];
+assert_test("5c: saving a bit outside the composer keeps its quote", (int) get_post_meta($e5_quoter, '_bitstream_quoted_bit', true) === $e5_quoted);
+
+// One way to create an upload's attachment (composer, share sheet, crop).
+$e5_dir = wp_upload_dir();
+$e5_png = trailingslashit($e5_dir['path']) . 'bs-e5-' . $e5_suffix . '.png';
+file_put_contents($e5_png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
+$e5_att = BitStream_Ajax_Handlers::create_attachment($e5_png, 'E5 image');
+$e5_payload = BitStream_Ajax_Handlers::attachment_payload($e5_att);
+assert_test("5c: uploads become BitStream attachments with one payload", $e5_att > 0 && get_post_meta($e5_att, '_bitstream_uploaded_via_composer', true) === '1' && $e5_payload['id'] === $e5_att && $e5_payload['mime'] === 'image/png' && (int) $e5_payload['width'] === 1 && $e5_payload['url'] === wp_get_attachment_url($e5_att), wp_json_encode($e5_payload));
+$e5_txt = trailingslashit($e5_dir['path']) . 'bs-e5-' . $e5_suffix . '.txt';
+file_put_contents($e5_txt, 'not media');
+$e5_rejected = false;
+try {
+    BitStream_Ajax_Handlers::create_attachment($e5_txt);
+} catch (Exception $e) {
+    $e5_rejected = true;
+}
+assert_test("5c: files that are not images or videos are refused and removed", $e5_rejected && !file_exists($e5_txt));
+assert_test("5c: share-sheet uploads only accept images and videos", !in_array('text/plain', BitStream_Ajax_Handlers::allowed_media_mimes(), true) && in_array('image/jpeg', BitStream_Ajax_Handlers::allowed_media_mimes(), true));
+wp_delete_attachment($e5_att, true);
+
+// Colours: the settings preview's JS copy must agree with the server (same table as
+// tests/e2e/22-color-parity.spec.ts).
+$e5_colors = json_decode(file_get_contents(dirname(__DIR__) . '/fixtures/colors.json'), true);
+$e5_color_bad = [];
+foreach ($e5_colors['parse'] as [$e5_in, $e5_out]) {
+    if (BitStream_Colors::to_hex($e5_in) !== $e5_out) {
+        $e5_color_bad[] = $e5_in . ' -> ' . BitStream_Colors::to_hex($e5_in);
+    }
+}
+foreach ($e5_colors['contrast'] as [$e5_in, $e5_out]) {
+    if (BitStream_Colors::contrast_color($e5_in) !== $e5_out) {
+        $e5_color_bad[] = 'contrast ' . $e5_in;
+    }
+}
+assert_test("5c: colour parsing and contrast match the shared table", !$e5_color_bad, implode(', ', $e5_color_bad));
+
+// Web pages: relative image paths are joined to the page's folder.
+$e5_page = 'https://example.com/blog-' . $e5_suffix . '/post';
+$e5_http = static function ($pre, $args, $url) use ($e5_page) {
+    if ($url !== $e5_page) {
+        return $pre;
+    }
+    return ['headers' => ['content-type' => 'text/html; charset=utf-8'], 'body' => '<html><head><title>Fallback</title><meta property="og:title" content="OG Title"><meta property="og:image" content="img.png"></head><body></body></html>', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+};
+add_filter('pre_http_request', $e5_http, 10, 3);
+$e5_og = BitStream_Link_Data::fetch_og($e5_page);
+assert_test("5c: link previews read the page's tags and join relative images correctly", ($e5_og['title'] ?? '') === 'OG Title' && ($e5_og['image'] ?? '') === 'https://example.com/blog-' . $e5_suffix . '/img.png', wp_json_encode($e5_og));
+
+// Link cards: the author's fields win; the page fills in only what they left out.
+$e5_res = BitStream_Link_Data::resolve($e5_page, ['title' => 'Mine', 'description' => '']);
+assert_test("5c: a link card keeps the author's own title and emptied description", $e5_res['title'] === 'Mine' && $e5_res['description'] === '' && $e5_res['image'] === '');
+$e5_res = BitStream_Link_Data::resolve($e5_page, ['description' => 'Desc']);
+assert_test("5c: a link card without a title takes the page's", $e5_res['title'] === 'OG Title' && $e5_res['description'] === 'Desc');
+$e5_res = BitStream_Link_Data::resolve($e5_page, ['image' => 'https://example.com/x.jpg', 'image_removed' => '1', 'title' => 'T']);
+assert_test("5c: a removed link image stays removed", $e5_res['image'] === '');
+$e5_link_bit = $e5_bit();
+BitStream_Link_Data::save($e5_link_bit, $e5_page, [], false);
+$e5_saved = get_post_meta($e5_link_bit, '_bitstream_og_title', true) === 'OG Title' && get_post_meta($e5_link_bit, 'bitstream_rebit_url', true) === $e5_page;
+BitStream_Link_Data::clear($e5_link_bit);
+assert_test("5c: saving and removing a link writes and clears its card data", $e5_saved && get_post_meta($e5_link_bit, 'bitstream_rebit_url', true) === '' && get_post_meta($e5_link_bit, '_bitstream_og_title', true) === '');
+remove_filter('pre_http_request', $e5_http, 10);
+delete_transient('bitstream_og_' . md5($e5_page));
+
+// Media types and limit come from one list on the server.
+$e5_types = BitStream_Ajax_Handlers::media_types_by_extension();
+$e5_local = BitStream_Ajax_Handlers::get_localized_data();
+assert_test("5c: the browser gets one list of media types and the media limit", ($e5_types['jpg'] ?? '') === 'image/jpeg' && ($e5_types['avi'] ?? '') === 'video/avi' && !isset($e5_types['txt']) && $e5_local['media_types'] === $e5_types && $e5_local['max_media'] === BitStream_Ajax_Handlers::MAX_MEDIA);
+assert_test("5c: the browser gets the preset moods from the server", $e5_local['preset_moods'] === BitStream_Ajax_Handlers::PRESET_MOODS && count(BitStream_Ajax_Handlers::PRESET_MOODS) > 0);
+$e5_many = [];
+for ($e5_i = 0; $e5_i < BitStream_Ajax_Handlers::MAX_MEDIA + 2; $e5_i++) {
+    $e5_many[] = wp_insert_attachment(['post_title' => 'm' . $e5_i, 'post_mime_type' => 'image/jpeg', 'post_status' => 'inherit', 'post_author' => $e5_author]);
+}
+wp_set_current_user($e5_author);
+$_POST['bit_attachment_ids'] = implode(',', $e5_many);
+$e5_read = new ReflectionMethod('BitStream_Ajax_Handlers', 'read_attachment_ids');
+$e5_read->setAccessible(true);
+$e5_read_ids = $e5_read->invoke(bitstream_component('ajax_handlers') ?: new BitStream_Ajax_Handlers(), 0);
+unset($_POST['bit_attachment_ids']);
+foreach ($e5_many as $e5_m) {
+    wp_delete_attachment($e5_m, true);
+}
+assert_test("5c: the server keeps at most the media limit", count($e5_read_ids) === BitStream_Ajax_Handlers::MAX_MEDIA, (string) count($e5_read_ids));
+
+// Hashtags: one pattern, one indexer.
+$e5_tag_bit = $e5_bit(['post_content' => 'Hello #Same' . $e5_suffix . ' and #same' . $e5_suffix . ' and #other' . $e5_suffix]);
+$e5_tags = get_post_meta($e5_tag_bit, '_bitstream_hashtag');
+assert_test("5c: saving a bit indexes its hashtags once each", in_array('other' . $e5_suffix, array_map('strtolower', $e5_tags), true) && count($e5_tags) >= 2, wp_json_encode($e5_tags));
+
+// Shares: one builder for the composer link.
+$e5_pwa = bitstream_component('pwa_manager');
+if ($e5_pwa) {
+    $e5_share = new ReflectionMethod('BitStream_PWA_Manager', 'share_composer_url');
+    $e5_share->setAccessible(true);
+    $e5_share_url = $e5_share->invoke($e5_pwa, '', 'A title', 'Look https://example.org/a', [5, 6]);
+    parse_str((string) parse_url($e5_share_url, PHP_URL_QUERY), $e5_q);
+    assert_test("5c: a shared link opens the composer's link tab with the text and media", ($e5_q['composer_tab'] ?? '') === 'rebit' && ($e5_q['shared_url'] ?? '') === 'https://example.org/a' && ($e5_q['media_ids'] ?? '') === '5,6' && strpos($e5_q['shared_text'] ?? '', 'https://example.org/a') === false, $e5_share_url);
+} else {
+    assert_test("5c: the PWA manager is loaded", false);
+}
+
+// Scheduled events: one list, cleared together.
+wp_schedule_single_event(time() + 3600, 'bitstream_send_push_notifications_job', [12345]);
+bitstream_unschedule_events();
+$e5_unscheduled = !wp_next_scheduled('bitstream_send_push_notifications_job', [12345]) && !wp_next_scheduled('bitstream_weekly_media_cleanup_event');
+bitstream_component('admin_interface') && bitstream_component('admin_interface')->ensure_weekly_media_cleanup_scheduled();
+assert_test("5c: deactivation clears every BitStream event, including push jobs", $e5_unscheduled);
+
+foreach ($e5_posts as $e5_pid) {
+    if ($e5_pid && get_post($e5_pid)) {
+        wp_delete_post($e5_pid, true);
+    }
+}
+wp_delete_user($e5_author);
 wp_set_current_user(0);
 echo "\n";
 

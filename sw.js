@@ -464,12 +464,9 @@ async function handleShareTargetPost(request) {
 self.addEventListener('push', event => {
   const ajaxUrl = typeof BITSTREAM_AJAX_URL !== 'undefined' ? BITSTREAM_AJAX_URL : '/wp-admin/admin-ajax.php';
   
-  const fallbackLogo = (typeof BITSTREAM_IS_NIGHTLY !== 'undefined' && BITSTREAM_IS_NIGHTLY)
-    ? (PLUGIN_PATH + 'assets/images/logo_nightly_192.png')
-    : (PLUGIN_PATH + 'assets/images/logo_192.png');
-  const fallbackTitle = (typeof BITSTREAM_IS_NIGHTLY !== 'undefined' && BITSTREAM_IS_NIGHTLY)
-    ? 'BitStream Nightly'
-    : 'New BitStream Post';
+  // Branding comes from BitStream_PWA_Manager::branding(), printed above this file.
+  const fallbackLogo = PLUGIN_PATH + 'assets/images/' + (typeof BITSTREAM_BRAND_LOGO !== 'undefined' ? BITSTREAM_BRAND_LOGO : 'logo_192.png');
+  const fallbackTitle = 'New ' + (typeof BITSTREAM_BRAND_NAME !== 'undefined' ? BITSTREAM_BRAND_NAME : 'BitStream') + ' Post';
 
   // Encrypted pushes carry the bit's ID; older payload-free pushes fall back to the latest bit.
   let postId = 0;

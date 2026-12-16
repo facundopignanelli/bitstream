@@ -24,42 +24,23 @@ class BitStream_Shortcodes
             return;
         }
 
-        $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
-        $is_rebit = !empty($rebit_url);
+        $rebit_url = BitStream_Bit::rebit_url($post_id);
+        $is_rebit = $rebit_url !== '';
         $og_title = get_post_meta($post_id, '_bitstream_og_title', true);
         $rebit_display_title = !empty($og_title) ? $og_title : $rebit_url;
 
-        $raw_content = get_post_field('post_content', $post_id);
-        $clean_content = trim(wp_strip_all_tags($raw_content));
+        // Text without media (a gallery's "+N" overlay is not text).
+        $clean_content = BitStream_Bit::text(get_post_field('post_content', $post_id));
 
-        $mood_emoji = wp_strip_all_tags(get_post_meta($post_id, '_bitstream_mood_emoji', true));
-        $mood_emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
+        $mood = BitStream_Bit::mood($post_id);
+        $mood_emoji = wp_strip_all_tags($mood['emoji']);
+        $mood_emotion = $mood['emotion'];
 
-        $quote_id = intval(get_post_meta($post_id, '_bitstream_quoted_bit', true));
+        $quote_id = BitStream_Bit::quote_id($post_id);
 
-        // Media count check
-        $media_count = 0;
-        $attachment_ids_meta = get_post_meta($post_id, '_bitstream_attachment_ids', true);
-        if (!empty($attachment_ids_meta)) {
-            $ids = array_filter(array_map('intval', explode(',', $attachment_ids_meta)));
-            $media_count = count($ids);
-        }
-        if ($media_count <= 0) {
-            $single_att = intval(get_post_meta($post_id, '_bitstream_attachment_id', true));
-            $rebit_att = intval(get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
-            $og_img = get_post_meta($post_id, '_bitstream_og_image', true);
-            $thumb = has_post_thumbnail($post_id);
-            if ($single_att > 0 || $rebit_att > 0 || $thumb || !empty($og_img)) {
-                $media_count = 1;
-            } else {
-                $children = get_children([
-                    'post_parent' => $post_id,
-                    'post_type'   => 'attachment',
-                    'post_status' => 'inherit',
-                    'fields'      => 'ids',
-                ]);
-                $media_count = count($children);
-            }
+        $media_count = count(BitStream_Bit::media_ids($post_id));
+        if ($media_count <= 0 && ((int) get_post_meta($post_id, '_bitstream_rebit_attachment_id', true) > 0 || has_post_thumbnail($post_id) || get_post_meta($post_id, '_bitstream_og_image', true) !== '')) {
+            $media_count = 1;
         }
 
         echo '<strong>' . ($is_rebit ? 'Rebit' : 'Bit') . '</strong>';
@@ -112,14 +93,6 @@ class BitStream_Shortcodes
         }
     }
 
-
-    /**
-     * Resolve the frontend composer page URL
-     */
-    public static function get_composer_page_url($query_args = [])
-    {
-        return self::get_feed_page_url($query_args);
-    }
 
     /**
      * Resolve the frontend feed page URL
@@ -211,14 +184,14 @@ class BitStream_Shortcodes
 
         $actions = [
             [
-                'url' => self::get_composer_page_url(['composer_tab' => 'bit']),
+                'url' => self::get_feed_page_url(['composer_tab' => 'bit']),
                 'icon' => 'fa-solid fa-comment',
                 'label' => 'New Bit',
                 'type' => 'link',
                 'modal' => 'new-bit',
             ],
             [
-                'url' => self::get_composer_page_url(['composer_tab' => 'rebit']),
+                'url' => self::get_feed_page_url(['composer_tab' => 'rebit']),
                 'icon' => 'fa-solid fa-link',
                 'label' => 'New Rebit',
                 'type' => 'link',
@@ -229,14 +202,14 @@ class BitStream_Shortcodes
                 'class' => 'hide-on-desktop',
             ],
             [
-                'url' => self::get_composer_page_url(['composer_tab' => 'drafts']),
+                'url' => self::get_feed_page_url(['composer_tab' => 'drafts']),
                 'icon' => 'fa-solid fa-file-lines',
                 'label' => 'Drafts (' . $draft_count . ')',
                 'type' => 'link',
                 'modal' => 'drafts',
             ],
             [
-                'url' => self::get_composer_page_url(['composer_tab' => 'scheduled']),
+                'url' => self::get_feed_page_url(['composer_tab' => 'scheduled']),
                 'icon' => 'fa-solid fa-clock',
                 'label' => 'Scheduled (' . $future_count . ')',
                 'type' => 'link',
@@ -249,7 +222,7 @@ class BitStream_Shortcodes
                 'type' => 'divider',
             ];
             $actions[] = [
-                'url' => self::get_composer_page_url(['composer_tab' => 'settings']),
+                'url' => self::get_feed_page_url(['composer_tab' => 'settings']),
                 'icon' => 'fa-solid fa-gear',
                 'label' => 'Settings',
                 'type' => 'link',
@@ -411,6 +384,14 @@ class BitStream_Shortcodes
                 $shared_url = !empty($shared_data['url']) ? esc_url_raw($shared_data['url']) : $shared_url;
                 $shared_title = !empty($shared_data['title']) ? sanitize_text_field($shared_data['title']) : $shared_title;
                 $shared_text = !empty($shared_data['text']) ? sanitize_textarea_field($shared_data['text']) : $shared_text;
+            }
+        }
+
+        // A link inside the shared text or title becomes the bit's link (same rule as the share target).
+        if ($shared_url === '' && ($shared_text !== '' || $shared_title !== '')) {
+            $shared_url = esc_url_raw(BitStream_PWA_Manager::extract_share_url('', $shared_text, $shared_title));
+            if ($shared_url !== '') {
+                $shared_text = BitStream_PWA_Manager::clean_share_text($shared_text, $shared_url);
             }
         }
 
@@ -824,11 +805,6 @@ class BitStream_Shortcodes
                                                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                             </button>
                                         </div>
-                                        <!-- Undo toast -->
-                                        <div class="bitstream-mood-undo-toast" id="bitstream-mood-undo-toast" hidden>
-                                            <span class="bitstream-mood-undo-msg">Mood removed</span>
-                                            <button type="button" class="bitstream-mood-undo-btn" id="bitstream-mood-undo-btn">Undo</button>
-                                        </div>
                                     </div>
                                 </div>
 
@@ -859,75 +835,15 @@ class BitStream_Shortcodes
                 </div>
             </div>
 
-            <!-- ═══ DRAFTS LIST MODAL ═══ -->
-            <div class="bitstream-composer-modal bitstream-composer-modal-drafts" hidden>
-                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="drafts"></div>
-                <div class="bitstream-composer-modal-dialog bitstream-composer-modal-dialog-wide" role="dialog"
-                    aria-modal="true" aria-label="Drafts">
-                    <header class="bitstream-composer-modal-header">
-                        <h3>Drafts</h3>
-                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="drafts"
-                            aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                    </header>
-                    <div class="bitstream-settings-tabs" style="padding: 0 1.4rem; margin-bottom: 0;">
-                        <button type="button"
-                            class="bitstream-settings-tab bitstream-composer-drafts-filter-btn is-active"
-                            data-filter="all"><i class="fa-solid fa-list" aria-hidden="true"></i> <span>All</span></button>
-                        <button type="button" class="bitstream-settings-tab bitstream-composer-drafts-filter-btn"
-                            data-filter="bit"><i class="fa-solid fa-comment" aria-hidden="true"></i> <span>Bits</span></button>
-                        <button type="button" class="bitstream-settings-tab bitstream-composer-drafts-filter-btn"
-                            data-filter="rebit"><i class="fa-solid fa-link" aria-hidden="true"></i> <span>Rebits</span></button>
-                    </div>
-                    <div class="bitstream-composer-modal-body">
-                        <div class="bitstream-scheduled-list bitstream-composer-drafts-list">
-                            <?php if ($drafts_query->have_posts()): ?>
-                                <?php while ($drafts_query->have_posts()):
-                                    $drafts_query->the_post(); ?>
-                                    <?php
-                                    $draft_id = get_the_ID();
-                                    $is_rebit = !empty(get_post_meta($draft_id, 'bitstream_rebit_url', true));
-                                    $row_type = $is_rebit ? 'rebit' : 'bit';
-                                    $is_highlighted = ($highlight_draft_id > 0 && $highlight_draft_id === $draft_id);
-                                    ?>
-                                    <article
-                                        class="bitstream-scheduled-item bitstream-composer-draft-item <?php echo $is_highlighted ? 'is-highlighted' : ''; ?>"
-                                        data-type="<?php echo esc_attr($row_type); ?>"
-                                        data-post-id="<?php echo esc_attr($draft_id); ?>">
-                                        <div class="bitstream-composer-scheduled-info">
-                                            <?php self::render_composer_item_preview($draft_id, 'draft'); ?>
-                                        </div>
-                                        <div class="bitstream-composer-scheduled-actions">
-                                            <button type="button"
-                                                class="bitstream-composer-draft-load bitstream-composer-action-btn"
-                                                data-post-id="<?php echo esc_attr($draft_id); ?>" title="Edit draft"
-                                                aria-label="Edit draft">
-                                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
-                                            </button>
-                                            <button type="button"
-                                                class="bitstream-composer-draft-delete bitstream-composer-action-btn is-danger"
-                                                data-post-id="<?php echo esc_attr($draft_id); ?>" title="Delete draft"
-                                                aria-label="Delete draft">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                                            </button>
-                                        </div>
-                                    </article>
-                                <?php endwhile; ?>
-                                <?php wp_reset_postdata(); ?>
-                            <?php else: ?>
-                                <p class="bitstream-composer-scheduled-empty">No drafts yet.</p>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <?php self::render_post_list_modal('drafts', $drafts_query, $highlight_draft_id); ?>
 
-            <!-- ═══ CROPPER MODAL ═══ -->
+            <!-- ═══ CROPPER MODAL (own wrapper for its z-index and mobile screen layout; header, footer and buttons use the modal design system) ═══ -->
             <div class="bitstream-cropper-modal" hidden>
                 <div class="bitstream-cropper-backdrop" data-cropper-close="true"></div>
                 <div class="bitstream-cropper-dialog" role="dialog" aria-modal="true" aria-label="Crop Image">
-                    <header class="bitstream-cropper-header">
+                    <header class="bitstream-composer-modal-header bitstream-cropper-header">
                         <h3>Crop Image</h3>
-                        <button type="button" class="bitstream-cropper-close" data-cropper-close="true"
+                        <button type="button" class="bitstream-composer-modal-close bitstream-cropper-close" data-cropper-close="true"
                             aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                     </header>
                     <div class="bitstream-cropper-body">
@@ -950,74 +866,14 @@ class BitStream_Shortcodes
                             <span class="bitstream-cropper-size">Size: --</span>
                         </div>
                     </div>
-                    <footer class="bitstream-cropper-footer">
-                        <button type="button" class="bitstream-cropper-cancel" data-cropper-close="true">Cancel</button>
-                        <button type="button" class="bitstream-cropper-apply">Crop &amp; Use Image</button>
+                    <footer class="bitstream-composer-modal-footer bitstream-cropper-footer">
+                        <button type="button" class="bitstream-composer-modal-cancel bitstream-cropper-cancel" data-cropper-close="true">Cancel</button>
+                        <button type="button" class="bitstream-composer-modal-confirm bitstream-cropper-apply">Crop &amp; Use Image</button>
                     </footer>
                 </div>
             </div>
 
-            <!-- ═══ SCHEDULED POSTS LIST MODAL ═══ -->
-            <div class="bitstream-composer-modal bitstream-composer-modal-scheduled-list" hidden>
-                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="scheduled-list"></div>
-                <div class="bitstream-composer-modal-dialog bitstream-composer-modal-dialog-wide" role="dialog"
-                    aria-modal="true" aria-label="Scheduled Posts">
-                    <header class="bitstream-composer-modal-header">
-                        <h3>Scheduled Posts</h3>
-                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="scheduled-list"
-                            aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                    </header>
-                    <div class="bitstream-settings-tabs" style="padding: 0 1.4rem; margin-bottom: 0;">
-                        <button type="button"
-                            class="bitstream-settings-tab bitstream-composer-scheduled-filter-btn is-active"
-                            data-filter="all"><i class="fa-solid fa-list" aria-hidden="true"></i> <span>All</span></button>
-                        <button type="button" class="bitstream-settings-tab bitstream-composer-scheduled-filter-btn"
-                            data-filter="bit"><i class="fa-solid fa-comment" aria-hidden="true"></i> <span>Bits</span></button>
-                        <button type="button" class="bitstream-settings-tab bitstream-composer-scheduled-filter-btn"
-                            data-filter="rebit"><i class="fa-solid fa-link" aria-hidden="true"></i> <span>Rebits</span></button>
-                    </div>
-                    <div class="bitstream-composer-modal-body">
-                        <div class="bitstream-scheduled-list bitstream-composer-scheduled-list">
-                            <?php if ($scheduled_query->have_posts()): ?>
-                                <?php while ($scheduled_query->have_posts()):
-                                    $scheduled_query->the_post(); ?>
-                                    <?php
-                                    $scheduled_id = get_the_ID();
-                                    $is_rebit = !empty(get_post_meta($scheduled_id, 'bitstream_rebit_url', true));
-                                    $row_type = $is_rebit ? 'rebit' : 'bit';
-                                    $is_highlighted = ($highlight_scheduled_id > 0 && $highlight_scheduled_id === $scheduled_id);
-                                    ?>
-                                    <article
-                                        class="bitstream-scheduled-item bitstream-composer-scheduled-item <?php echo $is_highlighted ? 'is-highlighted' : ''; ?>"
-                                        data-type="<?php echo esc_attr($row_type); ?>"
-                                        data-post-id="<?php echo esc_attr($scheduled_id); ?>">
-                                        <div class="bitstream-composer-scheduled-info">
-                                            <?php self::render_composer_item_preview($scheduled_id, 'scheduled'); ?>
-                                        </div>
-                                        <div class="bitstream-composer-scheduled-actions">
-                                            <button type="button"
-                                                class="bitstream-composer-scheduled-load bitstream-composer-action-btn"
-                                                data-post-id="<?php echo esc_attr($scheduled_id); ?>" title="Edit scheduled bit"
-                                                aria-label="Edit scheduled bit">
-                                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
-                                            </button>
-                                            <button type="button"
-                                                class="bitstream-composer-scheduled-delete bitstream-composer-action-btn is-danger"
-                                                data-post-id="<?php echo esc_attr($scheduled_id); ?>" title="Delete scheduled bit"
-                                                aria-label="Delete scheduled bit">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                                            </button>
-                                        </div>
-                                    </article>
-                                <?php endwhile; ?>
-                                <?php wp_reset_postdata(); ?>
-                            <?php else: ?>
-                                <p class="bitstream-composer-scheduled-empty">No scheduled Bits or Rebits yet.</p>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <?php self::render_post_list_modal('scheduled', $scheduled_query, $highlight_scheduled_id); ?>
 
             <?php if (current_user_can('manage_options')): ?>
                 <!-- ═══ SETTINGS MODAL ═══ -->
@@ -1032,17 +888,8 @@ class BitStream_Shortcodes
                         </header>
                         <div class="bitstream-composer-modal-body">
                             <?php
-                            if (class_exists('BitStream_Plugin')) {
-                                $plugin = BitStream_Plugin::get_instance();
-                                $shortcodes = $plugin ? $plugin->get_component('shortcodes') : null;
-                                if ($shortcodes && method_exists($shortcodes, 'render_settings')) {
-                                    echo $shortcodes->render_settings([]);
-                                } else {
-                                    echo do_shortcode('[bitstream_settings]');
-                                }
-                            } else {
-                                echo do_shortcode('[bitstream_settings]');
-                            }
+                            $shortcodes = bitstream_component('shortcodes');
+                            echo $shortcodes ? $shortcodes->render_settings([]) : do_shortcode('[bitstream_settings]'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                             ?>
                         </div>
                     </div>
@@ -1051,6 +898,87 @@ class BitStream_Shortcodes
         </section>
         <?php
         return ob_get_clean();
+    }
+
+    /**
+     * The Drafts or Scheduled list modal (screens on mobile), with its Bits/Rebits filter.
+     *
+     * @param string   $kind         'drafts' or 'scheduled'.
+     * @param WP_Query $query        The user's drafts or scheduled bits.
+     * @param int      $highlight_id Row to highlight (just saved).
+     */
+    private static function render_post_list_modal($kind, $query, $highlight_id)
+    {
+        $drafts = $kind === 'drafts';
+        $modal = $drafts ? 'drafts' : 'scheduled-list';
+        $title = $drafts ? 'Drafts' : 'Scheduled Posts';
+        $prefix = $drafts ? 'bitstream-composer-draft' : 'bitstream-composer-scheduled';
+        $filter_class = $drafts ? 'bitstream-composer-drafts-filter-btn' : 'bitstream-composer-scheduled-filter-btn';
+        $list_class = $drafts ? 'bitstream-composer-drafts-list' : 'bitstream-composer-scheduled-list';
+        $noun = $drafts ? 'draft' : 'scheduled bit';
+        $empty = $drafts ? 'No drafts yet.' : 'No scheduled Bits or Rebits yet.';
+        $filters = [
+            'all'   => ['fa-solid fa-list', 'All'],
+            'bit'   => ['fa-solid fa-comment', 'Bits'],
+            'rebit' => ['fa-solid fa-link', 'Rebits'],
+        ];
+        ?>
+            <div class="bitstream-composer-modal bitstream-composer-modal-<?php echo esc_attr($modal); ?>" hidden>
+                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="<?php echo esc_attr($modal); ?>"></div>
+                <div class="bitstream-composer-modal-dialog bitstream-composer-modal-dialog-wide" role="dialog"
+                    aria-modal="true" aria-label="<?php echo esc_attr($title); ?>">
+                    <header class="bitstream-composer-modal-header">
+                        <h3><?php echo esc_html($title); ?></h3>
+                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="<?php echo esc_attr($modal); ?>"
+                            aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </header>
+                    <div class="bitstream-settings-tabs" style="padding: 0 1.4rem; margin-bottom: 0;">
+                        <?php foreach ($filters as $filter => [$icon, $label]): ?>
+                            <button type="button"
+                                class="bitstream-settings-tab <?php echo esc_attr($filter_class); ?><?php echo $filter === 'all' ? ' is-active' : ''; ?>"
+                                data-filter="<?php echo esc_attr($filter); ?>"><i class="<?php echo esc_attr($icon); ?>" aria-hidden="true"></i> <span><?php echo esc_html($label); ?></span></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="bitstream-composer-modal-body">
+                        <div class="bitstream-scheduled-list <?php echo esc_attr($list_class); ?>">
+                            <?php if ($query->have_posts()): ?>
+                                <?php while ($query->have_posts()):
+                                    $query->the_post();
+                                    $item_id = get_the_ID();
+                                    $is_highlighted = ($highlight_id > 0 && $highlight_id === $item_id);
+                                    ?>
+                                    <article
+                                        class="bitstream-scheduled-item <?php echo esc_attr($prefix); ?>-item <?php echo $is_highlighted ? 'is-highlighted' : ''; ?>"
+                                        data-type="<?php echo BitStream_Bit::is_rebit($item_id) ? 'rebit' : 'bit'; ?>"
+                                        data-post-id="<?php echo esc_attr($item_id); ?>">
+                                        <div class="bitstream-composer-scheduled-info">
+                                            <?php self::render_composer_item_preview($item_id, $drafts ? 'draft' : 'scheduled'); ?>
+                                        </div>
+                                        <div class="bitstream-composer-scheduled-actions">
+                                            <button type="button"
+                                                class="<?php echo esc_attr($prefix); ?>-load bitstream-composer-action-btn"
+                                                data-post-id="<?php echo esc_attr($item_id); ?>" title="<?php echo esc_attr('Edit ' . $noun); ?>"
+                                                aria-label="<?php echo esc_attr('Edit ' . $noun); ?>">
+                                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button"
+                                                class="<?php echo esc_attr($prefix); ?>-delete bitstream-composer-action-btn is-danger"
+                                                data-post-id="<?php echo esc_attr($item_id); ?>" title="<?php echo esc_attr('Delete ' . $noun); ?>"
+                                                aria-label="<?php echo esc_attr('Delete ' . $noun); ?>">
+                                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </article>
+                                <?php endwhile; ?>
+                                <?php wp_reset_postdata(); ?>
+                            <?php else: ?>
+                                <p class="bitstream-composer-scheduled-empty"><?php echo esc_html($empty); ?></p>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php
     }
 
     /**
@@ -1164,8 +1092,7 @@ class BitStream_Shortcodes
             return;
         }
 
-        wp_enqueue_style('bitstream-font-awesome');
-        wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', ['bitstream-font-awesome'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
+        wp_enqueue_style('bitstream-css');
         wp_enqueue_script('bitstream-js');
         wp_enqueue_script('comment-reply');
 
@@ -1824,9 +1751,7 @@ class BitStream_Shortcodes
             return;
         }
 
-        // Delegate to existing admin interface method which handles form processing & rendering
-        $admin = new BitStream_Admin_Interface();
-        $admin->rebit_mappings_page();
+        bitstream_component('admin_interface')->rebit_mappings_page();
     }
 
     /**
@@ -2131,37 +2056,5 @@ class BitStream_Shortcodes
         if ($post && $post->post_type === 'bit') {
             self::flush_user_post_counts($post->post_author);
         }
-    }
-
-    /**
-     * Clear all cached share images from uploads folder and delete post meta.
-     *
-     * @return int Number of files deleted
-     */
-    public static function perform_clear_all_share_images()
-    {
-        global $wpdb;
-
-        $upload_dir = wp_upload_dir();
-        $save_dir = trailingslashit($upload_dir['basedir']) . 'bitstream-shares';
-        $count = 0;
-
-        if (file_exists($save_dir) && is_dir($save_dir)) {
-            $files = glob(trailingslashit($save_dir) . '*.png');
-            if ($files) {
-                foreach ($files as $file) {
-                    if (is_file($file)) {
-                        @unlink($file);
-                        $count++;
-                    }
-                }
-            }
-        }
-
-        if ($wpdb instanceof \wpdb) {
-            $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ('_bitstream_share_image_url', '_bitstream_share_image_path')");
-        }
-
-        return $count;
     }
 }

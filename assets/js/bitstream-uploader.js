@@ -10,41 +10,19 @@
         return match ? match[1] : '';
     }
 
-    function isWebImage(url) {
-        if (!url || typeof url !== 'string') return false;
-        const clean = url.split('?')[0].toLowerCase();
-        return clean.endsWith('.jpg') || clean.endsWith('.jpeg') || clean.endsWith('.png') || clean.endsWith('.webp') || clean.endsWith('.gif');
-    }
-    window.isBitstreamWebImage = isWebImage;
+    // Extension => MIME type of every image and video type the site accepts (from PHP:
+    // BitStream_Ajax_Handlers::media_types_by_extension), and the most media a bit can have.
+    const MEDIA_TYPES = (window.bitstream_ajax && bitstream_ajax.media_types) || {};
+    const MAX_MEDIA = parseInt((window.bitstream_ajax && bitstream_ajax.max_media) || '10', 10);
 
     function getUploadMimeType(file) {
         if (!file) return '';
-
-        let type = file.type || '';
-        const extension = getFileExtension(file.name);
-
-        // If type is missing or generic octet-stream, infer from extension
-        if (!type || type === 'application/octet-stream' || type === 'binary/octet-stream') {
-            if (['jpg', 'jpeg'].includes(extension)) return 'image/jpeg';
-            if (extension === 'png') return 'image/png';
-            if (extension === 'gif') return 'image/gif';
-            if (extension === 'webp') return 'image/webp';
-            if (extension === 'heic') return 'image/heic';
-            if (extension === 'heif') return 'image/heif';
-            if (['mp4', 'm4v'].includes(extension)) return 'video/mp4';
-            if (extension === 'mov') return 'video/quicktime';
-            if (extension === 'webm') return 'video/webm';
-            if (['3gp', '3gpp'].includes(extension)) return 'video/3gpp';
-            if (extension === 'mkv') return 'video/x-matroska';
-            if (extension === 'avi') return 'video/x-msvideo';
-        }
-
-        // If type is already specific, return it
-        if (type && type !== 'application/octet-stream') {
+        const type = file.type || '';
+        if (type && type !== 'application/octet-stream' && type !== 'binary/octet-stream') {
             return type;
         }
-
-        return '';
+        // Missing or generic type: infer it from the extension.
+        return MEDIA_TYPES[getFileExtension(file.name)] || '';
     }
 
     function ensureFileExtension(filename, mimeType) {
@@ -52,27 +30,14 @@
         if (!name || name === 'blob' || name === 'undefined') {
             name = (mimeType && mimeType.startsWith('video/')) ? `video-${Date.now()}` : `upload-${Date.now()}`;
         }
-        const ext = getFileExtension(name);
-        if (!ext) {
-            let defaultExt = '';
-            if (mimeType === 'video/mp4') defaultExt = 'mp4';
-            else if (mimeType === 'video/quicktime') defaultExt = 'mov';
-            else if (mimeType === 'video/webm') defaultExt = 'webm';
-            else if (mimeType === 'video/3gpp' || mimeType === 'video/3gp') defaultExt = '3gp';
-            else if (mimeType && mimeType.startsWith('video/')) defaultExt = 'mp4';
-            else if (mimeType === 'image/jpeg') defaultExt = 'jpg';
-            else if (mimeType === 'image/png') defaultExt = 'png';
-            else if (mimeType === 'image/webp') defaultExt = 'webp';
-            else if (mimeType === 'image/gif') defaultExt = 'gif';
-            else if (mimeType && mimeType.startsWith('image/')) defaultExt = 'jpg';
-
-            if (defaultExt) {
-                name = name + '.' + defaultExt;
-            }
+        if (!getFileExtension(name) && mimeType) {
+            let ext = Object.keys(MEDIA_TYPES).find(key => MEDIA_TYPES[key] === mimeType) || '';
+            if (!ext && mimeType.startsWith('video/')) ext = 'mp4';
+            else if (!ext && mimeType.startsWith('image/')) ext = 'jpg';
+            if (ext) name = name + '.' + ext;
         }
         return name;
     }
-    window.bitstreamEnsureFileExtension = ensureFileExtension;
 
     function canvasToBlob(canvas, mimeType, quality) {
         return new Promise(resolve => {
@@ -111,7 +76,6 @@
         if (!input || !input.value) return [];
         return input.value.split(',').map(id => parseInt(id, 10)).filter(Boolean);
     }
-    window.getExistingAttachmentIds = getExistingAttachmentIds;
 
     function getPreviewElement(targetPreviewId) {
         if (typeof targetPreviewId === 'string') {
@@ -119,7 +83,6 @@
         }
         return targetPreviewId;
     }
-    window.getPreviewElement = getPreviewElement;
 
     function getExistingAttachments(previewEl) {
         if (!previewEl || !previewEl.dataset.attachmentsJson) return [];
@@ -129,7 +92,6 @@
             return [];
         }
     }
-    window.getExistingAttachments = getExistingAttachments;
 
     function updateAttachmentsList(previewEl, attachments) {
         if (!previewEl) return;
@@ -142,9 +104,9 @@
         const removeButton = form.querySelector('.bitstream-media-remove') || form.querySelector('.bitstream-composer-preview-remove[data-composer-remove="media"]');
         const cropButton = form.querySelector('.bitstream-media-crop') || form.querySelector('.bitstream-composer-preview-edit[data-composer-edit="media"]');
 
-        if (attachments.length > 10) {
-            alert('You can attach up to 10 images or videos.');
-            attachments = attachments.slice(0, 10);
+        if (attachments.length > MAX_MEDIA) {
+            window.BitStream.notify(`You can attach up to ${MAX_MEDIA} images or videos.`, { type: 'error' });
+            attachments = attachments.slice(0, MAX_MEDIA);
         }
 
         const firstId = attachments.length > 0 ? attachments[0].id : 0;
@@ -185,7 +147,6 @@
         }
 
     }
-    window.updateAttachmentsList = updateAttachmentsList;
 
     function renderMultiplePreviews(previewEl, attachments) {
         if (!previewEl) return;
@@ -242,12 +203,11 @@
                 cropBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    const openCropperFn = window.bitstreamOpenCropper || (window.BitStream && window.BitStream.UI && window.BitStream.UI.openCropper);
+                    const openCropperFn = window.BitStream.Cropper && window.BitStream.Cropper.open;
                     if (openCropperFn) {
                         const targetInput = previewEl.closest('form') ? (previewEl.closest('form').querySelector('#bitstream-composer-attachment-id')) : null;
                         const targetInputId = targetInput ? targetInput.id : 'bitstream-composer-attachment-id';
-                        const isWeb = isWebImage(item.url);
-                        const cropperUrl = isWeb ? item.url : (item.full_web_url || item.preview_url || item.url);
+                        const cropperUrl = item.full_web_url || item.preview_url || item.url;
                         openCropperFn(targetInputId, previewEl.id || previewEl, {
                             attachmentId: item.id,
                             url: cropperUrl,
@@ -297,7 +257,6 @@
 
         previewEl.appendChild(grid);
     }
-    window.renderMultiplePreviews = renderMultiplePreviews;
 
     function sendAjaxFormData(formData, onProgress) {
         return new Promise((resolve, reject) => {
@@ -418,7 +377,6 @@
             img.addEventListener('dragstart', (event) => event.preventDefault());
         });
     }
-    window.applyMediaDeterrents = applyMediaDeterrents;
 
     function renderMediaPreview(previewEl, attachment) {
         if (!previewEl) {
@@ -547,12 +505,12 @@
 
         previewEl.innerHTML = '<p>Selected: ' + (attachment.filename || attachment.title || 'media') + '</p>';
     }
-    // A rebit has one image; a bit adds the new files to the ones already attached (up to 10).
+    // A rebit has one image; a bit adds the new files to the ones already attached (up to MAX_MEDIA).
     function mergeAttachments(previewEl, loadedAttachments, isRebit) {
         if (isRebit) {
             return loadedAttachments.slice(0, 1);
         }
-        return [...getExistingAttachments(previewEl), ...loadedAttachments].slice(0, 10);
+        return [...getExistingAttachments(previewEl), ...loadedAttachments].slice(0, MAX_MEDIA);
     }
 
     async function prepareMediaFileForUpload(file) {
@@ -611,7 +569,7 @@
         if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !bitstream_ajax.media_upload_nonce) {
             setStatusFn('Media upload is unavailable.', true);
             if (!options.setStatus) {
-                alert('Media upload is unavailable.');
+                window.BitStream.notify('Media upload is unavailable.', { type: 'error' });
             }
             return [];
         }
@@ -626,17 +584,17 @@
         if (validFiles.length === 0) {
             setStatusFn('Unsupported file format. Only images and videos are allowed.', true);
             if (!options.setStatus) {
-                alert('Unsupported file format. Only images and videos are allowed.');
+                window.BitStream.notify('Unsupported file format. Only images and videos are allowed.', { type: 'error' });
             }
             return [];
         }
 
         const existingIds = getExistingAttachmentIds(targetInputId);
         const currentCount = existingIds.length;
-        if (!isRebit && currentCount + validFiles.length > 10) {
-            setStatusFn('You can attach up to 10 images or videos.', true);
+        if (!isRebit && currentCount + validFiles.length > MAX_MEDIA) {
+            setStatusFn(`You can attach up to ${MAX_MEDIA} images or videos.`, true);
             if (!options.setStatus) {
-                alert('You can attach up to 10 images or videos.');
+                window.BitStream.notify(`You can attach up to ${MAX_MEDIA} images or videos.`, { type: 'error' });
             }
             return [];
         }
@@ -712,16 +670,15 @@
             hideProgress();
             setStatusFn(error.message || 'Upload failed.', true);
             if (!options.setStatus) {
-                alert(error.message || 'Upload failed.');
+                window.BitStream.notify(error.message || 'Upload failed.', { type: 'error' });
             }
             throw error;
         }
     }
-    window.uploadMultipleFiles = uploadMultipleFiles;
 
     function openMediaLibrary(targetInputId, targetPreviewId) {
         if (!window.wp || !wp.media) {
-            alert('Media library is unavailable on this page.');
+            window.BitStream.notify('Media library is unavailable on this page.', { type: 'error' });
             return;
         }
 
@@ -763,7 +720,6 @@
 
         frame.open();
     }
-    window.openMediaLibrary = openMediaLibrary;
 
     // Global Event Listeners for dropzone & library button interaction
     document.addEventListener('click', (event) => {

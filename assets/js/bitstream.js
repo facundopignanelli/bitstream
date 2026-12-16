@@ -102,11 +102,9 @@ function updateQuickActionCounter(triggerName) {
     });
 }
 
-// Namespace exports under window.BitStream.UI with backwards-compatibility aliases
+// Namespace exports
 window.BitStream = window.BitStream || {};
 window.BitStream.UI = window.BitStream.UI || {};
 window.BitStream.UI.bsMobileAutoResize = bsMobileAutoResize;
 window.BitStream.UI.updateQuickActionCounter = updateQuickActionCounter;
 
-window.bsMobileAutoResize = bsMobileAutoResize;
-window.updateQuickActionCounter = updateQuickActionCounter;

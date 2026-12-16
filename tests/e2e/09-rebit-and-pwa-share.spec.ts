@@ -106,6 +106,17 @@ test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', 
     await expect(editor).toContainText(sharedText);
   });
 
+  test('a link inside shared text becomes the link, and the text keeps the rest (v4.0.0)', async ({ page }) => {
+    const words = `Look at this ${Date.now()} 50% off`;
+    await page.goto(`/bitstream/?shared_text=${encodeURIComponent(words + ' https://wordpress.org/')}`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.locator('.bitstream-composer')).toBeVisible();
+    await expect(page.locator('#bitstream-composer-rebit-url')).toHaveValue('https://wordpress.org/');
+    const editor = page.locator('#bitstream-quick-bit-content');
+    await expect(editor).toContainText(words);
+    await expect(editor).not.toContainText('https://wordpress.org');
+  });
+
   test('handles PWA Web Share Target redirect with shared URL', async ({ page }) => {
     await page.goto('/bitstream/?url=https%3A%2F%2Fwordpress.org', { waitUntil: 'domcontentloaded' });
 

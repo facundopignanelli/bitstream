@@ -97,48 +97,13 @@ class BitStream_RSS_Feeds {
     private function generate_rss_feed($type = 'all') {
         header('Content-Type: application/rss+xml; charset=' . get_option('blog_charset'), true);
         
-        $meta_query = [];
-        $title_suffix = '';
-        
-        if ($type === 'bits') {
-            $meta_query[] = [
-                'relation' => 'OR',
-                [
-                    'key' => 'bitstream_rebit_url',
-                    'compare' => 'NOT EXISTS'
-                ],
-                [
-                    'key' => 'bitstream_rebit_url',
-                    'value' => '',
-                    'compare' => '='
-                ]
-            ];
-            $title_suffix = ' - Bits Only';
-        } elseif ($type === 'rebits') {
-            $meta_query[] = [
-                'key' => 'bitstream_rebit_url',
-                'value' => '',
-                'compare' => '!='
-            ];
-            $title_suffix = ' - ReBits Only';
-        } elseif ($type === 'emotions') {
-            $meta_query[] = [
-                'key' => '_bitstream_mood_emotion',
-                'value' => '',
-                'compare' => '!='
-            ];
-            $title_suffix = ' - Emotions Only';
-        }
-        
-        $query = new WP_Query([
-            'post_type' => 'bit',
-            'posts_per_page' => 50,
-            'post_status' => 'publish',
-            'has_password' => false,
-            'orderby' => 'date',
-            'order' => 'DESC',
-            'meta_query' => $meta_query
-        ]);
+        $title_suffixes = ['bits' => ' - Bits Only', 'rebits' => ' - ReBits Only', 'emotions' => ' - Emotions Only'];
+        $title_suffix = $title_suffixes[$type] ?? '';
+
+        // The same query as the timeline's type filter; locked bits are never in the feed.
+        $args = BitStream_Feed_Query::build_args(['type' => $type, 'emotion' => '', 'month' => '', 'search' => '', 'hashtag' => ''], 50, 1);
+        $args['has_password'] = false;
+        $query = new WP_Query($args);
         
         $site_title = get_bloginfo('name');
         $site_url = home_url();
@@ -158,7 +123,7 @@ class BitStream_RSS_Feeds {
         
         <?php while ($query->have_posts()) : $query->the_post(); 
             $post_id = get_the_ID();
-            $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
+            $rebit_url = BitStream_Bit::rebit_url($post_id);
             $content = get_the_content();
             $permalink = get_permalink($post_id);
             $author = get_the_author();
@@ -166,8 +131,9 @@ class BitStream_RSS_Feeds {
             $date = get_post_time('D, d M Y H:i:s +0000', true, $post_id, false);
             
             // Mood
-            $mood_emoji   = get_post_meta($post_id, '_bitstream_mood_emoji', true);
-            $mood_emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
+            $mood = BitStream_Bit::mood($post_id);
+            $mood_emoji   = $mood['emoji'];
+            $mood_emotion = $mood['emotion'];
 
             // Generate title
             $title = get_the_title($post_id);
@@ -201,7 +167,7 @@ class BitStream_RSS_Feeds {
             if (!empty($mood_emotion)) {
                 if (empty($content) && empty($rebit_url)) {
                     // Mood-only bit: use timeline format as the entire description
-                    $description = '<p>' . esc_html($author) . ' is feeling ' . esc_html(trim($mood_emoji . ' ' . $mood_emotion)) . '</p>';
+                    $description = '<p>' . esc_html(BitStream_Bit::feeling_text($author, $mood_emoji, $mood_emotion)) . '</p>';
                 } else {
                     // Regular bit with a mood: append it
                     $description .= '<p><strong>Feeling:</strong> ' . esc_html(trim($mood_emoji . ' ' . $mood_emotion)) . '</p>';

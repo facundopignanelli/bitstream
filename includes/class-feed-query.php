@@ -39,7 +39,7 @@ class BitStream_Feed_Query
             'emotion' => trim(sanitize_text_field($get('emotion'))),
             'month' => preg_match('/^\d{4}-\d{2}$/', $month) ? $month : '',
             'search' => trim(sanitize_text_field($get('search'))),
-            'hashtag' => preg_match('/^[A-Za-z][A-Za-z0-9_\x{00C0}-\x{024F}]*$/u', $hashtag) ? $hashtag : '',
+            'hashtag' => preg_match('/^' . BitStream_Content_Display::HASHTAG_NAME . '$/u', $hashtag) ? $hashtag : '',
         ];
     }
 

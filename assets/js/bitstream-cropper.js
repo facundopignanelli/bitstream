@@ -23,10 +23,7 @@
     }
 
     function setStatus(msg, isError = false) {
-        const statusEl = document.querySelector('.bitstream-sidebar-composer-status');
-        if (!statusEl) return;
-        statusEl.textContent = msg;
-        statusEl.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
+        window.BitStream.setStatus(document.querySelector('.bitstream-sidebar-composer-status'), msg, isError);
     }
 
     function closeCropper() {
@@ -124,8 +121,7 @@
                     .then(res => {
                         if (res.success && res.data) {
                             const d = res.data;
-                            const isWeb = d.url && !d.url.toLowerCase().endsWith('.heic') && !d.url.toLowerCase().endsWith('.heif');
-                            const cropUrl = isWeb ? d.url : (d.full_web_url || d.preview_url || d.url);
+                            const cropUrl = d.full_web_url || d.preview_url || d.url;
                             openCropper(targetInputId, targetPreviewId, Object.assign({}, options, {
                                 attachmentId: attachmentId,
                                 url: cropUrl,
@@ -192,7 +188,6 @@
             closeCropper();
         };
     }
-    window.bitstreamOpenCropper = openCropper;
 
     function getRelativePos(e) {
         if (!cropperImage) return { x: 0, y: 0 };

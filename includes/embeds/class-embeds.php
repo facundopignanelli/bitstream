@@ -39,6 +39,9 @@ if (!defined('ABSPATH')) {
 
 class BitStream_Embeds
 {
+    /** How BitStream identifies itself when it reads a page for a preview. */
+    const USER_AGENT = 'Mozilla/5.0 (compatible; BitStream/' . BITSTREAM_VERSION . '; link previews)';
+
     const META_CARD = '_bitstream_embed';
     const META_EXPIRES = '_bitstream_embed_expires';
     const META_RETRY = '_bitstream_embed_retry_at';
@@ -202,8 +205,6 @@ class BitStream_Embeds
         } else {
             delete_post_meta($post_id, '_bitstream_og_image');
         }
-        delete_post_meta($post_id, '_bitstream_rebit_embed_html');
-        update_post_meta($post_id, '_bitstream_og_fetched', time());
         return $card;
     }
 
@@ -295,7 +296,7 @@ class BitStream_Embeds
     public static function refresh_post($post_id)
     {
         $post_id = (int) $post_id;
-        $url = get_post_meta($post_id, 'bitstream_rebit_url', true);
+        $url = BitStream_Bit::rebit_url($post_id);
         if ($url === '' || get_post_type($post_id) !== 'bit') {
             return;
         }
@@ -354,7 +355,7 @@ class BitStream_Embeds
             ],
         ]);
         foreach ($ids as $id) {
-            $url = get_post_meta($id, 'bitstream_rebit_url', true);
+            $url = BitStream_Bit::rebit_url($id);
             update_post_meta($id, '_bitstream_embed_checked', 1);
             if ($url !== '') {
                 $card = self::fetch_card($url);
@@ -392,6 +393,15 @@ class BitStream_Embeds
     // ---------------------------------------------------------------------
 
     /**
+     * Whether $url points to this site (same host as home_url()).
+     */
+    public static function is_this_site($url)
+    {
+        $host = strtolower((string) wp_parse_url((string) $url, PHP_URL_HOST));
+        return $host !== '' && $host === strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+    }
+
+    /**
      * GET a URL through WordPress's SSRF-safe HTTP API. Returns the body, or null on failure.
      */
     public static function http_get($url, array $args = [])
@@ -400,7 +410,7 @@ class BitStream_Embeds
             'timeout'     => 8,
             'redirection' => 3,
             'limit_response_size' => 2 * MB_IN_BYTES,
-            'user-agent'  => 'BitStream/' . (defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '4') . ' (WordPress; link previews)',
+            'user-agent'  => self::USER_AGENT,
         ], $args);
         $response = wp_safe_remote_get($url, $args);
         if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {

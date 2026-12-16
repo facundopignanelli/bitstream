@@ -34,92 +34,16 @@
     }
 
     function setStatus(msg, isError = false) {
-        const statusEl = document.querySelector('.bitstream-sidebar-composer-status');
-        if (!statusEl) return;
-        statusEl.textContent = msg;
-        statusEl.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
-    }
-
-    // One confirmation dialog per kind (delete, discard), built on first use with the modal design system.
-    function showConfirmDialog(kind, title, confirmLabel, message, onConfirm, onSaveDraft) {
-        const name = kind + '-confirm';
-        let confirmModal = document.querySelector('.bitstream-composer-modal-' + name);
-        const close = () => {
-            confirmModal.hidden = true;
-            document.body.style.overflow = '';
-        };
-
-        if (!confirmModal) {
-            confirmModal = document.createElement('div');
-            confirmModal.className = 'bitstream-composer-modal bitstream-composer-modal-' + name;
-            confirmModal.hidden = true;
-            confirmModal.innerHTML = `
-                <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="${name}"></div>
-                <div class="bitstream-composer-modal-dialog" role="dialog" aria-modal="true">
-                    <header class="bitstream-composer-modal-header">
-                        <h3></h3>
-                        <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="${name}" aria-label="Close">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
-                    </header>
-                    <div class="bitstream-composer-modal-body">
-                        <p class="bitstream-${name}-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
-                    </div>
-                    <footer class="bitstream-composer-modal-footer">
-                        <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="${name}">Cancel</button>
-                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-${name}-btn is-${kind}"></button>
-                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-save-draft-action" style="display:none; background: var(--bitstream-text-muted, #64748b); box-shadow:none;">Save Draft</button>
-                    </footer>
-                </div>
-            `;
-            confirmModal.querySelector('h3').textContent = title;
-            confirmModal.querySelector('.bitstream-composer-modal-dialog').setAttribute('aria-label', title);
-            confirmModal.querySelector('.bitstream-composer-' + name + '-btn').textContent = confirmLabel;
-            document.body.appendChild(confirmModal);
-
-            confirmModal.querySelectorAll('[data-composer-modal-close="' + name + '"]').forEach(el => {
-                el.addEventListener('click', close);
-            });
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && !confirmModal.hidden) {
-                    close();
-                }
-            });
-        }
-
-        confirmModal.querySelector('.bitstream-' + name + '-message').textContent = message;
-
-        // Replace the buttons so handlers from an earlier call do not run again.
-        const rebind = (selector, handler) => {
-            const oldBtn = confirmModal.querySelector(selector);
-            const btn = oldBtn.cloneNode(true);
-            oldBtn.parentNode.replaceChild(btn, oldBtn);
-            btn.addEventListener('click', () => {
-                close();
-                handler();
-            });
-            return btn;
-        };
-        rebind('.bitstream-composer-' + name + '-btn', onConfirm);
-        if (onSaveDraft) {
-            rebind('.bitstream-composer-save-draft-action', onSaveDraft).style.display = 'inline-block';
-        } else {
-            confirmModal.querySelector('.bitstream-composer-save-draft-action').style.display = 'none';
-        }
-
-        confirmModal.hidden = false;
-        document.body.style.overflow = 'hidden';
+        window.BitStream.setStatus(document.querySelector('.bitstream-sidebar-composer-status'), msg, isError);
     }
 
     function showDeleteConfirmation(message, onConfirm) {
-        showConfirmDialog('delete', 'Confirm Delete', 'Delete', message, onConfirm, null);
+        window.BitStream.confirm({ kind: 'delete', title: 'Confirm Delete', confirmLabel: 'Delete', message: message, onConfirm: onConfirm });
     }
-    window.showDeleteConfirmation = showDeleteConfirmation;
 
     function showDiscardConfirmation(message, onConfirm, onSaveDraft = null) {
-        showConfirmDialog('discard', 'Discard Changes?', 'Discard', message, onConfirm, onSaveDraft);
+        window.BitStream.confirm({ kind: 'discard', title: 'Discard Changes?', confirmLabel: 'Discard', message: message, onConfirm: onConfirm, onSaveDraft: onSaveDraft });
     }
-    window.showDiscardConfirmation = showDiscardConfirmation;
 
     function highlightFromQueryParams() {
         const params = new URLSearchParams(window.location.search);
@@ -174,7 +98,6 @@
             button.classList.toggle('liked', !!localStorage.getItem(storageKey));
         });
     }
-    window.syncLikeButtonState = syncLikeButtonState;
 
     // --- html-to-image dynamic loader ---
     function loadHtmlToImage() {
@@ -358,7 +281,7 @@
 
         const copyBtn = modal.querySelector('#bitstream-share-copy-link');
         copyBtn.addEventListener('click', () => {
-            navigator.clipboard.writeText(url).then(() => {
+            window.BitStream.copyText(url).then(() => {
                 copyBtn.innerHTML = '<i class="fa-solid fa-check" style="margin-right:0.4rem;"></i>Copied!';
                 setTimeout(() => {
                     copyBtn.innerHTML = '<i class="fa-solid fa-link" style="margin-right:0.4rem;"></i>Copy Link';
@@ -373,25 +296,22 @@
             });
         });
     }
-    window.showShareImageModal = showShareImageModal;
 
     // --- Share options popover (replaces modal for the initial two-option picker) ---
     let activeSharePopover = null;
+    let stopShareDismiss = null;
 
     function closeSharePopover() {
         if (activeSharePopover) {
             activeSharePopover.remove();
             activeSharePopover = null;
         }
-        document.removeEventListener('pointerdown', sharePopoverOutsideHandler, true);
+        if (stopShareDismiss) {
+            stopShareDismiss();
+            stopShareDismiss = null;
+        }
         window.removeEventListener('scroll', closeSharePopover, true);
         window.removeEventListener('resize', closeSharePopover);
-    }
-
-    function sharePopoverOutsideHandler(e) {
-        if (activeSharePopover && !activeSharePopover.contains(e.target) && !e.target.closest('.bit-share')) {
-            closeSharePopover();
-        }
     }
 
     function openShareOptionsModal(card, title, url, shareButton) {
@@ -429,17 +349,11 @@
         activeSharePopover = popover;
 
         // Position anchored to the share button in viewport coordinates (fixed positioning)
-        const btnRect = shareButton.getBoundingClientRect();
         const popW = 220;
-        const popH = popover.offsetHeight || 110;
-
-        // Prefer above; flip below if not enough room
-        const fitsAbove = (btnRect.top - popH - 8 >= 8);
-        const top = fitsAbove ? (btnRect.top - popH - 8) : (btnRect.bottom + 8);
-
-        // Align right edge with button right, clamp to viewport
-        let left = btnRect.right - popW;
-        left = Math.max(8, Math.min(left, window.innerWidth - popW - 8));
+        const pos = window.BitStream.placePopup(shareButton.getBoundingClientRect(), popW, popover.offsetHeight || 110, { prefer: 'above', gap: 8, margin: 8 });
+        const top = pos.top;
+        const left = pos.left;
+        const fitsAbove = pos.above;
 
         popover.style.top = `${top}px`;
         popover.style.left = `${left}px`;
@@ -450,8 +364,9 @@
         requestAnimationFrame(() => popover.classList.add('is-visible'));
 
         // Close on click outside, scroll, or resize
+        // (presses on a share button are left to its own toggle)
+        stopShareDismiss = window.BitStream.onDismiss(popover, closeSharePopover, { ignore: '.bit-share' });
         setTimeout(() => {
-            document.addEventListener('pointerdown', sharePopoverOutsideHandler, true);
             window.addEventListener('scroll', closeSharePopover, true);
             window.addEventListener('resize', closeSharePopover);
         }, 0);
@@ -462,7 +377,7 @@
             if (navigator.share) {
                 try { await navigator.share({ title, url }); } catch (_) { /* cancelled */ }
             } else {
-                try { await navigator.clipboard.writeText(url); } catch (_) { }
+                await window.BitStream.copyText(url);
                 const shareIcon = bsFindIcon(shareButton);
                 if (shareIcon) {
                     const check = bsSetIcon(shareIcon, 'fa-solid fa-check');
@@ -515,7 +430,7 @@
 
             closeSharePopover();
 
-            try { await navigator.clipboard.writeText(url); } catch (_) { }
+            await window.BitStream.copyText(url);
 
             const file = new File([blob], `bitstream-${Date.now()}.png`, { type: 'image/png' });
 
@@ -531,7 +446,6 @@
             showShareImageModal(blob, title, url);
         });
     }
-    window.openShareOptionsModal = openShareOptionsModal;
 
     // Share and Quote buttons delegated handling
     document.addEventListener('click', (event) => {
@@ -610,7 +524,7 @@
         }
 
         if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !bitstream_ajax.delete_post_nonce) {
-            alert('Delete endpoint is unavailable.');
+            window.BitStream.notify('Delete endpoint is unavailable.', { type: 'error' });
             return;
         }
 
@@ -641,7 +555,7 @@
                     }
                 })
                 .catch(err => {
-                    alert(err.message || 'Could not delete post.');
+                    window.BitStream.notify(err.message || 'Could not delete post.', { type: 'error' });
                     button.classList.remove('is-active');
                 });
         });
@@ -904,23 +818,10 @@
             folder: 'svg',
             ext: '.svg',
             // Pinned Twemoji image release (vendor-manifest). twemoji computes the file name itself.
-            base: (window.bitstream_ajax && window.bitstream_ajax.vendor && window.bitstream_ajax.vendor.twemoji_base) || undefined
+            base: window.BitStream.twemojiBase() || undefined
         });
-        container.querySelectorAll('img.emoji').forEach(img => {
-            if (img.dataset.hasErrorListener) return;
-            img.dataset.hasErrorListener = 'true';
-            img.addEventListener('error', () => {
-                const alt = img.getAttribute('alt');
-                if (alt) {
-                    const span = document.createElement('span');
-                    span.className = 'bitstream-native-emoji';
-                    span.textContent = alt;
-                    img.replaceWith(span);
-                }
-            });
-        });
+        container.querySelectorAll('img.emoji').forEach(window.BitStream.emojiFallback);
     }
-    window.parseEmojis = parseEmojis;
 
     function parseTimelineCards(container) {
         const root = container || document;
@@ -933,7 +834,6 @@
             parseEmojis(card);
         });
     }
-    window.parseTimelineCards = parseTimelineCards;
 
     // The page has one comment form (printed hidden in the footer). Opening a bit's comments moves
     // it into that bit's slot and points it at the bit; WordPress's reply script then moves it under
@@ -954,7 +854,6 @@
         if (postField) postField.value = slot.dataset.postId;
         if (parentField) parentField.value = '0';
     }
-    window.bitstreamAttachCommentForm = attachCommentForm;
 
     function initCommentToggles() {
         document.querySelectorAll('.bit-comment-toggle').forEach(button => {
@@ -993,7 +892,7 @@
 
     function syncArchiveYearState() {
         if (!archiveYears.length) return;
-        const isDesktop = window.innerWidth >= 1024;
+        const isDesktop = !window.BitStream.isMobileLayout();
 
         archiveYears.forEach(year => {
             if (year.dataset.userToggled === 'true') return;
@@ -1304,12 +1203,12 @@
                                                         b.disabled = false;
                                                     });
                                                 } else {
-                                                    alert('Failed to remove subscription from server.');
+                                                    window.BitStream.notify('Failed to remove subscription from server.', { type: 'error' });
                                                     subscribeButtons.forEach(b => { b.disabled = false; });
                                                 }
                                             });
                                         } else {
-                                            alert('Failed to unsubscribe from device.');
+                                            window.BitStream.notify('Failed to unsubscribe from device.', { type: 'error' });
                                             subscribeButtons.forEach(b => { b.disabled = false; });
                                         }
                                     }).catch(function (err) {
@@ -1328,7 +1227,7 @@
                                     const doSubscribe = function () {
                                         const vapidKeyB64 = btn.getAttribute('data-vapid-public');
                                         if (!vapidKeyB64) {
-                                            alert('VAPID public key not configured.');
+                                            window.BitStream.notify('VAPID public key not configured.', { type: 'error' });
                                             subscribeButtons.forEach(b => { b.disabled = false; });
                                             return;
                                         }
@@ -1348,7 +1247,7 @@
                                                             b.disabled = false;
                                                         });
                                                     } else {
-                                                        alert('Subscription registration failed on server.');
+                                                        window.BitStream.notify('Subscription registration failed on server.', { type: 'error' });
                                                         newSubscription.unsubscribe();
                                                         subscribeButtons.forEach(b => { b.disabled = false; });
                                                     }
@@ -1361,7 +1260,7 @@
                                                         b.disabled = false;
                                                     });
                                                 } else {
-                                                    alert('Subscription failed: ' + err.message);
+                                                    window.BitStream.notify('Subscription failed: ' + err.message, { type: 'error' });
                                                     subscribeButtons.forEach(b => { b.disabled = false; });
                                                 }
                                             });
@@ -1504,7 +1403,7 @@
             e.preventDefault();
             showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
                 closeComposer();
-                if (window.bitstreamClearComposer) window.bitstreamClearComposer();
+                if (window.BitStream.Composer?.clear) window.BitStream.Composer?.clear();
                 onDiscard();
             }, () => {
                 const saveBtn = composerEl.querySelector('.bitstream-composer-save-draft-action');
@@ -1531,7 +1430,7 @@
             if (navSearch) navSearch.classList.toggle('is-active', isSearchOpen);
             if (navMore) navMore.classList.toggle('is-active', isMoreOpen);
         }
-        window.bitstreamSyncBottomNav = syncBottomNav;
+        window.BitStream.Timeline.syncBottomNav = syncBottomNav;
 
         function closeSearch() {
             if (searchScreen) searchScreen.hidden = true;
@@ -1560,8 +1459,8 @@
             syncBottomNav();
         }
 
-        window.bitstreamCloseMore = closeMore;
-        window.bitstreamCloseSearch = closeSearch;
+        window.BitStream.Timeline.closeMore = closeMore;
+        window.BitStream.Timeline.closeSearch = closeSearch;
 
         function openMore() {
             closeSearch();
@@ -1647,14 +1546,14 @@
                                     link.classList.toggle('is-active', isAll);
                                 });
                                 
-                                if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+                                if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
                             });
                     } else if (feedUrl) {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                         setTimeout(() => { window.location.href = feedUrl; }, 300);
                     } else {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
-                        if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+                        if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
                     }
                 }
             });
@@ -1683,17 +1582,17 @@
                 const composerEl = document.querySelector('.bitstream-composer');
                 if (composerEl) {
                     if (!composerEl.hidden) {
-                        if (typeof window.bitstreamCloseModal === 'function') {
-                            window.bitstreamCloseModal('composer');
+                        if (typeof window.BitStream.Composer?.closeModal === 'function') {
+                            window.BitStream.Composer?.closeModal('composer');
                         } else {
                             composerEl.hidden = true;
-                            if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+                            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
                         }
                     } else {
                         closeSearch();
                         closeMore();
                         composerEl.hidden = false;
-                        if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+                        if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
                         const modalBody = composerEl.querySelector('.bitstream-composer-modal-body');
                         if (modalBody) modalBody.scrollTop = 0;
                         const textarea = composerEl.querySelector('#bitstream-quick-bit-content');
@@ -1718,12 +1617,12 @@
                     if (draftsModal && !draftsModal.hidden) {
                         e.preventDefault();
                         e.stopPropagation();
-                        if (typeof window.bitstreamCloseModal === 'function') {
-                            window.bitstreamCloseModal('drafts');
+                        if (typeof window.BitStream.Composer?.closeModal === 'function') {
+                            window.BitStream.Composer?.closeModal('drafts');
                         } else {
                             draftsModal.hidden = true;
                             composerEl.hidden = true;
-                            if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+                            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
                         }
                     }
                 }
@@ -1758,12 +1657,12 @@
         function openAboutModal() {
             closeMore();
             if (aboutModal) aboutModal.hidden = false;
-            if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
         }
 
         function closeAboutModal() {
             if (aboutModal) aboutModal.hidden = true;
-            if (typeof window.bitstreamSyncBottomNav === 'function') window.bitstreamSyncBottomNav();
+            if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
         }
 
         if (aboutTrigger) {
@@ -1780,17 +1679,6 @@
         if (aboutCloseBtn)  aboutCloseBtn.addEventListener('click', closeAboutModal);
         if (aboutCancelBtn) aboutCancelBtn.addEventListener('click', closeAboutModal);
         if (aboutBackdrop)  aboutBackdrop.addEventListener('click', closeAboutModal);
-    }
-
-    function getHashtags() {
-        const allTags = [];
-        if (window.bitstream_ajax && bitstream_ajax.hashtags) {
-            for (const [tag, count] of Object.entries(bitstream_ajax.hashtags)) {
-                allTags.push({ tag, count: parseInt(count, 10) });
-            }
-        }
-        allTags.sort((a, b) => b.count - a.count);
-        return allTags;
     }
 
     const PROTECTED_IMAGE_AREAS = '.bitstream-lightbox, .bit-card-content, .bitstream-gallery, .bitstream-quoted-preview, .bit-rebit-preview, .bitstream-media-preview-item';
@@ -1833,9 +1721,7 @@
 
     // Clean up parameters
     function cleanupUrlParams() {
-        if (typeof window.history.replaceState !== 'function') return;
-        const url = new URL(window.location.href);
-        const paramsToRemove = [
+        window.BitStream.removeUrlParams([
             'highlight_draft',
             'highlight_scheduled',
             'open_comments',
@@ -1851,18 +1737,7 @@
             'shared_text',
             'share_target',
             'shared_id'
-        ];
-        let urlChanged = false;
-        paramsToRemove.forEach(param => {
-            if (url.searchParams.has(param)) {
-                url.searchParams.delete(param);
-                urlChanged = true;
-            }
-        });
-        if (urlChanged) {
-            const newUrl = url.pathname + (url.search ? url.search : '') + url.hash;
-            window.history.replaceState({}, document.title, newUrl);
-        }
+        ]);
     }
 
     // Export namespace
@@ -1870,8 +1745,8 @@
     window.BitStream.Timeline = {
         init: function () {
             highlightFromQueryParams();
-            if (typeof window.applyMediaDeterrents === 'function') {
-                window.applyMediaDeterrents(document);
+            if (window.BitStream.Media) {
+                window.BitStream.Media.applyMediaDeterrents(document);
             }
             initCommentToggles();
             initMediaSession(document);
@@ -1890,6 +1765,6 @@
         },
         showDeleteConfirmation: showDeleteConfirmation,
         showDiscardConfirmation: showDiscardConfirmation,
-        getHashtags: getHashtags
+        parseEmojis: parseEmojis
     };
 })();

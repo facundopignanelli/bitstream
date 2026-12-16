@@ -115,8 +115,8 @@ test.describe('Media Upload, Cropping & Lightbox (v3.4.0)', () => {
 
     // 7. Clear composer
     await page.evaluate(() => {
-      if (typeof window.bitstreamClearComposer === 'function') {
-        window.bitstreamClearComposer();
+      if (window.BitStream.Composer && typeof window.BitStream.Composer.clear === 'function') {
+        window.BitStream.Composer.clear();
       }
     });
   });

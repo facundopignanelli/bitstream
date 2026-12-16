@@ -1,0 +1,29 @@
+{
+  "_comment": "Shared by the backend suite (BitStream_Colors) and tests/e2e/22-color-parity.spec.ts (bitstream-colors-settings.js): both must give these answers, so the live preview matches what is saved.",
+  "parse": [
+    ["#2C6E49", "#2c6e49"],
+    ["2c6e49", "#2c6e49"],
+    ["#abc", "#aabbcc"],
+    ["abc", "#aabbcc"],
+    ["rgb(44, 110, 73)", "#2c6e49"],
+    ["rgb(44 110 73)", "#2c6e49"],
+    ["rgba(0, 0, 0, 0.5)", "#000000"],
+    ["RGB(255,255,255)", "#ffffff"],
+    ["var(--x)", ""],
+    ["red", ""],
+    ["#12345", ""],
+    ["", ""]
+  ],
+  "contrast": [
+    ["#ffffff", "#111"],
+    ["#000000", "#fff"],
+    ["#2c6e49", "#fff"],
+    ["#ffd60a", "#111"],
+    ["#044389", "#fff"],
+    ["#e9c46a", "#111"],
+    ["#808080", "#111"],
+    ["#767676", "#fff"],
+    ["#ff0000", "#111"],
+    ["#00ff00", "#111"]
+  ]
+}

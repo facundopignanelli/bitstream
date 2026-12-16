@@ -28,9 +28,9 @@
                     }
 
                     textarea.addEventListener('input', () => {
-                        if (window.matchMedia('(max-width: 1023px)').matches) {
-                            if (typeof window.bsMobileAutoResize === 'function') {
-                                window.bsMobileAutoResize(textarea);
+                        if (window.BitStream.isMobileLayout()) {
+                            if (typeof window.BitStream.UI?.bsMobileAutoResize === 'function') {
+                                window.BitStream.UI?.bsMobileAutoResize(textarea);
                             }
                         } else {
                             const flexItem = textarea.closest('.bs-textarea-container') || textarea;
@@ -38,9 +38,9 @@
                         }
                     });
                     
-                    if (window.matchMedia('(max-width: 1023px)').matches && (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || ''))) {
-                        if (typeof window.bsMobileAutoResize === 'function') {
-                            window.bsMobileAutoResize(textarea);
+                    if (window.BitStream.isMobileLayout() && (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || ''))) {
+                        if (typeof window.BitStream.UI?.bsMobileAutoResize === 'function') {
+                            window.BitStream.UI?.bsMobileAutoResize(textarea);
                         }
                     }
                 }
@@ -108,9 +108,9 @@
                     if (emotion) {
                         if (previewMoodEmoji) previewMoodEmoji.textContent = emoji || '';
                         if (previewMoodText) previewMoodText.innerHTML = `feeling <strong>${emotion}</strong>`;
-                        if (typeof window.parseEmojis === 'function') {
-                            if (previewMoodEmoji) window.parseEmojis(previewMoodEmoji);
-                            if (previewMoodText) window.parseEmojis(previewMoodText);
+                        if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
+                            if (previewMoodEmoji) window.BitStream.Timeline?.parseEmojis(previewMoodEmoji);
+                            if (previewMoodText) window.BitStream.Timeline?.parseEmojis(previewMoodText);
                         }
                         previewMood.hidden = false;
                     } else {
@@ -144,13 +144,12 @@
 
                 function setStatus(msg, isError = false) {
                     if (!statusEl) return;
-                    statusEl.textContent = msg;
-                    statusEl.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
+                    window.BitStream.setStatus(statusEl, msg, isError);
 
                     // Locate active open modal
-                    const activeModal = document.querySelector('.bitstream-composer-modal:not([hidden]), .bitstream-cropper-modal:not([hidden]), .bitstream-rebit-editor-modal:not([hidden])');
+                    const activeModal = document.querySelector('.bitstream-composer-modal:not([hidden]), .bitstream-cropper-modal:not([hidden])');
                     if (activeModal) {
-                        const bodyEl = activeModal.querySelector('.bitstream-composer-modal-body, .bitstream-cropper-body, .bitstream-rebit-editor-body');
+                        const bodyEl = activeModal.querySelector('.bitstream-composer-modal-body, .bitstream-cropper-body');
                         if (bodyEl) {
                             let modalStatusEl = bodyEl.querySelector('.bitstream-modal-status');
                             if (!modalStatusEl) {
@@ -197,7 +196,7 @@
                         _carouselScrollHandler = null;
                     }
 
-                    const isMobileCarousel = window.innerWidth < 1024;
+                    const isMobileCarousel = window.BitStream.isMobileLayout();
                     const activeCards = [];
                     if (hasRebit && previewRebit) activeCards.push({ card: previewRebit, label: 'Rebit' });
                     if (hasMedia && previewMedia) activeCards.push({ card: previewMedia, label: 'Media' });
@@ -249,12 +248,12 @@
                     setStatus('');
                     if (name === 'composer') {
                         composerRoot.hidden = false;
-                        if (typeof window.bitstreamSyncBottomNav === 'function') {
-                            window.bitstreamSyncBottomNav();
+                        if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                            window.BitStream.Timeline?.syncBottomNav();
                         }
                         const modalBody = composerRoot.querySelector('.bitstream-composer-modal-body');
                         if (modalBody) modalBody.scrollTop = 0;
-                        const isMobile = window.innerWidth < 1024;
+                        const isMobile = window.BitStream.isMobileLayout();
                         setTimeout(() => {
                             if (textarea) textarea.focus({ preventScroll: true });
                         }, isMobile ? 300 : 50);
@@ -263,29 +262,27 @@
                     const modal = composerRoot.querySelector('.bitstream-composer-modal-' + name);
                     if (modal) {
                         modal.hidden = false;
-                        const isMobile = window.innerWidth < 1024;
+                        const isMobile = window.BitStream.isMobileLayout();
                         if (isMobile) {
                             composerRoot.hidden = false;
                         }
 
                         if (name === 'drafts' || name === 'scheduled-list') {
-                            if (typeof window.parseEmojis === 'function') {
-                                window.parseEmojis(modal);
+                            if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
+                                window.BitStream.Timeline?.parseEmojis(modal);
                             }
                         }
 
                         if (name === 'settings') {
-                            const url = new URL(window.location.href);
-                            url.searchParams.set('show_settings', '1');
-                            window.history.replaceState({}, '', url.toString());
+                            window.BitStream.updateUrlParams({ show_settings: '1' });
                         }
 
                         if (name === 'media') {
                             const mMediaPreview = modal.querySelector('#bitstream-composer-modal-media-preview');
                             if (mMediaPreview && previewMediaThumb) {
-                                const currentAttachments = typeof window.getExistingAttachments === 'function' ? window.getExistingAttachments(previewMediaThumb) : [];
-                                if (typeof window.updateAttachmentsList === 'function') {
-                                    window.updateAttachmentsList(mMediaPreview, currentAttachments);
+                                const currentAttachments = typeof window.BitStream.Media?.getExistingAttachments === 'function' ? window.BitStream.Media?.getExistingAttachments(previewMediaThumb) : [];
+                                if (typeof window.BitStream.Media?.updateAttachmentsList === 'function') {
+                                    window.BitStream.Media?.updateAttachmentsList(mMediaPreview, currentAttachments);
                                 }
                             }
                         }
@@ -340,15 +337,15 @@
                             renderMoodReactions();
                         }
                     }
-                    if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
                 }
                 let stashedDraft = null;
 
                 // Bring the composer into view: highlight it on desktop, open its screen on mobile.
                 function showComposer() {
-                    if (window.innerWidth >= 1024) {
+                    if (!window.BitStream.isMobileLayout()) {
                         composerRoot.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         composerRoot.classList.remove('pulse-highlight');
                         void composerRoot.offsetWidth;
@@ -546,8 +543,8 @@
                     const attachments = Array.isArray(d.attachments) ? d.attachments : [];
                     if (hAttachmentIds) hAttachmentIds.value = attachments.length ? (d.attachment_ids || '') : '';
                     if (hAttachmentId) hAttachmentId.value = attachments.length ? String(d.attachment_id || attachments[0].id) : '';
-                    if (typeof window.updateAttachmentsList === 'function' && previewMediaThumb) {
-                        window.updateAttachmentsList(previewMediaThumb, attachments);
+                    if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewMediaThumb) {
+                        window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, attachments);
                     }
                     if (previewMedia) previewMedia.hidden = attachments.length === 0;
 
@@ -659,8 +656,8 @@
 
                 function clearComposer() {
                     if (form) form.reset();
-                    if (typeof window.closeAllBsEmojiPickers === 'function') {
-                        window.closeAllBsEmojiPickers();
+                    if (typeof closeAllBsEmojiPickers === 'function') {
+                        closeAllBsEmojiPickers();
                     }
                     if (hAttachmentId) hAttachmentId.value = '';
                     if (hAttachmentIds) hAttachmentIds.value = '';
@@ -719,14 +716,14 @@
 
                 function closeModal(name, keepPosterOpen = false) {
                     setStatus('');
-                    if (typeof window.closeAllBsEmojiPickers === 'function') {
-                        window.closeAllBsEmojiPickers();
+                    if (typeof closeAllBsEmojiPickers === 'function') {
+                        closeAllBsEmojiPickers();
                     }
                     if (name === 'composer') {
                         const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                         if (content || hasRebit || hasMedia || hasMood || hasQuote) {
-                            if (typeof window.showDiscardConfirmation === 'function') {
-                                window.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
+                            if (typeof window.BitStream.Timeline?.showDiscardConfirmation === 'function') {
+                                window.BitStream.Timeline?.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
                                     composerFormIsDirty = false;
                                     composerRoot.hidden = true;
                                     delete composerRoot.dataset.quickActionSource;
@@ -751,14 +748,14 @@
                     } else {
                         const modal = composerRoot.querySelector('.bitstream-composer-modal-' + name);
                         if (modal) {
-                            const isMobile = window.innerWidth < 1024;
+                            const isMobile = window.BitStream.isMobileLayout();
                             if (name === 'rebit') {
                                 const mRebitUrl = modal.querySelector('#bitstream-composer-modal-rebit-url');
                                 const urlVal = mRebitUrl ? mRebitUrl.value.trim() : '';
                                 const currentUrl = hRebitUrl ? hRebitUrl.value.trim() : '';
                                 if (urlVal && urlVal !== currentUrl) {
-                                    if (typeof window.showDiscardConfirmation === 'function') {
-                                        window.showDiscardConfirmation('Are you sure you want to discard this ReBit link?', () => {
+                                    if (typeof window.BitStream.Timeline?.showDiscardConfirmation === 'function') {
+                                        window.BitStream.Timeline?.showDiscardConfirmation('Are you sure you want to discard this ReBit link?', () => {
                                             modal.hidden = true;
                                             const quickActionSource = composerRoot.dataset.quickActionSource || '';
                                             const shouldCloseComposer = isMobile && !keepPosterOpen && quickActionSource === 'new-rebit';
@@ -785,15 +782,12 @@
                             }
 
                             if (name === 'settings') {
-                                const url = new URL(window.location.href);
-                                url.searchParams.delete('show_settings');
-                                url.searchParams.delete('settings_tab');
-                                window.history.replaceState({}, '', url.toString());
+                                window.BitStream.removeUrlParams(['show_settings', 'settings_tab']);
                             }
                         }
                     }
-                    if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
                 }
 
@@ -805,11 +799,11 @@
                     const modalName = trigger.dataset.composerModalTrigger || trigger.dataset.composerModal;
                     if (modalName) {
                         e.preventDefault();
-                        if (typeof window.bitstreamCloseMore === 'function') {
-                            window.bitstreamCloseMore();
+                        if (typeof window.BitStream.Timeline?.closeMore === 'function') {
+                            window.BitStream.Timeline?.closeMore();
                         }
-                        if (typeof window.bitstreamCloseSearch === 'function') {
-                            window.bitstreamCloseSearch();
+                        if (typeof window.BitStream.Timeline?.closeSearch === 'function') {
+                            window.BitStream.Timeline?.closeSearch();
                         }
                         openModal(modalName);
                     }
@@ -837,18 +831,13 @@
                             const moodBtn = composerRoot.querySelector('[data-composer-popover-trigger="mood"]');
                             if (typeof togglePopover === 'function') togglePopover('mood', moodBtn);
                         } else if (editType === 'media') {
-                            const openCropperFn = window.bitstreamOpenCropper || (window.BitStream && window.BitStream.UI && window.BitStream.UI.openCropper);
+                            const openCropperFn = window.BitStream.Cropper && window.BitStream.Cropper.open;
                             if (openCropperFn) {
-                                const attachments = previewMediaThumb && typeof window.getExistingAttachments === 'function' ? window.getExistingAttachments(previewMediaThumb) : [];
+                                const attachments = previewMediaThumb && typeof window.BitStream.Media?.getExistingAttachments === 'function' ? window.BitStream.Media?.getExistingAttachments(previewMediaThumb) : [];
                                 const targetAttachment = attachments.length > 0 ? attachments[0] : null;
                                 const targetId = targetAttachment ? targetAttachment.id : (hAttachmentId ? parseInt(hAttachmentId.value || '0', 10) : 0);
-                                const isWebFn = window.isBitstreamWebImage || function (u) {
-                                    if (!u) return false;
-                                    const c = u.split('?')[0].toLowerCase();
-                                    return c.endsWith('.jpg') || c.endsWith('.jpeg') || c.endsWith('.png') || c.endsWith('.webp') || c.endsWith('.gif');
-                                };
-                                const isWeb = targetAttachment ? isWebFn(targetAttachment.url) : false;
-                                const targetUrl = targetAttachment ? (isWeb ? targetAttachment.url : (targetAttachment.full_web_url || targetAttachment.preview_url || targetAttachment.url || '')) : '';
+                                // full_web_url is the original for web formats and a JPEG copy for HEIC.
+                                const targetUrl = targetAttachment ? (targetAttachment.full_web_url || targetAttachment.preview_url || targetAttachment.url || '') : '';
 
                                 openCropperFn('bitstream-composer-attachment-id', 'bitstream-composer-preview-media-thumb', {
                                     attachmentId: targetId,
@@ -858,8 +847,8 @@
                                     onComplete: (croppedMedia) => {
                                         if (croppedMedia && croppedMedia.id) {
                                             const updated = attachments.length > 0 ? [croppedMedia, ...attachments.slice(1)] : [croppedMedia];
-                                            if (typeof window.updateAttachmentsList === 'function' && previewMediaThumb) {
-                                                window.updateAttachmentsList(previewMediaThumb, updated);
+                                            if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewMediaThumb) {
+                                                window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, updated);
                                             }
                                             if (hAttachmentId) hAttachmentId.value = String(croppedMedia.id);
                                             if (hAttachmentIds) hAttachmentIds.value = updated.map(a => a.id).join(',');
@@ -893,8 +882,8 @@
                         }
                         if (type === 'media') {
                             if (previewMediaThumb) {
-                                if (typeof window.updateAttachmentsList === 'function') {
-                                    window.updateAttachmentsList(previewMediaThumb, []);
+                                if (typeof window.BitStream.Media?.updateAttachmentsList === 'function') {
+                                    window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, []);
                                 }
                             } else {
                                 if (hAttachmentId) hAttachmentId.value = '';
@@ -950,12 +939,14 @@
                 });
 
                 // Emoji Picker Factory Implementation
+                let closeAllBsEmojiPickers = function () {};
+                let makeEmojiPicker = null;
                 (function () {
                     let _emojiData = null;
                     let _emojiDataPromise = null;
                     const _activePickers = [];
 
-                    window.closeAllBsEmojiPickers = function () {
+                    closeAllBsEmojiPickers = function () {
                         _activePickers.forEach(p => p.close());
                     };
 
@@ -996,9 +987,8 @@
                         return String.fromCodePoint(...unified.split('-').map(cp => parseInt(cp, 16)));
                     }
 
-                    // Pinned Twemoji image release (vendor-manifest), with the bundled script's own default as fallback.
-                    const TWEMOJI_BASE = ((window.bitstream_ajax && bitstream_ajax.vendor && bitstream_ajax.vendor.twemoji_base)
-                        || (typeof twemoji !== 'undefined' && twemoji.base) || '') + 'svg/';
+                    // Pinned Twemoji image release (vendor-manifest).
+                    const TWEMOJI_BASE = window.BitStream.twemojiBase() + 'svg/';
 
                     // Twemoji's file-name rule: no leading zeros; U+FE0F dropped unless the sequence has a ZWJ (200D).
                     // Keep in sync with twemojiFileName() in tools/vendor/sync.mjs.
@@ -1021,12 +1011,7 @@
                         img.src = unifiedToTwemojiUrl(unified);
                         img.loading = 'lazy';
                         img.addEventListener('load', () => { img.style.opacity = ''; });
-                        img.addEventListener('error', () => {
-                            const span = document.createElement('span');
-                            span.className = 'bitstream-native-emoji';
-                            span.textContent = char;
-                            img.replaceWith(span);
-                        });
+                        window.BitStream.emojiFallback(img);
                         return img;
                     }
 
@@ -1143,7 +1128,7 @@
                         let activeCategory = 'Smileys & Emotion';
                         let isOpen = false;
                         let _onSelect = null;
-                        let _outsideHandler = null;
+                        let _stopDismiss = null;
                         let _searchTimeout = null;
 
                         // Tab icons are rendered as direct <img> tags, no twemoji parse needed
@@ -1290,26 +1275,13 @@
                         }
 
                         function positionPicker(triggerEl) {
-                            const rect = triggerEl.getBoundingClientRect();
-                            const pickerH = 360;
-                            const vp = { w: window.innerWidth, h: window.innerHeight };
                             const margin = 12;
-                            const pickerW = Math.min(320, vp.w - (margin * 2));
-
-                            let left = rect.right - pickerW;
-                            if (left < margin) left = margin;
-                            if (left + pickerW > vp.w - margin) left = vp.w - pickerW - margin;
-
-                            let top = rect.bottom + 6;
-                            if (top + pickerH > vp.h - margin) {
-                                top = rect.top - pickerH - 6;
-                            }
-                            if (top < margin) top = margin;
-
+                            const pickerW = Math.min(320, window.innerWidth - (margin * 2));
+                            const pos = window.BitStream.placePopup(triggerEl.getBoundingClientRect(), pickerW, 360, { margin: margin });
                             pickerEl.style.width = pickerW + 'px';
                             pickerEl.style.borderRadius = '16px';
-                            pickerEl.style.top = top + 'px';
-                            pickerEl.style.left = left + 'px';
+                            pickerEl.style.top = pos.top + 'px';
+                            pickerEl.style.left = pos.left + 'px';
                         }
 
                         bodyContainer.addEventListener('click', e => {
@@ -1374,15 +1346,9 @@
                                 .catch(() => setState('error'));
                         });
 
-                        pickerEl.addEventListener('keydown', e => {
-                            if (e.key === 'Escape') close();
-                        });
-
-                        pickerEl.addEventListener('mousedown', e => e.stopPropagation());
-
                         function open(triggerEl, onSelectCallback) {
                             if (isOpen) { close(); return; }
-                            window.closeAllBsEmojiPickers();
+                            closeAllBsEmojiPickers();
                             _onSelect = onSelectCallback;
                             isOpen = true;
                             pickerEl.removeAttribute('hidden');
@@ -1397,10 +1363,7 @@
                                 .then(() => renderCategory(activeCategory))
                                 .catch(() => setState('error'));
 
-                            setTimeout(() => {
-                                _outsideHandler = () => close();
-                                document.addEventListener('mousedown', _outsideHandler);
-                            }, 0);
+                            _stopDismiss = window.BitStream.onDismiss(pickerEl, close);
                         }
 
                         function close() {
@@ -1409,9 +1372,9 @@
                             _onSelect = null;
                             pickerEl.setAttribute('hidden', '');
                             toneRow.hidden = true;
-                            if (_outsideHandler) {
-                                document.removeEventListener('mousedown', _outsideHandler);
-                                _outsideHandler = null;
+                            if (_stopDismiss) {
+                                _stopDismiss();
+                                _stopDismiss = null;
                             }
                         }
 
@@ -1420,24 +1383,15 @@
                         return pickerInst;
                     }
 
-                    window.createBsEmojiPicker = createBsEmojiPicker;
+                    makeEmojiPicker = createBsEmojiPicker;
                 })();
 
                 // Mood Reactions & Emoji Picker Implementation
-                const moodEmojiPicker = createBsEmojiPicker();
-                const textEmojiPicker = createBsEmojiPicker();
+                const moodEmojiPicker = makeEmojiPicker();
+                const textEmojiPicker = makeEmojiPicker();
 
-                const PRELOADED_MOODS = [
-                    { emoji: '😊', emotion: 'Happy' },
-                    { emoji: '😢', emotion: 'Sad' },
-                    { emoji: '😴', emotion: 'Tired' },
-                    { emoji: '🤩', emotion: 'Excited' },
-                    { emoji: '🤪', emotion: 'Silly' },
-                    { emoji: '🤔', emotion: 'Pensive' },
-                    { emoji: '😠', emotion: 'Angry' },
-                    { emoji: '😌', emotion: 'Relieved' },
-                    { emoji: '🤯', emotion: 'Mind-blown' }
-                ];
+                // Preset moods come from PHP (BitStream_Ajax_Handlers::PRESET_MOODS).
+                const PRELOADED_MOODS = (window.bitstream_ajax && Array.isArray(bitstream_ajax.preset_moods)) ? bitstream_ajax.preset_moods : [];
 
                 function getAllMoods() {
                     const userCustomMoods = Array.isArray(customMoods) ? customMoods : (typeof customMoods === 'object' && customMoods ? Object.values(customMoods) : []);
@@ -1467,7 +1421,7 @@
                     if (hMoodEmotion) hMoodEmotion.value = emotion;
                     setPreviewMoodDisplay(emoji, emotion);
                     syncPreviewArea();
-                    if (emotion && previewMood && previewCarousel && window.innerWidth < 1024) {
+                    if (emotion && previewMood && previewCarousel && window.BitStream.isMobileLayout()) {
                         requestAnimationFrame(() => {
                             previewCarousel.scrollTo({ left: previewMood.offsetLeft, behavior: 'smooth' });
                         });
@@ -1494,7 +1448,7 @@
                 function exitMoodEditMode() {
                     moodEditMode = false;
                     moodEditingIndex = null;
-                    hideUndoToast();
+                    commitPendingMoodDelete();
                     showMoodView('reactions');
                     if (moodModal) {
                         const reactionsList = moodModal.querySelector('#bitstream-mood-reactions-list');
@@ -1506,9 +1460,11 @@
                     }
                 }
 
-                // Undo state
-                let undoTimer = null;
-                let undoMoodData = null; // { moods: [...snapshot], index: int }
+                // A deleted mood is saved after the Undo toast closes (BitStream.undoable).
+                let pendingMoodDelete = null;
+                function commitPendingMoodDelete() {
+                    if (pendingMoodDelete) pendingMoodDelete.commit();
+                }
 
                 // Drag state
                 let dragSrcIndex = null;
@@ -1520,26 +1476,6 @@
                 function saveMoodsToServer(moodsArray) {
                     if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !submitNonce) return;
                     window.BitStream.ajax('bitstream_save_custom_moods', { nonce: submitNonce, moods: JSON.stringify(moodsArray) }).catch(err => console.error('BitStream: Error saving moods:', err));
-                }
-
-                function showUndoToast(label) {
-                    const toast = moodModal ? moodModal.querySelector('#bitstream-mood-undo-toast') : null;
-                    const msg = toast ? toast.querySelector('.bitstream-mood-undo-msg') : null;
-                    if (!toast) return;
-                    if (msg) msg.textContent = `"${label}" removed`;
-                    toast.hidden = false;
-                    if (undoTimer) clearTimeout(undoTimer);
-                    undoTimer = setTimeout(() => {
-                        toast.hidden = true;
-                        undoMoodData = null;
-                    }, 5000);
-                }
-
-                function hideUndoToast() {
-                    const toast = moodModal ? moodModal.querySelector('#bitstream-mood-undo-toast') : null;
-                    if (toast) toast.hidden = true;
-                    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
-                    undoMoodData = null;
                 }
 
                 function renderMoodReactions() {
@@ -1805,8 +1741,8 @@
                         reactionsList.appendChild(btn);
                     });
 
-                    if (typeof window.parseEmojis === 'function') {
-                        window.parseEmojis(reactionsList);
+                    if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
+                        window.BitStream.Timeline?.parseEmojis(reactionsList);
                     }
                 }
 
@@ -1825,10 +1761,9 @@
                 }
 
                 function deleteMood(idx, mood) {
+                    commitPendingMoodDelete();
                     const all = getAllMoodsLive();
-                    // Save snapshot for undo
-                    undoMoodData = { moods: all.slice(), label: mood.emotion };
-                    // Remove
+                    const snapshot = all.slice();
                     all.splice(idx, 1);
                     customMoods = all;
 
@@ -1838,16 +1773,14 @@
                     }
 
                     renderMoodReactions();
-                    showUndoToast(mood.emotion);
-
-                    // Fire AJAX after 5s (undo cancels it)
-                    if (undoTimer) clearTimeout(undoTimer);
-                    undoTimer = setTimeout(() => {
+                    pendingMoodDelete = window.BitStream.undoable(`"${mood.emotion}" removed`, () => {
+                        pendingMoodDelete = null;
                         saveMoodsToServer(customMoods);
-                        undoMoodData = null;
-                        const toast = moodModal ? moodModal.querySelector('#bitstream-mood-undo-toast') : null;
-                        if (toast) toast.hidden = true;
-                    }, 5000);
+                    }, () => {
+                        pendingMoodDelete = null;
+                        customMoods = snapshot;
+                        renderMoodReactions();
+                    });
                 }
 
                 // Inline Mood Creator Controls
@@ -1860,20 +1793,6 @@
                 const creatorEmotionInput = moodModal ? moodModal.querySelector('#bitstream-mood-custom-emotion') : null;
                 const creatorConfirmBtn = moodModal ? moodModal.querySelector('#bitstream-mood-creator-confirm') : null;
                 const creatorBackBtn = moodModal ? moodModal.querySelector('#bitstream-mood-creator-back') : null;
-
-                // Undo button
-                const undoBtn = moodModal ? moodModal.querySelector('#bitstream-mood-undo-btn') : null;
-                if (undoBtn) {
-                    undoBtn.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (undoMoodData) {
-                            customMoods = undoMoodData.moods;
-                            hideUndoToast();
-                            renderMoodReactions();
-                        }
-                    });
-                }
 
                 // Edit mode toggle
                 if (editMoodTrigger) {
@@ -1896,7 +1815,7 @@
                     if (creatorEmojiInput) creatorEmojiInput.value = mood.emoji;
                     if (creatorEmojiTrigger) {
                         creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${mood.emoji}</span>`;
-                        if (typeof window.parseEmojis === 'function') window.parseEmojis(creatorEmojiTrigger);
+                        if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
                     }
                     if (creatorEmotionInput) {
                         creatorEmotionInput.value = mood.emotion;
@@ -1931,7 +1850,7 @@
                             if (creatorEmojiInput && creatorEmojiTrigger) {
                                 creatorEmojiInput.value = '😊';
                                 creatorEmojiTrigger.innerHTML = '<span class="bs-creator-emoji-val">😊</span>';
-                                if (typeof window.parseEmojis === 'function') window.parseEmojis(creatorEmojiTrigger);
+                                if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
                             }
                         }
                     });
@@ -1953,7 +1872,7 @@
                         moodEmojiPicker.open(creatorEmojiTrigger, (emoji) => {
                             if (creatorEmojiInput) creatorEmojiInput.value = emoji;
                             creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${emoji}</span>`;
-                            if (typeof window.parseEmojis === 'function') window.parseEmojis(creatorEmojiTrigger);
+                            if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
                         });
                     });
                 }
@@ -2146,21 +2065,8 @@
 
                     const calc = () => {
                         const anchorRect = triggerBtn.getBoundingClientRect();
-                        const popoverRect = popover.getBoundingClientRect();
-                        const viewportWidth = window.innerWidth;
-                        const padding = 16;
-
-                        let shiftX = 0;
-                        const rightEdge = anchorRect.left + popoverRect.width;
-                        if (rightEdge > viewportWidth - padding) {
-                            shiftX = (viewportWidth - padding) - rightEdge;
-                        }
-
-                        if (anchorRect.left + shiftX < padding) {
-                            shiftX = padding - anchorRect.left;
-                        }
-
-                        popover.style.left = shiftX + 'px';
+                        const pos = window.BitStream.placePopup(anchorRect, popover.getBoundingClientRect().width, 0, { align: 'start', margin: 16 });
+                        popover.style.left = (pos.left - anchorRect.left) + 'px';
                         popover.style.right = 'auto';
                     };
 
@@ -2247,40 +2153,19 @@
 
                 let rebitEditBackup = null;
 
-                function isEmbeddableRebitUrl(url) {
-                    if (!url) return false;
-                    try {
-                        const parsed = new URL(url);
-                        const host = parsed.hostname.toLowerCase();
-                        if (host.includes('youtube.com') || host.includes('youtu.be') || host.includes('youtube-nocookie.com')) {
-                            return true;
-                        }
-                        if (host.includes('twitter.com') || host.includes('x.com')) {
-                            if (parsed.pathname.includes('/status/') || parsed.pathname.includes('/statuses/')) {
-                                return true;
-                            }
-                        }
-                        if (host.includes('instagram.com')) {
-                            if (parsed.pathname.includes('/p/') || parsed.pathname.includes('/reel/') || parsed.pathname.includes('/reels/') || parsed.pathname.includes('/stories/')) {
-                                return true;
-                            }
-                        }
-                    } catch (e) {
-                        const low = String(url).toLowerCase();
-                        if (low.includes('youtube.com') || low.includes('youtu.be') || low.includes('youtube-nocookie.com') || low.includes('twitter.com/status') || low.includes('x.com/status') || low.includes('instagram.com/p/') || low.includes('instagram.com/reel') || low.includes('instagram.com/stories/')) {
-                            return true;
-                        }
-                    }
-                    return false;
-                }
+                // Whether the attached link renders as an embed (the server decides: see
+                // get_rebit_embed_preview_data). Embeds have no editable title/description/image.
+                let rebitIsEmbeddable = false;
 
                 updateRebitEditVisibility = function (url, isEmbeddable = null) {
                     const rebitEditBtn = form.querySelector('.bitstream-composer-preview-rebit .bitstream-composer-preview-edit[data-composer-edit="rebit"]');
-                    const embeddable = isEmbeddable !== null ? !!isEmbeddable : isEmbeddableRebitUrl(url);
+                    // null = the server has not answered yet: hide Edit until it does.
+                    rebitIsEmbeddable = !!isEmbeddable;
+                    const embeddable = isEmbeddable === null ? true : rebitIsEmbeddable;
                     if (rebitEditBtn) {
                         rebitEditBtn.style.display = embeddable ? 'none' : 'inline-flex';
                     }
-                    if (embeddable && inlineRebitMeta && !inlineRebitMeta.hidden) {
+                    if (rebitIsEmbeddable && inlineRebitMeta && !inlineRebitMeta.hidden) {
                         closeRebitMetaEditor(false);
                     }
                 };
@@ -2294,9 +2179,7 @@
                         return;
                     }
                     rebitPopoverStatus.hidden = false;
-                    rebitPopoverStatus.textContent = msg;
-                    rebitPopoverStatus.classList.toggle('is-error', !!isError);
-                    rebitPopoverStatus.style.color = isError ? 'var(--bitstream-danger, #ef4444)' : 'var(--bitstream-accent, #2c6e49)';
+                    window.BitStream.setStatus(rebitPopoverStatus, msg, isError);
                 }
                 const setInlineRebitStatus = setRebitStatus;
 
@@ -2336,7 +2219,7 @@
                 openRebitMetaEditor = function () {
                     if (!inlineRebitMeta) return;
                     const currentUrl = hRebitUrl ? hRebitUrl.value : '';
-                    if (isEmbeddableRebitUrl(currentUrl)) {
+                    if (!currentUrl || rebitIsEmbeddable) {
                         return;
                     }
                     rebitEditBackup = {
@@ -2442,10 +2325,7 @@
                         setRebitStatus('Metadata fetcher unavailable.', true);
                         return;
                     }
-                    if (rebitPopoverFetchBtn) {
-                        rebitPopoverFetchBtn.disabled = true;
-                        rebitPopoverFetchBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Attaching...';
-                    }
+                    window.BitStream.setBusy(rebitPopoverFetchBtn, true, 'Attaching...');
                     setRebitStatus('Fetching link preview...');
 
 
@@ -2481,19 +2361,17 @@
                             form.dataset.composerType = hasQuote ? 'bit' : 'rebit';
                             if (textarea) textarea.required = false;
                             renderRebitLivePreview(url);
-                            updateRebitEditVisibility(url, isEmbeddableRebitUrl(url));
+                            // No answer from the server: treat it as a plain link card, which can be edited.
+                            updateRebitEditVisibility(url, false);
                             if (previewRebit) previewRebit.hidden = false;
                             syncPreviewArea();
                             closeAllPopovers();
                             if (rebitPopoverInput) rebitPopoverInput.value = '';
                             setRebitStatus('');
-                            setStatus(isEmbeddableRebitUrl(url) ? 'Rebit attached.' : 'Link attached.');
+                            setStatus('Link attached.');
                         })
                         .finally(() => {
-                            if (rebitPopoverFetchBtn) {
-                                rebitPopoverFetchBtn.disabled = false;
-                                rebitPopoverFetchBtn.textContent = 'Attach Link';
-                            }
+                            window.BitStream.setBusy(rebitPopoverFetchBtn, false);
                         });
                 }
 
@@ -2543,9 +2421,7 @@
                         }
 
                         const openCropperForRebit = (targetAttachmentId, targetUrl) => {
-                            const cropperOpener = (window.BitStream && window.BitStream.Cropper && typeof window.BitStream.Cropper.open === 'function')
-                                ? window.BitStream.Cropper.open
-                                : (typeof window.bitstreamOpenCropper === 'function' ? window.bitstreamOpenCropper : null);
+                            const cropperOpener = window.BitStream.Cropper ? window.BitStream.Cropper.open : null;
 
                             if (!cropperOpener) {
                                 setStatus('Image cropper is unavailable.', true);
@@ -2665,8 +2541,8 @@
                                 };
                             });
                             if (attachments.length > 0) {
-                                if (previewMediaThumb && typeof window.updateAttachmentsList === 'function') {
-                                    window.updateAttachmentsList(previewMediaThumb, attachments);
+                                if (previewMediaThumb && typeof window.BitStream.Media?.updateAttachmentsList === 'function') {
+                                    window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, attachments);
                                 } else {
                                     const attachId = attachments[0].id;
                                     const attachIds = attachments.map(item => item.id).join(',');
@@ -2779,7 +2655,7 @@
                 function uploadComposerMedia(files, retries = 20) {
                     if (!files || files.length === 0) return;
 
-                    const uploadFn = window.uploadMultipleFiles || (window.BitStream && window.BitStream.Media && window.BitStream.Media.uploadMultipleFiles);
+                    const uploadFn = window.BitStream.Media && window.BitStream.Media.uploadMultipleFiles;
                     const isAjaxReady = window.bitstream_ajax && window.bitstream_ajax.ajax_url && window.bitstream_ajax.media_upload_nonce;
 
                     if (typeof uploadFn !== 'function' || !isAjaxReady) {
@@ -2800,7 +2676,7 @@
                         const previewEl = previewMediaThumb || document.getElementById('bitstream-composer-preview-media-thumb') || form.querySelector('.bitstream-composer-preview-media-thumb');
                         const attachments = (Array.isArray(resultAttachments) && resultAttachments.length > 0)
                             ? resultAttachments
-                            : (previewEl && typeof window.getExistingAttachments === 'function' ? window.getExistingAttachments(previewEl) : []);
+                            : (previewEl && typeof window.BitStream.Media?.getExistingAttachments === 'function' ? window.BitStream.Media?.getExistingAttachments(previewEl) : []);
 
                         if (attachments.length > 0) {
                             const attachId = attachments[0].id;
@@ -2840,72 +2716,64 @@
                     }
                 });
 
-                // ── DRAFTS MODAL ──
-                const draftsModal = composerRoot.querySelector('.bitstream-composer-modal-drafts');
-                if (draftsModal) {
-                    if (typeof window.parseEmojis === 'function') {
-                        window.parseEmojis(draftsModal);
+                // ── DRAFTS AND SCHEDULED LISTS (same markup: BitStream_Shortcodes::render_post_list_modal) ──
+                function bindPostListModal(modalName, prefix, filterClass, listClass, noun, emptyText) {
+                    const modal = composerRoot.querySelector('.bitstream-composer-modal-' + modalName);
+                    if (!modal) return;
+                    if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
+                        window.BitStream.Timeline?.parseEmojis(modal);
                     }
-                    const draftFilterBtns = draftsModal.querySelectorAll('.bitstream-composer-drafts-filter-btn');
-                    const draftItems = draftsModal.querySelectorAll('.bitstream-composer-draft-item');
-                    draftFilterBtns.forEach(btn => {
+                    const filterBtns = modal.querySelectorAll('.' + filterClass);
+                    filterBtns.forEach(btn => {
                         btn.addEventListener('click', () => {
                             const filter = btn.dataset.filter || 'all';
-                            draftFilterBtns.forEach(b => b.classList.toggle('is-active', b === btn));
-                            draftItems.forEach(item => {
+                            filterBtns.forEach(b => b.classList.toggle('is-active', b === btn));
+                            modal.querySelectorAll('.' + prefix + '-item').forEach(item => {
                                 const type = item.dataset.type || 'bit';
                                 item.style.display = (filter === 'all' || filter === type) ? '' : 'none';
                             });
                         });
                     });
 
-                    draftsModal.addEventListener('click', (event) => {
-                        const btn = event.target.closest('.bitstream-composer-draft-load');
-                        if (btn && draftsModal.contains(btn)) {
+                    modal.addEventListener('click', (event) => {
+                        const loadBtn = event.target.closest('.' + prefix + '-load');
+                        if (loadBtn && modal.contains(loadBtn)) {
                             event.preventDefault();
-                            const postId = btn.dataset.postId;
-                            if (postId) {
-                                loadPostIntoComposer(postId);
-                                closeModal('drafts', true);
+                            if (loadBtn.dataset.postId) {
+                                loadPostIntoComposer(loadBtn.dataset.postId);
+                                closeModal(modalName, true);
                             }
+                            return;
                         }
-                    });
 
-                    draftsModal.querySelectorAll('.bitstream-composer-draft-delete').forEach(btn => {
-                        btn.addEventListener('click', () => {
-                            const postId = btn.dataset.postId;
-                            if (!postId || !window.bitstream_ajax) return;
+                        const deleteBtn = event.target.closest('.' + prefix + '-delete');
+                        if (!deleteBtn || !modal.contains(deleteBtn)) return;
+                        const postId = deleteBtn.dataset.postId;
+                        if (!postId || !window.bitstream_ajax) return;
+                        window.BitStream.Timeline?.showDeleteConfirmation('Delete this ' + noun + '?', () => {
+                            deleteBtn.disabled = true;
+                            window.BitStream.ajax('bitstream_delete_post', { nonce: bitstream_ajax.delete_post_nonce, post_id: postId })
+                                .then(data => {
+                                    if (!data.success) throw new Error(data.data || 'Delete failed.');
+                                    const item = deleteBtn.closest('.' + prefix + '-item');
+                                    if (item) item.remove();
 
-                            if (typeof window.showDeleteConfirmation === 'function') {
-                                window.showDeleteConfirmation('Delete this draft?', () => {
-                                    btn.disabled = true;
-                                    const fd = new FormData();
-                                    fd.append('action', 'bitstream_delete_post');
-                                    fd.append('nonce', bitstream_ajax.delete_post_nonce);
-                                    fd.append('post_id', postId);
-
-                                    window.BitStream.ajax(null, fd)
-                                        .then(data => {
-                                            if (!data.success) throw new Error(data.data || 'Delete failed.');
-                                            const item = btn.closest('.bitstream-composer-draft-item');
-                                            if (item) item.remove();
-
-                                            const list = draftsModal.querySelector('.bitstream-composer-drafts-list');
-                                            const remaining = list ? list.querySelectorAll('.bitstream-composer-draft-item') : [];
-                                            if (list && remaining.length === 0) {
-                                                list.innerHTML = '<p class="bitstream-composer-drafts-empty">No drafts yet.</p>';
-                                            }
-                                            if (typeof window.updateQuickActionCounter === 'function') {
-                                                window.updateQuickActionCounter('drafts');
-                                            }
-                                            setStatus('Draft deleted.');
-                                        })
-                                        .catch(err => { setStatus(err.message || 'Delete failed.', true); btn.disabled = false; });
-                                });
-                            }
+                                    const list = modal.querySelector('.' + listClass);
+                                    if (list && !list.querySelector('.' + prefix + '-item')) {
+                                        list.innerHTML = '<p class="bitstream-composer-scheduled-empty"></p>';
+                                        list.firstChild.textContent = emptyText;
+                                    }
+                                    if (typeof window.BitStream.UI?.updateQuickActionCounter === 'function') {
+                                        window.BitStream.UI?.updateQuickActionCounter(modalName);
+                                    }
+                                    setStatus(noun.charAt(0).toUpperCase() + noun.slice(1) + ' deleted.');
+                                })
+                                .catch(err => { setStatus(err.message || 'Delete failed.', true); deleteBtn.disabled = false; });
                         });
                     });
                 }
+                bindPostListModal('drafts', 'bitstream-composer-draft', 'bitstream-composer-drafts-filter-btn', 'bitstream-composer-drafts-list', 'draft', 'No drafts yet.');
+                bindPostListModal('scheduled-list', 'bitstream-composer-scheduled', 'bitstream-composer-scheduled-filter-btn', 'bitstream-composer-scheduled-list', 'scheduled post', 'No scheduled Bits or Rebits yet.');
 
                 // ── SAVE CURRENT BIT TO DRAFTS ACTION BUTTON ──
                 if (composerSaveDraftActionBtn) {
@@ -2920,9 +2788,7 @@
                         const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                         if (!content && !hasRebit && !hasMedia && !hasMood && !hasQuote) { setStatus('Nothing to save.', true); return; }
 
-                        composerSaveDraftActionBtn.disabled = true;
-                        const originalHtml = composerSaveDraftActionBtn.innerHTML;
-                        composerSaveDraftActionBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>';
+                        window.BitStream.setBusy(composerSaveDraftActionBtn, true);
                         setStatus('Saving draft...');
 
                         const effectiveDraftType = hasQuote ? 'bit' : (hasRebit ? 'rebit' : (form.dataset.composerType === 'rebit' ? 'rebit' : 'bit'));
@@ -2958,8 +2824,7 @@
                             })
                             .catch(err => {
                                 setStatus(err.message || 'Save failed.', true);
-                                composerSaveDraftActionBtn.disabled = false;
-                                composerSaveDraftActionBtn.innerHTML = originalHtml;
+                                window.BitStream.setBusy(composerSaveDraftActionBtn, false);
                             });
                     });
                 }
@@ -3011,67 +2876,6 @@
                     }
                 }
 
-                // ── SCHEDULED LIST MODAL ──
-                const scheduledListModal = composerRoot.querySelector('.bitstream-composer-modal-scheduled-list');
-                if (scheduledListModal) {
-                    if (typeof window.parseEmojis === 'function') {
-                        window.parseEmojis(scheduledListModal);
-                    }
-                    const schedFilterBtns = scheduledListModal.querySelectorAll('.bitstream-composer-scheduled-filter-btn');
-                    const schedItems = scheduledListModal.querySelectorAll('.bitstream-composer-scheduled-item');
-                    schedFilterBtns.forEach(btn => {
-                        btn.addEventListener('click', () => {
-                            const filter = btn.dataset.filter || 'all';
-                            schedFilterBtns.forEach(b => b.classList.toggle('is-active', b === btn));
-                            schedItems.forEach(item => {
-                                const type = item.dataset.type || 'bit';
-                                item.style.display = (filter === 'all' || filter === type) ? '' : 'none';
-                            });
-                        });
-                    });
-
-                    scheduledListModal.querySelectorAll('.bitstream-composer-scheduled-load').forEach(btn => {
-                        btn.addEventListener('click', () => {
-                            const postId = btn.dataset.postId;
-                            if (postId) {
-                                loadPostIntoComposer(postId);
-                                closeModal('scheduled-list', true);
-                            }
-                        });
-                    });
-
-                    scheduledListModal.querySelectorAll('.bitstream-composer-scheduled-delete').forEach(btn => {
-                        btn.addEventListener('click', () => {
-                            const postId = btn.dataset.postId;
-                            if (!postId || !window.bitstream_ajax) return;
-
-                            if (typeof window.showDeleteConfirmation === 'function') {
-                                window.showDeleteConfirmation('Delete this scheduled post?', () => {
-                                    btn.disabled = true;
-
-                                    window.BitStream.ajax('bitstream_delete_post', { nonce: bitstream_ajax.delete_post_nonce, post_id: postId })
-                                        .then(data => {
-                                            if (!data.success) throw new Error(data.data || 'Delete failed.');
-                                            const item = btn.closest('.bitstream-composer-scheduled-item');
-                                            if (item) item.remove();
-
-                                            const list = scheduledListModal.querySelector('.bitstream-composer-scheduled-list');
-                                            const remaining = list ? list.querySelectorAll('.bitstream-composer-scheduled-item') : [];
-                                            if (list && remaining.length === 0) {
-                                                list.innerHTML = '<p class="bitstream-composer-scheduled-empty">No scheduled Bits or Rebits yet.</p>';
-                                            }
-                                            if (typeof window.updateQuickActionCounter === 'function') {
-                                                window.updateQuickActionCounter('scheduled-list');
-                                            }
-                                            setStatus('Scheduled post deleted.');
-                                        })
-                                        .catch(err => { setStatus(err.message || 'Delete failed.', true); btn.disabled = false; });
-                                });
-                            }
-                        });
-                    });
-                }
-
                 // Check page load URL parameters to open modals or focus composer elements
                 const urlParams = new URLSearchParams(window.location.search);
                 if (urlParams.has('show_drafts') || urlParams.get('composer_tab') === 'drafts') {
@@ -3083,32 +2887,19 @@
                 if (urlParams.has('show_settings') || urlParams.get('composer_tab') === 'settings') {
                     openModal('settings');
                 }
-                // Extract possible shared content from URL parameters
-                let sharedUrlParam = urlParams.get('shared_url') || urlParams.get('url') || '';
-                let sharedTextParam = urlParams.get('shared_text') || urlParams.get('text') || '';
-                let sharedTitleParam = urlParams.get('shared_title') || urlParams.get('title') || '';
-
-                if (sharedUrlParam && sharedUrlParam.includes('%')) {
-                    try { sharedUrlParam = decodeURIComponent(sharedUrlParam); } catch (_) {}
-                }
-                if (sharedTextParam && sharedTextParam.includes('%')) {
-                    try { sharedTextParam = decodeURIComponent(sharedTextParam); } catch (_) {}
-                }
-                if (sharedTitleParam && sharedTitleParam.includes('%')) {
-                    try { sharedTitleParam = decodeURIComponent(sharedTitleParam); } catch (_) {}
-                }
-
-                // If URL was not directly in URL param, check text/title or prefilled field
-                if (!sharedUrlParam) {
-                    const combined = [sharedTextParam, sharedTitleParam].filter(Boolean).join(' ');
-                    const match = combined.match(/https?:\/\/[^\s]+/);
-                    if (match) {
-                        sharedUrlParam = match[0];
-                        sharedTextParam = sharedTextParam.replace(sharedUrlParam, '').trim();
-                    } else if (hRebitUrl && hRebitUrl.value) {
-                        sharedUrlParam = hRebitUrl.value.trim();
-                    }
-                }
+                // Shared content: the server has already read the share (URL parameters or a
+                // shared_key hand-off) into the link field and the text box
+                // (BitStream_Shortcodes::render_composer_form), so only react to it here.
+                const sharedUrlParam = hRebitUrl ? hRebitUrl.value.trim() : '';
+                const isShareRequest = ['shared_url', 'url', 'shared_text', 'text', 'shared_title', 'title', 'shared_key', 'media_ids'].some(name => urlParams.has(name));
+                const sharedTextParam = isShareRequest && textarea && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea).trim() : '';
+                // Re-apply the prefilled text through the editor so hashtags are highlighted and the
+                // hidden field is in sync.
+                const applySharedText = () => {
+                    if (!sharedTextParam || !textarea) return;
+                    window.BitStream.Editor.setEditorValue(textarea, sharedTextParam);
+                    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                };
 
                 const hasSharedLink = !!sharedUrlParam;
                 const isRebitRequest = hasSharedLink || urlParams.has('show_rebit') || urlParams.get('composer_tab') === 'rebit';
@@ -3117,10 +2908,10 @@
                     composerRoot.hidden = false;
                     if (typeof openModal === 'function') {
                         openModal('composer');
-                    } else if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
-                    if (window.innerWidth >= 1024) {
+                    if (!window.BitStream.isMobileLayout()) {
                         composerRoot.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     }
 
@@ -3130,14 +2921,7 @@
                     form.dataset.composerType = 'rebit';
                     if (textarea) textarea.required = false;
 
-                    if (sharedTextParam && textarea) {
-                        if (window.BitStream && window.BitStream.Editor) {
-                            window.BitStream.Editor.setEditorValue(textarea, sharedTextParam);
-                        } else {
-                            textarea.value = sharedTextParam;
-                        }
-                        textarea.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
+                    applySharedText();
 
                     const mRebitUrl = composerRoot.querySelector('#bitstream-composer-rebit-popover-input, .bitstream-rebit-popover-input');
                     if (mRebitUrl) {
@@ -3152,29 +2936,18 @@
                         syncPreviewArea();
                     }
 
-                    try {
-                        const cleanUrl = new URL(window.location.href);
-                        cleanUrl.searchParams.delete('shared_url');
-                        cleanUrl.searchParams.delete('url');
-                        cleanUrl.searchParams.delete('shared_text');
-                        cleanUrl.searchParams.delete('text');
-                        cleanUrl.searchParams.delete('shared_title');
-                        cleanUrl.searchParams.delete('title');
-                        cleanUrl.searchParams.delete('composer_tab');
-                        cleanUrl.searchParams.delete('show_rebit');
-                        window.history.replaceState({}, '', cleanUrl.toString());
-                    } catch (_) {}
+                    window.BitStream.removeUrlParams(['shared_url', 'url', 'shared_text', 'text', 'shared_title', 'title', 'shared_key', 'composer_tab', 'show_rebit']);
                 } else if (isRebitRequest) {
                     composerRoot.hidden = false;
                     if (typeof openModal === 'function') {
                         openModal('composer');
-                    } else if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
                     const rebitBtn = composerRoot.querySelector('[data-composer-popover-trigger="rebit"], [data-composer-action="rebit"], [data-composer-modal="rebit"]');
                     if (rebitBtn) {
                         setTimeout(() => {
-                            const isMobile = window.innerWidth < 1024;
+                            const isMobile = window.BitStream.isMobileLayout();
                             if (isMobile) {
                                 composerRoot.dataset.quickActionSource = 'new-rebit';
                             }
@@ -3190,13 +2963,13 @@
                     composerRoot.hidden = false;
                     if (typeof openModal === 'function') {
                         openModal('composer');
-                    } else if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
                     if (textarea) {
                         setTimeout(() => {
                             textarea.focus();
-                            if (window.innerWidth >= 1024) {
+                            if (!window.BitStream.isMobileLayout()) {
                                 textarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
                             }
                         }, 100);
@@ -3205,23 +2978,11 @@
                     composerRoot.hidden = false;
                     if (typeof openModal === 'function') {
                         openModal('composer');
-                    } else if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
-                    if (window.BitStream && window.BitStream.Editor) {
-                        window.BitStream.Editor.setEditorValue(textarea, sharedTextParam);
-                    } else {
-                        textarea.value = sharedTextParam;
-                    }
-                    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-                    try {
-                        const cleanUrl = new URL(window.location.href);
-                        cleanUrl.searchParams.delete('shared_text');
-                        cleanUrl.searchParams.delete('text');
-                        cleanUrl.searchParams.delete('shared_title');
-                        cleanUrl.searchParams.delete('title');
-                        window.history.replaceState({}, '', cleanUrl.toString());
-                    } catch (_) {}
+                    applySharedText();
+                    window.BitStream.removeUrlParams(['shared_text', 'text', 'shared_title', 'title', 'shared_key']);
                 }
 
                 const quotePostIdFromUrl = parseInt(urlParams.get('quote_post_id') || '0', 10);
@@ -3237,7 +2998,7 @@
                 // Handle PWA share target redirection payload
                 if (urlParams.has('share_target') && urlParams.has('shared_id')) {
                     const sharedId = urlParams.get('shared_id');
-                    const isMobile = window.innerWidth < 1024;
+                    const isMobile = window.BitStream.isMobileLayout();
                     if (isMobile) {
                         composerRoot.hidden = false;
                         if (typeof openModal === 'function') {
@@ -3312,6 +3073,8 @@
                                 return;
                             }
 
+                            // Same rule as BitStream_PWA_Manager::extract_share_url() / clean_share_text():
+                            // files shared through the service worker never reach the server as a share.
                             const extractShareUrl = (url, text, title) => {
                                 if (url && url.startsWith('http')) return url;
                                 if (text && text.startsWith('http')) return text;
@@ -3490,12 +3253,7 @@
                             try { db.close(); } catch (_) {}
                         }
 
-                        try {
-                            const cleanUrl = new URL(window.location.href);
-                            cleanUrl.searchParams.delete('share_target');
-                            cleanUrl.searchParams.delete('shared_id');
-                            window.history.replaceState({}, '', cleanUrl.toString());
-                        } catch (_) {}
+                        window.BitStream.removeUrlParams(['share_target', 'shared_id']);
                     }).catch((err) => {
                         isFinished = true;
                         clearTimeout(shareTimeout);
@@ -3507,7 +3265,7 @@
                 // Handle PWA share target error redirect
                 if (urlParams.has('share_error')) {
                     const err = urlParams.get('share_error');
-                    const isMobile = window.innerWidth < 1024;
+                    const isMobile = window.BitStream.isMobileLayout();
                     if (isMobile) {
                         composerRoot.hidden = false;
                         if (typeof openModal === 'function') openModal('composer');
@@ -3517,11 +3275,7 @@
                     } else {
                         setStatus('Could not process shared file: ' + err, true);
                     }
-                    try {
-                        const cleanUrl = new URL(window.location.href);
-                        cleanUrl.searchParams.delete('share_error');
-                        window.history.replaceState({}, '', cleanUrl.toString());
-                    } catch (_) {}
+                    window.BitStream.removeUrlParams(['share_error']);
                 }
 
                 // Handle PWA share target server-side upload redirect (media_ids in URL)
@@ -3530,7 +3284,7 @@
                     const mediaIds = rawIds.split(',').map(id => parseInt(id.trim(), 10)).filter(id => id > 0);
 
                     if (mediaIds.length > 0) {
-                        const isMobile = window.innerWidth < 1024;
+                        const isMobile = window.BitStream.isMobileLayout();
                         if (isMobile) {
                             composerRoot.hidden = false;
                             if (typeof openModal === 'function') {
@@ -3538,16 +3292,7 @@
                             }
                         }
 
-                        const sharedTextParam = urlParams.get('shared_text');
-                        if (sharedTextParam && textarea) {
-                            const decodedText = decodeURIComponent(sharedTextParam);
-                            if (window.BitStream && window.BitStream.Editor) {
-                                window.BitStream.Editor.setEditorValue(textarea, decodedText);
-                            } else {
-                                textarea.value = decodedText;
-                            }
-                            textarea.dispatchEvent(new Event('input', { bubbles: true }));
-                        }
+                        applySharedText();
 
                         // Fetch attachment data for each media ID
                         const fetchPromises = mediaIds.map(id => {
@@ -3562,8 +3307,8 @@
                             const validAttachments = results.filter(Boolean);
                             if (validAttachments.length > 0) {
                                 const previewEl = previewMediaThumb || form.querySelector('.bitstream-media-preview, .bitstream-composer-preview-media-thumb');
-                                if (typeof window.updateAttachmentsList === 'function' && previewEl) {
-                                    window.updateAttachmentsList(previewEl, validAttachments);
+                                if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewEl) {
+                                    window.BitStream.Media?.updateAttachmentsList(previewEl, validAttachments);
                                 }
                                 if (hAttachmentId) hAttachmentId.value = String(validAttachments[0].id);
                                 if (hAttachmentIds) hAttachmentIds.value = validAttachments.map(a => a.id).join(',');
@@ -3573,13 +3318,7 @@
                             }
                         });
 
-                        try {
-                            const cleanUrl = new URL(window.location.href);
-                            cleanUrl.searchParams.delete('media_ids');
-                            cleanUrl.searchParams.delete('shared_text');
-                            cleanUrl.searchParams.delete('shared_url');
-                            window.history.replaceState({}, '', cleanUrl.toString());
-                        } catch (_) {}
+                        window.BitStream.removeUrlParams(['media_ids', 'shared_text', 'shared_url']);
                     }
                 }
 
@@ -3746,9 +3485,9 @@
                         });
                 });
 
-                window.bitstreamCloseModal = closeModal;
-                window.bitstreamOpenModal = openModal;
-                window.bitstreamClearComposer = clearComposer;
+                window.BitStream.Composer.closeModal = closeModal;
+                window.BitStream.Composer.openModal = openModal;
+                window.BitStream.Composer.clear = clearComposer;
                 window.BitStream.Composer.openEdit = function (postId, postType) {
                     loadEditPostData(postId, postType);
                 };
@@ -3759,115 +3498,9 @@
                     exitEditMode();
                 };
 
-                // Settings panels tab switcher and Force Update inside composer
-                const settingsRoot = composerRoot.querySelector('.bitstream-settings');
-                if (settingsRoot) {
-                    const settingsTabButtons = settingsRoot.querySelectorAll('.bitstream-settings-tab');
-
-                    settingsTabButtons.forEach(button => {
-                        button.addEventListener('click', () => {
-                            const selectedTab = button.dataset.settingsTab;
-
-                            if (button.classList.contains('is-active')) {
-                                return;
-                            }
-
-                            settingsTabButtons.forEach(btn => {
-                                btn.classList.remove('is-active');
-                                btn.setAttribute('aria-selected', 'false');
-                            });
-                            button.classList.add('is-active');
-                            button.setAttribute('aria-selected', 'true');
-
-                            const panels = settingsRoot.querySelectorAll('.bitstream-settings-panel');
-                            panels.forEach(panel => {
-                                if (panel.id === `bitstream-settings-panel-${selectedTab}`) {
-                                    panel.classList.add('is-active');
-                                    panel.hidden = false;
-                                } else {
-                                    panel.classList.remove('is-active');
-                                    panel.hidden = true;
-                                }
-                            });
-
-                            const url = new URL(window.location.href);
-                            url.searchParams.set('settings_tab', selectedTab);
-                            url.searchParams.set('show_settings', '1');
-                            window.history.replaceState({}, '', url.toString());
-                        });
-                    });
-
-                    // Force Update PWA
-                    const forceUpdateBtn = settingsRoot.querySelector('#bitstream-force-update-btn');
-                    if (forceUpdateBtn) {
-                        forceUpdateBtn.addEventListener('click', async () => {
-                            const originalHtml = forceUpdateBtn.innerHTML;
-                            forceUpdateBtn.disabled = true;
-                            forceUpdateBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Updating...';
-
-                            try {
-                                if ('serviceWorker' in navigator) {
-                                    const registrations = await navigator.serviceWorker.getRegistrations();
-                                    for (const registration of registrations) {
-                                        await registration.unregister();
-                                    }
-                                }
-
-                                if ('caches' in window) {
-                                    const cacheNames = await caches.keys();
-                                    for (const name of cacheNames) {
-                                        await caches.delete(name);
-                                    }
-                                }
-
-                                forceUpdateBtn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Updated! Reloading...';
-                                setTimeout(() => {
-                                    window.location.reload();
-                                }, 1000);
-                            } catch (error) {
-                                console.error('BitStream PWA force update failed:', error);
-                                forceUpdateBtn.disabled = false;
-                                forceUpdateBtn.innerHTML = originalHtml;
-                                alert('Update failed: ' + error.message);
-                            }
-                        });
-                    }
-                }
-
-                // Copy buttons for RSS feeds
-                composerRoot.querySelectorAll('.bitstream-copy-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const text = btn.dataset.copyText;
-                        if (!text) return;
-
-                        navigator.clipboard.writeText(text).then(() => {
-                            const originalText = btn.textContent;
-                            btn.textContent = 'Copied!';
-                            setTimeout(() => {
-                                btn.textContent = originalText;
-                            }, 2000);
-                        }).catch(() => {
-                            const textarea = document.createElement('textarea');
-                            textarea.value = text;
-                            textarea.style.position = 'fixed';
-                            textarea.style.opacity = '0';
-                            document.body.appendChild(textarea);
-                            textarea.select();
-                            document.execCommand('copy');
-                            document.body.removeChild(textarea);
-
-                            const originalText = btn.textContent;
-                            btn.textContent = 'Copied!';
-                            setTimeout(() => {
-                                btn.textContent = originalText;
-                            }, 2000);
-                        });
-                    });
-                });
-
                 // Mobile visual viewport and keyboard handling
                 function syncVisualViewport() {
-                    const isMobile = window.innerWidth < 1024;
+                    const isMobile = window.BitStream.isMobileLayout();
                     const isOpen = !composerRoot.hidden;
                     if (!isMobile || !isOpen) return;
 
@@ -3887,11 +3520,11 @@
                 }
 
                 function onComposerVisibilityChange() {
-                    const isMobile = window.innerWidth < 1024;
+                    const isMobile = window.BitStream.isMobileLayout();
                     const isOpen = !composerRoot.hidden;
                     document.body.classList.toggle('bitstream-composer-open', !!(isOpen && isMobile));
-                    if (typeof window.bitstreamSyncBottomNav === 'function') {
-                        window.bitstreamSyncBottomNav();
+                    if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
+                        window.BitStream.Timeline?.syncBottomNav();
                     }
                     if (isOpen && isMobile) {
                         const modalBody = composerRoot.querySelector('.bitstream-composer-modal-body');
@@ -3911,7 +3544,7 @@
 
                 if (textarea) {
                     textarea.addEventListener('focus', () => {
-                        const isMobile = window.innerWidth < 1024;
+                        const isMobile = window.BitStream.isMobileLayout();
                         if (isMobile) {
                             const modalBody = composerRoot.querySelector('.bitstream-composer-modal-body');
                             if (modalBody && modalBody.scrollTop > 50) {

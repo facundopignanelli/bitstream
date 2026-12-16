@@ -13,6 +13,78 @@
 
     window.BitStream = window.BitStream || {};
 
+    /**
+     * The Settings screen itself: tab switching, "Force update" and the RSS "Copy" buttons.
+     * (The rebit mappings tab is the Settings object below.)
+     */
+    function initSettingsPanel(settingsRoot) {
+        var tabButtons = settingsRoot.querySelectorAll('.bitstream-settings-tab');
+        tabButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                if (button.classList.contains('is-active')) return;
+                var selectedTab = button.dataset.settingsTab;
+                tabButtons.forEach(function (btn) {
+                    btn.classList.remove('is-active');
+                    btn.setAttribute('aria-selected', 'false');
+                });
+                button.classList.add('is-active');
+                button.setAttribute('aria-selected', 'true');
+                settingsRoot.querySelectorAll('.bitstream-settings-panel').forEach(function (panel) {
+                    var active = panel.id === 'bitstream-settings-panel-' + selectedTab;
+                    panel.classList.toggle('is-active', active);
+                    panel.hidden = !active;
+                });
+                window.BitStream.updateUrlParams({ settings_tab: selectedTab, show_settings: '1' });
+            });
+        });
+
+        // Force update: drop BitStream's service worker and caches (other apps on this site keep theirs).
+        var forceUpdateBtn = settingsRoot.querySelector('#bitstream-force-update-btn');
+        if (forceUpdateBtn) {
+            forceUpdateBtn.addEventListener('click', async function () {
+                window.BitStream.setBusy(forceUpdateBtn, true, 'Updating...');
+                try {
+                    if ('serviceWorker' in navigator) {
+                        var registrations = await navigator.serviceWorker.getRegistrations();
+                        for (var registration of registrations) {
+                            var worker = registration.active || registration.waiting || registration.installing;
+                            if (worker && worker.scriptURL.indexOf('bitstream_sw=') !== -1) {
+                                await registration.unregister();
+                            }
+                        }
+                    }
+                    if ('caches' in window) {
+                        var cacheNames = await caches.keys();
+                        for (var name of cacheNames) {
+                            if (name.indexOf('bitstream-') === 0) {
+                                await caches.delete(name);
+                            }
+                        }
+                    }
+                    forceUpdateBtn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Updated! Reloading...';
+                    delete forceUpdateBtn.dataset.bitstreamBusy;
+                    setTimeout(function () { window.location.reload(); }, 1000);
+                } catch (error) {
+                    console.error('BitStream PWA force update failed:', error);
+                    window.BitStream.setBusy(forceUpdateBtn, false);
+                    window.BitStream.notify('Update failed: ' + error.message, { type: 'error' });
+                }
+            });
+        }
+
+        settingsRoot.querySelectorAll('.bitstream-copy-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var text = btn.dataset.copyText;
+                if (!text) return;
+                window.BitStream.copyText(text).then(function () {
+                    var originalText = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    setTimeout(function () { btn.textContent = originalText; }, 2000);
+                });
+            });
+        });
+    }
+
     var Settings = {
         container: null,
         searchInput: null,
@@ -56,10 +128,7 @@
         listContainer: null,
         countBadge: null,
         noSearchResults: null,
-        undoToast: null,
-        undoText: null,
-        undoBtn: null,
-        undoTimeout: null,
+        pendingUndo: null,
         pendingDeletedRow: null,
         pendingDeletedData: null,
 
@@ -94,6 +163,8 @@
         },
 
         init: function () {
+            document.querySelectorAll('.bitstream-settings').forEach(initSettingsPanel);
+
             this.container = document.querySelector('.bitstream-rebit-manager');
             if (!this.container) {
                 return;
@@ -135,9 +206,6 @@
             this.listContainer = document.getElementById('bitstream-rebit-list');
             this.countBadge = document.getElementById('bitstream-rebit-count-badge');
             this.noSearchResults = document.getElementById('bitstream-rebit-no-search-results');
-            this.undoToast = document.getElementById('bitstream-rebit-undo-toast');
-            this.undoText = document.getElementById('bitstream-rebit-undo-text');
-            this.undoBtn = document.getElementById('bitstream-rebit-undo-btn');
 
             this.bindEvents();
             this.updatePresetPillsMappedStatus();
@@ -375,13 +443,6 @@
                             self.stageDelete(delRow);
                         }
                     }
-                });
-            }
-
-            // Undo toast action
-            if (this.undoBtn) {
-                this.undoBtn.addEventListener('click', function () {
-                    self.cancelPendingDelete();
                 });
             }
         },
@@ -852,19 +913,19 @@
             var origDomain = this.origDomainInput ? this.origDomainInput.value.trim() : '';
 
             if (!domain) {
-                alert('Please enter a valid domain name (e.g. example.com).');
+                window.BitStream.notify('Please enter a valid domain name (e.g. example.com).', { type: 'error' });
                 if (this.inputDomain) this.inputDomain.focus();
                 return;
             }
 
             if (!label) {
-                alert('Please enter an action label (e.g. shared a link).');
+                window.BitStream.notify('Please enter an action label (e.g. shared a link).', { type: 'error' });
                 if (this.inputLabel) this.inputLabel.focus();
                 return;
             }
 
             if (!icon) {
-                alert('Please choose or enter an icon class.');
+                window.BitStream.notify('Please choose or enter an icon class.', { type: 'error' });
                 if (this.inputIcon) this.inputIcon.focus();
                 return;
             }
@@ -894,7 +955,7 @@
                     }
 
                     if (!data || !data.success) {
-                        alert(data && data.data && data.data.message ? data.data.message : 'Error saving mapping.');
+                        window.BitStream.notify(data && data.data && data.data.message ? data.data.message : 'Error saving mapping.', { type: 'error' });
                         return;
                     }
 
@@ -907,7 +968,7 @@
                     self.updatePresetPillsMappedStatus();
 
                     self.closeDrawer();
-                    self.showToast(data.data.message || 'Mapping saved successfully!');
+                    window.BitStream.notify(data.data.message || 'Mapping saved successfully!');
                 })
                 .catch(function (err) {
                     console.error('Error saving mapping:', err);
@@ -917,7 +978,7 @@
                             self.drawerSaveText.textContent = (mode === 'edit' ? 'Update Mapping' : 'Save Mapping');
                         }
                     }
-                    alert('Network error while saving mapping.');
+                    window.BitStream.notify('Network error while saving mapping.', { type: 'error' });
                 });
         },
 
@@ -936,7 +997,7 @@
                             pillElement.disabled = false;
                             pillElement.classList.remove('is-loading');
                         }
-                        alert(data && data.data && data.data.message ? data.data.message : 'Error adding preset.');
+                        window.BitStream.notify(data && data.data && data.data.message ? data.data.message : 'Error adding preset.', { type: 'error' });
                         return;
                     }
 
@@ -952,7 +1013,7 @@
 
                     var mapping = data.data.mapping;
                     self.appendRowToList(mapping, true);
-                    self.showToast(data.data.message || 'Preset added successfully!');
+                    window.BitStream.notify(data.data.message || 'Preset added successfully!');
                 })
                 .catch(function (err) {
                     console.error('Error adding preset:', err);
@@ -960,7 +1021,7 @@
                         pillElement.disabled = false;
                         pillElement.classList.remove('is-loading');
                     }
-                    alert('Network error while adding preset.');
+                    window.BitStream.notify('Network error while adding preset.', { type: 'error' });
                 });
         },
 
@@ -968,8 +1029,8 @@
             var self = this;
 
             // If another delete is pending, commit it immediately first
-            if (this.pendingDeletedRow && this.pendingDeletedData) {
-                this.commitDelete(this.pendingDeletedData.domain);
+            if (this.pendingUndo) {
+                this.pendingUndo.commit();
             }
 
             var domain = row.getAttribute('data-domain');
@@ -989,19 +1050,16 @@
                 self.updatePresetPillsMappedStatus();
             }, 250);
 
-            // Show 5-second Undo toast
-            this.showUndoToast('Removed ' + domain + ' mapping');
-
-            // Timer to commit permanently
-            clearTimeout(this.undoTimeout);
-            this.undoTimeout = setTimeout(function () {
+            // Deleted for good when the Undo toast closes.
+            this.pendingUndo = window.BitStream.undoable('Removed ' + domain + ' mapping', function () {
                 self.commitDelete(domain);
-            }, 5000);
+            }, function () {
+                self.cancelPendingDelete();
+            });
         },
 
         cancelPendingDelete: function () {
-            clearTimeout(this.undoTimeout);
-            this.hideUndoToast();
+            this.pendingUndo = null;
 
             if (this.pendingDeletedRow) {
                 this.pendingDeletedRow.hidden = false;
@@ -1020,8 +1078,7 @@
 
         commitDelete: function (domain) {
             var self = this;
-            clearTimeout(this.undoTimeout);
-            this.hideUndoToast();
+            this.pendingUndo = null;
 
             var dataToDelete = this.pendingDeletedData;
             var rowToDelete = this.pendingDeletedRow;
@@ -1052,16 +1109,25 @@
         },
 
         resetToDefaults: function () {
-            if (!confirm('Are you sure you want to reset all ReBit mappings to factory defaults? Any custom domains will be replaced.')) {
-                return;
-            }
+            var self = this;
+            window.BitStream.confirm({
+                kind: 'reset',
+                title: 'Reset mappings?',
+                confirmLabel: 'Reset',
+                message: 'Reset all ReBit mappings to factory defaults? Any custom domains will be replaced.',
+                onConfirm: function () {
+                    self.performReset();
+                }
+            });
+        },
 
+        performReset: function () {
             var self = this;
 
             window.BitStream.ajax('bitstream_reset_rebit_mappings', { nonce: this.getNonce() })
                 .then(function (data) {
                     if (!data || !data.success) {
-                        alert(data && data.data && data.data.message ? data.data.message : 'Error resetting mappings.');
+                        window.BitStream.notify(data && data.data && data.data.message ? data.data.message : 'Error resetting mappings.', { type: 'error' });
                         return;
                     }
 
@@ -1076,11 +1142,11 @@
                         self.updatePresetPillsMappedStatus();
                     }
 
-                    self.showToast('ReBit mappings reset to factory defaults.');
+                    window.BitStream.notify('ReBit mappings reset to factory defaults.');
                 })
                 .catch(function (err) {
                     console.error('Error resetting mappings:', err);
-                    alert('Network error while resetting mappings.');
+                    window.BitStream.notify('Network error while resetting mappings.', { type: 'error' });
                 });
         },
 
@@ -1215,35 +1281,6 @@
                     });
                 }
             }
-        },
-
-        showUndoToast: function (text) {
-            if (!this.undoToast) return;
-            if (this.undoText) this.undoText.textContent = text;
-            this.undoToast.hidden = false;
-            this.undoToast.classList.add('is-visible');
-        },
-
-        hideUndoToast: function () {
-            if (!this.undoToast) return;
-            this.undoToast.classList.remove('is-visible');
-            this.undoToast.hidden = true;
-        },
-
-        showToast: function (message) {
-            var toast = document.createElement('div');
-            toast.className = 'bitstream-rebit-status-toast';
-            toast.textContent = message;
-            document.body.appendChild(toast);
-
-            setTimeout(function () {
-                toast.classList.add('is-visible');
-            }, 10);
-
-            setTimeout(function () {
-                toast.classList.remove('is-visible');
-                setTimeout(function () { toast.remove(); }, 300);
-            }, 3000);
         },
 
         escapeHtml: function (str) {

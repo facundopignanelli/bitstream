@@ -18,6 +18,16 @@ class BitStream_Error_Logger
     const MAX_ENTRIES = 50;
 
     /**
+     * Trace for developers: written to the PHP error log only with WP_DEBUG, never stored.
+     */
+    public static function debug($message)
+    {
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            error_log((string) $message);
+        }
+    }
+
+    /**
      * Log a BitStream message.
      *
      * @param string $message Message.

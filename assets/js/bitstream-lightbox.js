@@ -46,20 +46,30 @@
         });
     }
 
+    // Show the lightbox (fade in) and lock page scrolling.
+    function showLightbox() {
+        lightboxEl.style.display = 'flex';
+        lightboxEl.offsetHeight; // Force reflow so the transition runs
+        lightboxEl.classList.add('is-open');
+        lightboxEl.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    }
+
+    // {url, mime} for an <img> or <video>; videos without a known type are treated as MP4.
+    function mediaItemFor(el) {
+        return {
+            url: el.src || el.getAttribute('src') || el.currentSrc,
+            mime: el.dataset.mime || (el.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg')
+        };
+    }
+
     function openLightbox(mediaList, startIndex) {
         initLightbox();
         lightboxMediaList = mediaList;
         lightboxCurrentIndex = startIndex;
-
-        lightboxEl.style.display = 'flex';
-        lightboxEl.offsetHeight; // Force reflow
-        lightboxEl.classList.add('is-open');
-        lightboxEl.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
-
+        showLightbox();
         showLightboxItem(lightboxCurrentIndex);
     }
-    window.bitstreamOpenLightbox = openLightbox;
 
     function closeLightbox() {
         if (!lightboxEl) return;
@@ -129,12 +139,7 @@
 
         lightboxMediaList = [];
         lightboxCurrentIndex = 0;
-
-        lightboxEl.style.display = 'flex';
-        lightboxEl.offsetHeight; // force reflow for transition
-        lightboxEl.classList.add('is-open');
-        lightboxEl.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
+        showLightbox();
     }
 
     function showLightboxItem(index) {
@@ -213,8 +218,8 @@
         nextBtn.style.display = hasMultiple ? 'flex' : 'none';
 
         // Parse emojis in counter/stage if custom emoji titles are present
-        if (typeof window.parseEmojis === 'function') {
-            window.parseEmojis(stage);
+        if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
+            window.BitStream.Timeline?.parseEmojis(stage);
         }
     }
 
@@ -235,13 +240,7 @@
             .filter(item => item.querySelector('img, video'));
         const index = mediaItems.indexOf(previewItem);
         if (index === -1) return;
-        const mediaList = mediaItems.map(item => {
-            const el = item.querySelector('img, video');
-            return {
-                url: el.src || el.getAttribute('src'),
-                mime: el.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg'
-            };
-        });
+        const mediaList = mediaItems.map(item => mediaItemFor(item.querySelector('img, video')));
         openLightbox(mediaList, index);
     }
 
@@ -275,13 +274,7 @@
                         e.preventDefault();
                         e.stopPropagation();
 
-                        const mediaElements = gallery.querySelectorAll('.bitstream-gallery-media');
-                        const mediaList = Array.from(mediaElements).map(el => {
-                            return {
-                                url: el.src || el.getAttribute('src'),
-                                mime: el.dataset.mime || (el.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg')
-                            };
-                        });
+                        const mediaList = Array.from(gallery.querySelectorAll('.bitstream-gallery-media')).map(mediaItemFor);
 
                         let clickIndex = parseInt(item.dataset.index || item.querySelector('[data-index]')?.dataset.index || '0', 10);
                         if (isNaN(clickIndex)) clickIndex = 0;
@@ -306,12 +299,7 @@
                         e.preventDefault();
                         e.stopPropagation();
 
-                        const mediaList = [{
-                            url: item.src || item.getAttribute('src') || item.currentSrc,
-                            mime: item.dataset.mime || (item.tagName.toLowerCase() === 'video' ? 'video/mp4' : 'image/jpeg')
-                        }];
-
-                        openLightbox(mediaList, 0);
+                        openLightbox([mediaItemFor(item)], 0);
                         return;
                     }
                 }

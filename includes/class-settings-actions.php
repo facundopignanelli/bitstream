@@ -115,8 +115,7 @@ class BitStream_Settings_Actions
                     'posts_per_page' => 1,
                     'fields'         => 'ids',
                 ]);
-                $pwa = new BitStream_PWA_Manager();
-                $pwa->send_push_notifications_cron($latest ? (int) $latest[0] : 0);
+                bitstream_component('pwa_manager')->send_push_notifications_cron($latest ? (int) $latest[0] : 0);
                 $subscriptions = get_option('bitstream_push_subscriptions', []);
                 $count = is_array($subscriptions) ? count($subscriptions) : 0;
                 /* translators: %d: number of push subscriptions */
@@ -126,7 +125,7 @@ class BitStream_Settings_Actions
 
         // Advanced → share image cache.
         if (isset($_POST['bitstream_clear_share_images']) && self::verify('bitstream_clear_share_images_action', 'bitstream_clear_share_images_nonce')) {
-            $deleted = BitStream_Shortcodes::perform_clear_all_share_images();
+            $deleted = BitStream_Ajax_Handlers::clear_all_share_images();
             /* translators: %d: number of deleted files */
             return self::result('advanced', 'success', sprintf(__('Share Image Cache Cleared. Deleted %d cached image files and metadata.', 'bitstream'), (int) $deleted));
         }
@@ -140,8 +139,7 @@ class BitStream_Settings_Actions
         // Advanced → media cleanup.
         if ((isset($_POST['bitstream_media_scan']) || isset($_POST['bitstream_media_delete'])) && self::verify('bitstream_media_cleanup', 'bitstream_media_cleanup_nonce')) {
             $delete = isset($_POST['bitstream_media_delete']);
-            $admin = new BitStream_Admin_Interface();
-            $r = $admin->run_bitstream_media_cleanup($delete);
+            $r = bitstream_component('admin_interface')->run_bitstream_media_cleanup($delete);
             $message = sprintf(
                 /* translators: 1: "Cleanup complete." or "Scan complete.", 2-5: counts */
                 __('%1$s Scanned: %2$d, Candidates: %3$d, Deleted: %4$d, Protected: %5$d', 'bitstream'),
@@ -156,8 +154,7 @@ class BitStream_Settings_Actions
 
         // Advanced → reset everything.
         if (isset($_POST['bitstream_confirm_reset']) && self::verify('bitstream_reset', 'bitstream_reset_nonce')) {
-            $admin = new BitStream_Admin_Interface();
-            $admin->perform_bitstream_reset();
+            bitstream_component('admin_interface')->perform_bitstream_reset();
             $result = self::result('advanced', 'success', __('BitStream Reset Complete. All posts, media, and settings have been removed.', 'bitstream'));
             $result['redirect'] = class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/');
             return $result;

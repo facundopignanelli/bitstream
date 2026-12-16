@@ -396,6 +396,222 @@ mobile 2/2.
 
 ---
 
+## 5c. Same job, different code (audit 2026-12-15)
+
+Pieces of code that are not copies of each other but do the same job, often with different rules.
+Found by listing every PHP and JS function and following each feature through all files. Line
+numbers are as of commit `bda0e58`. Several have already caused bugs (marked **Bug**).
+
+**Done 2026-12-16**: all items below (notes where something was kept on purpose). Backend 383/383,
+desktop E2E 55/55, mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **Quoted cards re-register hooks.** `render_nested_quoted_card()` runs
+  `new BitStream_Content_Display()` (`class-content-display.php` 585) just to call
+  `linkify_hashtags()`. Each new object adds its 3 `the_content` filters and 2 `save_post_bit` hooks
+  again: after rendering 5 quoting bits there are 18 filters instead of 3 (checked with WP-CLI). Same
+  pattern: `new BitStream_PWA_Manager()` and `new BitStream_Admin_Interface()` ×2 in
+  `class-settings-actions.php` (118, 143, 159) and `render_settings_mappings()` (`class-shortcodes.php` 1828).
+- [x] **Gallery text leaks.** Five places turn a bit into plain text, each its own way. Only
+  `editable_text()` removes the gallery's "+N" overlay and "Attached media" fallback text. So
+  "+N" shows up in:
+  - push notifications (`handle_get_latest_notification`, `strip_tags`);
+  - bits embedded on other BitStream sites (`BitStream_Bit_API::content_and_media`);
+  - the Drafts/Scheduled list preview, where a 5+ image draft shows "+2" instead of "(Empty draft)"
+    (`render_composer_item_preview`).
+- [x] **Feed URL hard-coded.** `get_feed_page_url()` finds the page with `[bitstream]`, but these
+  use `home_url('/bitstream/')`, so they open the wrong page when the feed lives elsewhere:
+  - quoted-bit links (`class-content-display.php` 228, 666);
+  - the comment link (861);
+  - hashtag links (256);
+  - the single-bit "Back" link (126);
+  - `bitstream_ajax.feed_url` (`class-ajax-handlers.php` 125);
+  - the notification fallback URL and the shortcut fallbacks (`class-pwa-manager.php` 981, 1323).
+- [x] **Classic editor drops quotes.** `show_quoted_preview()` prints the quote nonce on every bit
+  but the hidden field only with `?quoted_bit=` (which nothing links to). `save_quoted_meta()` then
+  deletes `_bitstream_quoted_bit` (`class-admin-interface.php` 685–734). So with the Classic Editor,
+  updating a quoting bit in WP Admin removes its quote.
+- [x] **Share-sheet uploads skip the composer's rules.** `handle_single_file_upload()`
+  (`class-pwa-manager.php` 784) creates attachments itself, so shared HEIC photos are not converted
+  to JPEG. `create_media_attachment_from_upload()` (`class-ajax-handlers.php` 312) does convert them.
+- [x] **"Force update" clears other sites' data.** In Settings it deletes *every* cache and
+  unregisters *every* service worker on the origin (`bitstream-composer.js` 3800). The logout purge
+  and the head script only touch BitStream's (`bitstream-` caches, `bitstream_sw=` workers).
+- [x] **Stale embeddable check.** The composer's `isEmbeddableRebitUrl()` (2250) is a hard-coded
+  YouTube/X/Instagram list. The server's providers also handle Bluesky, Mastodon, TikTok, Threads,
+  Spotify, articles and bits, and already return `is_embeddable`. The JS list still decides
+  `openRebitMetaEditor()` and the offline fallback.
+
+### Dead code found on the way
+
+- [x] **Block editor "new bit" flows.** `post-new.php?post_type=bit` always redirects to the
+  composer (`redirect_new_bit_creation`), so everything that only runs on a new post never runs:
+  - `bitstream-block.js` 217–731: shared-URL prefill, `?quoted_bit` preview, `?rebit` shortcut,
+    `media_ids` insertion;
+  - `class-block-editor.php`: `default_rebit_content`, `handle_shared_content_meta`, and
+    `inject_shared_url_script` (with inline copies of `insertMediaBlocks`/`waitForEditor`);
+  - `media_ids` in `enqueue_block_editor_assets`;
+  - the `bitstream_get_quoted_bit` endpoint, used only by that flow;
+  - `show_quoted_preview`.
+
+  Also `handle_shared_key_restoration` repeats the composer's own `shared_key` handling
+  (`class-shortcodes.php` 405). The `bitstream/rebit-url` block itself (1–216) is live.
+- [x] **Mapping form handlers.** `rebit_mappings_page()` handles form posts (save, add preset,
+  import) that no form sends. The mappings screen uses the AJAX handlers.
+- [x] **Unreachable login branch.** The second "not logged in" branch of
+  `handle_shortcut_requests()` `new-rebit` (`class-pwa-manager.php` 921–945) cannot run: the user
+  was already sent to the login screen at the top.
+- [x] **Link meta nothing reads.** These are written but never read: `_bitstream_og_avatar`,
+  `_bitstream_og_images`, `_bitstream_og_img_width/height`, `_bitstream_og_fetched`,
+  `_bitstream_rebit_embed_html`. The OG fetcher never returns avatar, images or sizes either.
+- [x] **Audio leftovers.** Audio uploads are not allowed, but these remain: the audio preview in the
+  uploader (`renderMediaPreview`, `buildAudioMetaBlock`) and the audio branch of the media-session
+  code (`bitstream-timeline.js` 738).
+  *Kept on purpose:* bits saved by 3.0–3.1 have `.bitstream-audio-embed` markup in their content, so
+  the uploader preview, the media-session audio branch and the audio CSS still show them.
+- [x] **Unused modal.** `.bitstream-rebit-editor-modal` is not printed anywhere, but it still has
+  CSS, a JS selector and a z-index ladder row.
+- [x] **Unused helpers.** `window.bitstreamEnsureFileExtension` has no caller. The composer's
+  `isWebFn` (845) is unnecessary: the server's `full_web_url` already is the web-safe URL.
+- [x] **Legacy folder.** Nothing writes `uploads/bitstream-artwork/` any more, but cleanup and reset
+  still look for it. Keep it only if old sites need it.
+  *Kept on purpose* for sites upgraded from old versions; it is now one rule
+  (`bitstream_media_ids()`) shared by cleanup and Reset.
+
+### Backend (PHP)
+
+- [x] **Saving a rebit's link data: 4 paths, 4 rule sets.** These all decide title, description,
+  image, embed card and image attachment, with different rules for "keep the user's edits",
+  re-fetching and removed images:
+  - the bit-with-link branch and the rebit branch of `handle_submit_composer()` (1418–1600);
+  - `handle_fetch_og_data()` with a `post_id`;
+  - `save_rebit_og_data()` on `save_post_bit`.
+
+  Fix: one `save_link_data($post_id, $url, $manual)`.
+- [x] **Two web-page parsers.** `BitStream_OG_Fetcher` re-implements what
+  `BitStream_Embed_Provider_Article` already does better: `meta_tags`, `json_ld_article`,
+  `<title>`, `absolute()`, charset handling, and HTTP through `BitStream_Embeds::http_get` (with a
+  different user agent). The fetcher joins relative image paths wrongly (`page/` + `img.png`).
+  Rebuild the fetcher on the article provider's helpers.
+- [x] **Reading a bit's data.** Code repeats the same meta reads with small differences:
+  - attachment ids: 6 places (`collect_bit_attachment_ids`, `build_edit_data`,
+    `render_composer_item_preview`, `content_and_media`, `card_parts`; the push notification even
+    uses the thumbnail/`get_attached_media` instead);
+  - "is it a rebit": ~10 places;
+  - mood: 6 places;
+  - "X is feeling 😀 y" text: 4 places (RSS, push, card ×2).
+
+  Fix: a small `BitStream_Bit` reader with `text()` (fixes the gallery leak), `media_ids()`,
+  `is_rebit()`, `mood()` and `quote_id()`.
+- [x] **Feed queries.** `generate_rss_feed()` (`class-rss-feeds.php` 97) builds the bits/rebits/moods
+  meta query again. The notification query does too. Use `BitStream_Feed_Query`.
+- [x] **URLs.** There are three composer-URL wrappers: `get_composer_url()` in
+  `class-admin-interface.php` 60 and `class-pwa-manager.php` 47, plus the
+  `get_composer_page_url()` alias, and their fallbacks encode differently.
+  - The "highlight a bit" link is built in 6 places, while `BitStream_Bit_API::bit_url()` exists.
+  - "Is this URL on this site" is checked 3 times: `local_post_id`, `local_id` and
+    `is_trusted_share_request`.
+- [x] **Quoted-bit box.** The `<div class="bitstream-quoted-preview" data-permalink>` wrapper is
+  built 4 times (`class-content-display.php` 228, 666; `class-embed-renderer.php` 34;
+  `class-ajax-handlers.php` 2254). A quoted bit's preview has 3 renderers:
+  - `render_nested_quoted_card`;
+  - the `get_quoted_bit` JSON used by block.js (dead);
+  - the admin metabox.
+- [x] **Creating attachments.** Four places create them, with different rules (HEIC conversion,
+  allowed types, `_bitstream_upload_created_at`): upload, share target, crop and rebit-image
+  sideload. Four places build the attachment JSON (`id, url, full_web_url, preview_url, width,
+  height, mime`). Fix: `create_attachment()` + `attachment_payload($id)`.
+- [x] **"Which media is BitStream's".** Three definitions:
+  - `is_bitstream_attachment()`;
+  - the cleanup's own queries (composer flag + bit parent + artwork folder);
+  - `perform_bitstream_reset()` (composer flag + bit parent, no artwork).
+
+  Also, share-image clearing is split: per bit in `BitStream_Ajax_Handlers`, all of them in
+  `BitStream_Shortcodes`. Reset does not clear share images or most options; the future
+  `uninstall.php` will need the same list.
+- [x] **Share hand-off.** The POST share target (`handle_media_share`) and the GET `new-rebit`
+  shortcut each store the share for after login, with different TTLs (15 vs 10 min), raw vs cleaned
+  text and different key lengths. Each also builds the composer redirect.
+  - The composer reads `shared_url/text/title` and `media_ids` twice: on the server
+    (`render_composer_form` 379–434) and in JS (`bitstream-composer.js` 3087–3230, 3527–3580).
+  - URL/text extraction exists in PHP (`extract_share_url`) and in JS (`extractShareUrl`, for shares
+    with files).
+- [x] **Release-channel branding.** The name, logo and theme colour for nightly/beta are chosen in
+  6 places: `pwa_assets`, `serve_manifest`, `handle_get_latest_notification`,
+  `BitStream_Embed_Renderer::logo_url`, the share watermark in `render_card`, and `sw.js`.
+  Fix: one `BitStream_PWA_Manager::branding()`.
+- [x] **Loading assets.** `bitstream-css` is enqueued with its full URL in 5 places, with different
+  dependencies (with and without Font Awesome).
+  - `bitstream_ajax` is localized 4 times; the last one wins.
+  - Three front-end loaders run: `enqueue_shortcode_assets`, the block editor's
+    `enqueue_frontend_assets` (same gate) and `handle_single_bit_display`.
+  - `BITSTREAM_VERSION . '.' . filemtime(...)` is repeated 20 times.
+
+  Fix: register the stylesheet once and add a `bitstream_asset_version()` helper.
+- [x] **Debug logging: three styles.** 45 `if (WP_DEBUG) error_log(...)` (37 in the PWA manager), 5
+  `BitStream_Error_Logger::log()`, and the block editor's own `debug_log()`.
+- [x] **Cron.** The weekly cleanup is scheduled by two identical functions
+  (`bitstream_schedule_weekly_media_cleanup`, `ensure_weekly_media_cleanup_scheduled`).
+  Deactivation does not clear the push job, and reset clears one hook only. Keep one list of
+  BitStream's scheduled events.
+- [x] **Hashtags.** The hashtag pattern appears 4 times in PHP and once in JS.
+  `index_existing_hashtags()` repeats `save_post_hashtags()`, and `get_hashtag_counts()` repeats
+  `ensure_hashtags_indexed()`.
+- [x] **Preset moods** are listed in PHP (`maybe_save_custom_mood_to_list`) and in JS
+  (`PRELOADED_MOODS`). Send the PHP list to the browser.
+- [x] **Link-card label.** `render_link_card()` re-implements `BitStream_Embed_Renderer::label()`
+  (domain mapping → icon + text).
+- [x] **Drafts and Scheduled lists.** Their modals are printed twice, with the same tabs and rows
+  (`class-shortcodes.php` 862–1050). Use one function with a `$kind`.
+
+### Frontend (JS)
+
+- [x] **Messages to the user.** These all show messages, each their own way:
+  - `setStatus()` ×3 (composer, cropper, timeline) and `setRebitStatus()`;
+  - 4 toast styles (mood undo, mapping undo, mapping status, card "Deleted");
+  - 25 `alert()` calls;
+  - 1 native `confirm()` (mapping reset), while `showConfirmDialog()` exists.
+
+  Fix: one `BitStream.notify()`, and use `showConfirmDialog` for confirmations.
+- [x] **Undo after delete** is built twice: moods (composer) and mappings (settings).
+- [x] **Drafts / Scheduled / bit delete.** The filter tabs, "open in composer" and delete handlers
+  are written twice in `bitstream-composer.js` (2849–2905 / 3020–3070), and a third delete is in
+  the timeline. The empty-state classes also differ (`-drafts-empty` vs `-scheduled-empty`).
+  *Done:* one `bindPostListModal()` for both lists. The timeline's card delete stays separate (it
+  removes a card in place) but uses the same confirmation.
+- [x] **Positioning popovers.** Four ways to anchor a popup to a button or caret and keep it on
+  screen: emoji picker `positionPicker`, composer `positionPopover`, share popover, hashtag
+  autocomplete. Closing on outside click/Escape is also handled separately in each.
+- [x] **Removing URL parameters** is done 8 separate times (`replaceState`), besides
+  `cleanupUrlParams()`.
+- [x] **Media types and limits.** The known image/video types and extensions are listed in:
+  - `getUploadMimeType`, `ensureFileExtension`, `isWebImage` ×2 (JS);
+  - `filter_upload_mimes`, `allowed_media_mimes`, `filename_with_extension`, the web-format list in
+    `get_highest_res_web_url` (PHP);
+  - the share fallback names in `sw.js`.
+
+  AVI is `video/avi` in PHP but `video/x-msvideo` in JS. The 10-media limit is only checked in the
+  browser. Send one list (and the limit) from PHP and check it on the server.
+- [x] **Two ways to reach each module.** Scripts expose 29 `window.foo` globals *and*
+  `window.BitStream.X` namespaces; callers mix both, often with `a || b` fallbacks.
+- [x] **Small helpers repeated:**
+  - "busy button" (spinner, then restore) ×5;
+  - copy to clipboard ×4 (only one has the fallback);
+  - `window.innerWidth < 1024` ×20 (`isMobileLayout()`);
+  - the Twemoji base URL and the broken-emoji fallback ×2;
+  - the hashtag list (`getHashtags` and the editor's own copy);
+  - the lightbox's "open" block and element → media list ×2.
+- [x] **Settings code in the composer.** The Settings tab switching, "Force update" and RSS
+  "Copy" buttons live in `bitstream-composer.js`; the rest of Settings is in `bitstream-settings.js`.
+- [x] **Colour parsing/contrast.** `bitstream-colors-settings.js` mirrors `BitStream_Colors`
+  (needed for the live preview). Keep it, but add a test that both agree.
+  *Done:* both are checked against `tests/fixtures/colors.json`.
+- [x] **CSS.** The cropper dialog has its own header/body/footer classes instead of the modal design
+  system. There are 4 toast styles (see above).
+
+---
+
 ## Plan
 
 **Phase 1 — security** *(done 2026-12-15)*: C1–C4 and all High items above, with 28 new backend

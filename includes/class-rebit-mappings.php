@@ -109,25 +109,6 @@ class BitStream_ReBit_Mappings {
     }
     
     /**
-     * Import all default presets (admin action to restore/add defaults)
-     */
-    public static function import_all_presets() {
-        $existing_mappings = self::get_all_mappings();
-        $existing_domains = array_column($existing_mappings, 'domain');
-        
-        $presets = self::get_rebit_presets();
-        
-        // Add any preset not already present
-        foreach ($presets as $preset) {
-            if (!in_array($preset['domain'], $existing_domains)) {
-                $existing_mappings[] = $preset;
-            }
-        }
-        
-        update_option(self::OPTION_KEY, $existing_mappings);
-    }
-    
-    /**
      * Get all mappings
      */
     public static function get_all_mappings() {

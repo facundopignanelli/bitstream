@@ -128,6 +128,7 @@ Keep the comment block in `bitstream.css` (`/* Z-INDEX LADDER */`) up to date. C
 | z-index | Element |
 |---|---|
 | 999 999 | `.bitstream-lightbox` |
+| 100 020 | `.bitstream-toast` (messages and Undo) |
 | 100 010 | `.bitstream-cropper-modal` |
 | 100 005 | `.bitstream-bottom-nav` (mobile bottom nav bar) |
 | 100 004 | `.bitstream-compose-fab` (mobile compose floating action button) |
@@ -136,7 +137,6 @@ Keep the comment block in `bitstream.css` (`/* Z-INDEX LADDER */`) up to date. C
 | 99 997 | `.bitstream-bottom-sheet` (More sheet drawer) |
 | 99 996 | `.bitstream-mobile-screen` (Search screen — full-height above nav) |
 |         | `.bitstream-bottom-sheet-backdrop` (More sheet backdrop) |
-| 10 000 | `.bitstream-rebit-editor-modal` (WP Admin only) |
 | 9 999 | tooltips / dropdowns |
 
 ### Drafts & Scheduled list — special note

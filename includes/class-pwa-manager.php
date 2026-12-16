@@ -42,29 +42,6 @@ class BitStream_PWA_Manager {
     }
 
     /**
-     * Resolve composer page URL
-     */
-    private function get_composer_url($query_args = []) {
-        if (class_exists('BitStream_Shortcodes')) {
-            return BitStream_Shortcodes::get_feed_page_url($query_args);
-        }
-
-        $fallback = home_url('/bitstream/');
-        if (!empty($query_args)) {
-            return add_query_arg(array_map('rawurlencode', array_map('strval', $query_args)), $fallback);
-        }
-
-        return $fallback;
-    }
-    
-    /**
-     * Check if current instance is the Nightly build
-     */
-    public static function is_nightly_instance() {
-        return self::release_channel() === 'nightly';
-    }
-
-    /**
      * Release channel of this install, for test-build branding: 'nightly', 'beta' or '' (stable).
      * Opt-in only, via wp-config.php constants (BITSTREAM_NIGHTLY / BITSTREAM_BETA) — never guessed
      * from the host name, so public sites are always branded as plain BitStream.
@@ -80,6 +57,28 @@ class BitStream_PWA_Manager {
     }
 
     /**
+     * Names, logos and colour for this install's release channel (see release_channel()).
+     * - name: product name in cards, notifications and the share watermark;
+     * - app_name: installed app name (beta builds show "BS BETA");
+     * - logo_192 / logo_512 / logo_svg: file names in assets/images/;
+     * - theme_color: browser/app colour (nightly is always blue, otherwise the accent).
+     */
+    public static function branding() {
+        $channel = self::release_channel();
+        $nightly = $channel === 'nightly';
+        $name = $nightly ? 'BitStream Nightly' : 'BitStream';
+        return [
+            'channel'     => $channel,
+            'name'        => $name,
+            'app_name'    => $channel === 'beta' ? 'BS BETA' : $name,
+            'logo_192'    => $nightly ? 'logo_nightly_192.png' : 'logo_192.png',
+            'logo_512'    => $nightly ? 'logo_nightly_512.png' : 'logo_512.png',
+            'logo_svg'    => $nightly ? 'bitstream-nightly.svg' : 'bitstream.svg',
+            'theme_color' => $nightly ? '#044389' : (class_exists('BitStream_Colors') ? BitStream_Colors::get_accent_hex() : '#2c6e49'),
+        ];
+    }
+
+    /**
      * Add PWA assets for BitStream pages
      */
     public function pwa_assets() {
@@ -92,22 +91,10 @@ class BitStream_PWA_Manager {
             $sw_url = self::service_worker_url();
             $scope_path = self::service_worker_scope();
             
-            $is_nightly = self::is_nightly_instance();
-            $is_beta = self::release_channel() === 'beta';
-
-            if ($is_nightly) {
-                $app_title = 'BitStream Nightly';
-                $theme_color = '#044389';
-                $apple_touch_icon = $base . 'assets/images/logo_nightly_192.png';
-            } elseif ($is_beta) {
-                $app_title = 'BS BETA';
-                $theme_color = class_exists('BitStream_Colors') ? BitStream_Colors::get_accent_hex() : '#2c6e49';
-                $apple_touch_icon = $base . 'assets/images/logo_192.png';
-            } else {
-                $app_title = 'BitStream';
-                $theme_color = class_exists('BitStream_Colors') ? BitStream_Colors::get_accent_hex() : '#2c6e49';
-                $apple_touch_icon = $base . 'assets/images/logo_192.png';
-            }
+            $brand = self::branding();
+            $app_title = $brand['app_name'];
+            $theme_color = $brand['theme_color'];
+            $apple_touch_icon = $base . 'assets/images/' . $brand['logo_192'];
             
             echo '<link rel="manifest" href="'.esc_url($manifest_url).'">';
             echo '<link rel="apple-touch-icon" href="'.esc_url($apple_touch_icon).'">';
@@ -277,9 +264,7 @@ class BitStream_PWA_Manager {
                 "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'bitstream_sw_rewrite_flushed_%' OR option_name LIKE 'bitstream_rewrite_flushed_%'"
             );
 
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: PWA rewrite rules flushed dynamically for v' . BITSTREAM_VERSION);
-            }
+            BitStream_Error_Logger::debug('BitStream: PWA rewrite rules flushed dynamically for v' . BITSTREAM_VERSION);
         }
     }
 
@@ -316,20 +301,14 @@ class BitStream_PWA_Manager {
     public function serve_service_worker() {
         $sw_type = get_query_var('bitstream_sw');
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: serve_service_worker called');
-        }
+        BitStream_Error_Logger::debug('BitStream: serve_service_worker called');
         
         if (!$sw_type) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: no service worker type found');
-            }
+            BitStream_Error_Logger::debug('BitStream: no service worker type found');
             return;
         }
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: serving service worker response');
-        }
+        BitStream_Error_Logger::debug('BitStream: serving service worker response');
         
         // Set proper headers for Service Worker with no caching and CORS
         status_header(200);
@@ -349,9 +328,7 @@ class BitStream_PWA_Manager {
         }
         
         if ($file_path && file_exists($file_path)) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: service worker file found');
-            }
+            BitStream_Error_Logger::debug('BitStream: service worker file found');
             
             // Fetch VAPID public key
             $keys = self::get_vapid_keys();
@@ -361,18 +338,18 @@ class BitStream_PWA_Manager {
             echo "// BitStream PWA Config\n";
             echo "const BITSTREAM_AJAX_URL = '" . esc_js(admin_url('admin-ajax.php')) . "';\n";
             echo "const BITSTREAM_VAPID_PUBLIC_KEY = '" . esc_js($public_key) . "';\n";
-            $feed_url = $this->get_composer_url();
+            $feed_url = BitStream_Shortcodes::get_feed_page_url();
             echo "const BITSTREAM_SITE_URL = '" . esc_js($feed_url) . "';\n";
             echo "const BITSTREAM_PLUGIN_URL = '" . esc_js(BITSTREAM_PLUGIN_URL) . "';\n";
             echo "const BITSTREAM_CACHE_VERSION = '" . esc_js(self::service_worker_version()) . "';\n";
-            echo "const BITSTREAM_IS_NIGHTLY = " . (self::is_nightly_instance() ? 'true' : 'false') . ";\n\n";
+            $brand = self::branding();
+            echo "const BITSTREAM_BRAND_NAME = " . wp_json_encode($brand['name']) . ";\n";
+            echo "const BITSTREAM_BRAND_LOGO = " . wp_json_encode($brand['logo_192']) . ";\n\n";
             
             readfile($file_path);
             exit;
         } else {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: service worker file not found');
-            }
+            BitStream_Error_Logger::log('service worker file not found', 'warning');
             status_header(404);
             echo '// Service Worker file not found';
             exit;
@@ -414,7 +391,7 @@ class BitStream_PWA_Manager {
         $manifest_data['scope'] = $site_path;
         
         // Start URL should be the composer/feed URL relative to the domain
-        $composer_url = $this->get_composer_url(['pwa' => '1']);
+        $composer_url = BitStream_Shortcodes::get_feed_page_url(['pwa' => '1']);
         $start_url = wp_make_link_relative($composer_url);
         if (empty($start_url)) {
             $start_url = '/bitstream/?pwa=1';
@@ -458,22 +435,19 @@ class BitStream_PWA_Manager {
             }
         }
 
-        $is_nightly = self::is_nightly_instance();
+        $brand = self::branding();
+        $brand_files = [
+            'bitstream.svg' => $brand['logo_svg'],
+            'logo_192.png'  => $brand['logo_192'],
+            'logo_512.png'  => $brand['logo_512'],
+        ];
 
         // Main icons
         if (isset($manifest_data['icons']) && is_array($manifest_data['icons'])) {
             foreach ($manifest_data['icons'] as &$icon) {
                 if (isset($icon['src'])) {
                     $basename = basename($icon['src']);
-                    if ($is_nightly) {
-                        if ($basename === 'bitstream.svg') {
-                            $basename = 'bitstream-nightly.svg';
-                        } elseif ($basename === 'logo_192.png') {
-                            $basename = 'logo_nightly_192.png';
-                        } elseif ($basename === 'logo_512.png') {
-                            $basename = 'logo_nightly_512.png';
-                        }
-                    }
+                    $basename = $brand_files[$basename] ?? $basename;
                     $icon_url = wp_make_link_relative(BITSTREAM_PLUGIN_URL . 'assets/images/' . $basename);
                     $icon['src'] = empty($icon_url) ? '/wp-content/plugins/bitstream/assets/images/' . $basename : '/' . ltrim($icon_url, '/');
                 }
@@ -487,25 +461,13 @@ class BitStream_PWA_Manager {
         ];
 
         // Instance-aware branding (opt-in via BITSTREAM_NIGHTLY / BITSTREAM_BETA in wp-config.php)
-        $is_beta = self::release_channel() === 'beta';
-
-        if ($is_nightly) {
+        $manifest_data['theme_color'] = $brand['theme_color'];
+        if ($brand['channel'] === 'nightly') {
             $manifest_data['id'] = 'bitstream-nightly-wp-plugin';
-            $manifest_data['name'] = 'BitStream Nightly';
-            $manifest_data['short_name'] = 'BitStream Nightly';
-            $manifest_data['theme_color'] = '#044389';
-        } elseif (class_exists('BitStream_Colors')) {
-            // Follow the accent resolved from the theme palette / BitStream settings.
-            $manifest_data['theme_color'] = BitStream_Colors::get_accent_hex();
         }
-
-        if (!$is_nightly && $is_beta) {
-            if (isset($manifest_data['name'])) {
-                $manifest_data['name'] = 'BS BETA';
-            }
-            if (isset($manifest_data['short_name'])) {
-                $manifest_data['short_name'] = 'BS BETA';
-            }
+        if ($brand['channel'] !== '') {
+            $manifest_data['name'] = $brand['app_name'];
+            $manifest_data['short_name'] = $brand['app_name'];
         }
 
         echo wp_json_encode($manifest_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
@@ -513,9 +475,38 @@ class BitStream_PWA_Manager {
     }
 
     /**
+     * Composer link for shared content: the link found in url/text/title opens the Rebit tab,
+     * with the rest of the text, the title and any uploaded media. Used by the share target
+     * and the "New ReBit" shortcut.
+     */
+    private function share_composer_url($shared_url, $shared_title, $shared_text, array $media_ids = [], $default_tab = 'bit') {
+        $final_url = (string) self::extract_share_url($shared_url, $shared_text, $shared_title);
+        $clean_text = (string) self::clean_share_text($shared_text, $final_url);
+        $args = ['composer_tab' => $final_url !== '' ? 'rebit' : $default_tab];
+        if ($media_ids) {
+            $args['media_ids'] = implode(',', array_map('intval', $media_ids));
+        }
+        if ($clean_text !== '') {
+            $args['shared_text'] = $clean_text;
+        }
+        if ($final_url !== '') {
+            $args['shared_url'] = $final_url;
+            if ((string) $shared_title !== '') {
+                $args['shared_title'] = $shared_title;
+            }
+        }
+        return BitStream_Shortcodes::get_feed_page_url($args);
+    }
+
+    /**
      * Handle media sharing from PWA (photos/videos)
      */
-    private function extract_share_url($shared_url, $shared_text, $shared_title) {
+    /**
+     * The link in a share: its URL field, or the first URL in its text or title. The composer
+     * (BitStream_Shortcodes::render_composer_form) uses the same rule; for files shared through the
+     * service worker the browser applies it (shareLink() in bitstream-composer.js).
+     */
+    public static function extract_share_url($shared_url, $shared_text, $shared_title) {
         $normalized_url = sanitize_url((string) $shared_url);
         $normalized_text = sanitize_text_field((string) $shared_text);
         $normalized_title = sanitize_text_field((string) $shared_title);
@@ -539,7 +530,8 @@ class BitStream_PWA_Manager {
         return '';
     }
 
-    private function clean_share_text($shared_text, $final_url) {
+    /** A share's text without its link, on one line. */
+    public static function clean_share_text($shared_text, $final_url) {
         $normalized_text = sanitize_textarea_field((string) $shared_text);
 
         if (empty($normalized_text)) {
@@ -576,15 +568,11 @@ class BitStream_PWA_Manager {
         if ($source === '' || $source === 'null') {
             return true;
         }
-        $source_host = strtolower((string) wp_parse_url($source, PHP_URL_HOST));
-        $site_host = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
-        return $source_host !== '' && $source_host === $site_host;
+        return BitStream_Embeds::is_this_site($source);
     }
 
     private function handle_media_share() {
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: handle_media_share called');
-        }
+        BitStream_Error_Logger::debug('BitStream: handle_media_share called');
 
         if (!self::is_trusted_share_request()) {
             wp_die(esc_html__('This share request did not come from your device\'s share menu.', 'bitstream'), '', ['response' => 403]);
@@ -592,61 +580,52 @@ class BitStream_PWA_Manager {
 
         // Check if user is logged in
         if (!is_user_logged_in()) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: user not logged in, storing transient handoff for share payload');
-            }
+            BitStream_Error_Logger::debug('BitStream: user not logged in, storing transient handoff for share payload');
 
             // Each logged-out share stores a transient: limit how many one client can create.
             if (!BitStream_Rate_Limit::hit('share', 20, HOUR_IN_SECONDS)) {
                 wp_die(esc_html__('Too many shares. Please try again later.', 'bitstream'), '', ['response' => 429]);
             }
 
+            $raw_text = isset($_POST['text']) ? mb_substr(sanitize_textarea_field(wp_unslash($_POST['text'])), 0, 5000) : '';
+            $raw_title = isset($_POST['title']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['title'])), 0, 500) : '';
+            $raw_url = isset($_POST['url']) ? mb_substr(esc_url_raw(wp_unslash($_POST['url'])), 0, 2000) : '';
+            $final_url = (string) self::extract_share_url($raw_url, $raw_text, $raw_title);
             $pending_share = [
-                'text' => isset($_POST['text']) ? mb_substr(sanitize_textarea_field(wp_unslash($_POST['text'])), 0, 5000) : '',
-                'title' => isset($_POST['title']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['title'])), 0, 500) : '',
-                'url' => isset($_POST['url']) ? mb_substr(esc_url_raw(wp_unslash($_POST['url'])), 0, 2000) : '',
+                'url' => $final_url,
+                'title' => $raw_title,
+                'text' => (string) self::clean_share_text($raw_text, $final_url),
                 'timestamp' => time(),
             ];
 
             $transient_key = 'bitstream_shared_' . wp_generate_password(16, false);
             set_transient($transient_key, $pending_share, 15 * MINUTE_IN_SECONDS);
 
-            $is_rebit_share = !empty($pending_share['url']) || preg_match('/https?:\/\/[^\s]+/', $pending_share['text'] . ' ' . $pending_share['title']);
-            $login_url = wp_login_url($this->get_composer_url([
-                'composer_tab' => $is_rebit_share ? 'rebit' : 'bit',
+            $login_url = wp_login_url(BitStream_Shortcodes::get_feed_page_url([
+                'composer_tab' => $final_url !== '' ? 'rebit' : 'bit',
                 'shared_key' => $transient_key,
             ]));
 
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: redirecting to login with transient token');
-            }
+            BitStream_Error_Logger::debug('BitStream: redirecting to login with transient token');
             wp_redirect($login_url);
             exit;
         }
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: user is logged in, processing media share');
-        }
+        BitStream_Error_Logger::debug('BitStream: user is logged in, processing media share');
         
         // Check permissions
         if (!current_user_can('upload_files') || !current_user_can('edit_posts')) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: user lacks permissions for media share');
-            }
+            BitStream_Error_Logger::debug('BitStream: user lacks permissions for media share');
             wp_die('You do not have permission to upload media or create posts.');
         }
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: user permission check passed for media share');
-        }
+        BitStream_Error_Logger::debug('BitStream: user permission check passed for media share');
         
         // Check if server dropped POST payload due to post_max_size limit
         $content_length = isset($_SERVER['CONTENT_LENGTH']) ? (int)$_SERVER['CONTENT_LENGTH'] : 0;
         if ($content_length > 0 && empty($_POST) && empty($_FILES)) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: POST content length was ' . $content_length . ' bytes but $_POST and $_FILES are empty. Request exceeded post_max_size.');
-            }
-            wp_redirect($this->get_composer_url([
+            BitStream_Error_Logger::log('POST content length was ' . $content_length . ' bytes but $_POST and $_FILES are empty. Request exceeded post_max_size.', 'warning');
+            wp_redirect(BitStream_Shortcodes::get_feed_page_url([
                 'composer_tab' => 'bit',
                 'share_error' => 'post_max_size',
             ]));
@@ -656,22 +635,16 @@ class BitStream_PWA_Manager {
         // Handle file uploads
         $attachment_ids = [];
         $upload_has_size_error = false;
-        $shared_text = isset($_POST['text']) ? sanitize_textarea_field($_POST['text']) : '';
-        $shared_title = isset($_POST['title']) ? sanitize_text_field($_POST['title']) : '';
-        $shared_url = isset($_POST['url']) ? esc_url_raw($_POST['url']) : '';
-        $final_url = $this->extract_share_url($shared_url, $shared_text, $shared_title);
-        $clean_text = $this->clean_share_text($shared_text, $final_url);
+        $shared_text = isset($_POST['text']) ? sanitize_textarea_field(wp_unslash($_POST['text'])) : '';
+        $shared_title = isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '';
+        $shared_url = isset($_POST['url']) ? esc_url_raw(wp_unslash($_POST['url'])) : '';
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: share payload parsed');
-        }
+        BitStream_Error_Logger::debug('BitStream: share payload parsed');
         
         // Process uploaded files
         $incoming_files = !empty($_FILES['media']) ? $_FILES['media'] : (!empty($_FILES['files']) ? $_FILES['files'] : (!empty($_FILES['file']) ? $_FILES['file'] : (!empty($_FILES) ? reset($_FILES) : null)));
         if (!empty($incoming_files)) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: processing uploaded media files');
-            }
+            BitStream_Error_Logger::debug('BitStream: processing uploaded media files');
             require_once(ABSPATH . 'wp-admin/includes/file.php');
             require_once(ABSPATH . 'wp-admin/includes/media.php');
             require_once(ABSPATH . 'wp-admin/includes/image.php');
@@ -686,9 +659,7 @@ class BitStream_PWA_Manager {
             if (is_array($files['name'])) {
                 // Multiple files
                 $file_count = count($files['name']);
-                if (defined('WP_DEBUG') && WP_DEBUG) {
-                    error_log('BitStream: multiple files detected for media share');
-                }
+                BitStream_Error_Logger::debug('BitStream: multiple files detected for media share');
                 for ($i = 0; $i < $file_count; $i++) {
                     if ($files['error'][$i] === UPLOAD_ERR_OK) {
                         // Create a single file array for this file
@@ -708,16 +679,12 @@ class BitStream_PWA_Manager {
                         if ($files['error'][$i] === UPLOAD_ERR_INI_SIZE || $files['error'][$i] === UPLOAD_ERR_FORM_SIZE) {
                             $upload_has_size_error = true;
                         }
-                        if (defined('WP_DEBUG') && WP_DEBUG) {
-                            error_log('BitStream: one shared file had upload error: ' . $files['error'][$i]);
-                        }
+                        BitStream_Error_Logger::log('one shared file had upload error: ' . $files['error'][$i], 'warning');
                     }
                 }
             } else {
                 // Single file
-                if (defined('WP_DEBUG') && WP_DEBUG) {
-                    error_log('BitStream: single file detected for media share');
-                }
+                BitStream_Error_Logger::debug('BitStream: single file detected for media share');
                 if ($files['error'] === UPLOAD_ERR_OK) {
                     $attachment_id = $this->handle_single_file_upload($files, $shared_title);
                     if ($attachment_id) {
@@ -727,54 +694,26 @@ class BitStream_PWA_Manager {
                     if ($files['error'] === UPLOAD_ERR_INI_SIZE || $files['error'] === UPLOAD_ERR_FORM_SIZE) {
                         $upload_has_size_error = true;
                     }
-                    if (defined('WP_DEBUG') && WP_DEBUG) {
-                        error_log('BitStream: shared file upload error encountered: ' . $files['error']);
-                    }
+                    BitStream_Error_Logger::log('shared file upload error encountered: ' . $files['error'], 'warning');
                 }
             }
         } else {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: no media files included in share payload');
-            }
+            BitStream_Error_Logger::debug('BitStream: no media files included in share payload');
         }
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: media upload processing complete');
-        }
+        BitStream_Error_Logger::debug('BitStream: media upload processing complete');
         
-        // If no files were uploaded successfully but we have shared text/url, just redirect
-        if (empty($attachment_ids) && empty($clean_text) && empty($final_url)) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: empty share payload, redirecting to new bit page');
-            }
+        // Nothing usable arrived: open an empty composer (with the size warning if files were too big).
+        if (empty($attachment_ids) && trim($shared_text . $shared_url . $shared_title) === '') {
             $params = ['composer_tab' => 'bit'];
             if ($upload_has_size_error) {
                 $params['share_error'] = 'post_max_size';
             }
-            wp_redirect($this->get_composer_url($params));
+            wp_redirect(BitStream_Shortcodes::get_feed_page_url($params));
             exit;
         }
-        
-        // Build redirect URL to frontend composer page
-        $redirect_url = $this->get_composer_url(['composer_tab' => empty($final_url) ? 'bit' : 'rebit']);
-        
-        if (!empty($attachment_ids)) {
-            $redirect_url = add_query_arg('media_ids', implode(',', $attachment_ids), $redirect_url);
-        }
-        
-        if (!empty($clean_text)) {
-            $redirect_url = add_query_arg('shared_text', rawurlencode($clean_text), $redirect_url);
-        }
-        
-        if (!empty($final_url)) {
-            $redirect_url = add_query_arg('shared_url', rawurlencode($final_url), $redirect_url);
-            $redirect_url = add_query_arg('composer_tab', 'rebit', $redirect_url);
-        }
 
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: redirecting to composer after media share');
-        }
-        wp_redirect($redirect_url);
+        wp_redirect($this->share_composer_url($shared_url, $shared_title, $shared_text, $attachment_ids));
         exit;
     }
     
@@ -782,9 +721,7 @@ class BitStream_PWA_Manager {
      * Handle a single file upload and return attachment ID
      */
     private function handle_single_file_upload($file, $title = '') {
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: processing shared file upload');
-        }
+        BitStream_Error_Logger::debug('BitStream: processing shared file upload');
         
         // Ensure file has a valid extension matching its MIME type if missing
         $orig_filename = isset($file['name']) ? (string) $file['name'] : '';
@@ -796,65 +733,30 @@ class BitStream_PWA_Manager {
             $file['name'] = BitStream_Ajax_Handlers::filename_with_extension($orig_filename, $mime);
         }
 
-        // wp_handle_upload() checks the file's real type against the site's allowed upload types.
-        $upload_overrides = [
-            'test_form' => false,
-        ];
-
         /** Marks the rest of this request as a BitStream upload (metadata stripping, video types). */
         if (!did_action('bitstream_before_share_upload')) {
             do_action('bitstream_before_share_upload');
         }
+
+        // wp_handle_upload() checks the file's real type; only images and videos are accepted.
+        $upload_overrides = [
+            'test_form' => false,
+            'mimes'     => BitStream_Ajax_Handlers::allowed_media_mimes(),
+        ];
         $uploaded_file = wp_handle_upload($file, $upload_overrides);
 
         if (isset($uploaded_file['error'])) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: upload error during shared file processing: ' . $uploaded_file['error']);
-            }
+            BitStream_Error_Logger::log('upload error during shared file processing: ' . $uploaded_file['error'], 'warning');
             return false;
         }
 
-        // Shared files become bit media: only images and videos are kept.
-        $mime_type = isset($uploaded_file['type']) ? (string) $uploaded_file['type'] : '';
-        if (strpos($mime_type, 'image/') !== 0 && strpos($mime_type, 'video/') !== 0) {
-            wp_delete_file($uploaded_file['file']);
+        // Same rules as composer uploads: images and videos only, HEIC becomes JPEG.
+        try {
+            return BitStream_Ajax_Handlers::create_attachment($uploaded_file['file'], (string) $title);
+        } catch (Exception $e) {
+            BitStream_Error_Logger::log('Shared file not added: ' . $e->getMessage(), 'warning');
             return false;
         }
-
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: shared file uploaded successfully');
-        }
-
-        $attachment_title = !empty($title) ? $title : preg_replace('/\.[^.]+$/', '', basename($uploaded_file['file']));
-        
-        $attachment = [
-            'post_mime_type' => $mime_type,
-            'post_title' => sanitize_text_field($attachment_title),
-            'post_content' => '',
-            'post_status' => 'inherit'
-        ];
-        
-        // Insert the attachment into the media library
-        $attachment_id = wp_insert_attachment($attachment, $uploaded_file['file']);
-        
-        if (is_wp_error($attachment_id)) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: failed creating attachment for shared file');
-            }
-            return false;
-        }
-        
-        // Generate attachment metadata
-        $attachment_data = wp_generate_attachment_metadata($attachment_id, $uploaded_file['file']);
-        wp_update_attachment_metadata($attachment_id, $attachment_data);
-
-        update_post_meta($attachment_id, '_bitstream_uploaded_via_composer', 1);
-        update_post_meta($attachment_id, '_bitstream_upload_created_at', time());
-        
-        if (defined('WP_DEBUG') && WP_DEBUG) {
-            error_log('BitStream: attachment created for shared file');
-        }
-        return $attachment_id;
     }
 
     /**
@@ -865,9 +767,7 @@ class BitStream_PWA_Manager {
         
         // Check for POST share request (media files)
         if ($action === 'new-bit' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                error_log('BitStream: detected POST share request to new-bit');
-            }
+            BitStream_Error_Logger::debug('BitStream: detected POST share request to new-bit');
             $this->handle_media_share();
             return;
         }
@@ -875,15 +775,14 @@ class BitStream_PWA_Manager {
         if ($action) {
             // Check if user is logged in
             if (!is_user_logged_in()) {
-                // Redirect to login with return URL
-                $return_url = urlencode($_SERVER['REQUEST_URI']);
+                // Back to this shortcut after logging in.
                 wp_redirect(wp_login_url(home_url($_SERVER['REQUEST_URI'])));
                 exit;
             }
             
             // Check if user can edit posts
             if (!current_user_can('edit_posts')) {
-                wp_redirect(home_url('/bitstream/?error=permission_denied'));
+                wp_redirect(BitStream_Shortcodes::get_feed_page_url(['error' => 'permission_denied']));
                 exit;
             }
             
@@ -897,88 +796,18 @@ class BitStream_PWA_Manager {
                     if (isset($_GET['shared_id'])) {
                         $query_args['shared_id'] = sanitize_text_field(wp_unslash($_GET['shared_id']));
                     }
-                    wp_redirect($this->get_composer_url($query_args));
+                    wp_redirect(BitStream_Shortcodes::get_feed_page_url($query_args));
                     break;
                 case 'new-rebit':
-                    // Handle shared content from Android share sheet
-                    
-                    // Capture shared content parameters
-                    $shared_url = isset($_GET['url']) ? sanitize_url($_GET['url']) : '';
-                    $shared_title = isset($_GET['title']) ? sanitize_text_field($_GET['title']) : '';
-                    $shared_text = isset($_GET['text']) ? sanitize_text_field($_GET['text']) : '';
-
-                    if (defined('WP_DEBUG') && WP_DEBUG) {
-                        error_log('BitStream Share Debug: share query parameters detected');
-                    }
-                    
-                    $final_url = $this->extract_share_url($shared_url, $shared_text, $shared_title);
-                    $clean_text = $this->clean_share_text($shared_text, $final_url);
-
-                    if (defined('WP_DEBUG') && WP_DEBUG) {
-                        error_log('BitStream Share Debug: share URL extraction complete');
-                    }
-                    
-                    // Check if user is logged in
-                    if (!is_user_logged_in()) {
-                        // Store the shared content in session/transient for after login
-                        if ($final_url || $shared_title || $shared_text) {
-                            $shared_data = array(
-                                'url' => $final_url, // Use the extracted URL
-                                'title' => $shared_title,
-                                'text' => $clean_text,
-                                'timestamp' => time()
-                            );
-                            // Use a transient that expires in 10 minutes
-                            $transient_key = 'bitstream_shared_' . wp_generate_password(12, false);
-                            set_transient($transient_key, $shared_data, 10 * MINUTE_IN_SECONDS);
-                            
-                            // Redirect to login with the shared data key
-                            $login_url = wp_login_url($this->get_composer_url(['composer_tab' => 'rebit', 'shared_key' => $transient_key]));
-                            if (defined('WP_DEBUG') && WP_DEBUG) {
-                                error_log('BitStream Share Debug: user not logged in, redirecting with transient key');
-                            }
-                        } else {
-                            // No shared data, just redirect to login
-                            $login_url = wp_login_url($this->get_composer_url(['composer_tab' => 'rebit']));
-                            if (defined('WP_DEBUG') && WP_DEBUG) {
-                                error_log('BitStream Share Debug: user not logged in, redirecting to login');
-                            }
-                        }
-                        wp_redirect($login_url);
-                        exit;
-                    }
-                    
-                    $redirect_url = $this->get_composer_url(['composer_tab' => 'rebit']);
-                    
-                    // Add shared content to redirect URL if available
-                    if ($final_url) {
-                        $redirect_url = add_query_arg('shared_url', rawurlencode($final_url), $redirect_url);
-                        if (defined('WP_DEBUG') && WP_DEBUG) {
-                            error_log('BitStream Share Debug: added shared_url to redirect');
-                        }
-                    }
-                    if ($shared_title) {
-                        $redirect_url = add_query_arg('shared_title', rawurlencode($shared_title), $redirect_url);
-                        if (defined('WP_DEBUG') && WP_DEBUG) {
-                            error_log('BitStream Share Debug: added shared_title to redirect');
-                        }
-                    }
-                    // Note: We use final_url instead of shared_text since shared_text might be the URL
-                    if (!empty($clean_text)) {
-                        $redirect_url = add_query_arg('shared_text', rawurlencode($clean_text), $redirect_url);
-                        if (defined('WP_DEBUG') && WP_DEBUG) {
-                            error_log('BitStream Share Debug: added shared_text to redirect');
-                        }
-                    }
-
-                    if (defined('WP_DEBUG') && WP_DEBUG) {
-                        error_log('BitStream Share Debug: redirect URL assembled');
-                    }
-                    wp_redirect($redirect_url);
+                    // Shared from the share sheet (GET), or the "New ReBit" shortcut.
+                    $shared_url = isset($_GET['url']) ? sanitize_url(wp_unslash($_GET['url'])) : '';
+                    $shared_title = isset($_GET['title']) ? sanitize_text_field(wp_unslash($_GET['title'])) : '';
+                    $shared_text = isset($_GET['text']) ? sanitize_text_field(wp_unslash($_GET['text'])) : '';
+                    wp_redirect($this->share_composer_url($shared_url, $shared_title, $shared_text, [], 'rebit'));
                     break;
                 default:
                     // Default to BitStream feed
-                    wp_redirect(home_url('/bitstream/'));
+                    wp_redirect(BitStream_Shortcodes::get_feed_page_url());
                     break;
             }
             exit;
@@ -1313,14 +1142,14 @@ class BitStream_PWA_Manager {
             $query = new WP_Query($args);
         }
         
-        $is_nightly = self::is_nightly_instance();
-        $icon_file = $is_nightly ? 'logo_nightly_192.png' : 'logo_192.png';
-        $default_title = $is_nightly ? 'BitStream Nightly' : get_bloginfo('name');
+        $brand = self::branding();
+        $icon_file = $brand['logo_192'];
+        $default_title = $brand['channel'] === 'nightly' ? $brand['name'] : get_bloginfo('name');
         
         $data = [
             'title' => $default_title,
             'body' => 'A new post has been published!',
-            'url' => home_url('/bitstream/'),
+            'url' => BitStream_Shortcodes::get_feed_page_url(),
             'icon' => BITSTREAM_PLUGIN_URL . 'assets/images/' . $icon_file,
             'badge' => BITSTREAM_PLUGIN_URL . 'assets/images/' . $icon_file
         ];
@@ -1329,11 +1158,8 @@ class BitStream_PWA_Manager {
             $query->the_post();
             $post_id = get_the_ID();
             
-            $content = get_the_content();
-            $content = strip_shortcodes($content);
-            $content = strip_tags($content);
-            $content = preg_replace('/\s+/', ' ', $content);
-            $content = trim($content);
+            // Text without the media gallery (its "+N" overlay is not part of the text).
+            $content = trim(preg_replace('/\s+/u', ' ', BitStream_Bit::text(get_post_field('post_content', $post_id))));
             
             if (mb_strlen($content) > 120) {
                 $content = mb_substr($content, 0, 117) . '...';
@@ -1341,15 +1167,15 @@ class BitStream_PWA_Manager {
             
             $is_empty_content = empty($content);
 
-            $mood_emoji   = get_post_meta($post_id, '_bitstream_mood_emoji', true);
-            $mood_emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
+            $mood = BitStream_Bit::mood($post_id);
+            $mood_emoji = $mood['emoji'];
+            $mood_emotion = $mood['emotion'];
 
-            $data['title'] = $is_nightly ? 'New BitStream Nightly Post' : 'New BitStream Post';
+            $data['title'] = 'New ' . $brand['name'] . ' Post';
 
             if ($is_empty_content && !empty($mood_emotion)) {
                 // Mood-only bit: match timeline format
-                $post_author  = get_the_author();
-                $data['body'] = $post_author . ' is feeling ' . trim($mood_emoji . ' ' . $mood_emotion);
+                $data['body'] = BitStream_Bit::feeling_text(get_the_author(), $mood_emoji, $mood_emotion);
             } else {
                 if ($is_empty_content) {
                     $content = 'New update posted!';
@@ -1357,12 +1183,11 @@ class BitStream_PWA_Manager {
                 $mood_prefix = !empty($mood_emotion) ? trim($mood_emoji . ' ' . $mood_emotion) . ' — ' : '';
                 $data['body'] = $mood_prefix . $content;
             }
-            $base_url = class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/bitstream/');
-            $data['url'] = add_query_arg('highlight_bit', $post_id, $base_url);
+            $data['url'] = BitStream_Bit::url($post_id);
             
             // Check if it's a ReBit
-            $rebit_url = get_post_meta($post_id, 'bitstream_rebit_url', true);
-            if (!empty($rebit_url)) {
+            $rebit_url = BitStream_Bit::rebit_url($post_id);
+            if ($rebit_url !== '') {
                 $data['title'] = 'New ReBit Post';
                 
                 $rebit_title = get_post_meta($post_id, '_bitstream_og_title', true);
@@ -1382,21 +1207,12 @@ class BitStream_PWA_Manager {
                     $data['image'] = $rebit_image;
                 }
             } else {
-                // Normal Bit image attachments preview
-                $thumb_id = get_post_thumbnail_id($post_id);
-                if ($thumb_id) {
-                    $img_src = wp_get_attachment_image_src($thumb_id, 'large');
+                // The bit's first image.
+                foreach (BitStream_Bit::media_ids($post_id) as $media_id) {
+                    $img_src = wp_attachment_is_image($media_id) ? wp_get_attachment_image_src($media_id, 'large') : false;
                     if ($img_src) {
                         $data['image'] = $img_src[0];
-                    }
-                } else {
-                    $attachments = get_attached_media('image', $post_id);
-                    if (!empty($attachments)) {
-                        $first = reset($attachments);
-                        $img_src = wp_get_attachment_image_src($first->ID, 'large');
-                        if ($img_src) {
-                            $data['image'] = $img_src[0];
-                        }
+                        break;
                     }
                 }
             }

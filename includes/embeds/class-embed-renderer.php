@@ -31,9 +31,7 @@ class BitStream_Embed_Renderer
 
         if (!empty($card['local_id']) && self::$local_depth < 1 && BitStream_Bit_API::is_public_bit($card['local_id'])) {
             self::$local_depth++;
-            $html .= '<div class="bitstream-quoted-preview bs-embed-local" data-permalink="' . esc_url(BitStream_Bit_API::bit_url($card['local_id'])) . '">'
-                . BitStream_Content_Display::render_nested_quoted_card((int) $card['local_id'], 1)
-                . '</div>';
+            $html .= BitStream_Content_Display::quoted_box($card['local_id'], BitStream_Content_Display::render_nested_quoted_card((int) $card['local_id'], 1), 'bs-embed-local');
             self::$local_depth--;
             return $html;
         }
@@ -76,7 +74,7 @@ class BitStream_Embed_Renderer
     private static function bitstream_label(array $card)
     {
         if (!empty($card['local_id'])) {
-            return get_post_meta((int) $card['local_id'], 'bitstream_rebit_url', true) !== ''
+            return BitStream_Bit::is_rebit((int) $card['local_id'])
                 ? __('shared a rebit', 'bitstream')
                 : __('shared a bit', 'bitstream');
         }
@@ -100,8 +98,8 @@ class BitStream_Embed_Renderer
      */
     public static function logo_url($local = true)
     {
-        $nightly = $local && class_exists('BitStream_PWA_Manager') && BitStream_PWA_Manager::is_nightly_instance();
-        return BITSTREAM_PLUGIN_URL . 'assets/images/' . ($nightly ? 'bitstream-nightly.svg' : 'bitstream.svg');
+        $file = $local && class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::branding()['logo_svg'] : 'bitstream.svg';
+        return BITSTREAM_PLUGIN_URL . 'assets/images/' . $file;
     }
 
     /**

@@ -146,4 +146,5 @@
 
     window.BitStream = window.BitStream || {};
     window.BitStream.parseColor = parseColor;
+    window.BitStream.contrastText = contrastText;
 })();

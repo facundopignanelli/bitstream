@@ -21,8 +21,6 @@ class BitStream_Admin_Interface
         add_action('admin_notices', [$this, 'permalink_admin_notice']);
         add_action('wp_ajax_bitstream_flush_permalinks', [$this, 'flush_permalinks_ajax']);
         add_filter('post_row_actions', [$this, 'add_quote_action'], 10, 2);
-        add_action('edit_form_after_title', [$this, 'show_quoted_preview']);
-        add_action('save_post_bit', [$this, 'save_quoted_meta']);
         add_action('admin_init', [$this, 'redirect_new_bit_creation']);
         add_filter('cron_schedules', [$this, 'register_cron_schedules']);
         add_action('init', [$this, 'ensure_weekly_media_cleanup_scheduled']);
@@ -52,23 +50,6 @@ class BitStream_Admin_Interface
         if (!wp_next_scheduled('bitstream_weekly_media_cleanup_event')) {
             wp_schedule_event(time() + HOUR_IN_SECONDS, 'bitstream_weekly', 'bitstream_weekly_media_cleanup_event');
         }
-    }
-
-    /**
-     * Resolve composer page URL
-     */
-    private function get_composer_url($query_args = [])
-    {
-        if (class_exists('BitStream_Shortcodes')) {
-            return BitStream_Shortcodes::get_composer_page_url($query_args);
-        }
-
-        $fallback = home_url('/bitstream/');
-        if (!empty($query_args)) {
-            return add_query_arg($query_args, $fallback);
-        }
-
-        return $fallback;
     }
 
     /**
@@ -165,46 +146,56 @@ class BitStream_Admin_Interface
     public function enqueue_admin_composer_assets()
     {
         wp_enqueue_media();
-        wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
+        wp_enqueue_style('bitstream-css');
         wp_enqueue_script('bitstream-js');
-
-        wp_localize_script('bitstream-js', 'bitstream_ajax', array_merge(BitStream_Ajax_Handlers::get_localized_data(), [
-            'admin_page_redirect' => admin_url('edit.php?post_type=bit')
-        ]));
     }
 
 
 
     /**
-     * Determine whether an attachment is likely managed by BitStream.
+     * BitStream's media: uploads made through BitStream, attachments of bits, and cover art from
+     * BitStream 3.0–3.1 (uploads/bitstream-artwork/). Used by the cleanup and by Reset.
+     *
+     * @param string|string[] $bit_statuses Statuses of the bits whose attachments count.
+     * @return int[]
      */
-    private function is_bitstream_attachment($attachment_id)
+    private function bitstream_media_ids($bit_statuses = 'any')
     {
-        if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
-            return false;
+        global $wpdb;
+
+        $ids = get_posts([
+            'post_type'      => 'attachment',
+            'post_status'    => 'any',
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'meta_query'     => [['key' => '_bitstream_uploaded_via_composer', 'compare' => 'EXISTS']],
+            'no_found_rows'  => true,
+        ]);
+
+        $bit_ids = get_posts([
+            'post_type'      => 'bit',
+            'post_status'    => $bit_statuses,
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'no_found_rows'  => true,
+        ]);
+        if (!empty($bit_ids)) {
+            $ids = array_merge($ids, get_posts([
+                'post_type'       => 'attachment',
+                'post_status'     => 'any',
+                'posts_per_page'  => -1,
+                'fields'          => 'ids',
+                'post_parent__in' => array_map('intval', $bit_ids),
+                'no_found_rows'   => true,
+            ]));
         }
 
-        if (intval(get_post_meta($attachment_id, '_bitstream_uploaded_via_composer', true)) === 1) {
-            return true;
-        }
+        $ids = array_merge($ids, $wpdb->get_col(
+            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value LIKE '%/bitstream-artwork/%'"
+        ));
 
-        $attachment = get_post($attachment_id);
-        if ($attachment && intval($attachment->post_parent) > 0) {
-            $parent = get_post(intval($attachment->post_parent));
-            if ($parent && $parent->post_type === 'bit') {
-                return true;
-            }
-        }
-
-        $file = get_attached_file($attachment_id);
-        if (!empty($file) && strpos(str_replace('\\', '/', $file), '/bitstream-artwork/') !== false) {
-            return true;
-        }
-
-        return false;
+        return array_values(array_unique(array_filter(array_map('intval', $ids))));
     }
-
-
 
     /**
      * Scan and optionally delete orphaned BitStream-managed media.
@@ -220,63 +211,14 @@ class BitStream_Admin_Interface
             'deleted_items' => [],
         ];
 
-        global $wpdb;
-
-        // Query only BitStream-managed attachments to prevent PHP execution timeouts on sites with large media libraries
-        $attachments_composer = get_posts([
-            'post_type'      => 'attachment',
-            'post_status'    => 'any',
-            'posts_per_page' => -1,
-            'fields'         => 'ids',
-            'meta_query'     => [
-                [
-                    'key'     => '_bitstream_uploaded_via_composer',
-                    'compare' => 'EXISTS',
-                ]
-            ],
-            'no_found_rows'  => true,
-        ]);
-
-        $bit_post_ids = get_posts([
-            'post_type'      => 'bit',
-            'post_status'    => 'any',
-            'posts_per_page' => -1,
-            'fields'         => 'ids',
-            'no_found_rows'  => true,
-        ]);
-
-        $attachments_parent = [];
-        if (!empty($bit_post_ids)) {
-            $attachments_parent = get_posts([
-                'post_type'       => 'attachment',
-                'post_status'     => 'any',
-                'posts_per_page'  => -1,
-                'fields'          => 'ids',
-                'post_parent__in' => $bit_post_ids,
-                'no_found_rows'   => true,
-            ]);
-        }
-
-        $artwork_ids = $wpdb->get_col("
-            SELECT post_id 
-            FROM {$wpdb->postmeta} 
-            WHERE meta_key = '_wp_attached_file' 
-              AND meta_value LIKE '%/bitstream-artwork/%'
-        ");
-        $artwork_ids = !empty($artwork_ids) ? array_map('intval', $artwork_ids) : [];
-
-        $attachment_ids = array_unique(array_merge($attachments_composer, $attachments_parent, $artwork_ids));
+        $attachment_ids = $this->bitstream_media_ids();
 
         $now = time();
         $grace_seconds = 30 * MINUTE_IN_SECONDS;
 
         foreach ($attachment_ids as $attachment_id) {
             $attachment_id = intval($attachment_id);
-            if ($attachment_id <= 0) {
-                continue;
-            }
-
-            if (!$this->is_bitstream_attachment($attachment_id)) {
+            if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
                 continue;
             }
 
@@ -395,27 +337,7 @@ class BitStream_Admin_Interface
             'post_status'    => array_keys(get_post_stati()),
         ]);
 
-        $media_ids = [];
-        if (!empty($bit_ids)) {
-            $media_ids = get_posts([
-                'post_type'       => 'attachment',
-                'posts_per_page'  => -1,
-                'fields'          => 'ids',
-                'post_status'     => 'any',
-                'post_parent__in' => array_map('intval', $bit_ids),
-            ]);
-        }
-        $composer_media = get_posts([
-            'post_type'      => 'attachment',
-            'posts_per_page' => -1,
-            'fields'         => 'ids',
-            'post_status'    => 'any',
-            'meta_query'     => [[
-                'key'     => '_bitstream_uploaded_via_composer',
-                'compare' => 'EXISTS',
-            ]],
-        ]);
-        $media_ids = array_unique(array_map('intval', array_merge($media_ids, $composer_media)));
+        $media_ids = $this->bitstream_media_ids(array_keys(get_post_stati()));
 
         foreach ($bit_ids as $post_id) {
             wp_delete_post((int) $post_id, true);
@@ -428,25 +350,18 @@ class BitStream_Admin_Interface
             }
         }
 
-        $meta_keys = [
-            '_bitstream_uploaded_via_composer',
-            '_bitstream_upload_created_at',
-            '_bitstream_attachment_id',
-            '_bitstream_attachment_ids',
-        ];
-
-        foreach ($meta_keys as $meta_key) {
+        // 3. Share images, BitStream's post meta, per-user data (moods, counts) and every setting.
+        BitStream_Ajax_Handlers::clear_all_share_images();
+        foreach (['_bitstream_uploaded_via_composer', '_bitstream_upload_created_at', '_bitstream_attachment_id', '_bitstream_attachment_ids'] as $meta_key) {
             $wpdb->delete($wpdb->postmeta, ['meta_key' => $meta_key], ['%s']);
         }
+        $wpdb->query("DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE '\\_bitstream\\_%'");
 
-        // 4. Delete BitStream options
-        $bitstream_options = [
-            'bitstream_permalinks_flushed',
-            'bitstream_rebit_mappings',
-            'bitstream_last_weekly_media_cleanup',
-        ];
-
-        foreach ($bitstream_options as $option) {
+        // 4. Delete BitStream options and cached data.
+        $option_names = $wpdb->get_col(
+            "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'bitstream\\_%' OR option_name LIKE '\\_transient\\_bitstream\\_%' OR option_name LIKE '\\_transient\\_timeout\\_bitstream\\_%'"
+        );
+        foreach ($option_names as $option) {
             delete_option($option);
         }
 
@@ -464,8 +379,8 @@ class BitStream_Admin_Interface
             @rmdir($artwork_dir);
         }
 
-        // 6. Clear scheduled cron events
-        wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
+        // 6. Clear scheduled events (the weekly cleanup is scheduled again on the next page load).
+        bitstream_unschedule_events();
 
         // 7. Re-import default ReBit mappings (virgin install state)
         BitStream_ReBit_Mappings::import_default_mappings();
@@ -559,104 +474,10 @@ class BitStream_Admin_Interface
             wp_die(__('You do not have sufficient permissions to access this page.'));
         }
 
-        wp_enqueue_style('bitstream-font-awesome');
-        wp_enqueue_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', ['bitstream-font-awesome'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css'));
+        wp_enqueue_style('bitstream-css');
         wp_enqueue_script('bitstream-js');
 
-        // Handle form submission for saving/editing mappings
-        if (isset($_POST['bitstream_rebit_mappings']) && check_admin_referer('bitstream_rebit_mappings_save', 'bitstream_rebit_mappings_nonce')) {
-            $posted = $_POST['bitstream_rebit_mappings'];
-            $mappings_to_save = [];
-
-            // Handle existing mappings (edits and keeps)
-            if (isset($posted['existing'])) {
-                foreach ($posted['existing'] as $map) {
-                    // Skip if marked for removal
-                    if (!empty($map['remove'])) {
-                        continue;
-                    }
-
-                    $domain = sanitize_text_field($map['domain'] ?? '');
-                    $label = sanitize_text_field($map['label'] ?? '');
-                    $icon = sanitize_text_field($map['icon'] ?? '');
-
-                    if (!empty($domain) && !empty($label) && !empty($icon)) {
-                        $mappings_to_save[] = [
-                            'domain' => $domain,
-                            'label' => $label,
-                            'icon' => $icon,
-                        ];
-                    }
-                }
-            }
-
-            // Handle new mapping
-            if (isset($posted['new'])) {
-                $domain = sanitize_text_field($posted['new']['domain'] ?? '');
-                $label = sanitize_text_field($posted['new']['label'] ?? '');
-                $icon = sanitize_text_field($posted['new']['icon'] ?? '');
-
-                if (!empty($domain) && !empty($label) && !empty($icon)) {
-                    // Check if domain already exists in what we're saving
-                    $exists = false;
-                    foreach ($mappings_to_save as $mapping) {
-                        if ($mapping['domain'] === $domain) {
-                            $exists = true;
-                            break;
-                        }
-                    }
-
-                    if (!$exists) {
-                        $mappings_to_save[] = [
-                            'domain' => $domain,
-                            'label' => $label,
-                            'icon' => $icon,
-                        ];
-                    }
-                }
-            }
-
-            // Save all mappings via the centralized class
-            BitStream_ReBit_Mappings::save_mappings($mappings_to_save);
-            echo '<div class="updated notice is-dismissible"><p><strong>ReBit mappings saved successfully!</strong></p></div>';
-        }
-
-        // Handle preset addition
-        if (isset($_POST['add_preset']) && check_admin_referer('bitstream_rebit_mappings_save', 'bitstream_rebit_mappings_nonce')) {
-            $preset_key = sanitize_text_field($_POST['preset_selection'] ?? '');
-            $presets = BitStream_ReBit_Mappings::get_rebit_presets();
-
-            if (!empty($preset_key) && isset($presets[$preset_key])) {
-                $new_mapping = $presets[$preset_key];
-
-                // Check if domain already exists
-                $existing_mappings = BitStream_ReBit_Mappings::get_all_mappings();
-                $exists = false;
-                foreach ($existing_mappings as $mapping) {
-                    if ($mapping['domain'] === $new_mapping['domain']) {
-                        $exists = true;
-                        break;
-                    }
-                }
-
-                if (!$exists) {
-                    $existing_mappings[] = $new_mapping;
-                    BitStream_ReBit_Mappings::save_mappings($existing_mappings);
-                    echo '<div class="updated notice is-dismissible"><p><strong>Preset added successfully!</strong></p></div>';
-                }
-                else {
-                    echo '<div class="error notice is-dismissible"><p><strong>Error:</strong> A mapping for this domain already exists.</p></div>';
-                }
-            }
-        }
-
-        // Handle import all presets
-        if (isset($_POST['import_defaults']) && check_admin_referer('bitstream_rebit_mappings_save', 'bitstream_rebit_mappings_nonce')) {
-            BitStream_ReBit_Mappings::import_all_presets();
-            echo '<div class="updated notice is-dismissible"><p><strong>Default mappings imported successfully!</strong></p></div>';
-        }
-
-        // Get current mappings and render the form
+        // Changes are saved through the AJAX handlers (bitstream_save_rebit_mapping and others).
         $mappings = BitStream_ReBit_Mappings::get_all_mappings();
 
         // Include the ReBit Mappings interface
@@ -671,65 +492,9 @@ class BitStream_Admin_Interface
         if ($post->post_type === 'bit') {
             // Link to the feed page with ?quote_post_id=N so the Composer modal JS handler
             // detects the param on page load and opens the quote flow automatically.
-            $feed_url = class_exists('BitStream_Shortcodes')
-                ? BitStream_Shortcodes::get_feed_page_url(['quote_post_id' => $post->ID])
-                : add_query_arg(['quote_post_id' => $post->ID], home_url('/bitstream/'));
+            $feed_url = BitStream_Shortcodes::get_feed_page_url(['quote_post_id' => $post->ID]);
             $actions['quote'] = '<a href="' . esc_url($feed_url) . '">Quote</a>';
         }
         return $actions;
-    }
-
-    /**
-     * Show quoted bit preview in editor
-     */
-    public function show_quoted_preview($post)
-    {
-        if ($post->post_type === 'bit') {
-            wp_nonce_field('bitstream_quoted_meta_save', 'bitstream_quoted_meta_nonce');
-        }
-
-        if ($post->post_type === 'bit' && isset($_GET['quoted_bit'])) {
-            $quoted_id = intval($_GET['quoted_bit']);
-            $quoted_post = get_post($quoted_id);
-            if ($quoted_post && $quoted_post->post_type === 'bit') {
-                $content = apply_filters('the_content', $quoted_post->post_content);
-                if (strpos($content, '<p>') === false && strpos($content, '<p ') === false) {
-                    $content = wpautop($content);
-                }
-                echo '<div class="bitstream-quoted-preview" style="border-radius:13px; box-shadow:0 2px 12px rgba(0,0,0,0.10); padding:16px; background:var(--bitstream-surface-alt, #fafafa); margin-bottom:20px;">';
-                echo '<strong>Quoting Bit #' . $quoted_id . '</strong><br>' . $content;
-                echo '</div>';
-                echo '<input type="hidden" name="bitstream_quoted_bit" value="' . $quoted_id . '">';
-            }
-        }
-    }
-
-    /**
-     * Save quoted bit meta
-     */
-    public function save_quoted_meta($post_id)
-    {
-        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
-            return;
-        }
-
-        if (wp_is_post_autosave($post_id) || wp_is_post_revision($post_id)) {
-            return;
-        }
-
-        if (!current_user_can('edit_post', $post_id)) {
-            return;
-        }
-
-        if (!isset($_POST['bitstream_quoted_meta_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['bitstream_quoted_meta_nonce'])), 'bitstream_quoted_meta_save')) {
-            return;
-        }
-
-        if (isset($_POST['bitstream_quoted_bit']) && $_POST['bitstream_quoted_bit'] !== '') {
-            update_post_meta($post_id, '_bitstream_quoted_bit', intval($_POST['bitstream_quoted_bit']));
-        }
-        else {
-            delete_post_meta($post_id, '_bitstream_quoted_bit');
-        }
     }
 }

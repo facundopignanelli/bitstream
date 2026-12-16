@@ -61,14 +61,15 @@ class BitStream_OG_Fetcher
             }
         }
 
-        // 4. Fetch HTML with SSRF protection limit
+        // Fetch the page head (SSRF-safe request). Not BitStream_Embeds::http_get(): the
+        // response's charset header is needed below.
         $args = [
             'timeout' => 10,
             'redirection' => 3,
             // Only the page head is needed: never download more than 1 MB.
             'limit_response_size' => MB_IN_BYTES,
             // Identify honestly as a link-preview bot (sites serve their Open Graph tags to these).
-            'user-agent' => apply_filters('bitstream_og_user_agent', 'Mozilla/5.0 (compatible; BitStream/' . (defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '4') . '; link previews)'),
+            'user-agent' => apply_filters('bitstream_og_user_agent', BitStream_Embeds::USER_AGENT),
             'headers' => [
                 'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
                 'Accept-Language' => 'en-US,en;q=0.5',
@@ -102,79 +103,27 @@ class BitStream_OG_Fetcher
             }
         }
 
-        $og_title = $og_desc = $og_img = '';
-
-        // 5. Parse JSON-LD structured data (often richer than OG tags on modern sites)
-        if (preg_match_all('/<script type="application\/ld\+json">([^<]+)<\/script>/i', $html, $matches)) {
-            foreach ($matches[1] as $json_str) {
-                $data = json_decode($json_str, true);
-                if (is_array($data)) {
-                    // JSON-LD can be a single object or a '@graph' array of objects
-                    $items = isset($data['@graph']) ? $data['@graph'] : [$data];
-                    foreach ($items as $item) {
-                        if (!is_array($item))
-                            continue;
-                        if (empty($og_title))
-                            $og_title = $item['headline'] ?? ($item['title'] ?? ($item['name'] ?? ''));
-                        if (empty($og_desc))
-                            $og_desc = $item['description'] ?? '';
-                        if (empty($og_img) && !empty($item['image'])) {
-                            $og_img = is_array($item['image'])
-                                ? ($item['image'][0] ?? ($item['image']['url'] ?? ''))
-                                : $item['image'];
-                        }
-                    }
+        // Same page parser as the article cards (includes/embeds/providers/class-provider-article.php).
+        $meta = BitStream_Embed_Provider_Article::meta_tags($html);
+        $ld = BitStream_Embed_Provider_Article::json_ld_article($html);
+        $page_title = preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $m) ? html_entity_decode(wp_strip_all_tags($m[1]), ENT_QUOTES, 'UTF-8') : '';
+        $first = static function (array $values) {
+            foreach ($values as $value) {
+                if (is_string($value) && trim($value) !== '') {
+                    return trim($value);
                 }
             }
-        }
+            return '';
+        };
 
-        // 6. Generic Meta Tag parser (order agnostic: handles both `property="..." content="..."` and `content="..." property="..."`)
-        if (empty($og_title)) {
-            if (preg_match('/<meta[^>]+(?:property|name)=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m) ||
-            preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:title["\']/i', $html, $m)) {
-                $og_title = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
-            }
-            elseif (preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $m)) {
-                // Fallback to title tag
-                $og_title = html_entity_decode(strip_tags($m[1]), ENT_QUOTES, 'UTF-8');
-            }
-        }
-
-        if (empty($og_desc)) {
-            if (preg_match('/<meta[^>]+(?:property|name)=["\']og:description["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m) ||
-            preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:description["\']/i', $html, $m)) {
-                $og_desc = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
-            }
-            elseif (preg_match('/<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m) ||
-            preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']description["\']/i', $html, $m)) {
-                // Fallback to standard description meta
-                $og_desc = html_entity_decode($m[1], ENT_QUOTES, 'UTF-8');
-            }
-        }
-
-        if (empty($og_img)) {
-            if (preg_match('/<meta[^>]+(?:property|name)=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m) ||
-            preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']og:image["\']/i', $html, $m)) {
-                $og_img = $m[1];
-            }
-        }
-
-        // 7. OG Image Absolutization (handle relative image paths)
-        if (!empty($og_img) && !preg_match('/^https?:\/\//i', $og_img)) {
-            if (strpos($og_img, '//') === 0) {
-                $og_img = 'https:' . $og_img;
-            }
-            else {
-                $parsed = wp_parse_url($url);
-                $base = ($parsed['scheme'] ?? 'https') . '://' . ($parsed['host'] ?? '');
-                if (strpos($og_img, '/') === 0) {
-                    $og_img = $base . $og_img;
-                }
-                else {
-                    $og_img = rtrim($url, '/') . '/' . $og_img;
-                }
-            }
-        }
+        $og_title = $first([$meta['og:title'] ?? '', $meta['twitter:title'] ?? '', $ld['headline'] ?? '', $ld['name'] ?? '', $page_title]);
+        $og_desc = $first([$meta['og:description'] ?? '', $meta['description'] ?? '', $meta['twitter:description'] ?? '', $ld['description'] ?? '']);
+        $og_img = BitStream_Embed_Provider_Article::absolute($first([
+            $meta['og:image'] ?? '',
+            $meta['og:image:url'] ?? '',
+            $meta['twitter:image'] ?? '',
+            $ld ? BitStream_Embed_Provider_Article::ld_image($ld['image'] ?? null) : '',
+        ]), $url);
 
         $result = [
             'title' => trim($og_title),

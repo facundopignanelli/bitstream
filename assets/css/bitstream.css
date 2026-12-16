@@ -4984,70 +4984,6 @@ video {
     border-radius: 12px;
 }
 
-/* Undo Toast */
-.bitstream-rebit-undo-toast {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 100002;
-    background: #0f172a;
-    color: #fff;
-    padding: 0.75rem 1.2rem;
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    display: none;
-    align-items: center;
-    gap: 0.9rem;
-    font-size: 0.88rem;
-    animation: bitstreamMobileModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.bitstream-rebit-undo-toast[hidden] {
-    display: none !important;
-}
-
-.bitstream-rebit-undo-toast.is-visible {
-    display: flex;
-}
-
-.bitstream-rebit-undo-btn {
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-    border: none;
-    border-radius: 6px;
-    padding: 0.35rem 0.75rem;
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.bitstream-rebit-undo-btn:hover {
-    background: var(--bitstream-accent-hover);
-}
-
-.bitstream-rebit-status-toast {
-    position: fixed;
-    top: 24px;
-    right: 24px;
-    z-index: 100002;
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-    padding: 0.75rem 1.25rem;
-    border-radius: 12px;
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
-    font-size: 0.88rem;
-    font-weight: 600;
-    opacity: 0;
-    transform: translateY(-10px);
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.bitstream-rebit-status-toast.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-}
-
 /* Tables inside settings (debug logs) */
 .bitstream-settings table {
     width: 100%;
@@ -5263,8 +5199,7 @@ video {
 
 /* CSS-only spinner: independent of Font Awesome version and technology (webfont or SVG). */
 .bitstream-fetch-og.is-loading::before,
-.bitstream-composer-rebit-fetch.is-loading::before,
-.bitstream-rebit-editor-save.is-loading::before {
+.bitstream-composer-rebit-fetch.is-loading::before {
     content: "";
     width: 0.85em;
     height: 0.85em;
@@ -5524,156 +5459,6 @@ video {
     display: none;
 }
 
-.bitstream-rebit-editor-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.bitstream-rebit-editor-modal[hidden] {
-    display: none;
-}
-
-.bitstream-rebit-editor-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(15, 23, 20, 0.6);
-}
-
-.bitstream-rebit-editor-dialog {
-    position: relative;
-    width: min(620px, 92vw);
-    max-height: 90vh;
-    background: var(--bitstream-surface);
-    border-radius: 15px;
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
-    display: flex;
-    flex-direction: column;
-    z-index: 1;
-}
-
-.bitstream-rebit-editor-header,
-.bitstream-rebit-editor-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.9rem 1rem;
-    border-bottom: 1px solid var(--bitstream-border);
-}
-
-.bitstream-rebit-editor-header {
-    justify-content: flex-start;
-}
-
-.bitstream-rebit-editor-footer {
-    border-bottom: none;
-    border-top: 1px solid var(--bitstream-border);
-}
-
-.bitstream-rebit-editor-header h3 {
-    margin: 0;
-    font-size: 1rem;
-}
-
-.bitstream-rebit-editor-body {
-    padding: 1rem;
-    display: grid;
-    gap: 0.75rem;
-    overflow: auto;
-}
-
-.bitstream-rebit-editor-body label {
-    display: grid;
-    gap: 0.35rem;
-    font-weight: 600;
-}
-
-.bitstream-rebit-editor-body input,
-.bitstream-rebit-editor-body textarea {
-    border: 1px solid var(--bitstream-border-strong);
-    border-radius: 15px;
-    padding: 0.55rem 0.7rem;
-    font-family: inherit;
-    font-size: 0.95rem;
-    box-sizing: border-box;
-    width: 100%;
-}
-
-.bitstream-rebit-editor-body .bitstream-media-field {
-    margin-top: 0.25rem;
-}
-
-.bitstream-rebit-editor-image {
-    display: grid;
-    gap: 0.7rem;
-}
-
-.bitstream-rebit-editor-image-preview {
-    width: 100%;
-    max-height: 240px;
-    border-radius: 15px;
-    border: 1px solid var(--bitstream-border);
-    object-fit: contain;
-    background: var(--bitstream-surface-alt);
-}
-
-.bitstream-rebit-editor-image-buttons {
-    display: flex;
-    gap: 0.6rem;
-    flex-wrap: wrap;
-}
-
-.bitstream-rebit-editor-image-buttons button {
-    border: none;
-    border-radius: 15px;
-    padding: 0.35rem 0.6rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.bitstream-rebit-editor-image-select,
-.bitstream-rebit-editor-image-crop {
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-}
-
-.bitstream-rebit-editor-image-clear {
-    background: #ff9900;
-    color: #fff;
-}
-
-#bitstream-rebit-media-preview {
-    display: none;
-}
-
-.bitstream-rebit-editor-image-select,
-.bitstream-rebit-editor-image-crop,
-.bitstream-rebit-editor-save {
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-    border: none;
-    border-radius: 12px;
-    padding: 0.65rem 1.5rem;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
-    transition: all 0.2s ease;
-}
-
-.bitstream-rebit-editor-image-select:hover,
-.bitstream-rebit-editor-image-crop:hover,
-.bitstream-rebit-editor-save:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--bitstream-accent) 30%, transparent);
-    filter: brightness(1.1);
-}
-
 .bitstream-cropper-backdrop {
     position: absolute;
     inset: 0;
@@ -5701,67 +5486,6 @@ video {
 .bitstream-cropper-modal:not([hidden]) .bitstream-cropper-dialog {
     transform: scale(1) translateY(0);
     opacity: 1;
-}
-
-.bitstream-cropper-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 1.4rem;
-    border-bottom: 1px solid var(--bitstream-border-subtle);
-    background: var(--bitstream-surface);
-    border-radius: 20px 20px 0 0;
-    flex-shrink: 0;
-}
-
-.bitstream-cropper-header h3 {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--bitstream-accent);
-}
-
-.bitstream-cropper-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 8px;
-    font-size: 1rem;
-    color: var(--bitstream-text-subtle);
-    cursor: pointer;
-    transition: color 0.15s ease, background 0.15s ease;
-    line-height: 1;
-}
-
-.bitstream-cropper-close:hover {
-    color: var(--bitstream-text);
-    background: var(--bitstream-surface-muted);
-}
-
-.bitstream-cropper-cancel,
-.bitstream-audio-tags-footer .bitstream-audio-tags-close,
-.bitstream-rebit-editor-footer .bitstream-rebit-editor-close {
-    background: var(--bitstream-surface);
-    color: var(--bitstream-text-muted);
-    border: 1px solid var(--bitstream-border);
-    border-radius: 12px;
-    padding: 0.65rem 1.25rem;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.bitstream-cropper-cancel:hover,
-.bitstream-audio-tags-close:hover,
-.bitstream-rebit-editor-close:hover {
-    background: var(--bitstream-surface-muted);
-    color: var(--bitstream-text);
-    border-color: var(--bitstream-border-strong);
 }
 
 .bitstream-cropper-body {
@@ -5920,57 +5644,6 @@ video {
 
 .bitstream-cropper-size span {
     color: var(--bitstream-accent);
-}
-
-.bitstream-cropper-footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 1rem;
-    padding: 1.25rem 1.5rem;
-    background: var(--bitstream-surface);
-    border-top: 1px solid var(--bitstream-border-subtle);
-}
-
-.bitstream-cropper-cancel {
-    background: var(--bitstream-surface);
-    color: var(--bitstream-text-muted);
-    border: 1px solid var(--bitstream-border);
-    border-radius: 12px;
-    padding: 0.65rem 1.25rem;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.bitstream-cropper-cancel:hover {
-    background: var(--bitstream-surface-muted);
-    color: var(--bitstream-text);
-    border-color: var(--bitstream-border-strong);
-}
-
-.bitstream-cropper-apply {
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-    border: none;
-    border-radius: 12px;
-    padding: 0.65rem 1.5rem;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
-    transition: all 0.2s ease;
-}
-
-.bitstream-cropper-apply:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--bitstream-accent) 30%, transparent);
-    filter: brightness(1.1);
-}
-
-.bitstream-cropper-apply:active {
-    transform: translateY(0);
 }
 
 body.bitstream-cropper-open {
@@ -7381,6 +7054,7 @@ iframe[src*="youtube-nocookie.com"] {
    Mobile composer sub-modals sit above the composer but below cropper/lightbox.
 
    999 999   .bitstream-lightbox              (media viewer — always topmost)
+   100 020   .bitstream-toast                 (messages and Undo, bitstream-notify.js)
    100 010   .bitstream-cropper-modal         (image cropper — above everything except lightbox)
    100 005   .bitstream-bottom-nav            (mobile bottom nav bar)
    100 004   .bitstream-compose-fab           (mobile compose floating action button)
@@ -7389,7 +7063,6 @@ iframe[src*="youtube-nocookie.com"] {
     99 997   .bitstream-bottom-sheet          (More sheet drawer)
     99 996   .bitstream-mobile-screen         (Search screen — full-height above nav)
              .bitstream-bottom-sheet-backdrop (More sheet backdrop)
-    10 000   .bitstream-rebit-editor-modal    (Admin-only Rebit editor — WP dashboard use only)
      9 999   tooltips / dropdowns             (in-page overlays)
    ─────────────────────────────────────────────────────────────────────────── */
 
@@ -8007,41 +7680,6 @@ iframe[src*="youtube-nocookie.com"] {
     background-color: color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
     box-shadow: 0 0 12px color-mix(in srgb, var(--bitstream-accent) 25%, transparent);
     z-index: 10;
-}
-
-/* ── Undo toast ── */
-.bitstream-mood-undo-toast {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    background: #1e293b;
-    color: #f8fafc;
-    border-radius: 12px;
-    padding: 8px 12px;
-    font-size: 0.82rem;
-    margin-top: 6px;
-    animation: bitstreamFadeIn 0.18s ease;
-}
-
-.bitstream-mood-undo-toast[hidden] {
-    display: none;
-}
-
-.bitstream-mood-undo-btn {
-    background: none;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    color: #f8fafc;
-    border-radius: 8px;
-    padding: 3px 10px;
-    font-size: 0.78rem;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.15s;
-}
-
-.bitstream-mood-undo-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
 }
 
 /* ── Inline Custom Mood Creator ── */
@@ -9063,4 +8701,58 @@ img.emoji {
     font-size: 0.825rem;
     font-weight: 500;
     color: var(--bitstream-text-secondary);
+}
+
+/* ── Toasts (BitStream.notify, assets/js/bitstream-notify.js) ──
+   Always-dark UI: literal colours are allowed here (see AGENTS.md). */
+.bitstream-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    z-index: 100020;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    max-width: min(92vw, 480px);
+    padding: 0.7rem 1rem 0.7rem 1.2rem;
+    border-radius: 12px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 0.88rem;
+    line-height: 1.4;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-toast.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.bitstream-toast.is-error {
+    background: #7f1d1d;
+}
+
+.bitstream-toast-action {
+    flex-shrink: 0;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    border-radius: 8px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bitstream-toast-action:hover {
+    background: var(--bitstream-accent-hover);
+}
+
+@media (max-width: 1023px) {
+    .bitstream-toast {
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
 }

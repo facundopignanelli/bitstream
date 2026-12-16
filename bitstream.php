@@ -41,6 +41,25 @@ function bitstream_vendor_url($library, $file)
 }
 
 /**
+ * Version string for a plugin asset: the plugin version plus the file's modification time, so
+ * browsers fetch a file again whenever it changes.
+ */
+function bitstream_asset_version($relative_path)
+{
+    return BITSTREAM_VERSION . '.' . (int) @filemtime(BITSTREAM_PLUGIN_PATH . $relative_path);
+}
+
+/**
+ * A BitStream component created at start-up (e.g. 'content_display', 'pwa_manager'), or null.
+ * Use it instead of `new`: each component's constructor registers its hooks.
+ */
+function bitstream_component($name)
+{
+    $plugin = BitStream_Plugin::get_instance();
+    return $plugin ? $plugin->get_component($name) : null;
+}
+
+/**
  * Main BitStream Plugin Class
  */
 class BitStream_Plugin
@@ -59,9 +78,6 @@ class BitStream_Plugin
         self::$instance = $this;
         add_action('wp_enqueue_scripts', [$this, 'register_global_assets'], 5);
         add_action('admin_enqueue_scripts', [$this, 'register_global_assets'], 5);
-        add_action('wp_print_styles', [$this, 'attach_embed_styles'], 1);
-        add_action('admin_print_styles', [$this, 'attach_embed_styles'], 1);
-        add_action('wp_print_footer_scripts', [$this, 'attach_embed_styles'], 1);
         if (did_action('plugins_loaded')) {
             $this->init();
         } else {
@@ -83,48 +99,36 @@ class BitStream_Plugin
             BitStream_Font_Awesome::register_style();
         }
 
-        // Social embed card styles load with the main stylesheet (see attach_embed_styles()).
-        wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-embeds.css'));
+        // The main stylesheet, with Font Awesome and the social embed card styles. Enqueue it by handle.
+        wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], bitstream_asset_version('assets/css/bitstream-embeds.css'));
+        wp_register_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', ['bitstream-font-awesome', 'bitstream-embeds'], bitstream_asset_version('assets/css/bitstream.css'));
 
         // Register separate modular scripts
-        wp_register_script('bitstream-ajax', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-ajax.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-ajax.js'), true);
-        wp_register_script('bitstream-lightbox', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-lightbox.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-lightbox.js'), true);
-        wp_register_script('bitstream-cropper', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-cropper.js', ['bitstream-ajax'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-cropper.js'), true);
-        wp_register_script('bitstream-uploader', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-uploader.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-uploader.js'), true);
-        wp_register_script('bitstream-editor', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-editor.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-editor.js'), true);
-        wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', ['bitstream-ajax'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js'), true);
-        wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', ['bitstream-ajax'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js'), true);
-        wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-embeds.js'), true);
-        wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', ['bitstream-ajax'], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-settings.js'), true);
-        wp_register_script('bitstream-appearance', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-appearance.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-appearance.js'), true);
-        wp_register_script('bitstream-colors-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-colors-settings.js', [], BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-colors-settings.js'), true);
+        wp_register_script('bitstream-ajax', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-ajax.js', [], bitstream_asset_version('assets/js/bitstream-ajax.js'), true);
+        wp_register_script('bitstream-helpers', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-helpers.js', [], bitstream_asset_version('assets/js/bitstream-helpers.js'), true);
+        wp_register_script('bitstream-notify', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-notify.js', ['bitstream-helpers'], bitstream_asset_version('assets/js/bitstream-notify.js'), true);
+        wp_register_script('bitstream-lightbox', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-lightbox.js', [], bitstream_asset_version('assets/js/bitstream-lightbox.js'), true);
+        wp_register_script('bitstream-cropper', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-cropper.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-cropper.js'), true);
+        wp_register_script('bitstream-uploader', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-uploader.js', ['bitstream-notify'], bitstream_asset_version('assets/js/bitstream-uploader.js'), true);
+        wp_register_script('bitstream-editor', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-editor.js', ['bitstream-helpers'], bitstream_asset_version('assets/js/bitstream-editor.js'), true);
+        wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-composer.js'), true);
+        wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-timeline.js'), true);
+        wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], bitstream_asset_version('assets/js/bitstream-embeds.js'), true);
+        wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-settings.js'), true);
+        wp_register_script('bitstream-appearance', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-appearance.js', [], bitstream_asset_version('assets/js/bitstream-appearance.js'), true);
+        wp_register_script('bitstream-colors-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-colors-settings.js', [], bitstream_asset_version('assets/js/bitstream-colors-settings.js'), true);
 
         // Register main bootstrap script with all modules as dependencies
         wp_register_script(
             'bitstream-js',
             BITSTREAM_PLUGIN_URL . 'assets/js/bitstream.js',
             ['jquery', 'bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings', 'bitstream-colors-settings', 'bitstream-appearance'],
-            BITSTREAM_VERSION . '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream.js'),
+            bitstream_asset_version('assets/js/bitstream.js'),
             true
         );
 
         if (class_exists('BitStream_Ajax_Handlers')) {
             wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Ajax_Handlers::get_localized_data());
-        }
-    }
-
-    /**
-     * Wherever the main stylesheet is enqueued, load the social embed card styles with it.
-     */
-    public function attach_embed_styles()
-    {
-        $styles = wp_styles();
-        if (empty($styles->registered['bitstream-css']) || empty($styles->registered['bitstream-embeds'])) {
-            return;
-        }
-        $deps = &$styles->registered['bitstream-css']->deps;
-        if (!in_array('bitstream-embeds', $deps, true)) {
-            $deps[] = 'bitstream-embeds';
         }
     }
 
@@ -153,6 +157,8 @@ class BitStream_Plugin
     {
         // Core functionality classes
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rate-limit.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-bit.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-link-data.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-feed-query.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-feed-sidebar.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-post-type.php';
@@ -410,14 +416,13 @@ class BitStream_Plugin
             return $mimes;
         }
 
-        if (!isset($mimes['mp4'])) $mimes['mp4'] = 'video/mp4';
-        if (!isset($mimes['m4v'])) $mimes['m4v'] = 'video/mp4';
-        if (!isset($mimes['mov'])) $mimes['mov'] = 'video/quicktime';
-        if (!isset($mimes['webm'])) $mimes['webm'] = 'video/webm';
-        if (!isset($mimes['3gp'])) $mimes['3gp'] = 'video/3gpp';
-        if (!isset($mimes['3gpp'])) $mimes['3gpp'] = 'video/3gpp';
-        if (!isset($mimes['mkv'])) $mimes['mkv'] = 'video/x-matroska';
-        if (!isset($mimes['avi'])) $mimes['avi'] = 'video/avi';
+        foreach (BitStream_Ajax_Handlers::EXTRA_VIDEO_MIMES as $extensions => $mime) {
+            foreach (explode('|', $extensions) as $ext) {
+                if (!isset($mimes[$ext])) {
+                    $mimes[$ext] = $mime;
+                }
+            }
+        }
         return $mimes;
     }
 }
@@ -482,27 +487,31 @@ register_deactivation_hook(__FILE__, 'bitstream_plugin_deactivate');
  */
 function bitstream_plugin_activate()
 {
-    // Ensure post type is registered before flushing
-    $plugin = new BitStream_Plugin();
-    $plugin->init();
+    // Register the post type and rewrite rules now ('init' has already run) so the flush keeps them.
+    // The plugin object already exists: a second one would register every hook twice.
+    foreach ([['post_type', 'register_post_type'], ['pwa_manager', 'add_service_worker_rewrite'], ['pwa_manager', 'add_shortcut_rewrite'], ['rss_feeds', 'add_rss_feeds'], ['admin_interface', 'ensure_weekly_media_cleanup_scheduled']] as $step) {
+        $component = bitstream_component($step[0]);
+        if ($component && method_exists($component, $step[1])) {
+            $component->{$step[1]}();
+        }
+    }
 
     // Import default ReBit mappings if none exist (via centralized class)
     BitStream_ReBit_Mappings::import_default_mappings();
-
-    // Ensure weekly BitStream media cleanup is scheduled
-    bitstream_schedule_weekly_media_cleanup();
 
     // Flush rewrite rules to ensure permalinks work (including PWA shortcuts)
     flush_rewrite_rules();
 }
 
 /**
- * Schedule weekly media cleanup cron event.
+ * Remove every scheduled event BitStream creates (deactivation and reset).
  */
-function bitstream_schedule_weekly_media_cleanup()
+function bitstream_unschedule_events()
 {
-    if (!wp_next_scheduled('bitstream_weekly_media_cleanup_event')) {
-        wp_schedule_event(time() + HOUR_IN_SECONDS, 'bitstream_weekly', 'bitstream_weekly_media_cleanup_event');
+    wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
+    wp_unschedule_hook('bitstream_send_push_notifications_job');
+    if (class_exists('BitStream_Embeds')) {
+        BitStream_Embeds::unschedule_events();
     }
 }
 
@@ -511,10 +520,7 @@ function bitstream_schedule_weekly_media_cleanup()
  */
 function bitstream_plugin_deactivate()
 {
-    wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
-    if (class_exists('BitStream_Embeds')) {
-        BitStream_Embeds::unschedule_events();
-    }
+    bitstream_unschedule_events();
 
     // Flush rewrite rules on deactivation
     flush_rewrite_rules();

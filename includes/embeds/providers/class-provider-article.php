@@ -54,8 +54,7 @@ class BitStream_Embed_Provider_Article extends BitStream_Embed_Provider
      */
     public static function local_post_id($url)
     {
-        $host = wp_parse_url($url, PHP_URL_HOST);
-        if (!$host || strtolower($host) !== strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST))) {
+        if (!BitStream_Embeds::is_this_site($url)) {
             return 0;
         }
         $id = (int) url_to_postid($url);
@@ -489,7 +488,7 @@ class BitStream_Embed_Provider_Article extends BitStream_Embed_Provider
         return is_array($value) && isset($value['name']) && is_string($value['name']) ? $value['name'] : '';
     }
 
-    private static function ld_image($value)
+    public static function ld_image($value)
     {
         if (is_array($value) && self::is_list($value)) {
             $value = $value[0] ?? '';
@@ -696,7 +695,7 @@ class BitStream_Embed_Provider_Article extends BitStream_Embed_Provider
         return is_array($value) && ($value === [] || array_keys($value) === range(0, count($value) - 1));
     }
 
-    private static function absolute($href, $base)
+    public static function absolute($href, $base)
     {
         $href = trim((string) $href);
         if ($href === '') {

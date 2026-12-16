@@ -69,12 +69,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Hashtag Filter**: Filtering by `#cat` also showed bits tagged `#category` and links ending in `#cat`; it now shows exactly the bits counted next to the tag in the sidebar.
 - **Password-Protected Bits in Lists**: Their hashtags and moods were counted in the sidebar, filtering by them showed which bit they were in, and the WordPress REST API showed a protected rebit's link. They are now left out.
 - **Scheduling From Another Timezone**: The schedule picker shows your own time, but the bit was scheduled at that time in the site's timezone. It is now scheduled at the moment you picked, wherever you are.
-- **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, and keeps media uploaded through BitStream that other posts or pages still use.
+- **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, BitStream's settings, cached share images and scheduled tasks, and keeps media uploaded through BitStream that other posts or pages still use.
 - **Push Notifications**: *Send test notification* no longer picks a password-protected bit, and two visitors subscribing at the same moment can no longer overwrite each other's subscription.
 - **Smaller Pages for Visitors**: The list of every hashtag used on the site is no longer sent to visitors on every page (only writers need it, for autocomplete).
 - **Opening Drafts and Scheduled Bits**: Opening a draft or scheduled bit that quotes another bit from the Drafts or Scheduled list and saving it again removed the quote. A rebit draft also lost the image chosen for its link.
 - **Filter Links With Special Characters**: After searching for text that contains `&` or `#`, the type, month, hashtag and mood links in the sidebar dropped part of the search.
 - **Editing Bits With Many Images**: Editing a bit with five or more images put the gallery's "+N" counter into the text box.
+- **"+N" in Notifications and the Drafts List**: Push notifications and the Drafts/Scheduled list showed the gallery's "+N" counter as text for bits with five or more images (an image-only draft showed "+2" instead of "(Empty draft)").
+- **Feeds Not at /bitstream/**: When the `[bitstream]` feed was on another page, links to quoted bits, hashtags, comments, the single bit's *Back* link and notification clicks opened `/bitstream/` instead of the feed.
+- **Quotes Removed in the Classic Editor**: Updating a bit that quotes another bit from WP Admin with the Classic Editor removed its quote.
+- **iPhone Photos Shared to the App**: HEIC photos shared to the installed app are now converted to JPEG like photos uploaded in the composer.
+- **"Force Update" Cleared Other Apps**: *Settings → Advanced → Force update* removed every cache and service worker on the site, including other plugins' and apps'. It now only removes BitStream's.
+- **Deleted Moods Came Back**: Deleting a custom mood and then leaving the mood editor before the Undo message disappeared kept the mood.
+- **Link Preview Images With Relative Paths**: Pages that give their preview image as a relative path (e.g. `img.png` on `/blog/post`) got a broken image.
+- **Backslashes in Shared Text**: Text with quotes shared to the installed app arrived with extra backslashes (`It\'s`).
+- **Push Tasks After Deactivation**: Deactivating BitStream left pending push notification tasks scheduled.
+- **Media Limit**: The limit of 10 images or videos per bit is now also checked by the server.
 
 ### Added
 - **Dark Mode**: BitStream now has a complete dark appearance — timeline, cards, composer, modals, settings, mobile screens and embed cards — set in **Settings → Personalisation → Colours → Appearance**: *Match theme* (default: dark on dark themes, and when the theme switches on its own dark mode), *Match device* (follows each visitor's light/dark system setting), *Light* or *Dark*. Dark mode uses dark grey cards and keeps your accent colour exactly as chosen. When the chosen appearance differs from the theme (e.g. *Dark* on a light theme), BitStream pages also take a matching page background (pure black in dark mode). Visitors — logged in or not — can also pick **Auto / Light / Dark** for themselves from the sidebar on desktop or the **More** menu on mobile and in the installed app; the choice is remembered on their device and applied before the page draws. Admins can turn this off with *Let visitors choose light or dark*. This replaces the previous partial dark styling, which only covered a few composer elements and could turn them dark on light sites when the visitor's device was in dark mode.

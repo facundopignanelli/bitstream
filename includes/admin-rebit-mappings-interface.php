@@ -190,12 +190,6 @@ $rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
         </div>
     </div>
 
-    <!-- Undo Toast Notification -->
-    <div class="bitstream-rebit-undo-toast" id="bitstream-rebit-undo-toast" hidden>
-        <span class="bitstream-rebit-undo-text" id="bitstream-rebit-undo-text"></span>
-        <button type="button" class="bitstream-rebit-undo-btn" id="bitstream-rebit-undo-btn"><?php esc_html_e('Undo', 'bitstream'); ?></button>
-    </div>
-
     <!-- Font Awesome Icon Picker Modal -->
     <div class="bitstream-composer-modal bitstream-composer-modal-icon-picker" id="bitstream-rebit-icon-modal" hidden>
         <div class="bitstream-composer-modal-backdrop" id="bitstream-rebit-icon-backdrop"></div>

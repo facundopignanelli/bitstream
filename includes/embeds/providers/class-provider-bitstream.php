@@ -20,8 +20,7 @@ class BitStream_Embed_Provider_BitStream extends BitStream_Embed_Provider
      */
     public static function local_id($url)
     {
-        $host = wp_parse_url($url, PHP_URL_HOST);
-        if (!$host || strtolower($host) !== strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST))) {
+        if (!BitStream_Embeds::is_this_site($url)) {
             return 0;
         }
         parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $q);

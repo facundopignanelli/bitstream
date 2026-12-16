@@ -85,8 +85,7 @@ class BitStream_Bit_API
      */
     public static function bit_url($post_id)
     {
-        $base = class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/bitstream/');
-        return add_query_arg('highlight_bit', (int) $post_id, $base);
+        return BitStream_Bit::url($post_id);
     }
 
     /**
@@ -119,13 +118,12 @@ class BitStream_Bit_API
             'media'      => $media,
         ];
 
-        $emoji = get_post_meta($post_id, '_bitstream_mood_emoji', true);
-        $emotion = get_post_meta($post_id, '_bitstream_mood_emotion', true);
-        if ($emotion !== '') {
-            $data['mood'] = ['emoji' => (string) $emoji, 'emotion' => (string) $emotion];
+        $mood = BitStream_Bit::mood($post_id);
+        if ($mood['emotion'] !== '') {
+            $data['mood'] = $mood;
         }
 
-        $rebit = (string) get_post_meta($post_id, 'bitstream_rebit_url', true);
+        $rebit = BitStream_Bit::rebit_url($post_id);
         if ($rebit !== '') {
             $summary = class_exists('BitStream_Embeds') && ($card = BitStream_Embeds::get_post_card($post_id)) ? BitStream_Embeds::summary($card) : [
                 'title'       => (string) get_post_meta($post_id, '_bitstream_og_title', true),
@@ -143,11 +141,7 @@ class BitStream_Bit_API
     private static function content_and_media($post_id, $content)
     {
         $media = [];
-        $ids = array_filter(array_map('absint', explode(',', (string) get_post_meta($post_id, '_bitstream_attachment_ids', true))));
-        $single = absint(get_post_meta($post_id, '_bitstream_attachment_id', true));
-        if (!$ids && $single) {
-            $ids = [$single];
-        }
+        $ids = BitStream_Bit::media_ids($post_id);
         foreach (array_slice($ids, 0, 10) as $id) {
             $mime = (string) get_post_mime_type($id);
             $url = (string) wp_get_attachment_url($id);
@@ -174,7 +168,7 @@ class BitStream_Bit_API
         }
 
         $text = strip_shortcodes($content);
-        $text = preg_replace(['#<figure\b.*?</figure>#is', '#<img[^>]*>#i', '#<video\b.*?</video>#is'], '', $text);
+        $text = BitStream_Bit::strip_media($text); // also the gallery block and its "+N" overlay
         $html = BitStream_Embeds::kses_text_html(wpautop(trim($text)));
         $html = preg_replace('#<p>\s*</p>#', '', $html);
         return [trim($html), $media];
