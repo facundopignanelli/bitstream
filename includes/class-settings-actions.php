@@ -131,7 +131,7 @@ class BitStream_Settings_Actions
 
         // Advanced → share image cache.
         if (isset($_POST['bitstream_clear_share_images']) && self::verify('bitstream_clear_share_images_action', 'bitstream_clear_share_images_nonce')) {
-            $deleted = BitStream_Ajax_Handlers::clear_all_share_images();
+            $deleted = BitStream_Share_Images::clear_all_share_images();
             /* translators: %d: number of deleted files */
             return self::result('advanced', 'success', sprintf(__('Share Image Cache Cleared. Deleted %d cached image files and metadata.', 'bitstream'), (int) $deleted));
         }

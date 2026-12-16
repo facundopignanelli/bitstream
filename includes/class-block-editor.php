@@ -84,7 +84,7 @@ class BitStream_Block_Editor {
         }
 
         // Localize script for block editor
-        wp_localize_script('bitstream-block', 'bitstream_ajax', array_merge(BitStream_Ajax_Handlers::get_localized_data(), [
+        wp_localize_script('bitstream-block', 'bitstream_ajax', array_merge(BitStream_Client_Data::get_localized_data(), [
             'post_id'   => $current_post_id,
         ]));
         

@@ -11,7 +11,7 @@
     }
 
     // Extension => MIME type of every image and video type the site accepts (from PHP:
-    // BitStream_Ajax_Handlers::media_types_by_extension), and the most media a bit can have.
+    // BitStream_Media::media_types_by_extension), and the most media a bit can have.
     // Read when needed: the localized data (bitstream_ajax) is printed after this script.
     const mediaTypes = () => (window.bitstream_ajax && bitstream_ajax.media_types) || {};
     const maxMedia = () => parseInt((window.bitstream_ajax && bitstream_ajax.max_media) || '10', 10);
@@ -298,7 +298,7 @@
         const mimeType = getUploadMimeType(file);
         const effectiveName = ensureFileExtension(file.name, mimeType);
 
-        // Same limit the server enforces (BitStream_Ajax_Handlers::max_upload_bytes()).
+        // Same limit the server enforces (BitStream_Media::max_upload_bytes()).
         const maxBytes = window.bitstream_ajax ? parseInt(bitstream_ajax.max_upload_bytes || '0', 10) : 0;
         if (maxBytes > 0 && file.size > maxBytes) {
             throw new Error(`This file is larger than the maximum upload size (${Math.round(maxBytes / 1048576)} MB).`);

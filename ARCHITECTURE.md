@@ -17,7 +17,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `is_bitstream_upload($attachment_id = 0)` (static): True for BitStream AJAX actions (`bitstream_*`), the share target (`bitstream_before_share_upload` action fired), media-modal uploads on BitStream pages (`bitstream_upload` plupload param), or attachments whose parent is a bit.
     * `strip_metadata_from_file($file_path)`: Uses `Imagick` (preferred; auto-orients single images, strips every frame of animated images) or `GD` (fallback) to clean metadata from JPEGs, PNGs, and WebPs.
     * `register_global_assets()`: Registers every script and style once: `bitstream-css` (depends on `bitstream-font-awesome` and `bitstream-embeds`), `bitstream-helpers`, `bitstream-notify` and the modules; loaders only enqueue the handles.
-    * `filter_upload_mimes($mimes)`: For BitStream uploads only, adds the video formats in `BitStream_Ajax_Handlers::EXTRA_VIDEO_MIMES` for the composer and PWA Web Share Target.
+    * `filter_upload_mimes($mimes)`: For BitStream uploads only, adds the video formats in `BitStream_Media::EXTRA_VIDEO_MIMES` for the composer and PWA Web Share Target.
   * `bitstream_component($name)`: The plugin's own instance of a component (`'content_display'`, `'pwa_manager'`, `'admin_interface'`, …), or null. Use it instead of `new BitStream_*()`, which would register every hook again.
   * `bitstream_asset_version($relative_path)`: `BITSTREAM_VERSION . '.' . filemtime()` for a plugin file, used as every asset's version string.
   * `bitstream_vendor($library, $key = 'version')`: Returns bundled third-party library info (`version`, `package`, Twemoji `assets_base`) from the generated [includes/vendor-manifest.php](includes/vendor-manifest.php). Used for asset version strings and localized vendor URLs.
@@ -39,7 +39,7 @@ This index serves as the primary map for understanding the backend and frontend 
 
 ### [includes/class-post-type.php](includes/class-post-type.php)
 * **Description**: Establishes the core data structure of BitStream. Registers the custom post type and custom taxonomies, and modifies search queries.
-* **Component Interactions**: Provides the data base for `class-shortcodes.php` and `class-ajax-handlers.php`.
+* **Component Interactions**: Provides the data base for `class-shortcodes.php` and the AJAX endpoints in `includes/ajax/`.
 * **Classes & Functions**:
   * `BitStream_Post_Type`: Class managing the 'bit' post type.
     * `__construct()`: Hooks into custom post registration, saving actions, comments default state, and search queries.
@@ -56,53 +56,132 @@ This index serves as the primary map for understanding the backend and frontend 
   * Filter: `posts_search` -> `search_posts`
   * Filter: `request` -> `resolve_child_pages`
 
-### [includes/class-ajax-handlers.php](includes/class-ajax-handlers.php)
-* **Description**: The gateway and callback router for all asynchronous frontend interactions. 
-* **Component Interactions**: Handled by [assets/js/bitstream.js](assets/js/bitstream.js) request payloads. Uses classes like `BitStream_OG_Fetcher` to retrieve metadata and `BitStream_Content_Display` to count taxonomy tags.
+### [includes/class-client-data.php](includes/class-client-data.php)
+* **Description**: The data every BitStream script receives as `bitstream_ajax` (localized on `bitstream-js` in `bitstream.php` and on the block editor script).
 * **Classes & Functions**:
-  * `BitStream_Ajax_Handlers`: Primary AJAX router.
-    * `__construct()`: Maps the AJAX hooks to class methods.
-    * `get_localized_data()`: Generates localized parameters (AJAX URLs, nonces, settings, `preset_moods` (`PRESET_MOODS`) and the user's moods, `sw_url` / `sw_scope` from `BitStream_PWA_Manager`, `max_upload_bytes`, `max_media` (`MAX_MEDIA`, 10), `media_types` (`media_types_by_extension()`), `is_logged_in`) for outputting to frontend scripts. Includes a `vendor` map (`twemoji_base`, `emoji_data`, `fa_icons`, `html_to_image`) so scripts never hardcode library URLs or versions, and `font_awesome` (provider info from `BitStream_Font_Awesome::client_data()`).
-    * `sanitize_live_preview_markup($markup)`: Strips recursive elements (like comments and forms) to ensure safe live card pre-rendering inside the composer.
-    * `get_valid_attachment_id($id, $context_post_id)` / `parse_attachment_ids($raw, $context_post_id)`: Attachment IDs the user may show in a bit (readable, or already attached to the bit being edited).
-    * `can_claim_attachment($id, $post_id)`: Whether the user may take ownership of an attachment (re-parent it, let deleting the bit delete it): editable by the user, or already attached to that bit.
-    * `ensure_can_publish($post_status)`: Stops composer saves that would publish or schedule without the `bit` type's `publish_posts` capability (Contributors save drafts only).
-    * `assign_attachments_to_bit($post_id, $attachment_ids)`: Records the bit's media; only claimable attachments are re-parented to the bit (others' media is shown, never taken over).
-    * `cleanup_bit_attachments($post_id)`: On bit deletion, deletes unused media whose parent is that bit (never borrowed media).
+  * `BitStream_Client_Data`
+    * `get_localized_data()` (static): Generates localized parameters (AJAX URLs, nonces, settings, `preset_moods` (`PRESET_MOODS`) and the user's moods, `sw_url` / `sw_scope` from `BitStream_PWA_Manager`, `max_upload_bytes`, `max_media` (`MAX_MEDIA`, 10), `media_types` (`media_types_by_extension()`), `is_logged_in`) for outputting to frontend scripts. Includes a `vendor` map (`twemoji_base`, `emoji_data`, `fa_icons`, `html_to_image`) so scripts never hardcode library URLs or versions, and `font_awesome` (provider info from `BitStream_Font_Awesome::client_data()`).
+
+### [includes/class-media.php](includes/class-media.php)
+* **Description**: Static media helpers shared by uploads, the composer, crops and the PWA share target: accepted types and sizes, creating attachments, the attachment JSON, which attachments a user may use or claim, and the media markup stored in a bit.
+* **Component Interactions**: Used by the classes in `includes/ajax/`, `BitStream_Bit_Media`, `BitStream_PWA_Manager` and `bitstream.php` (`filter_upload_mimes`).
+* **Classes & Functions**:
+  * `BitStream_Media`
+    * Constants: `MAX_MEDIA` (10, sent as `bitstream_ajax.max_media`), `EXTRA_VIDEO_MIMES`, `WEB_IMAGE_EXTENSIONS`, `MAX_PARALLEL_UPLOADS` (5).
+    * `get_valid_attachment_id($id, $context_post_id)` / `parse_attachment_ids($raw, $context_post_id)` (static): Attachment IDs the user may show in a bit (readable, or already attached to the bit being edited).
+    * `can_claim_attachment($id, $post_id)` (static): Whether the user may take ownership of an attachment (re-parent it, let deleting the bit delete it): editable by the user, or already attached to that bit.
     * `create_attachment($file_path, ...)` (static): The one way BitStream turns a file into an attachment (type check against `allowed_media_mimes()`, HEIC → JPEG, metadata, `mark_as_bitstream_media()`); used by uploads, the share target, crops and rebit-image imports. `attachment_payload($id)` (static) is the one attachment JSON (`id, url, full_web_url, preview_url, width, height, mime`).
+    * `max_upload_bytes()` (static): `max(wp_max_upload_size(), 256 MB)`, filterable with `bitstream_max_upload_size`. `allowed_media_mimes()` (static): WordPress's allowed types limited to `image/*` and `video/*`. `media_types_by_extension()` (static): extension → MIME for those plus `EXTRA_VIDEO_MIMES`, sent to the browser. `WEB_IMAGE_EXTENSIONS`: types shown as they are (others, such as HEIC, through a JPEG size).
+    * `get_best_preview_url($attachment_id, $fallback_url)`: Resolves highest-quality browser-safe preview image URL for media attachments. `get_highest_res_web_url()` gives the full-size web image (HEIC: largest JPEG size); both pick sizes with `first_size_url($attachment_id, $sizes)`.
+    * `build_media_markup($attachment_ids)` (static): The media stored in a bit's content: one image (one image-tag builder with the `?t=` cache buster) or video, or a gallery whose items past the fourth carry `.bitstream-gallery-item-hidden` (styled in CSS; no inline styles or `data-mime`).
+    * `filename_with_extension($filename, $mime)` (static): Adds the extension of an allowed MIME type (`.mp4` for unknown videos); shared by the uploader and the PWA share target.
+
+### [includes/class-bit-media.php](includes/class-bit-media.php)
+* **Description**: Which attachments belong to a bit: records them when the bit is saved and deletes BitStream uploads when it is permanently deleted.
+* **Classes & Functions**:
+  * `BitStream_Bit_Media`
+    * `assign_attachments_to_bit($post_id, $attachment_ids)` (static): Records the bit's media; only claimable attachments are re-parented to the bit (others' media is shown, never taken over).
+    * `cleanup_bit_attachments($post_id)` (static; `collect_bit_attachment_ids()` lists them): On bit deletion, deletes unused media whose parent is that bit (never borrowed media).
+    * `handle_before_delete_post($post_id)`: Runs `cleanup_bit_attachments()` for bits.
+* **Registered Hooks**:
+  * Action: `before_delete_post` -> `handle_before_delete_post`
+
+### [includes/class-share-images.php](includes/class-share-images.php)
+* **Description**: Cached "share as image" cards.
+* **Component Interactions**: Settings → Advanced and Reset call `clear_all_share_images()`; the composer clears a bit's image when saving it.
+* **Classes & Functions**:
+  * `BitStream_Share_Images`
     * `clear_all_share_images()` (static): Deletes cached share-image PNGs and their meta (Settings → Advanced, Reset).
     * `handle_save_share_image()`: Receives client-side canvas-drawn cards (users who can edit the bit; decoded data must be a real PNG ≤ `MAX_SHARE_IMAGE_BYTES`, 8 MB), stores them in `/uploads/bitstream-shares/`, and links them via post meta.
-    * `handle_upload_media()` / `handle_upload_media_chunk()`: Accepts chunked multi-part files for large file uploading. A new chunked upload needs a free slot (`prepare_chunk_slot()`: at most `MAX_PARALLEL_UPLOADS` = 5 active in the last hour per user; that user's unfinished uploads older than a day are deleted). Both refuse files over `max_upload_bytes()` (chunked uploads check the parts received so far) and pass `allowed_media_mimes()` as the `mimes` override.
-    * `max_upload_bytes()` (static): `max(wp_max_upload_size(), 256 MB)`, filterable with `bitstream_max_upload_size`. `allowed_media_mimes()` (static): WordPress's allowed types limited to `image/*` and `video/*`. `media_types_by_extension()` (static): extension → MIME for those plus `EXTRA_VIDEO_MIMES`, sent to the browser. `WEB_IMAGE_EXTENSIONS`: types shown as they are (others, such as HEIC, through a JPEG size).
-    * `handle_crop_media()`: Crops images based on client coordinates using GD or Imagick.
-    * `get_best_preview_url($attachment_id, $fallback_url)`: Resolves highest-quality browser-safe preview image URL for media attachments. `get_highest_res_web_url()` gives the full-size web image (HEIC: largest JPEG size); both pick sizes with `first_size_url($attachment_id, $sizes)`.
-    * `build_media_markup($attachment_ids)` (private): The media stored in a bit's content: one image (one image-tag builder with the `?t=` cache buster) or video, or a gallery whose items past the fourth carry `.bitstream-gallery-item-hidden` (styled in CSS; no inline styles or `data-mime`).
+    * `clear_share_image_cache($post_id)` / `clear_share_image_cache_for_quoters($post_id)` (static): Delete a bit's cached share image (and those of bits quoting it); run when a bit is saved, updated or permanently deleted.
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_save_share_image`
+  * Action: `post_updated` -> `handle_post_updated`
+  * Action: `save_post_bit` (20) -> `handle_save_post_bit`
+  * Action: `before_delete_post` -> `handle_before_delete_post`
+
+### [includes/class-likes.php](includes/class-likes.php)
+* **Description**: Likes and their counts.
+* **Classes & Functions**:
+  * `BitStream_Likes`
+    * `handle_like()`: Like/unlike. Logged-in users need the like nonce; logged-out visitors need none (cached pages) but must pass `BitStream_PWA_Manager::is_trusted_share_request()` and the `like` rate limit (60/hour per IP), and are identified by a random `bitstream_voter` cookie stored only as an HMAC. `apply_like($post_id, $identifier, $like)` (static) keeps one `_bitstream_like_voter` meta row per voter and recounts `_bitstream_likes` under a MySQL named lock; `migrate_legacy_likes()` converts the pre-4.0 `_bitstream_liked_by` array. `render_card()` adds `liked` to the button for the signed-in user who liked it; the timeline uses the returned `liked` and keeps `localStorage` only for logged-out visitors (cached pages).
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_like`, `wp_ajax_nopriv_bitstream_like`
+
+### [includes/class-moods.php](includes/class-moods.php)
+* **Description**: Preset and custom moods.
+* **Classes & Functions**:
+  * `BitStream_Moods`
+    * `PRESET_MOODS`: The moods every composer offers (sent as `bitstream_ajax.preset_moods`).
+    * `handle_save_custom_moods()`: Persists user-defined emotion overrides; renames (`edits`, sent by the composer's mood editor) update the author's bits and clear `bitstream_emotion_counts`.
+    * `maybe_save_custom_mood_to_list($user_id, $emoji, $emotion)` (static): Adds a mood used in a bit to its author's custom moods (called when a bit is saved).
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_save_custom_moods`
+
+### AJAX endpoints ([includes/ajax/](includes/ajax/))
+* **Description**: One class per area, each registering its own `wp_ajax_*` hooks in its constructor (components created in `BitStream_Plugin::init_components()`: `composer_ajax`, `media_ajax`, `feed_ajax`, `link_preview_ajax`, `rebit_mappings_ajax`). Requests come from the scripts in `assets/js/` through `BitStream.ajax()`.
+
+### [includes/ajax/class-composer-ajax.php](includes/ajax/class-composer-ajax.php)
+* **Description**: Saving a bit or rebit (new, edited, draft, scheduled), loading a bit into the composer, and deleting a bit.
+* **Component Interactions**: Uses `BitStream_Media`, `BitStream_Bit_Media`, `BitStream_Share_Images`, `BitStream_Moods`, `BitStream_Link_Data`.
+* **Classes & Functions**:
+  * `BitStream_Composer_Ajax`
+    * `ensure_can_publish($post_status)`: Stops composer saves that would publish or schedule without the `bit` type's `publish_posts` capability (Contributors save drafts only).
     * `read_bit_text()` (private): The composer's `bit_content`, unslashed and HTML-escaped (`htmlspecialchars`, quotes kept): bit text is plain text, so a `<` is kept and typed tags stay text (`BitStream_Bit::text()` decodes it back for editing). Used by both save branches.
     * `assemble_post_content($content, $attachment_ids)`: Appends media gallery markup to post content.
     * `persist_common_metadata($post_id, $author_id, $attachment_ids, $mood_emoji, $mood_emotion)`: Handles attachment ownership, mood meta, and post-count cache invalidation.
     * `build_composer_response($post_id, $is_update, $save_as_draft, $schedule, $item_label)`: Sends the composer's reply: `message`, `post_id`, `is_scheduled` (all the script reads; it then opens the feed or the Scheduled list).
     * `handle_submit_composer()`: Validates and saves incoming post submissions as published, scheduled, or drafts.
-    * `handle_like()`: Like/unlike. Logged-in users need the like nonce; logged-out visitors need none (cached pages) but must pass `BitStream_PWA_Manager::is_trusted_share_request()` and the `like` rate limit (60/hour per IP), and are identified by a random `bitstream_voter` cookie stored only as an HMAC. `apply_like($post_id, $identifier, $like)` (static) keeps one `_bitstream_like_voter` meta row per voter and recounts `_bitstream_likes` under a MySQL named lock; `migrate_legacy_likes()` converts the pre-4.0 `_bitstream_liked_by` array. `render_card()` adds `liked` to the button for the signed-in user who liked it; the timeline uses the returned `liked` and keeps `localStorage` only for logged-out visitors (cached pages).
     * `handle_delete_post()`: Moves a bit the user may delete to the Trash (`wp_trash_post`); media is cleaned up by `handle_before_delete_post` when the Trash is emptied.
-    * `handle_load_more()`: Renders paginated masonry cards, `per_page` at a time (the feed's `data-per-page`, from `[bitstream posts_per_page]`, capped at 100). Read-only, so only logged-in requests check the nonce (cached pages keep working for visitors).
-    * `handle_fetch_og_data()`: Link metadata for the composer (a `post_id` is only read/written when the user can edit that bit, through `BitStream_Link_Data::save()`): the embed card summary when a provider handles the URL (`BitStream_Embeds::fetch_card`), otherwise OpenGraph.
-    * `handle_render_rebit_preview()`: Live rebit preview: renders the embed card directly (`BitStream_Embed_Renderer`), or for plain links `BitStream_Content_Display::render_link_card()` from `BitStream_Link_Data::resolve()` (nothing is written to the database).
-    * `read_link_fields($post_id)` (private): The composer's link fields (title, description, image, removed flag, validated image attachment) for `BitStream_Link_Data`.
-    * `get_rebit_embed_preview_data($url)` (private): `is_embeddable` / `embed_type` (provider id) for the composer, from `BitStream_Embeds::provider_for()`.
+    * `read_link_fields($post_id)` (static; also used by the live rebit preview): The composer's link fields (title, description, image, removed flag, validated image attachment) for `BitStream_Link_Data`.
     * `handle_get_post_edit_data()`: Edit data for a bit the user can edit (`build_edit_data()`): used by Edit, Quote-editing and by opening a draft or scheduled bit from the Drafts/Scheduled lists.
     * `bit_user_can_or_stop($post_id, $cap)` (private): The bit if the user has `$cap` (`edit_post`/`delete_post`) on it, otherwise an AJAX error ("Post not found." / "Insufficient permissions.", 403). Used by save (editing), delete and load-for-edit.
-    * `build_edit_data($post)` (private): One payload for all composer loads: text (`editable_text()`), status, attachments, schedule, mood, rebit URL/OG values/`rebit_attachment_id`, and `quote_post_id` + `quote_preview_html`.
-    * `editable_text($content)` (static): Post content without the gallery markup (nesting-aware, so the "+N" overlay never leaks), quote shortcodes or tags, for the composer text box.
-    * `filename_with_extension($filename, $mime)` (static): Adds the extension of an allowed MIME type (`.mp4` for unknown videos); shared by the uploader and the PWA share target.
+    * `build_edit_data($post)` (private): One payload for all composer loads: text (`BitStream_Bit::text()`), status, attachments, schedule, mood, rebit URL/OG values/`rebit_attachment_id`, and `quote_post_id` + `quote_preview_html`.
     * `read_attachment_ids($edit_post_id)` (at most `MAX_MEDIA`), `resolve_save_status($schedule, $as_draft, $editing_post)`, `save_bit_post(...)`, `save_quoted_bit($post_id, $quote_post_id, $clear_if_none)` (private): The save steps shared by the bit and rebit branches of `handle_submit_composer()`.
-    * `handle_save_custom_moods()`: Persists user-defined emotion overrides; renames (`edits`, sent by the composer's mood editor) update the author's bits and clear `bitstream_emotion_counts`.
+    * `build_schedule_args()`: Post status and dates from the composer's schedule fields (`bit_schedule_utc` preferred).
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_submit_composer`, `wp_ajax_bitstream_get_post_edit_data`, `wp_ajax_bitstream_delete_post`
+
+### [includes/ajax/class-media-ajax.php](includes/ajax/class-media-ajax.php)
+* **Description**: Uploads (whole and chunked), attachment data and cropping.
+* **Classes & Functions**:
+  * `BitStream_Media_Ajax`
+    * `handle_upload_media()` / `handle_upload_media_chunk()`: Accepts chunked multi-part files for large file uploading. A new chunked upload needs a free slot (`prepare_chunk_slot()`: at most `MAX_PARALLEL_UPLOADS` = 5 active in the last hour per user; that user's unfinished uploads older than a day are deleted). Both refuse files over `max_upload_bytes()` (chunked uploads check the parts received so far) and pass `allowed_media_mimes()` as the `mimes` override.
+    * `handle_crop_media()`: Crops images based on client coordinates using GD or Imagick.
+    * `handle_get_attachment_data()` / `handle_prepare_rebit_image_for_crop()`: The composer payload of an attachment, and a rebit's link image imported for cropping.
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_upload_media`, `wp_ajax_bitstream_upload_media_chunk`, `wp_ajax_bitstream_get_attachment_data`, `wp_ajax_bitstream_prepare_rebit_image_for_crop`, `wp_ajax_bitstream_crop_media`
+
+### [includes/ajax/class-feed-ajax.php](includes/ajax/class-feed-ajax.php)
+* **Description**: Load More / infinite scroll and the quote preview.
+* **Classes & Functions**:
+  * `BitStream_Feed_Ajax`
+    * `handle_load_more()`: Renders paginated masonry cards, `per_page` at a time (the feed's `data-per-page`, from `[bitstream posts_per_page]`, capped at 100). Read-only, so only logged-in requests check the nonce (cached pages keep working for visitors).
+    * `handle_get_quote_preview()`: The quoted bit's card for the composer's quote preview (published, unprotected bits, or bits the user can read).
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_load_more`, `wp_ajax_nopriv_bitstream_load_more`, `wp_ajax_bitstream_get_quote_preview`
+
+### [includes/ajax/class-link-preview-ajax.php](includes/ajax/class-link-preview-ajax.php)
+* **Description**: A bit's link in the composer: metadata and the live rebit preview.
+* **Component Interactions**: Uses `BitStream_Embeds`, `BitStream_Link_Data`, `BitStream_OG_Fetcher`.
+* **Classes & Functions**:
+  * `BitStream_Link_Preview_Ajax`
+    * `sanitize_live_preview_markup($markup)`: Strips recursive elements (like comments and forms) to ensure safe live card pre-rendering inside the composer.
+    * `handle_fetch_og_data()`: Link metadata for the composer (a `post_id` is only read/written when the user can edit that bit, through `BitStream_Link_Data::save()`): the embed card summary when a provider handles the URL (`BitStream_Embeds::fetch_card`), otherwise OpenGraph.
+    * `handle_render_rebit_preview()`: Live rebit preview: renders the embed card directly (`BitStream_Embed_Renderer`), or for plain links `BitStream_Content_Display::render_link_card()` from `BitStream_Link_Data::resolve()` (nothing is written to the database).
+    * `get_rebit_embed_preview_data($url)` (private): `is_embeddable` / `embed_type` (provider id) for the composer, from `BitStream_Embeds::provider_for()`.
+* **Registered Hooks**:
+  * AJAX: `wp_ajax_bitstream_fetch_og_data`, `wp_ajax_bitstream_render_rebit_preview`
+
+### [includes/ajax/class-rebit-mappings-ajax.php](includes/ajax/class-rebit-mappings-ajax.php)
+* **Description**: The ReBit Mappings hub (data in `BitStream_ReBit_Mappings`).
+* **Classes & Functions**:
+  * `BitStream_Rebit_Mappings_Ajax`
     * `handle_save_rebit_mapping()`: Validates and saves new or edited ReBit domain mappings.
     * `handle_delete_rebit_mapping()`: Removes custom ReBit domain mappings.
     * `handle_reset_rebit_mappings()`: Restores factory default domain mappings.
 * **Registered Hooks**:
-  * AJAX Actions: `wp_ajax_bitstream_like`, `wp_ajax_nopriv_bitstream_like`, `wp_ajax_bitstream_load_more`, `wp_ajax_nopriv_bitstream_load_more`, `wp_ajax_bitstream_fetch_og_data`, `wp_ajax_bitstream_render_rebit_preview`, `wp_ajax_bitstream_submit_composer`, `wp_ajax_bitstream_upload_media`, `wp_ajax_bitstream_upload_media_chunk`, `wp_ajax_bitstream_prepare_rebit_image_for_crop`, `wp_ajax_bitstream_crop_media`, `wp_ajax_bitstream_delete_post`, `wp_ajax_bitstream_get_post_edit_data`, `wp_ajax_bitstream_get_quote_preview`, `wp_ajax_bitstream_get_attachment_data`, `wp_ajax_bitstream_save_share_image`, `wp_ajax_bitstream_save_custom_moods`, `wp_ajax_bitstream_save_rebit_mapping`, `wp_ajax_bitstream_delete_rebit_mapping`, `wp_ajax_bitstream_reset_rebit_mappings`.
-  * Action: `before_delete_post` -> `handle_before_delete_post`
-  * Action: `post_updated` -> `handle_post_updated`
+  * AJAX: `wp_ajax_bitstream_save_rebit_mapping`, `wp_ajax_bitstream_delete_rebit_mapping`, `wp_ajax_bitstream_reset_rebit_mappings`
 
 ### [includes/class-shortcodes.php](includes/class-shortcodes.php)
 * **Description**: Houses frontend HTML construction and registers the main timeline shortcodes.
@@ -140,7 +219,7 @@ This index serves as the primary map for understanding the backend and frontend 
 
 ### [includes/class-og-fetcher.php](includes/class-og-fetcher.php)
 * **Description**: OpenGraph scraper for ordinary links (social networks, video and music services are handled by the embed providers in `includes/embeds/`).
-* **Component Interactions**: Used by `class-ajax-handlers.php` (composer fetch, preview, save) and `save_rebit_og_data()` for links no embed provider handles.
+* **Component Interactions**: Used by `BitStream_Link_Preview_Ajax` / `BitStream_Composer_Ajax` (composer fetch, preview, save) and `save_rebit_og_data()` for links no embed provider handles.
 * **Classes & Functions**:
   * `BitStream_OG_Fetcher`: Metadata fetch utility.
     * `fetch_og_data($url)`: Queries a 24h transient, then WordPress core oEmbed, then an SSRF-protected HTTP GET (user agent `BitStream_Embeds::USER_AGENT`, filter `bitstream_og_user_agent`). The page is parsed with the article provider's helpers (`BitStream_Embed_Provider_Article::meta_tags()`, `json_ld_article()`, `ld_image()`, `absolute()`): OpenGraph, then Twitter, then JSON-LD, then `<title>`. Non-UTF-8 pages are converted with `mb_convert_encoding()`; common labels mbstring lacks are mapped (`ISO-8859-8-I`, `ks_c_5601-1987`) and a charset PHP does not know is read as is (no `ValueError`).
@@ -244,7 +323,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `is_trusted_share_request()`: Share-target POSTs must come from the OS share sheet (`Sec-Fetch-Site: none`) or this site (`same-origin`); without Fetch Metadata, by Origin/Referer host.
     * `serve_service_worker()` / `serve_manifest()`: Renders files on query matches.
     * `handle_shortcut_requests()`: Intercepts shortcut paths to load the composer.
-    * `handle_media_share()` / `handle_single_file_upload()`: Processes Web Share Target upload items (cross-site POSTs refused; files go through `BitStream_Ajax_Handlers::create_attachment()`; logged-out hand-offs rate-limited and stored in `bitstream_shared_*` transients with the extracted link and cleaned text).
+    * `handle_media_share()` / `handle_single_file_upload()`: Processes Web Share Target upload items (cross-site POSTs refused; files go through `BitStream_Media::create_attachment()`; logged-out hand-offs rate-limited and stored in `bitstream_shared_*` transients with the extracted link and cleaned text).
     * `share_composer_url($url, $title, $text, $media_ids, $default_tab)` (private): The composer link for a share (POST share target and the `new-rebit` shortcut). `read_share_request($_POST|$_GET, $prefix)` (static): the share's text/title/url (`{$prefix}text` first), sanitized and capped (5000/500/2000 characters) and never decoded twice, for the share target (logged in or out), the `new-rebit` shortcut and the composer (`shared_*`). `share_fields($url, $title, $text)` (static): the share as the composer takes it (also used by `render_composer_form()`). `extract_share_url()` / `clean_share_text()` (static): the share's link (trailing sentence punctuation and unbalanced brackets dropped by `trim_url_punctuation($url)`) and the text without it or the punctuation after it, line breaks kept (also used by the composer; the browser copy in `bitstream-composer.js` handles files shared through the service worker).
     * `generate_vapid_keys()` / `get_vapid_keys()`: Encryption key utilities.
     * `push_subject()` (static): The VAPID subject: the Settings value, or `mailto:` + the admin email (sending and Settings → Notifications).

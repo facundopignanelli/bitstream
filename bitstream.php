@@ -125,7 +125,7 @@ class BitStream_Plugin
             true
         );
 
-        wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Ajax_Handlers::get_localized_data());
+        wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Client_Data::get_localized_data());
     }
 
     /**
@@ -158,7 +158,16 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-feed-query.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-feed-sidebar.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-post-type.php';
-        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-ajax-handlers.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-client-data.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-media.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-bit-media.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-share-images.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-likes.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-moods.php';
+        // AJAX endpoints, one class per area.
+        foreach (['composer', 'media', 'feed', 'link-preview', 'rebit-mappings'] as $endpoint) {
+            require_once BITSTREAM_PLUGIN_PATH . 'includes/ajax/class-' . $endpoint . '-ajax.php';
+        }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-settings-actions.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-og-fetcher.php';
@@ -196,7 +205,15 @@ class BitStream_Plugin
         $this->components['font_awesome'] = new BitStream_Font_Awesome();
         $this->components['colors'] = new BitStream_Colors();
         $this->components['post_type'] = new BitStream_Post_Type();
-        $this->components['ajax_handlers'] = new BitStream_Ajax_Handlers();
+        $this->components['bit_media'] = new BitStream_Bit_Media();
+        $this->components['share_images'] = new BitStream_Share_Images();
+        $this->components['likes'] = new BitStream_Likes();
+        $this->components['moods'] = new BitStream_Moods();
+        $this->components['composer_ajax'] = new BitStream_Composer_Ajax();
+        $this->components['media_ajax'] = new BitStream_Media_Ajax();
+        $this->components['feed_ajax'] = new BitStream_Feed_Ajax();
+        $this->components['link_preview_ajax'] = new BitStream_Link_Preview_Ajax();
+        $this->components['rebit_mappings_ajax'] = new BitStream_Rebit_Mappings_Ajax();
         $this->components['shortcodes'] = new BitStream_Shortcodes();
         $this->components['settings_actions'] = new BitStream_Settings_Actions();
         $this->components['og_fetcher'] = new BitStream_OG_Fetcher();
@@ -410,7 +427,7 @@ class BitStream_Plugin
             return $mimes;
         }
 
-        foreach (BitStream_Ajax_Handlers::EXTRA_VIDEO_MIMES as $extensions => $mime) {
+        foreach (BitStream_Media::EXTRA_VIDEO_MIMES as $extensions => $mime) {
             foreach (explode('|', $extensions) as $ext) {
                 if (!isset($mimes[$ext])) {
                     $mimes[$ext] = $mime;

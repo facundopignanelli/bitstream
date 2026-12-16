@@ -785,7 +785,7 @@ class BitStream_PWA_Manager {
             if ($orig_filename === '' || $orig_filename === 'blob') {
                 $orig_filename = (strpos($mime, 'video/') === 0 ? 'shared-video-' : 'shared-image-') . time();
             }
-            $file['name'] = BitStream_Ajax_Handlers::filename_with_extension($orig_filename, $mime);
+            $file['name'] = BitStream_Media::filename_with_extension($orig_filename, $mime);
         }
 
         /** Marks the rest of this request as a BitStream upload (metadata stripping, video types). */
@@ -796,7 +796,7 @@ class BitStream_PWA_Manager {
         // wp_handle_upload() checks the file's real type; only images and videos are accepted.
         $upload_overrides = [
             'test_form' => false,
-            'mimes'     => BitStream_Ajax_Handlers::allowed_media_mimes(),
+            'mimes'     => BitStream_Media::allowed_media_mimes(),
         ];
         $uploaded_file = wp_handle_upload($file, $upload_overrides);
 
@@ -807,7 +807,7 @@ class BitStream_PWA_Manager {
 
         // Same rules as composer uploads: images and videos only, HEIC becomes JPEG.
         try {
-            return BitStream_Ajax_Handlers::create_attachment($uploaded_file['file'], (string) $title);
+            return BitStream_Media::create_attachment($uploaded_file['file'], (string) $title);
         } catch (Exception $e) {
             BitStream_Error_Logger::log('Shared file not added: ' . $e->getMessage(), 'warning');
             return false;

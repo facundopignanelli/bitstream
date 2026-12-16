@@ -347,7 +347,7 @@ class BitStream_Admin_Interface
         }
 
         // 3. Share images, BitStream's post meta, per-user data (moods, counts) and every setting.
-        BitStream_Ajax_Handlers::clear_all_share_images();
+        BitStream_Share_Images::clear_all_share_images();
         foreach (['_bitstream_uploaded_via_composer', '_bitstream_upload_created_at', '_bitstream_attachment_id', '_bitstream_attachment_ids'] as $meta_key) {
             $wpdb->delete($wpdb->postmeta, ['meta_key' => $meta_key], ['%s']);
         }

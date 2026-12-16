@@ -1,0 +1,54 @@
+<?php
+/**
+ * The data every BitStream script gets as `bitstream_ajax` (URLs, nonces, limits, vendor
+ * files, moods, hashtags).
+ *
+ * @package BitStream
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class BitStream_Client_Data
+{
+    /**
+     * Get common AJAX data for localization
+     */
+    public static function get_localized_data()
+    {
+        return [
+            'ajax_url'           => admin_url('admin-ajax.php'),
+            'like_nonce'         => wp_create_nonce('bitstream_like_nonce'),
+            'load_more_nonce'    => wp_create_nonce('bitstream_load_more_nonce'),
+            'og_fetch_nonce'     => wp_create_nonce('bitstream_og_fetch_nonce'),
+            'media_upload_nonce' => wp_create_nonce('bitstream_media_upload_nonce'),
+            'media_crop_nonce'   => wp_create_nonce('bitstream_media_crop_nonce'),
+            'delete_post_nonce'  => wp_create_nonce('bitstream_delete_post_nonce'),
+            'composer_submit_nonce'=> wp_create_nonce('bitstream_composer_submit_nonce'),
+            'feed_url'           => BitStream_Shortcodes::get_feed_page_url(),
+            'composer_url'       => BitStream_Shortcodes::get_feed_page_url(),
+            'plugin_url'         => BITSTREAM_PLUGIN_URL,
+            'sw_url'             => BitStream_PWA_Manager::service_worker_url(),
+            'sw_scope'           => BitStream_PWA_Manager::service_worker_scope(),
+            'max_upload_bytes'   => BitStream_Media::max_upload_bytes(),
+            'max_media'          => BitStream_Media::MAX_MEDIA,
+            'media_types'        => BitStream_Media::media_types_by_extension(),
+            'is_logged_in'       => is_user_logged_in(),
+            'vendor'             => [
+                'twemoji_base'  => bitstream_vendor('twemoji', 'assets_base'),
+                'emoji_data'    => bitstream_vendor_url('emoji-data', 'emoji.json'),
+                'fa_icons'      => bitstream_vendor_url('fontawesome', 'icons.json'),
+                'html_to_image' => bitstream_vendor_url('html-to-image', 'html-to-image.js'),
+            ],
+            'font_awesome'       => BitStream_Font_Awesome::client_data(),
+            'save_share_image_nonce' => wp_create_nonce('bitstream_save_share_image_nonce'),
+            'rebit_mappings_nonce' => wp_create_nonce('bitstream_rebit_mappings_nonce'),
+            'preset_moods'       => BitStream_Moods::PRESET_MOODS,
+            'custom_moods'       => is_user_logged_in() ? (get_user_meta(get_current_user_id(), '_bitstream_custom_moods', true) ?: []) : [],
+            // Only the composer's autocomplete uses it: visitors get none, writers the 500 most used.
+            'hashtags'           => current_user_can('edit_posts') ? array_slice(BitStream_Content_Display::get_hashtag_counts(), 0, 500, true) : [],
+            'embeds_i18n'        => ['more' => __('Show more', 'bitstream'), 'less' => __('Show less', 'bitstream')],
+        ];
+    }
+}
