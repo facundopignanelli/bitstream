@@ -224,8 +224,7 @@ class BitStream_Shortcodes
         ?>
         <div id="bitstream-push-widget-container" class="bitstream-push-widget-container" style="display: none;">
             <a href="#" role="button" data-vapid-public="<?php echo esc_attr($vapid_public); ?>"
-                class="<?php echo esc_attr(trim($class . ' bitstream-quick-action-link bitstream-push-subscribe-btn')); ?>"
-                style="cursor: pointer;">
+                class="<?php echo esc_attr(trim($class . ' bitstream-quick-action-link bitstream-push-subscribe-btn')); ?>">
                 <i class="fa-solid fa-bell" aria-hidden="true"></i>
                 <span>Get Notifications</span>
             </a>
@@ -358,8 +357,7 @@ class BitStream_Shortcodes
                 </header>
                 <div class="bitstream-composer-modal-body">
                     <div class="bitstream-composer-top-bar hide-on-mobile">
-                        <h3 class="bitstream-feed-sidebar-title"
-                            style="color: var(--bitstream-accent, #2c6e49); margin-bottom: 0;">Post a Bit</h3>
+                        <h3 class="bitstream-feed-sidebar-title bitstream-composer-title">Post a Bit</h3>
                     </div>
                     <form class="bitstream-sidebar-composer-form bitstream-composer-form"
                         data-composer-type="<?php echo esc_attr($composer_type_prefill); ?>">
@@ -383,12 +381,12 @@ class BitStream_Shortcodes
                             </button>
                         </div>
 
-                        <div class="bs-textarea-container" style="position: relative; width: 100%;">
+                        <div class="bs-textarea-container">
                             <div id="bitstream-quick-bit-content" class="bitstream-composer-field bitstream-composer-textarea"
                                 contenteditable="plaintext-only" role="textbox" aria-multiline="true"
-                                data-placeholder="What's on your mind?" style="padding-right: 36px;"><?php echo esc_html($bit_content_prefill); ?></div>
+                                data-placeholder="What's on your mind?"><?php echo esc_html($bit_content_prefill); ?></div>
                             <input type="hidden" id="bitstream-quick-bit-content-value" name="bit_content" value="<?php echo esc_attr($bit_content_prefill); ?>">
-                            <button type="button" class="bs-insert-emoji-btn" data-target-input="#bitstream-quick-bit-content" title="Insert Emoji" aria-label="Insert Emoji" style="position: absolute; right: 8px; bottom: 8px; background: none; border: none; font-size: 1.1rem; color: var(--bitstream-text-subtle, #94a3b8); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; transition: color 0.15s;">
+                            <button type="button" class="bs-insert-emoji-btn" data-target-input="#bitstream-quick-bit-content" title="Insert Emoji" aria-label="Insert Emoji">
                                 <i class="fa-regular fa-face-smile" aria-hidden="true"></i>
                             </button>
                         </div>
@@ -711,9 +709,8 @@ class BitStream_Shortcodes
                             <div class="bitstream-composer-status bitstream-sidebar-composer-status" aria-live="polite"></div>
 
                             <!-- Submit Row -->
-                            <div class="bitstream-composer-submit-row" style="width: 100%;">
-                                <button type="submit" class="bitstream-composer-submit bitstream-composer-submit"
-                                    style="width: 100%;">Post Bit</button>
+                            <div class="bitstream-composer-submit-row">
+                                <button type="submit" class="bitstream-composer-submit">Post Bit</button>
                             </div>
                         </div>
                     </form>
@@ -818,7 +815,7 @@ class BitStream_Shortcodes
                         <button type="button" class="bitstream-composer-modal-close" data-composer-modal-close="<?php echo esc_attr($modal); ?>"
                             aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                     </header>
-                    <div class="bitstream-settings-tabs" style="padding: 0 1.4rem; margin-bottom: 0;">
+                    <div class="bitstream-settings-tabs bitstream-post-list-tabs">
                         <?php foreach ($filters as $filter => [$icon, $label]): ?>
                             <button type="button"
                                 class="bitstream-settings-tab <?php echo esc_attr($filter_class); ?><?php echo $filter === 'all' ? ' is-active' : ''; ?>"
@@ -874,15 +871,13 @@ class BitStream_Shortcodes
     {
         ob_start();
         ?>
-        <div class="bitstream-about-box"
-            style="font-size: 0.85rem; color: var(--wp--preset--color--secondary, #666); text-align: center;">
-            <p style="margin: 0 0 0.5rem; font-weight: 600;">
+        <div class="bitstream-about-box">
+            <p class="bitstream-about-version">
                 BitStream v<?php echo esc_html(BITSTREAM_VERSION); ?>
             </p>
-            <p style="margin: 0;">
-                <a href="https://github.com/facundopignanelli/bitstream" target="_blank" rel="noopener"
-                    style="color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
-                    <i class="fa-brands fa-github" aria-hidden="true" style="font-size: 1.1em;"></i> GitHub Repository
+            <p>
+                <a href="https://github.com/facundopignanelli/bitstream" target="_blank" rel="noopener" class="bitstream-about-link">
+                    <i class="fa-brands fa-github" aria-hidden="true"></i> GitHub Repository
                 </a>
             </p>
         </div>
@@ -1155,7 +1150,7 @@ class BitStream_Shortcodes
         echo $sidebar->archive_list($archive_rows); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
 
-        echo '<div class="bitstream-feed-sidebar" style="margin-top: 0.75rem;">';
+        echo '<div class="bitstream-feed-sidebar bitstream-feed-sidebar-types">';
         echo $sidebar->type_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '</div>'; // End filters panel
@@ -1186,7 +1181,7 @@ class BitStream_Shortcodes
         echo '<main class="bitstream-feed-main">';
 
         if (!empty($desktop_composer)) {
-            echo '<div class="bitstream-composer-container" style="margin-bottom: 1rem;">';
+            echo '<div class="bitstream-composer-container">';
             echo $desktop_composer;
             echo '</div>';
         }
@@ -1195,7 +1190,7 @@ class BitStream_Shortcodes
             echo '<div class="bitstream-active-filters" aria-label="Active filters">';
             if ($highlight_id > 0) {
                 $remove_url = $sidebar->url();
-                echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip bitstream-filter-chip-back" title="Go back to timeline"><i class="fa-solid fa-arrow-left" aria-hidden="true" style="margin-right: 6px;"></i> Go back</a>';
+                echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip bitstream-filter-chip-back" title="Go back to timeline"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Go back</a>';
             } else {
                 if ($selected_type !== 'all') {
                     if ($selected_type === 'rebits') {
@@ -1206,23 +1201,23 @@ class BitStream_Shortcodes
                         $type_label = 'Bits';
                     }
                     $remove_url = $sidebar->url(['type' => 'all']);
-                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">' . esc_html($type_label) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
+                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">' . esc_html($type_label) . ' <i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
                 }
                 if (!empty($selected_month_label)) {
                     $remove_url = $sidebar->url(['month' => '']);
-                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">' . esc_html($selected_month_label) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
+                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">' . esc_html($selected_month_label) . ' <i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
                 }
                 if (!empty($selected_search)) {
                     $remove_url = $sidebar->url(['search' => '']);
-                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">Search: ' . esc_html($selected_search) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
+                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">Search: ' . esc_html($selected_search) . ' <i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
                 }
                 if (!empty($selected_hashtag)) {
                     $remove_url = $sidebar->url(['hashtag' => '']);
-                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">#' . esc_html($selected_hashtag) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
+                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">#' . esc_html($selected_hashtag) . ' <i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
                 }
                 if (!empty($selected_emotion)) {
                     $remove_url = $sidebar->url(['emotion' => '']);
-                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">Emotion: ' . esc_html($selected_emotion) . ' <i class="fa-solid fa-xmark" aria-hidden="true" style="margin-left: 6px; font-size: 0.9em; opacity: 0.6;"></i></a>';
+                    echo '<a href="' . esc_url($remove_url) . '" class="bitstream-filter-chip" title="Remove filter">Emotion: ' . esc_html($selected_emotion) . ' <i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
                 }
                 echo '<a class="bitstream-filter-chip bitstream-filter-chip-clear" href="' . esc_url($base_filter_url) . '">Clear all</a>';
             }
@@ -1242,7 +1237,7 @@ class BitStream_Shortcodes
             }
 
             if ($infinite_scroll && $max > 1 && !$has_limit) {
-                echo '<div class="bitstream-scroll-trigger" style="height: 1px; margin-top: 20px;"></div>';
+                echo '<div class="bitstream-scroll-trigger"></div>';
             }
         } else {
             echo '<div class="' . $feed_classes . '">';
@@ -1436,7 +1431,7 @@ class BitStream_Shortcodes
         echo '<button type="button" class="bitstream-composer-modal-close" id="bs-about-modal-close-btn" aria-label="Close">';
         echo '<i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
         echo '</header>';
-        echo '<div class="bitstream-composer-modal-body" style="padding: 1.5rem 1.4rem;">';
+        echo '<div class="bitstream-composer-modal-body bitstream-about-body">';
         echo self::render_about_box(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '<footer class="bitstream-composer-modal-footer">';

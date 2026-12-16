@@ -869,7 +869,7 @@
             if (this.currentFilteredIcons.length === 0) {
                 this.iconGrid.innerHTML =
                     '<div class="bitstream-icon-empty">' +
-                    '<i class="fa-solid fa-face-meh" style="font-size: 2rem; color: var(--bitstream-text-subtle, #94a3b8);"></i>' +
+                    '<i class="fa-solid fa-face-meh" aria-hidden="true"></i>' +
                     '<span>No icons found matching "' + window.BitStream.escapeHtml(q) + '". You can type any Font Awesome class directly in the input.</span>' +
                     '</div>';
                 if (this.iconStatus) this.iconStatus.textContent = '0 icons found';

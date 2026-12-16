@@ -487,11 +487,11 @@ class BitStream_Content_Display
 
         echo '<div class="bit-rebit-preview-body">';
         if ($og_title) {
-            echo '<h4 style="margin:0 0 0.5rem;font-size:1.1rem;">'
+            echo '<h4 class="bit-rebit-preview-title">'
                 . '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener">' . wp_kses_post($og_title) . '</a></h4>';
         }
         if ($og_desc) {
-            echo '<p style="margin:0;font-size:0.95rem;color:var(--bitstream-text-secondary, #555);">' . wp_kses_post($og_desc) . '</p>';
+            echo '<p class="bit-rebit-preview-desc">' . wp_kses_post($og_desc) . '</p>';
         }
         if (!$og_desc) {
             echo '<a href="' . esc_url($rebit_url) . '" target="_blank" rel="noopener" class="bit-rebit-link">' . esc_html($rebit_url) . '</a>';
@@ -516,9 +516,9 @@ class BitStream_Content_Display
             $unavailable_text = $is_protected ? __('This bit is password protected.', 'bitstream') : __('Original Bit unavailable.', 'bitstream');
             ob_start();
         ?>
-            <div id="bit-quoted-missing-<?php echo esc_attr($post_id); ?>" class="bit-card bit-card-quoted-nested bit-card-quoted-unavailable" style="margin:0;padding:1rem;width:100%;max-width:none;box-sizing:border-box;border:1px solid var(--bitstream-border, #ddd);border-radius:15px;background:var(--bitstream-surface, #fff);">
-                <div class="bit-card-content" style="font-size:0.95rem;line-height:1.5;margin:0;">
-                    <p style="margin:0;color:var(--bitstream-text-secondary, #666);"><?php echo esc_html($unavailable_text); ?></p>
+            <div id="bit-quoted-missing-<?php echo esc_attr($post_id); ?>" class="bit-card bit-card-quoted-nested bit-card-quoted-unavailable">
+                <div class="bit-card-content">
+                    <p><?php echo esc_html($unavailable_text); ?></p>
                 </div>
             </div>
             <?php

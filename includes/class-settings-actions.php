@@ -196,15 +196,8 @@ class BitStream_Settings_Actions
         }
         delete_transient(self::notice_key());
 
-        $type = $notice['type'] ?? 'success';
-        if ($type === 'error') {
-            $style = 'border-left: 4px solid var(--bitstream-danger, #ef4444); background: var(--bitstream-danger-soft, #fef2f2); color: var(--bitstream-danger-strong, #c81e1e);';
-        } elseif ($type === 'info') {
-            $style = 'border-left: 4px solid var(--bitstream-border-strong, #72aee6); background: var(--bitstream-surface-muted, #f5f5f5);';
-        } else {
-            $style = 'border-left: 4px solid var(--bitstream-accent, #2c6e49); background: var(--bitstream-accent-soft, #f0f9f4);';
-        }
-
-        echo '<div class="bitstream-settings-notice is-' . esc_attr($type) . '" role="status" style="padding: 10px; margin-bottom: 1rem; ' . $style . '"><p style="margin: 0;">' . esc_html($notice['message'] ?? '') . '</p></div>';
+        $type = in_array($notice['type'] ?? '', ['error', 'info'], true) ? $notice['type'] : 'success';
+        // Styled by the .bitstream-settings .notice-* rules (colour tokens).
+        echo '<div class="notice notice-' . esc_attr($type) . ' bitstream-settings-notice is-' . esc_attr($type) . '" role="status"><p>' . esc_html($notice['message'] ?? '') . '</p></div>';
     }
 }

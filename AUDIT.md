@@ -753,6 +753,73 @@ the computed style of every element before and after.
   phone-only); keep one writer.
   *Done:* only `syncBottomNav()` sets it (the composer's write was overwritten right after anyway).
 
+## 5e. Fifth pass: hard-coded colours, inline styles, dead code (audit 2026-12-16)
+
+Found by searching CSS, JS and PHP for literal colours and `style="…"`, and by checking the
+remaining script selectors against the markup. Line numbers are as of commit `26dd822`.
+
+**Done 2026-12-16**: all items below. Backend 406/406 ("More dead code and hard-coded colours"
+block). The class moves were checked by comparing the computed style of every element before and
+after (feed, phone feed, logged-out feed, single bit). The only changes are the ones listed.
+
+### Bugs caused by this
+
+- [x] **White single-bit card in dark mode.** `.bitstream-single-wrapper .bit-card` used
+  `background: white` and `border: #e1e1e1`, so a bit's own page showed light text on a white card
+  when dark mode was on. *Done:* uses `--bitstream-surface` and `--bitstream-border`. (Dark mode is
+  new in 4.0, so this is not in the changelog.)
+- [x] **About text in dark mode.** The About box used the theme's `--wp--preset--color--secondary`
+  with a `#666` fallback: grey on black in dark mode. *Done:* `.bitstream-about-box` uses
+  `--bitstream-text-secondary`.
+
+### Hard-coded colours
+
+- [x] `bitstream.css`: the back link hover, editor URL colour, drop overlay, notice borders, mood
+  delete badge, skin-tone toggle hover, share-preview image border, the compose button icon and
+  the preset status pill used literals; seven `rgba(200, 30, 30, x)` reds. *Done:* all on tokens
+  (`color-mix()` with `--bitstream-danger` for the translucent reds).
+- [x] **Settings notices ×2.** `BitStream_Settings_Actions::render_notice()` printed inline
+  colours, while `bitstream.css` already styles `.bitstream-settings .notice-*` on the tokens.
+  *Done:* the notice prints the classes only.
+- [x] Share as image: the *Copy link* button had an inline `#64748b`. *Done:* uses the modal's
+  Cancel button class.
+- [x] **Status colours ×2.** `BitStream.setStatus()` set an inline colour, so the
+  `.bitstream-rebit-popover-status` colours in the CSS never applied. *Done:* it toggles
+  `.is-error`/`.is-success` and the CSS colours each status line (same colours as before).
+- [x] JS-built markup: the confirm dialog's message and *Save Draft* button, the icon picker's
+  empty state, the composer's "Rebit: <url>" note and the Share as image icons used inline styles.
+  *Done:* classes (`.bitstream-confirm-message`, `.bitstream-confirm-save-draft`,
+  `.bitstream-composer-rebit-note`); the *Save Draft* button is shown with `hidden`.
+
+### Inline styles moved to classes
+
+- [x] `class-shortcodes.php`: the composer title, text box, emoji button, submit row, post-list
+  tabs, About box and About modal body, the post-type sidebar, the composer container, the filter
+  chip icons and the scroll trigger. *Done:* the same values as CSS rules (the emoji and filter-chip
+  icon rules also target `svg.svg-inline--fa`). Only JS-toggled `display: none` remains.
+- [x] `class-content-display.php`: the link-preview fallback (title, description) and the
+  *Original Bit unavailable* card. *Done:* `.bit-rebit-preview-title`, `.bit-rebit-preview-desc`,
+  `.bit-card.bit-card-quoted-unavailable`.
+
+### Dead code
+
+- [x] `applyCommentStyles()` (`bitstream-timeline.js`) styled `.bit-comments-list`, which nothing
+  prints, not even in 3.4.1. *Done:* removed.
+- [x] `bitstream-uploader.js` still looked for `.bitstream-media-remove`, `.bitstream-media-crop`
+  and `.bitstream-media-progress-container`, which the old media modal printed. *Done:* removed.
+- [x] The audio title lookup also tried `.bitstream-rebit-preview-title`, which is never printed.
+  *Done:* removed.
+
+### Kept on purpose
+
+- `BitStream.Composer.cancelEdit` and `BitStream.setColorScheme`: small public API.
+- `BitStream_Colors::reset_cache()` / `contrast_ratio()`: used by the tests.
+- Skin-tone swatches, the colour-wheel swatch, the block editor's WordPress colour and the share
+  image's iframe placeholder (`#1e293b`, part of the captured picture): literal on purpose.
+- Shadows and backdrops (`rgba(0, 0, 0, x)`) and always-dark UI (lightbox, toasts, cropper).
+- `style="display: none;"` on the push widget, the file input and the unsupported-device box:
+  JS shows them.
+
 ---
 
 ## Plan

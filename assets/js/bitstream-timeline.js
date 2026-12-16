@@ -261,11 +261,11 @@
                 </div>
                 <footer class="bitstream-composer-modal-footer">
                     <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="share-image">Cancel</button>
-                    <button type="button" id="bitstream-share-copy-link" class="bitstream-composer-modal-confirm" style="background:#64748b;box-shadow:none;">
-                        <i class="fa-solid fa-link" style="margin-right:0.4rem;"></i>Copy Link
+                    <button type="button" id="bitstream-share-copy-link" class="bitstream-composer-modal-cancel">
+                        <i class="fa-solid fa-link" aria-hidden="true"></i>Copy Link
                     </button>
                     <button type="button" id="bitstream-share-download" class="bitstream-composer-modal-confirm">
-                        <i class="fa-solid fa-download" style="margin-right:0.4rem;"></i>Download
+                        <i class="fa-solid fa-download" aria-hidden="true"></i>Download
                     </button>
                 </footer>
             </div>`;
@@ -285,9 +285,9 @@
         const copyBtn = modal.querySelector('#bitstream-share-copy-link');
         copyBtn.addEventListener('click', () => {
             window.BitStream.copyText(url).then(() => {
-                copyBtn.innerHTML = '<i class="fa-solid fa-check" style="margin-right:0.4rem;"></i>Copied!';
+                copyBtn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>Copied!';
                 setTimeout(() => {
-                    copyBtn.innerHTML = '<i class="fa-solid fa-link" style="margin-right:0.4rem;"></i>Copy Link';
+                    copyBtn.innerHTML = '<i class="fa-solid fa-link" aria-hidden="true"></i>Copy Link';
                 }, 1800);
             });
         });
@@ -600,7 +600,7 @@
         const card = mediaEl.closest('.bit-card, .bitstream-composer');
         if (!card) return '';
 
-        const explicitTitle = card.querySelector('.bitstream-audio-title, .bitstream-rebit-preview-title');
+        const explicitTitle = card.querySelector('.bitstream-audio-title');
         if (explicitTitle && explicitTitle.textContent) {
             return explicitTitle.textContent.trim();
         }
@@ -944,39 +944,6 @@
             });
     }
 
-    function applyCommentStyles() {
-        const styles = {
-            authorName: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-right: 0.25em !important; color: var(--bitstream-accent, #2c6e49) !important;',
-            says: 'display: inline !important; font-size: 0.75em !important; font-style: normal !important; font-weight: 400 !important; margin-left: 0.3em !important; color: var(--bitstream-accent, #2c6e49) !important;',
-            dateLinks: 'color: var(--bitstream-accent-2, #044389) !important; font-style: normal !important; font-size: 0.8em !important; text-decoration: underline !important; pointer-events: auto !important; cursor: pointer !important;'
-        };
-
-        jQuery('.bit-comments-list .comment-author .fn').attr('style', styles.authorName);
-
-        jQuery('.bit-comments-list .comment-author').each(function () {
-            var $author = jQuery(this);
-            if ($author.find('.says').length === 0) {
-                $author.append('<span class="says">says:</span>');
-            }
-            $author.find('.says').attr('style', styles.says);
-        });
-
-        jQuery('.bit-comments-list .comment-metadata a, .bit-comments-list .edit-link a, .bit-comments-list .comment-edit-link').attr('style', styles.dateLinks);
-
-        jQuery('.bit-comments-list .comment.depth-2, .bit-comments-list .comment.depth-3, .bit-comments-list .comment.depth-4').css({
-            'margin-left': '2em',
-            'border-left': '2px solid var(--bitstream-accent, #2c6e49)',
-            'padding-left': '1em',
-            'background': '#fafafa'
-        });
-
-        jQuery('.bit-comments-list .comment.depth-2 > .comment-body, .bit-comments-list .comment.depth-3 > .comment-body, .bit-comments-list .comment.depth-4 > .comment-body').css({
-            'border-top': 'none',
-            'margin-top': '0',
-            'padding-top': '0'
-        });
-    }
-
     function bindTimelineEvents() {
         const feed = document.querySelector('.bitstream-feed');
         if (!feed) return;
@@ -1007,8 +974,6 @@
 
         // Delegate timeline card events (likes, timestamp expansions, etc.)
         jQuery(document).ready(function ($) {
-            applyCommentStyles();
-
             document.addEventListener('click', (e) => {
                 const timestampEl = e.target.closest('.bit-timestamp');
                 if (timestampEl) {

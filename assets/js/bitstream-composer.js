@@ -2,8 +2,7 @@
     // Plain-text "Rebit: <url>" note for the preview card (the URL is never parsed as HTML).
     function bsRebitUrlNote(url) {
         const note = document.createElement('p');
-        note.style.fontSize = '0.85rem';
-        note.style.color = 'var(--bitstream-text-secondary, #555)';
+        note.className = 'bitstream-composer-rebit-note';
         note.textContent = 'Rebit: ' + (url || '');
         return note;
     }

@@ -107,12 +107,12 @@
                         </button>
                     </header>
                     <div class="bitstream-composer-modal-body">
-                        <p class="bitstream-${name}-message" style="margin: 0; font-size: 0.95rem; color: var(--bitstream-text-secondary, #4a5568); line-height: 1.5;"></p>
+                        <p class="bitstream-${name}-message bitstream-confirm-message"></p>
                     </div>
                     <footer class="bitstream-composer-modal-footer">
                         <button type="button" class="bitstream-composer-modal-cancel" data-composer-modal-close="${name}">Cancel</button>
                         <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-${name}-btn is-${kind}"></button>
-                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-save-draft-action" style="display:none; background: var(--bitstream-text-muted, #64748b); box-shadow:none;">Save Draft</button>
+                        <button type="button" class="bitstream-composer-modal-confirm bitstream-composer-save-draft-action bitstream-confirm-save-draft" hidden>Save Draft</button>
                     </footer>
                 </div>
             `;
@@ -139,9 +139,9 @@
         };
         rebind('.bitstream-composer-' + name + '-btn', opts.onConfirm).textContent = opts.confirmLabel || 'Confirm';
         if (opts.onSaveDraft) {
-            rebind('.bitstream-composer-save-draft-action', opts.onSaveDraft).style.display = 'inline-block';
+            rebind('.bitstream-composer-save-draft-action', opts.onSaveDraft).hidden = false;
         } else {
-            confirmModal.querySelector('.bitstream-composer-save-draft-action').style.display = 'none';
+            confirmModal.querySelector('.bitstream-composer-save-draft-action').hidden = true;
         }
 
         dialog.open();
@@ -150,7 +150,8 @@
     window.BitStream.setStatus = function (element, message, isError) {
         if (!element) return;
         element.textContent = message || '';
+        // Coloured by the .is-error / .is-success rules of each status element.
         element.classList.toggle('is-error', !!isError);
-        element.style.color = isError ? 'var(--bitstream-danger-strong, #c81e1e)' : 'var(--bitstream-accent, #2c6e49)';
+        element.classList.toggle('is-success', !isError);
     };
 })();

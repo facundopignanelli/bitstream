@@ -101,8 +101,8 @@
 
         const targetInput = form.querySelector('#bitstream-composer-attachment-id');
         const targetInputs = form.querySelector('#bitstream-composer-attachment-ids');
-        const removeButton = form.querySelector('.bitstream-media-remove') || form.querySelector('.bitstream-composer-preview-remove[data-composer-remove="media"]');
-        const cropButton = form.querySelector('.bitstream-media-crop') || form.querySelector('.bitstream-composer-preview-edit[data-composer-edit="media"]');
+        const removeButton = form.querySelector('.bitstream-composer-preview-remove[data-composer-remove="media"]');
+        const cropButton = form.querySelector('.bitstream-composer-preview-edit[data-composer-edit="media"]');
 
         if (attachments.length > MAX_MEDIA) {
             window.BitStream.notify(`You can attach up to ${MAX_MEDIA} images or videos.`, { type: 'error' });
@@ -467,7 +467,7 @@
             return [];
         }
 
-        const progressContainer = document.querySelector(`[data-progress-bar="${targetInputId}"]`) || document.querySelector('.bitstream-media-progress-container');
+        const progressContainer = document.querySelector(`[data-progress-bar="${targetInputId}"]`);
         const progressBar = progressContainer ? progressContainer.querySelector('.bitstream-media-progress-bar') : null;
         const progressText = progressContainer ? progressContainer.querySelector('.bitstream-media-progress-text') : null;
 

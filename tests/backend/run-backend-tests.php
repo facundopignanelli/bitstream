@@ -1993,6 +1993,33 @@ $d5_empty->invoke(null, 'Nothing <here>');
 $d5_empty_html = ob_get_clean();
 assert_test("5d: the empty feed message is one escaped block", $d5_empty_html === '<div class="bitstream-feed-empty"><p>Nothing &lt;here&gt;</p></div>');
 assert_test("5d: the dark palette has a text colour for danger buttons", isset(BitStream_Colors::dark_tokens()['danger-contrast']) && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-colors.css'), '--bitstream-danger-contrast') !== false);
+
+// Dead code and hard-coded colours (AUDIT.md 5e)
+echo "Testing more dead code and hard-coded colours (AUDIT.md 5e)...\n";
+set_transient('bitstream_settings_notice_0', ['tab' => 'advanced', 'type' => 'error', 'message' => 'Bad <thing>'], 60);
+ob_start();
+BitStream_Settings_Actions::render_notice('advanced');
+$e5_notice = ob_get_clean();
+assert_test("5e: a Settings notice uses the notice classes, not inline colours", $e5_notice === '<div class="notice notice-error bitstream-settings-notice is-error" role="status"><p>Bad &lt;thing&gt;</p></div>', $e5_notice);
+$e5_src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php');
+preg_match_all('/style="[^"]*"/', $e5_src, $e5_styles);
+assert_test("5e: the feed and composer markup has no inline styles except hidden-until-JS ones", count(array_diff(array_unique($e5_styles[0]), ['style="display: none;"', 'style="display:none;"'])) === 0, implode(' | ', array_unique($e5_styles[0])));
+$e5_cd = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-content-display.php');
+assert_test("5e: link previews and unavailable quotes are styled by classes", strpos($e5_cd, 'bit-card-quoted-unavailable" style=') === false && strpos($e5_cd, 'bit-rebit-preview-desc') !== false && !preg_match('/#(?:[0-9a-f]{3}){1,2}\b\)/i', $e5_cd));
+$e5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css');
+preg_match('/\.bitstream-single-wrapper \.bit-card \{[^}]*\}/', $e5_css, $e5_single);
+assert_test("5e: the single-bit card uses the surface and border tokens", !empty($e5_single) && strpos($e5_single[0], 'var(--bitstream-surface)') !== false && !preg_match('/#[0-9a-f]{3,6}\b|\bwhite\b/i', $e5_single[0]), $e5_single[0] ?? '');
+assert_test("5e: no CSS rule uses the old literal red", strpos($e5_css, 'rgba(200, 30, 30') === false && strpos($e5_css, 'rgba(200,30,30') === false);
+$e5_tl = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js');
+assert_test("5e: the dead comment-styling pass is gone", strpos($e5_tl, 'applyCommentStyles') === false && strpos($e5_tl, '#64748b') === false);
+$e5_up = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-uploader.js');
+assert_test("5e: the uploader no longer looks for removed markup", strpos($e5_up, 'bitstream-media-remove') === false && strpos($e5_up, 'bitstream-media-progress-container') === false);
+$e5_js = '';
+foreach (['bitstream-notify.js', 'bitstream-composer.js', 'bitstream-settings.js', 'bitstream-timeline.js'] as $e5_f) {
+    $e5_js .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/' . $e5_f);
+}
+assert_test("5e: status messages and dialogs are coloured by CSS classes, not inline styles", !preg_match('/style\.color\s*=|style="(?:[^"]*[;\s])?(?:color|margin-right)\s*:[^"]*"/', $e5_js) && strpos($e5_js, 'bitstream-confirm-save-draft') !== false);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {
