@@ -873,7 +873,7 @@ class BitStream_Content_Display
         <?php if (!$is_locked): ?>
         <div id="comments-<?php echo esc_attr($post_id); ?>" class="bit-comments<?php echo $options['comments_open'] ? ' open' : ''; ?>">
             <ol class="comment-list">
-                <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Content_Display', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(['post_id' => $post_id, 'status' => 'approve'])); ?>
+                <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Content_Display', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(self::comment_query_args($post_id))); ?>
             </ol>
             <?php if (comments_open($post_id)):
                 if (!self::$comment_form_post_id) {
@@ -886,6 +886,24 @@ class BitStream_Content_Display
     </article>
     <?php
         return ob_get_clean();
+    }
+
+    /**
+     * The comments shown on a card: approved ones, plus the visitor's own comments still
+     * awaiting moderation (shown with a note, as WordPress's own comment lists do).
+     */
+    private static function comment_query_args($post_id)
+    {
+        $args = ['post_id' => $post_id, 'status' => 'approve'];
+        if (is_user_logged_in()) {
+            $args['include_unapproved'] = [get_current_user_id()];
+        } else {
+            $email = wp_get_unapproved_comment_author_email();
+            if ($email) {
+                $args['include_unapproved'] = [$email];
+            }
+        }
+        return $args;
     }
 
     /**

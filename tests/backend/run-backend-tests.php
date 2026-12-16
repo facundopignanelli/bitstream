@@ -2302,6 +2302,18 @@ assert_test("Bug hunt: media picked from the Media Library is shown in the bit b
 wp_delete_post($bh_lib_bit, true);
 assert_test("Bug hunt: deleting the bit keeps the Media Library item", get_post($bh_lib) instanceof WP_Post);
 wp_delete_attachment($bh_lib, true);
+// A comment held for moderation is shown to the person who wrote it, with a note.
+$bh_cbit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_content' => 'comment target', 'post_author' => $bh_admin]);
+$bh_commenter = wp_insert_user(['user_login' => 'bs_bh_sub_' . wp_generate_password(6, false, false), 'user_pass' => wp_generate_password(20), 'user_email' => 'bs_bh_sub_' . wp_generate_password(6, false, false) . '@example.com', 'role' => 'subscriber']);
+$bh_cid = wp_insert_comment(['comment_post_ID' => $bh_cbit, 'comment_content' => 'pending words', 'comment_approved' => 0, 'user_id' => $bh_commenter, 'comment_author' => 'Sub']);
+wp_set_current_user($bh_commenter);
+$bh_own = BitStream_Content_Display::render_card($bh_cbit);
+wp_set_current_user(0);
+$bh_other = BitStream_Content_Display::render_card($bh_cbit);
+assert_test("Bug hunt: a comment awaiting moderation is shown to its author with a note", strpos($bh_own, 'pending words') !== false && strpos($bh_own, 'awaiting moderation') !== false);
+assert_test("Bug hunt: other visitors do not see a comment awaiting moderation", strpos($bh_other, 'pending words') === false);
+wp_delete_comment($bh_cid, true);
+wp_delete_post($bh_cbit, true);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

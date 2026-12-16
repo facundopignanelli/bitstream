@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Search**: Searching bits matches each word anywhere in the bit or its link preview (e.g. one word in the text and another in the link title). After searching for text that contains `&` or `#`, the type, month, hashtag and mood links in the sidebar no longer drop part of the search.
 - **Load More**: When a feed shows a number of bits other than 10 (`[bitstream posts_per_page="…"]`), *Load More* and infinite scroll no longer skip bits.
 - **Replying to Comments**: Clicking *Reply* under a comment used another bit's comment form. The feed now has a single comment form that moves into the bit whose comments you open, so comments and replies always go to the right bit; the comment box also has a label for screen readers.
+- **Comments Awaiting Moderation Disappeared**: A comment held for moderation vanished as soon as it was sent, as if it had been lost. Its author now sees it under the bit with "Your comment is awaiting moderation.", like on the rest of WordPress; other visitors still don't.
 
 #### Moods & Counts
 - **Renamed Moods**: Changing a custom mood's emoji or label updates your earlier bits that use it again, as it did before 3.4, and the sidebar's mood list updates right away instead of up to an hour later.
