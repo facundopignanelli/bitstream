@@ -194,7 +194,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `register_shortcodes()`: Registers `[bitstream]` (`[bitstream_settings]` is `BitStream_Settings_Page`).
     * `is_bitstream_request()` (static): Whether the current front-end request is a BitStream page (single bit, bit archive, singular content with `[bitstream]`/`[bitstream_settings]`, or a URL under `/bitstream/`); filter `bitstream_is_bitstream_request`. Gates `enqueue_shortcode_assets()` and `BitStream_PWA_Manager::pwa_assets()`.
     * `enqueue_shortcode_assets()`: On BitStream pages, loads styles, `bitstream-js`, `comment-reply` and (for editors) WP media frames, tagging their uploads with the `bitstream_upload` plupload param. `render_feed()`/`BitStream_Settings_Page::render_settings()` call the public `ensure_assets_enqueued()` so shortcodes rendered elsewhere still load them (late, in the footer).
-    * `render_feed($atts)`: Reads the filters with `BitStream_Feed_Query::read_filters($_GET, 'bitstream_')`, queries with `build_args()`, and prints the filter blocks through `BitStream_Feed_Sidebar`. Outputs the complete microblogging timeline layout (filters, search, composer modals, scheduled drawers, profiles, and hashtag widgets). The composer form wraps its actions toolbar, status message, and submit button inside a `.bitstream-composer-bottom-bar` container, which becomes a sticky footer on mobile to keep controls visible when tall preview cards overflow the viewport.
+    * `render_feed($atts)`: Reads the filters with `BitStream_Feed_Query::read_filters($_GET, 'bitstream_')`, queries with `build_args()`, and prints the filter blocks through `BitStream_Feed_Sidebar` and the mobile nav, Search screen and More sheet through `BitStream_Feed_Mobile`. Outputs the complete microblogging timeline layout (filters, search, composer modals, scheduled drawers, profiles, and hashtag widgets). The composer form wraps its actions toolbar, status message, and submit button inside a `.bitstream-composer-bottom-bar` container, which becomes a sticky footer on mobile to keep controls visible when tall preview cards overflow the viewport.
     * `get_feed_page_url($args = [])` (static): The page with `[bitstream]` (the one feed/composer URL; all "open the composer" and "highlight a bit" links use it), cached in `bitstream_feed_page_url` until a page or post changes (`clear_feed_page_url_cache()`).
     * `render_feed_preview()`: The `[bitstream mode="preview"]` grid.
     * `hide_mobile_admin_bar($show)`: Hides standard administrative bars on mobile timeline layouts.
@@ -232,6 +232,12 @@ This index serves as the primary map for understanding the backend and frontend 
     * `get_public_rss_links()` / `render_public_rss_links()`: The public RSS feed links.
     * `render_public_push_subscription_button()`: The "Get Notifications" button.
     * `render_empty_feed($message)` (static): The "no bits" card of the feed and the preview grid (`.bitstream-feed-empty`).
+
+### [includes/shortcodes/class-feed-mobile.php](includes/shortcodes/class-feed-mobile.php)
+* **Description**: The feed's mobile chrome, printed by `render_feed()` after the desktop layout and run by `assets/js/timeline/timeline-nav.js`.
+* **Classes & Functions**:
+  * `BitStream_Feed_Mobile` (static)
+    * `render($sidebar, $base_filter_url, $has_active_filters, $highlight_id, $archive_rows, $hashtag_counts, $emotion_counts, $push_button, $rss_links)`: Prints, in order, the bottom nav bar (Home becomes Back on a single shared bit; `data-filters-active`), the Search screen (search, type, date, hashtag and emotion filters through `BitStream_Feed_Sidebar`), the More sheet (log in, notifications, RSS, the visitor Appearance switch, Settings, About), the About dialog and the compose button (users who can `edit_posts`).
 
 ### [includes/class-settings-actions.php](includes/class-settings-actions.php)
 * **Description**: Handles the front-end Settings forms (colours, feed intro, RSS flush, push settings/VAPID/test push, share-image cache, debug logs, media cleanup, reset) before any output, then redirects back (post/redirect/get).

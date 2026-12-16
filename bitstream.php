@@ -202,7 +202,7 @@ class BitStream_Plugin
             require_once BITSTREAM_PLUGIN_PATH . 'includes/ajax/class-' . $endpoint . '-ajax.php';
         }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php';
-        foreach (['composer-form', 'settings-page', 'feed-widgets'] as $view) {
+        foreach (['composer-form', 'settings-page', 'feed-widgets', 'feed-mobile'] as $view) {
             require_once BITSTREAM_PLUGIN_PATH . 'includes/shortcodes/class-' . $view . '.php';
         }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-settings-actions.php';

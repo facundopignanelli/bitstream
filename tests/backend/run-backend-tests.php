@@ -81,7 +81,7 @@ assert_test("Plugin class BitStream_Plugin exists", class_exists('BitStream_Plug
 assert_test("Plugin constant BITSTREAM_VERSION is defined", defined('BITSTREAM_VERSION'));
 assert_test("Plugin constant BITSTREAM_VERSION is 4.0.0", constant('BITSTREAM_VERSION') === '4.0.0', 'Found: ' . constant('BITSTREAM_VERSION'));
 assert_test("Custom Post Type 'bit' is registered", post_type_exists('bit'));
-foreach (['BitStream_Client_Data', 'BitStream_Media', 'BitStream_Bit_Media', 'BitStream_Share_Images', 'BitStream_Likes', 'BitStream_Moods', 'BitStream_Composer_Ajax', 'BitStream_Media_Ajax', 'BitStream_Feed_Ajax', 'BitStream_Link_Preview_Ajax', 'BitStream_Rebit_Mappings_Ajax'] as $bs_cls) {
+foreach (['BitStream_Client_Data', 'BitStream_Media', 'BitStream_Bit_Media', 'BitStream_Share_Images', 'BitStream_Likes', 'BitStream_Moods', 'BitStream_Composer_Ajax', 'BitStream_Media_Ajax', 'BitStream_Feed_Ajax', 'BitStream_Link_Preview_Ajax', 'BitStream_Rebit_Mappings_Ajax', 'BitStream_Feed_Mobile'] as $bs_cls) {
     assert_test("Class $bs_cls exists", class_exists($bs_cls));
 }
 assert_test("Class BitStream_Content_Display exists", class_exists('BitStream_Content_Display'));
@@ -2018,6 +2018,12 @@ $_GET['bitstream_hashtag'] = 'nosuchtag' . wp_rand(10000, 99999);
 $d5_empty_feed = do_shortcode('[bitstream]');
 unset($_GET['bitstream_hashtag']);
 assert_test("5d: a hashtag filter with no bits renders the empty feed message", strpos($d5_empty_feed, 'bitstream-feed-empty') !== false);
+assert_test("5d: the feed prints the mobile nav, Search screen, More sheet and About dialog once", substr_count($d5_empty_feed, 'id="bs-nav-home"') === 1 && substr_count($d5_empty_feed, 'id="bs-search-screen"') === 1 && substr_count($d5_empty_feed, 'id="bs-more-sheet"') === 1 && substr_count($d5_empty_feed, 'id="bs-about-modal"') === 1);
+$d5_user = get_current_user_id();
+wp_set_current_user(1);
+$d5_admin_feed = do_shortcode('[bitstream]');
+wp_set_current_user($d5_user);
+assert_test("5d: editors get the compose button, admins the Settings row of the More sheet", strpos($d5_admin_feed, 'id="bs-compose-fab"') !== false && preg_match('/class="bs-more-row" href="#" data-composer-modal-trigger="settings"/', $d5_admin_feed) === 1);
 assert_test("5d: the dark palette has a text colour for danger buttons", isset(BitStream_Colors::dark_tokens()['danger-contrast']) && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-colors.css'), '--bitstream-danger-contrast') !== false);
 
 // Dead code and hard-coded colours (AUDIT.md 5e)
