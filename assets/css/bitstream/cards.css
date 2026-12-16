@@ -1,0 +1,367 @@
+/* BitStream: Bit cards: card layout, quoted cards, rebit links and embeds, and the single bit page.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ==========================================================================
+   CARDS
+   ========================================================================== */
+
+/* ── Step 4: Card Component Styles ── */
+.bit-card {
+    margin: 0;
+    padding: 1.5rem;
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 15px;
+    background: var(--bitstream-surface);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.bit-card-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.bit-avatar {
+    width: 48px;
+    height: 48px;
+    margin-right: 0.75rem;
+    border-radius: 15px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.bit-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bit-meta {
+    font-size: 0.875rem;
+    color: var(--wp--preset--color--secondary, var(--bitstream-text-muted));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.bit-author-line {
+    font-weight: 600;
+    color: var(--bitstream-accent);
+}
+
+.bit-mood-status {
+    font-weight: normal;
+    color: var(--bitstream-text-muted);
+}
+
+.bit-mood-status strong {
+    color: var(--bitstream-accent);
+}
+
+.bit-card-content {
+    font-size: 1rem;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+}
+
+.bit-card-pure-mood {
+    font-size: 1.4rem;
+    line-height: 1.4;
+    margin: 1.5rem 0;
+    padding: 1.5rem;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px dashed var(--bitstream-border);
+    border-radius: 15px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.bit-pure-mood-emoji {
+    font-size: 3.5rem;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+}
+
+.bit-pure-mood-text {
+    font-weight: 500;
+    color: var(--bitstream-text-secondary);
+}
+
+.bit-pure-mood-text strong {
+    color: var(--bitstream-accent);
+}
+
+.bit-card-watermark {
+    display: none;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--bitstream-text-subtle);
+    margin-top: 0.75rem;
+    font-weight: 500;
+    font-family: inherit;
+}
+
+.bit-card-watermark img {
+    width: 16px;
+    height: 16px;
+    filter: grayscale(100%);
+    opacity: 0.5;
+    display: block;
+}
+
+.bit-card-footer {
+    display: flex;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+    align-items: center;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--bitstream-border-subtle);
+}
+
+.bit-action {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--bitstream-text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.875rem;
+    transition: color 0.2s ease;
+}
+
+.bit-action:hover {
+    color: var(--bitstream-accent);
+}
+
+/* ── Step 5: Nested Quoted Cards ── */
+.bit-card-quoted-nested {
+    margin: 0;
+    padding: 1.2rem;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    border: 1px solid var(--bitstream-border);
+    border-radius: 15px;
+    background: var(--bitstream-surface);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.bit-card.bit-card-quoted-unavailable {
+    margin: 0;
+    padding: 1rem;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    border: 1px solid var(--bitstream-border);
+    border-radius: 15px;
+    background: var(--bitstream-surface);
+}
+
+.bit-card-quoted-unavailable>.bit-card-content {
+    font-size: 0.95rem;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.bit-card-quoted-unavailable>.bit-card-content>p {
+    margin: 0;
+    color: var(--bitstream-text-secondary);
+}
+
+.bit-card-quoted-nested .bit-card-header {
+    margin-bottom: 0.75rem;
+}
+
+.bit-card-quoted-nested .bit-meta {
+    font-size: 0.82rem;
+    gap: 1px;
+}
+
+.bit-card-quoted-nested .bit-card-pure-mood {
+    font-size: 1.1rem;
+    margin: 1rem 0;
+    padding: 1rem;
+    border-radius: 12px;
+    gap: 6px;
+}
+
+.bit-card-quoted-nested .bit-pure-mood-emoji {
+    font-size: 2.5rem;
+    margin-bottom: 0.25rem;
+}
+
+/* ── Step 6: Rebit Section & Embeds ── */
+.bit-rebit-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    margin-bottom: 0.5rem;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: var(--bitstream-text);
+}
+
+/* Icon and text share one gap (no margin + space) and are centred on each other. */
+.bit-rebit-label i,
+.bit-rebit-label svg.svg-inline--fa {
+    flex-shrink: 0;
+    margin: 0;
+    width: 1.1em;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.bit-rebit-preview {
+    border: 1px solid var(--bitstream-border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.bit-rebit-preview img {
+    width: 100% !important;
+    max-height: 400px;
+    object-fit: cover;
+    display: block;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.bit-rebit-preview-body {
+    padding: 0.75rem;
+}
+
+.bit-rebit-preview-body>.bit-rebit-preview-title {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+}
+
+.bit-rebit-preview-body>.bit-rebit-preview-desc {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--bitstream-text-secondary);
+}
+
+/* ── Step 8: Single Bit View Styles ── */
+.bitstream-single-bit .entry-footer:not(.bitstream-single-wrapper .entry-footer),
+.bitstream-single-bit .post-navigation,
+.bitstream-single-bit .author-info {
+    display: none !important;
+}
+
+.bitstream-single-bit .entry-header {
+    margin-bottom: 2rem !important;
+    border-bottom: 1px solid var(--bitstream-border-subtle) !important;
+    padding-bottom: 1rem !important;
+}
+
+.bitstream-single-bit .entry-title,
+.bitstream-single-bit .entry-header .entry-title {
+    display: block !important;
+    font-size: 1.8rem !important;
+    margin-bottom: 0.5rem !important;
+    color: var(--bitstream-text) !important;
+    line-height: 1.3 !important;
+}
+
+.bitstream-single-bit .entry-meta,
+.bitstream-single-bit .entry-header .entry-meta {
+    display: block !important;
+}
+
+.bitstream-single-bit .post-meta,
+.bitstream-single-bit .wp-block-post-author,
+.bitstream-single-bit .wp-block-post-terms {
+    display: none !important;
+}
+
+.bitstream-single-bit .wp-block-post-date {
+    display: block !important;
+}
+
+/* The theme's comments section, left empty on a bit's page (the card shows the comments). */
+.bitstream-single-bit .wp-site-blocks > .wp-block-group:empty {
+    display: none;
+}
+
+.bitstream-single-bit .entry-content > p:empty,
+.bitstream-single-bit .entry-content > div:empty:not(.bitstream-single-wrapper) {
+    display: none !important;
+}
+
+.bitstream-single-bit .entry-content {
+    min-height: auto;
+}
+
+.bitstream-single-bit .site-main,
+.bitstream-single-bit .main-content {
+    padding-top: 2rem;
+}
+
+.bitstream-single-wrapper { 
+    max-width: 800px; 
+    margin: 2rem auto; 
+    padding: 0 1rem; 
+    display: block !important;
+    visibility: visible !important;
+}
+
+.bitstream-back-link { 
+    display: inline-block; 
+    margin-bottom: 2rem; 
+    padding: 0.5rem 1rem; 
+    background: var(--bitstream-accent); 
+    color: var(--bitstream-accent-contrast); 
+    text-decoration: none; 
+    border-radius: 8px; 
+    transition: background-color 0.2s ease;
+    font-size: 0.9rem;
+}
+
+.bitstream-back-link:hover { 
+    background: var(--bitstream-accent-hover); 
+    color: var(--bitstream-accent-contrast); 
+    text-decoration: none;
+}
+
+.bitstream-single-wrapper .bit-card {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    border: 1px solid var(--bitstream-border);
+    display: block !important;
+    visibility: visible !important;
+    background: var(--bitstream-surface);
+    border-radius: 16px;
+    padding: 1.5rem;
+    transform: none !important;
+    left: auto !important;
+    top: auto !important;
+}
+
+.bitstream-single-bit .content-area {
+    max-width: none;
+}
+
+.bitstream-single-bit article:not(.bit-card) {
+    margin: 0;
+    padding: 0;
+}
+
+.bitstream-single-bit .entry-content .bitstream-single-wrapper {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}

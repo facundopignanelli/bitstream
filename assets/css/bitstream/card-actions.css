@@ -1,0 +1,531 @@
+/* BitStream: Card action buttons (like, share, quote, edit, delete), Load More, comments and responsive feed adjustments.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ==========================================================================
+   ACTION BUTTONS
+   ========================================================================== */
+/* BitStream Action Icons Styling */
+.bit-card-footer-main-actions,
+.bit-card-footer-admin-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.bit-card-footer-spacer {
+    display: inline-block;
+    width: 1px;
+    height: 1.1rem;
+    margin: 0 0.25rem;
+    background: rgba(0, 0, 0, 0.18);
+}
+
+.bit-action i,
+.bit-action svg.svg-inline--fa {
+    color: var(--bitstream-accent);
+    transition: color 0.2s ease;
+}
+
+@media (hover: hover) {
+    .bit-action:hover i,
+    .bit-action:hover svg.svg-inline--fa {
+        color: var(--bitstream-accent-2);
+    }
+}
+
+.bit-action:active i,
+.bit-action:active svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
+}
+
+.bit-like .bit-like-count {
+    color: var(--bitstream-accent);
+}
+
+.bit-delete i,
+.bit-delete svg.svg-inline--fa {
+    color: var(--bitstream-danger-strong);
+}
+
+.bit-delete:hover i,
+.bit-delete:focus i,
+.bit-delete.is-active i,
+.bit-delete:hover svg.svg-inline--fa,
+.bit-delete:focus svg.svg-inline--fa,
+.bit-delete.is-active svg.svg-inline--fa {
+    color: var(--bitstream-danger);
+}
+
+.bit-edit i,
+.bit-edit svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
+}
+
+.bit-edit:hover i,
+.bit-edit:focus i,
+.bit-edit:hover svg.svg-inline--fa,
+.bit-edit:focus svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
+}
+
+.bit-quote i,
+.bit-quote svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
+}
+
+.bit-quote:hover i,
+.bit-quote:focus i,
+.bit-quote:hover svg.svg-inline--fa,
+.bit-quote:focus svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
+}
+
+/* Liked state */
+.bit-like.liked i,
+/* Liked state */
+.bit-like.liked svg.svg-inline--fa {
+    color: var(--bitstream-accent-2);
+}
+
+/* Pulse animation - single definition */
+@keyframes bitstream-pulse {
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.3);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+.bit-like.pulse,
+.bit-share i.pulse,
+.bit-edit i.pulse,
+.bit-share svg.svg-inline--fa.pulse,
+.bit-edit svg.svg-inline--fa.pulse {
+    animation: bitstream-pulse 0.3s ease-in-out;
+}
+
+.bit-timestamp {
+    position: relative;
+    cursor: pointer;
+}
+
+.bit-timestamp[data-timestamp-tooltip]::after {
+    content: attr(data-timestamp-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(-50%);
+    background: #111;
+    color: #fff;
+    padding: 0.4rem 0.55rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 25;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+}
+
+.bit-timestamp[data-timestamp-tooltip]::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 4px);
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 6px solid #111;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 24;
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+}
+
+/* Like button animation and active state */
+.bit-like.liked {
+    color: var(--wp--preset--color--primary, #c00);
+    font-weight: bold;
+    transform: scale(1.05);
+    transition: all 0.2s ease;
+}
+
+.bit-like:hover {
+    opacity: 0.8;
+}
+
+/* Share button hover effect */
+.bit-share {
+    transition: color 0.2s ease;
+}
+
+.bit-share:focus,
+.bit-share:hover {
+    color: var(--wp--preset--color--primary, var(--bitstream-heading));
+}
+
+/* Load More Button Styling */
+.bitstream-load-more {
+    display: block;
+    margin: 2rem auto;
+    background-color: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    padding: 0.6rem 1.2rem;
+    font-size: 1rem;
+    border-radius: 15px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.2s ease;
+    width: 100%;
+    max-width: 300px;
+    position: relative;
+    z-index: 10;
+    clear: both;
+}
+
+.bitstream-load-more:hover,
+.bit-comment-form input[type="submit"]:hover {
+    background-color: var(--bitstream-accent-2);
+}
+
+.bit-comment-form input[type="submit"],
+#respond input[type="submit"] {
+    background-color: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    padding: 0.4rem 1rem;
+    font-size: 0.9rem;
+    border-radius: 15px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.2s ease;
+}
+
+.bit-comment-form input[type="text"],
+.bit-comment-form input[type="email"],
+.bit-comment-form input[type="url"],
+#respond input[type="text"],
+#respond input[type="email"],
+#respond input[type="url"],
+.bit-comment-form textarea,
+#respond textarea {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: 10px;
+    padding: 0.8rem;
+    border: 1px solid var(--bitstream-border-strong);
+    font-family: inherit;
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.bit-comment-form textarea,
+#respond textarea {
+    resize: vertical;
+    min-height: 120px;
+}
+
+#respond .comment-reply-title {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--bitstream-accent);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#cancel-comment-reply-link {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--bitstream-text-secondary);
+    text-decoration: none;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--bitstream-border-strong);
+    border-radius: 15px;
+    background-color: var(--bitstream-surface-alt);
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    display: inline-block;
+}
+
+#cancel-comment-reply-link:hover {
+    background-color: var(--bitstream-surface-muted);
+    color: var(--bitstream-heading);
+}
+
+.akismet_comment_form_privacy_notice {
+    font-size: 0.75rem !important;
+    color: var(--bitstream-text-subtle) !important;
+    margin-top: 1rem;
+}
+
+.akismet_comment_form_privacy_notice a {
+    color: var(--bitstream-text-subtle) !important;
+    text-decoration: underline;
+}
+
+.comment-list,
+.comment-list ul,
+.comment-list ol {
+    list-style: none;
+    padding-left: 0;
+    margin-left: 0;
+}
+
+/* Modern Comment Styling */
+.comment-list .children {
+    margin-left: 15px;
+    border-left: 1px solid var(--bitstream-border-strong);
+    padding-left: 15px;
+    margin-top: 20px;
+}
+
+@media (min-width: 768px) {
+    .comment-list .children {
+        margin-left: 63px;
+    }
+}
+
+.bit-modern-comment {
+    display: flex;
+    gap: 15px;
+}
+
+/* Thread layout (top-level comment wrappers) */
+.comment-list>li {
+    padding-bottom: 25px;
+    margin-bottom: 25px;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.comment-list>li:last-child {
+    padding-bottom: 0;
+    margin-bottom: 0;
+    border-bottom: none;
+}
+
+/* Spacing between parent and replies */
+
+/* Spacing between sibling replies */
+.comment-list .children>li {
+    margin-top: 20px;
+}
+
+.comment-list .children>li:first-child {
+    margin-top: 0;
+}
+
+.bit-modern-comment-avatar img.avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    display: block;
+}
+
+.bit-modern-comment-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.bit-modern-comment-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.bit-modern-comment-author,
+.bit-modern-comment-author a {
+    font-weight: 700;
+    color: var(--bitstream-accent);
+    font-size: 1.05rem;
+    font-style: normal;
+    text-decoration: none;
+}
+
+.bit-modern-comment-author a:hover {
+    text-decoration: underline;
+}
+
+.bit-modern-comment-date,
+.bit-modern-comment-date a {
+    color: var(--bitstream-accent-2);
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.bit-modern-comment-date a:hover {
+    text-decoration: underline;
+}
+
+.bit-modern-comment-text {
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--bitstream-text);
+    margin-bottom: 12px;
+}
+
+.bit-modern-comment-text p {
+    margin: 0 0 8px 0;
+}
+
+.bit-modern-comment-text p:last-child {
+    margin-bottom: 0;
+}
+
+.bit-modern-comment-actions {
+    display: flex;
+    gap: 12px;
+    font-size: 0.85rem;
+}
+
+.bit-modern-comment-actions a {
+    color: var(--bitstream-accent);
+    text-decoration: underline;
+}
+
+.bit-modern-comment-actions a:hover {
+    color: var(--bitstream-accent-2);
+}
+
+/* Infinite scroll trigger styling */
+.bitstream-scroll-trigger {
+    width: 100%;
+    clear: both;
+    position: relative;
+    z-index: 10;
+    height: 1px;
+    margin-top: 20px;
+}
+
+/* Enhanced comment animation */
+.bit-comments {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease-out, opacity 0.3s ease-out 0.15s, margin-top 0.4s ease-out;
+    margin-top: 0;
+    position: relative;
+    z-index: 1;
+    /* Ensure comments appear above other content */
+    visibility: hidden;
+    /* Initially hidden to prevent layout flash */
+}
+
+.bit-comments.open {
+    max-height: 2000px;
+    opacity: 1;
+    margin-top: 1rem;
+    background: var(--bitstream-surface);
+    border-radius: 15px;
+    border: 1px solid var(--bitstream-border);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    padding: 1.5rem;
+    z-index: 15;
+    visibility: visible;
+}
+
+/* Responsive feed adjustments */
+@media (max-width: 767px) {
+    .bitstream-feed-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .bitstream-feed-layout,
+    .bitstream-feed-main,
+    .bitstream-feed {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .bitstream-feed-layout>*,
+    .bitstream-feed-main>*,
+    .bitstream-feed>* {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .bitstream-feed-layout,
+    .bitstream-feed-main {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .bit-card {
+        margin: 0 0 1rem 0 !important;
+        padding: 1rem !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        position: relative !important;
+        left: 0 !important;
+        right: auto !important;
+        top: 0 !important;
+        transform: none !important;
+        z-index: auto !important;
+    }
+
+    .bitstream-feed {
+        padding: 0 !important;
+        margin: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    .bit-card,
+    .bit-card-content,
+    .bit-card-header,
+    .bit-rebit-preview,
+    .bitstream-quoted-preview {
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .bit-card-content,
+    .bit-card-content * {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .bitstream-feed::after {
+        height: 1rem;
+        /* Reduce spacing on mobile */
+    }
+}
+
+/* Responsive iframe and embed handling */
+iframe,
+embed,
+object,
+video {
+    max-width: 100% !important;
+    height: auto !important;
+}
+
+/* Frontend tabbed composer */
+.bitstream-composer {
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 1rem;
+    border: 1px solid var(--bitstream-border);
+    border-radius: 15px;
+    background: var(--bitstream-surface);
+    box-sizing: border-box;
+}

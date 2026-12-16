@@ -1,0 +1,253 @@
+/* BitStream: Base rules: natural-width icons, images and video in BitStream content, text colours, form-field defaults and the feed grid.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ── Z-INDEX LADDER ─────────────────────────────────────────────────────────
+   Keep this table up to date whenever a new layer is introduced.
+   Mobile composer sub-modals sit above the composer but below cropper/lightbox.
+
+   999 999   .bitstream-lightbox              (media viewer — always topmost)
+   100 020   .bitstream-toast                 (messages and Undo, bitstream-notify.js)
+   100 016   .bitstream-icon-picker-dialog    (Settings → rebit mappings icon picker)
+   100 015   .bitstream-composer-modal-icon-picker (its backdrop/host)
+   100 010   .bitstream-cropper-modal         (image cropper — above everything except lightbox)
+             .bitstream-composer-popover      (composer link/media/schedule/mood popovers)
+             .bs-emoji-picker                 (emoji picker)
+   100 005   .bitstream-bottom-nav            (mobile bottom nav bar)
+   100 004   .bitstream-compose-fab           (mobile compose floating action button)
+   100 001   composer sub-modal (mobile)      (.bitstream-composer .bitstream-composer-modal, mobile only)
+             .bs-editor-autocomplete-popup    (hashtag autocomplete)
+   100 000   .bitstream-composer (mobile)     (full-screen composer / host for Drafts & Scheduled screens)
+             .bitstream-composer-modal        (modal popups, desktop)
+    99 997   .bitstream-bottom-sheet          (More sheet drawer)
+    99 996   .bitstream-mobile-screen         (Search screen — full-height above nav)
+             .bitstream-bottom-sheet-backdrop (More sheet backdrop)
+     9 999   .bitstream-share-popover, tooltips / dropdowns (in-page overlays)
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* Font Awesome 7 renders every icon fixed-width (1.25em) by default; BitStream's layout is designed for
+   natural-width icons (the Font Awesome 6 behaviour). Restore that inside BitStream UI only — the custom
+   property inherits to icons, so other icons on the site are unaffected. Icons that opt in with .fa-fw keep
+   a fixed width. */
+[class^="bitstream"], [class*=" bitstream"],
+[class^="bit-"], [class*=" bit-"],
+[class^="bs-"], [class*=" bs-"],
+[class^="quickbit"], [class*=" quickbit"] {
+    --fa-width: auto;
+}
+
+/* Consolidated responsive image rules for all BitStream content */
+.bitstream-feed-layout,
+.bitstream-feed-layout button,
+.bitstream-feed-layout input,
+.bitstream-feed-layout textarea,
+.bitstream-feed-layout select,
+.bitstream-feed-layout summary,
+.bitstream-feed-layout label,
+.bitstream-feed-layout a,
+.bitstream-feed-layout p,
+.bitstream-feed-layout span,
+.bitstream-feed-layout h1,
+.bitstream-feed-layout h2,
+.bitstream-feed-layout h3,
+.bitstream-feed-layout h4,
+.bitstream-feed-layout h5,
+.bitstream-feed-layout h6,
+.bitstream-feed-layout small,
+.bitstream-feed-layout strong,
+.bitstream-composer,
+.bitstream-composer button,
+.bitstream-composer input,
+.bitstream-composer textarea,
+.bitstream-composer select,
+.bitstream-composer summary,
+.bitstream-composer label,
+.bitstream-composer a,
+.bitstream-composer p,
+.bitstream-composer span,
+.bitstream-composer h1,
+.bitstream-composer h2,
+.bitstream-composer h3,
+.bitstream-composer h4,
+.bitstream-composer h5,
+.bitstream-composer h6,
+.bitstream-composer small,
+.bitstream-composer strong {
+    font-family: inherit;
+}
+
+/* BitStream surfaces set their own text colour so they stay readable whatever the theme's text colour is
+   (e.g. dark BitStream cards on a light theme, see Settings → Personalisation → Appearance). */
+.bitstream-feed-layout,
+.bitstream-composer,
+.bitstream-composer-modal,
+.bitstream-settings,
+.bit-card,
+.bitstream-bottom-sheet,
+.bitstream-mobile-screen,
+.bitstream-share-popover,
+.bs-embed {
+    color: var(--bitstream-text);
+}
+
+/* Default for form fields without their own BitStream styling (zero specificity, so any explicit rule wins);
+   keeps them readable when BitStream is dark and the browser would otherwise use its own field colours. */
+:where(.bitstream-feed-layout, .bitstream-composer, .bitstream-composer-modal, .bitstream-settings, .bitstream-mobile-screen, .bitstream-bottom-sheet) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]), textarea, select) {
+    background-color: var(--bitstream-surface);
+    color: var(--bitstream-text);
+}
+
+@media (max-width: 782px) {
+
+    html:has(body.admin-bar .bitstream-feed-layout),
+    html:has(body.admin-bar .bitstream-composer),
+    html:has(body.admin-bar.bitstream-single-bit) {
+        margin-top: 0 !important;
+    }
+
+    body.admin-bar:has(.bitstream-feed-layout) #wpadminbar,
+    body.admin-bar:has(.bitstream-composer) #wpadminbar,
+    body.admin-bar.bitstream-single-bit #wpadminbar {
+        display: none !important;
+    }
+}
+
+.bit-card-content img,
+.bitstream-quoted-preview img {
+    max-width: 100% !important;
+    max-height: 560px;
+    height: auto !important;
+    width: auto !important;
+    object-fit: contain;
+    display: block;
+    margin: 0.5em auto;
+    border-radius: 15px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07);
+    /* Prevent layout shift while images load */
+    min-height: 100px;
+}
+
+/* WordPress emoji images must stay inline text-size — our !important rules above would otherwise blow them up */
+.bit-card-content img.emoji,
+.bit-rebit-preview img.emoji,
+.bitstream-quoted-preview img.emoji {
+    display: inline !important;
+    width: 1em !important;
+    height: 1em !important;
+    max-width: 1em !important;
+    max-height: 1em !important;
+    min-height: unset !important;
+    margin: 0 0.05em !important;
+    vertical-align: -0.1em !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    object-fit: unset !important;
+}
+
+/* Constrain video/mediaelement output inside cards */
+.bit-card-content video,
+.bit-rebit-preview video,
+.bitstream-quoted-preview video,
+.bit-card-content .wp-video-shortcode,
+.bit-rebit-preview .wp-video-shortcode,
+.bitstream-quoted-preview .wp-video-shortcode {
+    max-width: 100% !important;
+    width: auto !important;
+    max-height: 560px;
+    height: auto !important;
+    display: block !important;
+    margin: 0 auto !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    border-radius: 15px;
+    overflow: hidden;
+    -webkit-mask-image: -webkit-radial-gradient(white, black);
+    mask-image: radial-gradient(white, black);
+    background: #fff;
+    color-scheme: light;
+}
+
+/* Remove default black shadow/gradient overlay from native HTML5 video controls */
+.bitstream-feed-layout video::-webkit-media-controls-panel,
+.bitstream-composer video::-webkit-media-controls-panel,
+.bitstream-composer-modal video::-webkit-media-controls-panel,
+.bitstream-lightbox video::-webkit-media-controls-panel {
+    background-image: none !important;
+    background: transparent !important;
+}
+
+/* Card video controls: subtle accent tint on the controls panel */
+.bit-card-content video:not(.bitstream-gallery-media)::-webkit-media-controls-panel,
+.bit-rebit-preview video:not(.bitstream-gallery-media)::-webkit-media-controls-panel,
+.bitstream-quoted-preview video:not(.bitstream-gallery-media)::-webkit-media-controls-panel {
+    background-image: none !important;
+    background: color-mix(in srgb, var(--bitstream-accent) 7%, transparent) !important;
+}
+
+.bit-card-content .wp-video,
+.bit-rebit-preview .wp-video,
+.bitstream-quoted-preview .wp-video,
+.bit-card-content .mejs-container,
+.bit-rebit-preview .mejs-container,
+.bitstream-quoted-preview .mejs-container {
+    max-width: 100% !important;
+    width: 100% !important;
+    display: block;
+    visibility: visible !important;
+    opacity: 1 !important;
+    border-radius: 15px;
+    overflow: hidden;
+    background: #000 !important;
+}
+
+.bit-card-content .mejs-container video,
+.bit-rebit-preview .mejs-container video,
+.bitstream-quoted-preview .mejs-container video {
+    width: 100% !important;
+    height: auto !important;
+    display: block !important;
+}
+
+/* Remove min-height once image is loaded */
+.bit-card-content img[src]:not([src=""]),
+.bit-rebit-preview img[src]:not([src=""]),
+.bitstream-quoted-preview img[src]:not([src=""]) {
+    min-height: auto;
+}
+
+.bit-rebit-preview {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.bit-rebit-preview a {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+}
+
+/* ==========================================================================
+   FEED LAYOUT
+   ========================================================================== */
+/* Feed grid layout */
+.bitstream-feed-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+        "top"
+        "left"
+        "main"
+        "right";
+    gap: 1rem;
+    max-width: 1320px;
+    width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.bitstream-feed-main {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+}

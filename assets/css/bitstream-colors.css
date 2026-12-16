@@ -1,7 +1,7 @@
 /*
  * BitStream colour tokens.
  *
- * Every colour in bitstream.css / bitstream-embeds.css reads from these custom properties. BitStream_Colors
+ * Every colour in the main stylesheet (assets/css/bitstream/) and bitstream-embeds.css reads from these custom properties. BitStream_Colors
  * (includes/class-colors.php) prints this file inline, followed by:
  *   - the resolved accent (theme palette or the colour chosen in Settings → Personalisation), and
  *   - the dark palette (pure black page, dark grey cards, neutral greys; the accent is never changed),

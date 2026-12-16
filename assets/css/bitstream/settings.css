@@ -1,0 +1,896 @@
+/* BitStream: The Settings screen: tabs, Colours and Appearance, buttons, fields and boxes.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* Settings Tabs */
+.bitstream-settings {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--bitstream-text);
+    box-sizing: border-box;
+}
+
+.bitstream-settings *,
+.bitstream-settings *::before,
+.bitstream-settings *::after {
+    box-sizing: border-box;
+}
+
+.bitstream-settings h1,
+.bitstream-settings h2,
+.bitstream-settings h3 {
+    font-weight: 700;
+    color: var(--bitstream-heading);
+    line-height: 1.3;
+}
+
+.bitstream-settings h2 {
+    font-size: 1.2rem;
+    margin: 0 0 0.5rem;
+}
+
+.bitstream-settings p {
+    font-weight: 400;
+    color: var(--bitstream-text-secondary);
+    margin: 0 0 1rem;
+}
+
+/* Premium horizontal scrollable tab list */
+.bitstream-settings-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    border-bottom: 2px solid var(--bitstream-border);
+    gap: 0.2rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0px;
+    flex-shrink: 0;
+    width: 100%;
+}
+
+.bitstream-settings-tabs.bitstream-post-list-tabs {
+    padding: 0 1.4rem;
+    margin-bottom: 0;
+}
+
+.bitstream-settings-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.bitstream-settings-tab {
+    border: none !important;
+    border-bottom: 3px solid transparent !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--bitstream-text-muted);
+    padding: 0.6rem 0.1rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.8rem;
+    transition: all 0.2s ease;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+    outline: none !important;
+    box-shadow: none !important;
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.bitstream-settings-tab:hover {
+    color: var(--bitstream-accent);
+    border-bottom-color: color-mix(in srgb, var(--bitstream-accent) 30%, transparent) !important;
+    background: transparent !important;
+}
+
+.bitstream-settings-tab.is-active {
+    color: var(--bitstream-accent) !important;
+    border: none !important;
+    border-bottom: 3px solid var(--bitstream-accent) !important;
+    background: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.bitstream-settings-tab:focus,
+.bitstream-settings-tab:active,
+.bitstream-settings-tab:focus-visible {
+    outline: none !important;
+    border: none !important;
+    border-bottom: 3px solid transparent !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+.bitstream-settings-tab.is-active:focus,
+.bitstream-settings-tab.is-active:active,
+.bitstream-settings-tab.is-active:focus-visible {
+    outline: none !important;
+    border: none !important;
+    border-bottom: 3px solid var(--bitstream-accent) !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+.bitstream-settings-panel {
+    display: none;
+}
+
+.bitstream-settings-panel.is-active {
+    display: block;
+}
+
+.bitstream-settings-section {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1.5px solid var(--bitstream-border);
+}
+
+.bitstream-settings-section:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.bitstream-settings-section h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.bitstream-settings-section p {
+    margin: 0 0 1rem;
+    color: var(--bitstream-text-secondary);
+    font-size: 0.9rem;
+}
+
+/* Premium Form Controls matching design tokens */
+.bitstream-settings input[type="text"],
+.bitstream-settings input[type="url"],
+.bitstream-settings input[type="email"],
+.bitstream-settings textarea,
+.bitstream-settings select {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    line-height: 1.5;
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-heading);
+    box-sizing: border-box;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-composer-modal-body input:focus,
+.bitstream-composer-modal-body textarea:focus,
+.bitstream-settings input[type="text"]:focus,
+.bitstream-settings input[type="url"]:focus,
+.bitstream-settings textarea:focus,
+.bitstream-settings select:focus {
+    background: var(--bitstream-surface);
+    border-color: var(--bitstream-accent);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
+}
+
+/* Settings → Personalisation → Colours (BitStream_Colors::render_settings_section(), bitstream-colors-settings.js) */
+.bitstream-settings-section-title {
+    margin-top: 2rem !important;
+}
+
+.bitstream-settings .bitstream-colors-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+
+.bitstream-settings .bitstream-colors-group {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.bitstream-settings .bitstream-settings-subtitle {
+    display: block;
+    margin: 0 0 0.25rem;
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--bitstream-heading);
+}
+
+.bitstream-settings .bitstream-colors-help {
+    margin: 0 0 0.85rem;
+    font-size: 0.85rem;
+    color: var(--bitstream-text-muted);
+}
+
+/* Swatch grid: compact on every screen size */
+.bitstream-settings .bitstream-swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 0.75rem 0.4rem;
+}
+
+.bitstream-settings .bitstream-swatch {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+    font-weight: 400;
+}
+
+.bitstream-settings .bitstream-swatch-input,
+.bitstream-settings .bitstream-segmented-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.bitstream-settings .bitstream-swatch-dot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+    overflow: hidden;
+}
+
+.bitstream-settings .bitstream-swatch:hover .bitstream-swatch-dot {
+    transform: scale(1.06);
+}
+
+.bitstream-settings .bitstream-swatch-input:checked + .bitstream-swatch-dot {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 3px var(--bitstream-surface), 0 0 0 5px var(--bitstream-accent);
+}
+
+.bitstream-settings .bitstream-swatch-input:focus-visible + .bitstream-swatch-dot {
+    outline: 2px solid var(--bitstream-accent);
+    outline-offset: 6px;
+}
+
+.bitstream-settings .bitstream-swatch-check,
+.bitstream-settings svg.svg-inline--fa.bitstream-swatch-check {
+    position: relative;
+    z-index: 1;
+    color: var(--swatch-check, #fff);
+    font-size: 0.95rem;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    pointer-events: none;
+}
+
+.bitstream-settings .bitstream-swatch-input:checked + .bitstream-swatch-dot .bitstream-swatch-check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.bitstream-settings .bitstream-swatch-auto-mark {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary);
+    box-shadow: 0 0 0 1px var(--bitstream-border);
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.bitstream-settings .bitstream-swatch-auto .bitstream-swatch-dot {
+    overflow: visible;
+}
+
+.bitstream-settings .bitstream-swatch-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--bitstream-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.bitstream-settings .bitstream-swatch-input:checked ~ .bitstream-swatch-name {
+    color: var(--bitstream-heading);
+    font-weight: 600;
+}
+
+/* Custom colour: round native picker + hex/RGB field */
+.bitstream-settings .bitstream-custom-color {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    margin-top: 1rem;
+    padding: 0.75rem;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 14px;
+    background: var(--bitstream-surface-alt);
+    transition: border-color 0.15s ease;
+}
+
+.bitstream-settings .bitstream-custom-color.is-selected {
+    border-color: var(--bitstream-accent);
+}
+
+.bitstream-settings .bitstream-swatch-custom {
+    flex: 0 0 auto;
+    width: 64px;
+}
+
+.bitstream-settings .bitstream-swatch-custom .bitstream-swatch-dot {
+    background:
+        radial-gradient(circle at center, var(--swatch) 0 55%, transparent 56%),
+        conic-gradient(#f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #e91e63, #f44336);
+}
+
+.bitstream-settings .bitstream-custom-color-picker {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.bitstream-settings .bitstream-custom-color-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-top: 0.1rem;
+}
+
+.bitstream-settings .bitstream-custom-color-field input[type="text"] {
+    width: 100%;
+    max-width: 260px;
+    height: 40px;
+    padding: 0 0.75rem;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 12px;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    box-sizing: border-box;
+}
+
+.bitstream-settings .bitstream-custom-color-field input[type="text"]:focus {
+    outline: none;
+    border-color: var(--bitstream-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
+}
+
+.bitstream-settings .bitstream-custom-color-field input[aria-invalid="true"] {
+    border-color: var(--bitstream-danger);
+}
+
+.bitstream-settings .bitstream-custom-color-hint {
+    font-size: 0.75rem;
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-settings .bitstream-custom-color-field input[aria-invalid="true"] + .bitstream-custom-color-hint {
+    color: var(--bitstream-danger-strong);
+}
+
+/* Appearance: segmented control */
+.bitstream-settings .bitstream-segmented {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    max-width: 460px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--bitstream-surface-muted);
+}
+
+.bitstream-settings .bitstream-segmented-option {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+    font-weight: 400;
+}
+
+.bitstream-settings .bitstream-segmented-face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.55rem 0.25rem;
+    border-radius: 10px;
+    color: var(--bitstream-text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.1;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bitstream-settings .bitstream-segmented-face i,
+.bitstream-settings .bitstream-segmented-face svg.svg-inline--fa {
+    font-size: 1rem;
+}
+
+.bitstream-settings .bitstream-segmented-option:hover .bitstream-segmented-face {
+    color: var(--bitstream-heading);
+}
+
+.bitstream-settings .bitstream-segmented-option input:checked + .bitstream-segmented-face {
+    background: var(--bitstream-surface);
+    color: var(--bitstream-accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.bitstream-settings .bitstream-segmented-option input:focus-visible + .bitstream-segmented-face {
+    outline: 2px solid var(--bitstream-accent);
+    outline-offset: 1px;
+}
+
+.bitstream-settings .bitstream-scheme-hint {
+    margin: 0.6rem 0 0;
+}
+
+.bitstream-settings-save-btn {
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.5rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.bitstream-settings-save-btn:hover {
+    background: var(--bitstream-accent-hover);
+}
+
+/* More sheet → Appearance: visitor light/dark choice (bitstream-appearance.js) */
+.bs-appearance-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--bitstream-surface-muted);
+}
+
+.bs-appearance-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    margin: 0;
+    padding: 0.5rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--bitstream-text-secondary);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bs-appearance-option[aria-pressed="true"] {
+    background: var(--bitstream-surface);
+    color: var(--bitstream-accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.bs-appearance-option:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.bs-appearance-option:focus-visible {
+    outline: 2px solid var(--bitstream-accent);
+    outline-offset: 1px;
+}
+
+.bitstream-appearance-panel-title {
+    margin: 0 0 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-appearance-panel .bs-appearance-option {
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 52px;
+    font-size: 0.78rem;
+}
+
+.bitstream-settings .bitstream-colors-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin: 1rem 0 0;
+    max-width: 560px;
+    cursor: pointer;
+    font-weight: 400;
+}
+
+.bitstream-settings .bitstream-colors-checkbox input {
+    flex: 0 0 auto;
+    margin: 0.2rem 0 0;
+    accent-color: var(--bitstream-accent);
+}
+
+.bitstream-settings .bitstream-colors-checkbox span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    color: var(--bitstream-text);
+}
+
+.bitstream-settings .bitstream-colors-checkbox small {
+    font-size: 0.8rem;
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-settings .wrap {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    width: auto;
+}
+
+.bitstream-settings .wrap>h1:first-child,
+.bitstream-settings .wrap>h1:first-child+p.description {
+    display: none;
+}
+
+/* Buttons matching design tokens */
+.bitstream-settings button[type="submit"],
+.bitstream-settings input[type="submit"],
+.bitstream-settings .button-primary,
+.bitstream-settings .bitstream-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    white-space: nowrap;
+}
+
+.bitstream-settings button[type="submit"]:hover,
+.bitstream-settings input[type="submit"]:hover,
+.bitstream-settings .button-primary:hover,
+.bitstream-settings .bitstream-copy-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
+    opacity: 0.95;
+}
+
+.bitstream-settings button[type="submit"]:active,
+.bitstream-settings input[type="submit"]:active,
+.bitstream-settings .button-primary:active,
+.bitstream-settings .bitstream-copy-btn:active {
+    transform: translateY(0);
+}
+
+/* Secondary Button design tokens */
+.bitstream-settings .button-secondary,
+.bitstream-settings .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary) !important;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.bitstream-settings .button-secondary:hover,
+.bitstream-settings .button:hover {
+    border-color: var(--bitstream-border-strong);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-heading) !important;
+}
+
+/* Feed and preview grid with no bits (BitStream_Shortcodes::render_empty_feed()) */
+.bitstream-feed-empty {
+    grid-column: 1 / -1;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    border: 1px solid var(--bitstream-border);
+    border-radius: 15px;
+    background: var(--bitstream-surface);
+}
+
+.bitstream-feed-empty p {
+    margin: 0;
+    color: var(--bitstream-text-muted);
+    font-size: 1.05rem;
+}
+
+/* Settings: a class picks the button style over the submit-button default above */
+.bitstream-settings button.button-primary {
+    border: none;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+}
+
+.bitstream-settings button.button-secondary {
+    border: 1.5px solid var(--bitstream-border);
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary) !important;
+    box-shadow: none;
+}
+
+.bitstream-settings button.button-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    background: var(--bitstream-danger-strong);
+    color: var(--bitstream-danger-contrast) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-danger) 22%, transparent);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    white-space: nowrap;
+}
+
+.bitstream-settings button.button-danger:hover {
+    background: var(--bitstream-danger);
+    transform: translateY(-1px);
+}
+
+.bitstream-settings button:disabled,
+.bitstream-settings button:disabled:hover {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.bitstream-settings .button-secondary.is-small {
+    padding: 0.3rem 0.75rem;
+    font-size: 0.85rem;
+    border-radius: 8px;
+}
+
+/* Settings fields, rows and boxes */
+.bitstream-settings-field {
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.bitstream-settings-field label {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-settings-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.bitstream-settings-check label {
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.bitstream-settings-help {
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-settings-actions .bitstream-settings-code {
+    flex: 1;
+    min-width: 200px;
+    width: auto;
+}
+
+.bitstream-settings input.bitstream-settings-code {
+    font-family: monospace;
+}
+
+.bitstream-settings-actions,
+.bitstream-settings-subscribe {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bitstream-settings-form-gap {
+    margin-bottom: 1rem;
+}
+
+.bitstream-settings-box {
+    padding: 1rem;
+    background: var(--bitstream-surface-alt);
+    border: 1px solid var(--bitstream-border-subtle);
+    border-radius: 10px;
+}
+
+.bitstream-settings-box.is-danger {
+    background: var(--bitstream-danger-soft);
+    border-color: var(--bitstream-danger-border);
+    margin-bottom: 1rem;
+}
+
+.bitstream-settings-box > h3:first-child {
+    margin-top: 0;
+}
+
+.bitstream-settings-box > p:last-child {
+    margin-bottom: 0;
+}
+
+.bitstream-settings .bitstream-settings-warning {
+    color: var(--bitstream-danger-strong);
+    font-weight: 600;
+}
+
+.bitstream-settings-log {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid var(--bitstream-border-subtle);
+    border-radius: 8px;
+}
+
+.bitstream-settings-log table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.bitstream-settings-log th {
+    padding: 0.5rem;
+    text-align: left;
+    background: var(--bitstream-surface-muted);
+    border-bottom: 1px solid var(--bitstream-border);
+}
+
+.bitstream-settings-log td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-settings-log .is-time {
+    white-space: nowrap;
+}
+
+.bitstream-settings-log .is-level {
+    font-weight: 600;
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-settings-log .is-level.is-error {
+    color: var(--bitstream-danger-strong);
+}
+
+/* Specific view link button (RSS Feeds) */
+.bitstream-settings a[target="_blank"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.65rem 1.25rem;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    background: var(--bitstream-surface);
+    color: var(--bitstream-text-secondary);
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.bitstream-settings a[target="_blank"]:hover {
+    border-color: var(--bitstream-border-strong);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-heading);
+}
+
+/* Small tag styling for Service links (Feedly, Pocket etc.) */
+.bitstream-settings a[href*="feedly.com"],
+.bitstream-settings a[href*="inoreader.com"],
+.bitstream-settings a[href*="newsblur.com"],
+.bitstream-settings a[href*="getpocket.com"] {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    border-radius: 8px;
+}
+
+/* Cards inside settings */
+.bitstream-settings .card {
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 16px;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+    box-shadow: none;
+}
+
+.bitstream-settings .card .title {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--bitstream-heading);
+}

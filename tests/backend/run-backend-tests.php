@@ -64,8 +64,9 @@ function bs_src($rel) {
         'assets/js/bitstream-composer.js' => 'assets/js/composer/*.js',
         'assets/js/bitstream-timeline.js' => 'assets/js/timeline/*.js',
         'assets/js/bitstream-settings.js' => 'assets/js/settings/*.js',
+        'assets/css/bitstream.css' => 'assets/css/bitstream/*.css', // only its parts are left
     ];
-    $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
+    $src = is_file(BITSTREAM_PLUGIN_PATH . $rel) ? (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel) : '';
     foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
         $src .= "\n" . file_get_contents($file);
     }
@@ -838,7 +839,7 @@ assert_test("Colors: saving stores the appearance", get_option(BitStream_Colors:
 $co_prev_scheme === null ? delete_option(BitStream_Colors::OPTION_SCHEME) : update_option(BitStream_Colors::OPTION_SCHEME, $co_prev_scheme);
 assert_test("Colors: to_hex normalises short hex and rgb()", BitStream_Colors::to_hex('#ABC') === '#aabbcc' && BitStream_Colors::to_hex('rgb(44, 110, 73)') === '#2c6e49' && BitStream_Colors::to_hex('var(--x)') === '');
 
-$co_css = file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css') . file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-embeds.css');
+$co_css = bs_src('assets/css/bitstream.css') . file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-embeds.css');
 assert_test("Colors: stylesheets no longer hard-code the accent green", !preg_match('/#2c6e49|rgba\(\s*44\s*,\s*110\s*,\s*73/i', $co_css));
 assert_test("Colors: no hand-written dark-mode overrides left (tokens handle dark mode)", !preg_match('/body\.dark-mode|\.dark-theme|prefers-color-scheme/', $co_css));
 assert_test("Colors: token stylesheet is registered", wp_style_is(BitStream_Colors::STYLE_HANDLE, 'registered') || (BitStream_Colors::register_style() || wp_style_is(BitStream_Colors::STYLE_HANDLE, 'registered')));
@@ -2031,7 +2032,7 @@ preg_match_all('/style="[^"]*"/', $e5_src, $e5_styles);
 assert_test("5e: the feed and composer markup has no inline styles except hidden-until-JS ones", count(array_diff(array_unique($e5_styles[0]), ['style="display: none;"', 'style="display:none;"'])) === 0, implode(' | ', array_unique($e5_styles[0])));
 $e5_cd = bs_src('includes/class-content-display.php');
 assert_test("5e: link previews and unavailable quotes are styled by classes", strpos($e5_cd, 'bit-card-quoted-unavailable" style=') === false && strpos($e5_cd, 'bit-rebit-preview-desc') !== false && !preg_match('/#(?:[0-9a-f]{3}){1,2}\b\)/i', $e5_cd));
-$e5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css');
+$e5_css = (string) bs_src('assets/css/bitstream.css');
 preg_match('/\.bitstream-single-wrapper \.bit-card \{[^}]*\}/', $e5_css, $e5_single);
 assert_test("5e: the single-bit card uses the surface and border tokens", !empty($e5_single) && strpos($e5_single[0], 'var(--bitstream-surface)') !== false && !preg_match('/#[0-9a-f]{3,6}\b|\bwhite\b/i', $e5_single[0]), $e5_single[0] ?? '');
 assert_test("5e: no CSS rule uses the old literal red", strpos($e5_css, 'rgba(200, 30, 30') === false && strpos($e5_css, 'rgba(200,30,30') === false);
@@ -2184,7 +2185,7 @@ echo "\n";
 // Code that never runs (AUDIT.md 5n)
 echo "Testing code that never runs (AUDIT.md 5n)...\n";
 $n5_lb = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-lightbox.js');
-$n5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream.css');
+$n5_css = (string) bs_src('assets/css/bitstream.css');
 assert_test("5n: composer previews open the lightbox through the uploader only", strpos($n5_lb, "e.target.closest('.bitstream-media-preview-item')") === false);
 assert_test("5n: .bit-timestamp and the scheduled-list info are styled once", preg_match_all('/^\.bit-timestamp\s*\{/m', $n5_css) === 1 && preg_match_all('/^\.bitstream-composer-scheduled-info\s*\{/m', $n5_css) === 1);
 echo "\n";
@@ -2208,6 +2209,16 @@ echo "\n";
 echo "Testing what modules offer each other (AUDIT.md 5q)...\n";
 $q5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'bitstream.php');
 assert_test("5q: BitStream's scripts do not need jQuery", strpos($q5_main, "'jquery'") === false && strpos((string) bs_src('assets/js/bitstream-timeline.js'), 'jQuery') === false);
+// The main stylesheet is its parts, in cascade order (and the service worker precaches each one).
+$q5_parts = array_map(static function ($file) { return basename($file, '.css'); }, glob(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream/*.css'));
+if (!wp_style_is('bitstream-css', 'registered')) {
+    BitStream_Plugin::get_instance()->register_global_assets();
+}
+$q5_deps = wp_styles()->registered['bitstream-css']->deps ?? [];
+$q5_expected = array_map(static function ($part) { return 'bitstream-css-' . $part; }, BitStream_Plugin::STYLE_PARTS);
+$q5_sw = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'sw.js');
+assert_test("5q: every stylesheet part is registered, in order, under bitstream-css", wp_styles()->registered['bitstream-css']->src === false && array_values(array_intersect($q5_deps, $q5_expected)) === $q5_expected && count(array_diff($q5_parts, BitStream_Plugin::STYLE_PARTS)) === 0 && count(array_diff(BitStream_Plugin::STYLE_PARTS, $q5_parts)) === 0, implode(',', $q5_deps));
+assert_test("5q: the service worker precaches every stylesheet part", count(array_filter(BitStream_Plugin::STYLE_PARTS, static function ($part) use ($q5_sw) { return strpos($q5_sw, "'assets/css/bitstream/" . $part . ".css'") === false; })) === 0 && strpos($q5_sw, "'assets/css/bitstream.css'") === false);
 $q5_src = '';
 foreach (['editor', 'uploader', 'lightbox', 'cropper', 'appearance'] as $q5_f) { $q5_src .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-' . $q5_f . '.js'); }
 assert_test("5q: no exports nothing calls (Editor text helpers, Media internals, Lightbox open/close, Cropper.close, setColorScheme)", !preg_match('/^\s*(getTextContent|setTextContent|getExistingAttachmentIds|getPreviewElement|renderMultiplePreviews|openWithVideo|close):/m', $q5_src) && strpos($q5_src, 'BitStream.setColorScheme') === false);

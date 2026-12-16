@@ -64,6 +64,11 @@ function bitstream_component($name)
  */
 class BitStream_Plugin
 {
+    /**
+     * The main stylesheet's files (assets/css/bitstream/<part>.css), in cascade order.
+     * sw.js precaches the same list.
+     */
+    const STYLE_PARTS = ['base', 'composer', 'modals', 'mobile-nav', 'card-actions', 'settings', 'rebit-mappings', 'settings-common', 'cropper', 'mobile-composer', 'gallery-lightbox', 'share-image', 'moods', 'emoji-picker', 'cards', 'toasts'];
 
     private $components = [];
     private static $instance = null;
@@ -97,9 +102,16 @@ class BitStream_Plugin
         // Prefixed handle avoids clashing with themes/plugins registering 'font-awesome'. See includes/class-font-awesome.php.
         BitStream_Font_Awesome::register_style();
 
-        // The main stylesheet, with Font Awesome and the social embed card styles. Enqueue it by handle.
+        // The main stylesheet, with Font Awesome and the social embed card styles. Enqueue it by handle:
+        // `bitstream-css` has no file of its own and loads the files of assets/css/bitstream/ in cascade order.
         wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], bitstream_asset_version('assets/css/bitstream-embeds.css'));
-        wp_register_style('bitstream-css', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream.css', ['bitstream-font-awesome', 'bitstream-embeds'], bitstream_asset_version('assets/css/bitstream.css'));
+        $style_parts = [];
+        foreach (self::STYLE_PARTS as $part) {
+            $file = 'assets/css/bitstream/' . $part . '.css';
+            wp_register_style('bitstream-css-' . $part, BITSTREAM_PLUGIN_URL . $file, [], bitstream_asset_version($file));
+            $style_parts[] = 'bitstream-css-' . $part;
+        }
+        wp_register_style('bitstream-css', false, array_merge(['bitstream-font-awesome', 'bitstream-embeds'], $style_parts), BITSTREAM_VERSION);
 
         // Register separate modular scripts
         wp_register_script('bitstream-ajax', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-ajax.js', [], bitstream_asset_version('assets/js/bitstream-ajax.js'), true);

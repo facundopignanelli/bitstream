@@ -1,0 +1,57 @@
+/* BitStream: Toasts (BitStream.notify).
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ── Toasts (BitStream.notify, assets/js/bitstream-notify.js) ──
+   Always-dark UI: literal colours are allowed here (see AGENTS.md). */
+.bitstream-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    z-index: 100020;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    max-width: min(92vw, 480px);
+    padding: 0.7rem 1rem 0.7rem 1.2rem;
+    border-radius: 12px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 0.88rem;
+    line-height: 1.4;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-toast.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.bitstream-toast.is-error {
+    background: #7f1d1d;
+}
+
+.bitstream-toast-action {
+    flex-shrink: 0;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    border-radius: 8px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.bitstream-toast-action:hover {
+    background: var(--bitstream-accent-hover);
+}
+
+@media (max-width: 1023px) {
+    .bitstream-toast {
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+}

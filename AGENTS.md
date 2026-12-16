@@ -123,7 +123,7 @@ Used when the UI is a configuration step within an already-active task (e.g. pic
 | `bitstreamFadeIn` | Simple opacity fade (backdrops, misc) |
 
 ### Z-index ladder
-Keep the comment block in `bitstream.css` (`/* Z-INDEX LADDER */`) up to date. Current layers:
+Keep the comment block in `assets/css/bitstream/base.css` (`/* Z-INDEX LADDER */`) up to date. Current layers:
 
 | z-index | Element |
 |---|---|

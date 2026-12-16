@@ -1,0 +1,987 @@
+/* BitStream: Settings → ReBit Mappings: the hub, presets, drawer, icon picker, live preview and the list.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ── Modern ReBit Mappings Hub ─────────────────────────────────────── */
+.bitstream-rebit-manager {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Header & Controls */
+.bitstream-rebit-manager-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-rebit-manager-intro {
+    flex: 1 1 280px;
+}
+
+.bitstream-rebit-manager-title {
+    margin: 0 0 0.25rem 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--bitstream-accent);
+    letter-spacing: -0.01em;
+}
+
+.bitstream-rebit-manager-desc {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--bitstream-text-muted);
+    line-height: 1.45;
+}
+
+.bitstream-rebit-manager-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+/* Live Search */
+.bitstream-rebit-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.bitstream-rebit-search-icon {
+    position: absolute;
+    left: 0.85rem;
+    color: var(--bitstream-text-subtle);
+    font-size: 0.85rem;
+    pointer-events: none;
+}
+
+.bitstream-rebit-search-input {
+    padding: 0.55rem 2rem 0.55rem 2.25rem !important;
+    border: 1.5px solid var(--bitstream-border) !important;
+    border-radius: 12px !important;
+    background: var(--bitstream-surface-alt) !important;
+    font-size: 0.88rem !important;
+    color: var(--bitstream-heading) !important;
+    width: 200px !important;
+    height: 38px !important;
+    box-sizing: border-box !important;
+    transition: all 0.2s ease !important;
+}
+
+.bitstream-rebit-search-input:focus {
+    width: 240px !important;
+    background: var(--bitstream-surface) !important;
+    border-color: var(--bitstream-accent) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent) !important;
+}
+
+.bitstream-rebit-search-clear {
+    position: absolute;
+    right: 0.65rem;
+    background: none;
+    border: none;
+    color: var(--bitstream-text-subtle);
+    cursor: pointer;
+    padding: 0;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+}
+
+.bitstream-rebit-search-clear:hover {
+    color: var(--bitstream-text-secondary);
+}
+
+/* Header Buttons */
+.bitstream-rebit-btn-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent-contrast) !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 0.55rem 1rem !important;
+    font-size: 0.88rem !important;
+    font-weight: 600 !important;
+    height: 38px !important;
+    cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-rebit-btn-add:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
+}
+
+.bitstream-rebit-btn-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--bitstream-surface) !important;
+    color: var(--bitstream-text-muted) !important;
+    border: 1.5px solid var(--bitstream-border) !important;
+    border-radius: 10px !important;
+    padding: 0.55rem 0.9rem !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    height: 38px !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.bitstream-rebit-btn-reset:hover {
+    background: var(--bitstream-surface-alt) !important;
+    color: var(--bitstream-text-secondary) !important;
+    border-color: var(--bitstream-border-strong) !important;
+}
+
+/* Popular Presets Shelf (Inside Drawer) */
+.bitstream-rebit-drawer-presets {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.95rem 1.4rem;
+    background: var(--bitstream-surface-alt);
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-rebit-drawer-presets[hidden] {
+    display: none !important;
+}
+
+.bitstream-rebit-drawer-presets-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.bitstream-rebit-drawer-presets-label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--bitstream-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.bitstream-rebit-drawer-presets-label i,
+.bitstream-rebit-drawer-presets-label svg.svg-inline--fa {
+    color: var(--bitstream-accent);
+}
+
+.bitstream-rebit-drawer-presets-tip {
+    font-size: 0.78rem;
+    color: var(--bitstream-text-subtle);
+    font-weight: 500;
+}
+
+.bitstream-rebit-drawer-presets-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.bitstream-preset-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 20px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--bitstream-text-secondary);
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-preset-pill i,
+.bitstream-preset-pill svg.svg-inline--fa {
+    color: var(--bitstream-accent);
+    font-size: 0.88rem;
+}
+
+.bitstream-preset-pill:hover {
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-heading);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.05);
+}
+
+.bitstream-preset-pill.is-active {
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+}
+
+.bitstream-preset-pill.is-mapped {
+    background: var(--bitstream-surface-alt);
+    border-color: var(--bitstream-border-strong);
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-preset-pill.is-mapped:hover {
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-heading);
+}
+
+.bitstream-preset-pill-status {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    color: var(--bitstream-accent);
+    margin-left: 0.15rem;
+}
+
+/* Collapsible Inline Drawer */
+.bitstream-rebit-drawer {
+    animation: bitstreamModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-rebit-drawer-card {
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+    overflow: visible;
+}
+
+.bitstream-rebit-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.4rem;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-rebit-drawer-header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--bitstream-accent);
+}
+
+.bitstream-rebit-drawer-close {
+    background: none;
+    border: none;
+    color: var(--bitstream-text-subtle);
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+}
+
+.bitstream-rebit-drawer-close:hover {
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-rebit-drawer-form {
+    padding: 1.2rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.bitstream-rebit-drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.2rem;
+    position: relative;
+}
+
+.bitstream-rebit-drawer-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    position: relative;
+}
+
+.bitstream-rebit-drawer-field label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-rebit-drawer-field input[type="text"] {
+    width: 100% !important;
+    padding: 0.6rem 0.85rem !important;
+    border: 1.5px solid var(--bitstream-border) !important;
+    border-radius: 12px !important;
+    background: var(--bitstream-surface-alt) !important;
+    font-size: 0.9rem !important;
+    color: var(--bitstream-heading) !important;
+    box-sizing: border-box !important;
+    transition: all 0.2s ease !important;
+}
+
+.bitstream-rebit-drawer-field input[type="text"]:focus {
+    background: var(--bitstream-surface) !important;
+    border-color: var(--bitstream-accent) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent) !important;
+}
+
+.bitstream-rebit-field-tip {
+    font-size: 0.76rem;
+    color: var(--bitstream-text-subtle);
+    line-height: 1.35;
+}
+
+.bitstream-rebit-icon-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bitstream-rebit-icon-preview-mini {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    border: 1px solid color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+}
+
+.bitstream-rebit-btn-icon-pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--bitstream-surface-muted);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 10px;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--bitstream-text-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+    height: 38px;
+    transition: all 0.2s ease;
+}
+
+.bitstream-rebit-btn-icon-pick:hover {
+    background: var(--bitstream-surface-strong);
+    color: var(--bitstream-heading);
+}
+
+/* ── Font Awesome Icon Picker Modal ─────────────────────────────────────── */
+.bitstream-composer-modal-icon-picker {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 100015 !important;
+}
+
+.bitstream-composer-modal-icon-picker[hidden],
+#bitstream-rebit-icon-modal[hidden] {
+    display: none !important;
+}
+
+.bitstream-icon-picker-dialog {
+    width: 92% !important;
+    max-width: 680px !important;
+    max-height: 85vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: var(--bitstream-surface) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22) !important;
+    overflow: hidden !important;
+    animation: bitstreamModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    z-index: 100016 !important;
+}
+
+.bitstream-icon-picker-controls {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.75rem !important;
+    padding: 0.85rem 1.4rem !important;
+    background: var(--bitstream-surface-alt) !important;
+    border-bottom: 1px solid var(--bitstream-border-subtle) !important;
+}
+
+.bitstream-icon-picker-search-wrap {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    width: 100% !important;
+}
+
+.bitstream-icon-picker-search-wrap i.fa-magnifying-glass,
+.bitstream-icon-picker-search-wrap svg.svg-inline--fa.fa-magnifying-glass {
+    position: absolute !important;
+    left: 0.85rem !important;
+    color: var(--bitstream-text-subtle) !important;
+    font-size: 0.85rem !important;
+    pointer-events: none !important;
+}
+
+.bitstream-icon-picker-search-wrap input {
+    width: 100% !important;
+    padding: 0.55rem 2.2rem 0.55rem 2.2rem !important;
+    border: 1.5px solid var(--bitstream-border) !important;
+    border-radius: 12px !important;
+    background: var(--bitstream-surface) !important;
+    font-size: 0.88rem !important;
+    color: var(--bitstream-heading) !important;
+    box-sizing: border-box !important;
+    height: 38px !important;
+    transition: all 0.2s ease !important;
+}
+
+.bitstream-icon-picker-search-wrap input:focus {
+    border-color: var(--bitstream-accent) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent) !important;
+}
+
+.bitstream-icon-search-clear {
+    position: absolute !important;
+    right: 0.6rem !important;
+    background: none !important;
+    border: none !important;
+    color: var(--bitstream-text-subtle) !important;
+    font-size: 0.85rem !important;
+    cursor: pointer !important;
+    padding: 0.25rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+}
+
+.bitstream-icon-search-clear:hover {
+    color: var(--bitstream-heading) !important;
+}
+
+.bitstream-icon-picker-tabs {
+    display: flex !important;
+    gap: 0.45rem !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+.bitstream-icon-picker-tabs::-webkit-scrollbar {
+    display: none !important;
+}
+
+.bitstream-icon-category {
+    padding: 0.35rem 0.85rem !important;
+    background: var(--bitstream-surface) !important;
+    border: 1.5px solid var(--bitstream-border) !important;
+    border-radius: 20px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    color: var(--bitstream-text-secondary) !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+}
+
+.bitstream-icon-category:hover {
+    background: var(--bitstream-surface-muted) !important;
+    border-color: var(--bitstream-border-strong) !important;
+    color: var(--bitstream-heading) !important;
+}
+
+.bitstream-icon-category.is-active {
+    background: var(--bitstream-accent) !important;
+    border-color: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent-contrast) !important;
+}
+
+.bitstream-icon-cat-count {
+    font-size: 0.72rem !important;
+    opacity: 0.8 !important;
+    font-weight: 500 !important;
+}
+
+.bitstream-icon-picker-body {
+    flex: 1 !important;
+    overflow-y: auto !important;
+    padding: 1rem 1.4rem !important;
+    max-height: 400px !important;
+    min-height: 260px !important;
+}
+
+.bitstream-icon-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)) !important;
+    gap: 0.65rem !important;
+}
+
+.bitstream-icon-option {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0.75rem 0.35rem !important;
+    background: var(--bitstream-surface) !important;
+    border: 1.5px solid var(--bitstream-border) !important;
+    border-radius: 12px !important;
+    cursor: pointer !important;
+    text-align: center !important;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    min-height: 72px !important;
+    box-sizing: border-box !important;
+}
+
+.bitstream-icon-option:hover {
+    background: var(--bitstream-surface-alt) !important;
+    border-color: var(--bitstream-accent) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+}
+
+.bitstream-icon-option.is-selected {
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
+    border-color: var(--bitstream-accent) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent) !important;
+}
+
+.bitstream-icon-option i,
+.bitstream-icon-option svg.svg-inline--fa {
+    font-size: 1.45rem !important;
+    color: var(--bitstream-text-secondary) !important;
+    margin-bottom: 0.35rem !important;
+    transition: color 0.2s ease !important;
+}
+
+.bitstream-icon-option:hover i,
+.bitstream-icon-option:hover svg.svg-inline--fa {
+    color: var(--bitstream-accent) !important;
+}
+
+.bitstream-icon-option small {
+    font-size: 0.68rem !important;
+    color: var(--bitstream-text-muted) !important;
+    font-weight: 500 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    width: 100% !important;
+    padding: 0 2px !important;
+    box-sizing: border-box !important;
+}
+
+.bitstream-icon-loading,
+.bitstream-icon-empty {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 3rem 1rem !important;
+    text-align: center !important;
+    color: var(--bitstream-text-muted) !important;
+    gap: 0.6rem !important;
+}
+
+.bitstream-icon-empty>i,
+.bitstream-icon-empty>svg.svg-inline--fa {
+    font-size: 2rem;
+    color: var(--bitstream-text-subtle);
+}
+
+.bitstream-icon-spinner {
+    width: 28px !important;
+    height: 28px !important;
+    border: 2.5px solid var(--bitstream-border) !important;
+    border-top-color: var(--bitstream-accent) !important;
+    border-radius: 50% !important;
+    animation: bitstreamIconSpin 0.7s linear infinite !important;
+}
+
+@keyframes bitstreamIconSpin {
+    to { transform: rotate(360deg); }
+}
+
+.bitstream-icon-picker-footer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0.75rem 1.4rem !important;
+    border-top: 1px solid var(--bitstream-border-subtle) !important;
+    background: var(--bitstream-surface) !important;
+}
+
+.bitstream-icon-picker-status {
+    font-size: 0.8rem !important;
+    color: var(--bitstream-text-muted) !important;
+    font-weight: 500 !important;
+}
+
+/* Live Badge Preview */
+.bitstream-rebit-live-badge-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.95rem;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 12px;
+    min-height: 38px;
+    box-sizing: border-box;
+}
+
+.bitstream-rebit-preview-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+
+.bitstream-rebit-preview-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.bitstream-rebit-preview-label {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bitstream-heading);
+}
+
+.bitstream-rebit-preview-domain {
+    font-size: 0.76rem;
+    font-family: monospace;
+    color: var(--bitstream-text-muted);
+}
+
+/* Drawer Footer */
+.bitstream-rebit-drawer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-rebit-btn-cancel {
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 10px;
+    padding: 0.55rem 1.1rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bitstream-text-muted);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.bitstream-rebit-btn-cancel:hover {
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-text-secondary);
+    border-color: var(--bitstream-border-strong);
+}
+
+.bitstream-rebit-btn-save {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    border-radius: 10px;
+    padding: 0.55rem 1.3rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-rebit-btn-save:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
+}
+
+.bitstream-rebit-btn-save:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Active Mappings Directory */
+.bitstream-rebit-directory {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.bitstream-rebit-directory-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bitstream-rebit-directory-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--bitstream-text);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bitstream-rebit-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+/* List & Rows */
+.bitstream-rebit-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+}
+
+@media (min-width: 1024px) {
+    .bitstream-rebit-list {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.bitstream-rebit-item {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 14px;
+    padding: 0.75rem 1rem;
+    box-sizing: border-box;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-rebit-item:hover {
+    border-color: var(--bitstream-border-strong);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+    transform: translateY(-1px);
+}
+
+.bitstream-rebit-item.is-highlighted {
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-accent-soft);
+}
+
+.bitstream-rebit-item-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
+.bitstream-rebit-item-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.bitstream-rebit-item-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--bitstream-heading);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bitstream-rebit-item-domain {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 0.78rem;
+    font-family: monospace;
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
+    padding: 1px 7px;
+    border-radius: 6px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bitstream-composer-scheduled-actions,
+.bitstream-rebit-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+
+.bitstream-rebit-action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    transition: all 0.15s ease;
+}
+
+.bitstream-rebit-action-edit {
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-rebit-action-edit:hover {
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-heading);
+    border-color: var(--bitstream-border);
+}
+
+.bitstream-rebit-action-delete {
+    color: var(--bitstream-text-subtle);
+}
+
+.bitstream-rebit-action-delete:hover {
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger);
+    border-color: var(--bitstream-danger-border);
+}
+
+/* Empty State */
+.bitstream-rebit-empty {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px dashed var(--bitstream-border-strong);
+    border-radius: 20px;
+    gap: 0.6rem;
+}
+
+.bitstream-rebit-empty-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+}
+
+.bitstream-rebit-empty h4 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--bitstream-text);
+}
+
+.bitstream-rebit-empty p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--bitstream-text-muted);
+    max-width: 380px;
+}
+
+.bitstream-rebit-btn-import-defaults {
+    margin-top: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.2rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-accent) 22%, transparent);
+    transition: all 0.2s ease;
+}
+
+.bitstream-rebit-btn-import-defaults:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-accent) 28%, transparent);
+}
+
+.bitstream-rebit-no-search-results {
+    grid-column: 1 / -1;
+    padding: 1.5rem;
+    text-align: center;
+    font-size: 0.88rem;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
+    border-radius: 12px;
+}

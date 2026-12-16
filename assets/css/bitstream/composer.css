@@ -1,0 +1,1042 @@
+/* BitStream: The inline composer: editor, toolbar, previews, popovers and the submit bar.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ==========================================================================
+   COMPOSER
+   ========================================================================== */
+/* ── Composer (redesigned) ───────────────────────────────────────── */
+
+.bitstream-composer .bitstream-composer-status {
+    margin-top: 0.6rem;
+}
+
+.bitstream-composer .bitstream-sidebar-composer-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.bitstream-composer-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--bitstream-border-strong);
+    border-radius: 12px;
+    padding: 0.55rem 0.65rem;
+    font-size: 0.92rem;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 72px;
+}
+
+.bitstream-composer-textarea:focus {
+    border-color: var(--bitstream-accent);
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+}
+
+/* Contenteditable Micro-Editor Styles */
+.bitstream-composer-textarea[contenteditable] {
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+/* Composer text box with the emoji button in its corner */
+.bs-textarea-container {
+    position: relative;
+    width: 100%;
+}
+
+.bs-textarea-container>.bitstream-composer-textarea {
+    padding-right: 36px;
+}
+
+.bs-insert-emoji-btn {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    background: none;
+    border: none;
+    font-size: 1.1rem;
+    color: var(--bitstream-text-subtle);
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s;
+}
+
+.bitstream-composer-textarea[contenteditable]:empty::before {
+    content: attr(data-placeholder);
+    color: var(--bitstream-text-subtle);
+    pointer-events: none;
+    display: block;
+}
+
+.bs-editor-hashtag {
+    color: var(--bitstream-accent);
+    font-weight: 500;
+}
+
+.bs-editor-url {
+    color: var(--bitstream-info-fg);
+    text-decoration: underline;
+}
+
+.bs-editor-autocomplete-popup {
+    position: absolute;
+    z-index: 100001;
+    background: var(--bitstream-surface);
+    border: 1px solid var(--bitstream-border);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    max-height: 200px;
+    overflow-y: auto;
+    min-width: 180px;
+    padding: 4px;
+}
+
+.bs-editor-autocomplete-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    font-size: 0.88rem;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--bitstream-text);
+    transition: background 0.12s ease;
+}
+
+.bs-editor-autocomplete-item:hover,
+.bs-editor-autocomplete-item.is-active {
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-accent);
+}
+
+.bs-editor-autocomplete-item .bs-tag-name {
+    font-weight: 500;
+}
+
+.bs-editor-autocomplete-item .bs-tag-count {
+    font-size: 0.78rem;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
+    padding: 2px 6px;
+    border-radius: 10px;
+}
+
+/* Action buttons row */
+.bitstream-composer-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bitstream-composer-actions-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.bitstream-composer-count-btn {
+    width: auto !important;
+    height: 2.2rem !important;
+    padding: 0 0.55rem !important;
+    gap: 0.35rem !important;
+    border-radius: 9999px !important;
+    background: var(--bitstream-surface-muted) !important;
+    border: 1px solid var(--bitstream-border) !important;
+    color: var(--bitstream-text-secondary) !important;
+    text-decoration: none !important;
+    font-size: 0.85rem !important;
+}
+
+.bitstream-composer-count-btn:hover {
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
+    border-color: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent) !important;
+    transform: translateY(-1px);
+}
+
+.bitstream-composer-count-btn:active {
+    transform: translateY(0);
+}
+
+.bitstream-composer-count-btn i,
+.bitstream-composer-count-btn svg.svg-inline--fa {
+    font-size: 0.95rem;
+    color: inherit;
+}
+
+.bitstream-composer-count-btn[hidden] {
+    display: none !important;
+}
+
+.bitstream-composer-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--bitstream-accent);
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.bitstream-composer-action-btn:hover {
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent-strong);
+    transform: scale(1.1);
+}
+
+.bitstream-composer-action-btn:active {
+    transform: scale(0.95);
+    background: color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+}
+
+.bitstream-composer-action-btn.is-active {
+    background: color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
+    color: var(--bitstream-accent-strong);
+}
+
+.bitstream-composer-action-btn.is-danger {
+    color: var(--bitstream-danger-strong);
+}
+
+.bitstream-composer-action-btn.is-danger:hover {
+    background: color-mix(in srgb, var(--bitstream-danger) 8%, transparent);
+    color: var(--bitstream-danger-strong);
+}
+
+.bitstream-composer-action-btn.is-danger:active {
+    background: color-mix(in srgb, var(--bitstream-danger) 15%, transparent);
+}
+
+.bitstream-composer-action-btn:disabled,
+.bitstream-composer-action-btn.is-disabled {
+    opacity: 0.35;
+    cursor: not-allowed !important;
+    transform: none !important;
+    background: transparent !important;
+    color: var(--bitstream-text-subtle) !important;
+}
+
+/* Drag & Drop Visual Cue on Composer */
+.bitstream-sidebar-composer-form {
+    position: relative;
+}
+
+.bitstream-composer-drop-overlay {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--bitstream-surface) 94%, transparent);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    border: 2px dashed var(--bitstream-accent);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transform: scale(0.98);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--bitstream-accent) 14%, transparent);
+}
+
+.bitstream-sidebar-composer-form.bitstream-composer-dragover .bitstream-composer-drop-overlay,
+.bitstream-composer-modal-dialog.bitstream-composer-dragover .bitstream-composer-drop-overlay {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+    pointer-events: none !important;
+}
+
+.bitstream-composer-drop-overlay-content,
+.bitstream-composer-drop-overlay-content * {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none !important;
+}
+
+.bitstream-composer-drop-overlay-content {
+    padding: 1.25rem;
+}
+
+.bitstream-composer-drop-icon {
+    font-size: 2.4rem;
+    line-height: 1;
+    color: var(--bitstream-accent);
+    margin-bottom: 0.6rem;
+    animation: bitstreamDropBounce 1.2s infinite ease-in-out;
+}
+
+.bitstream-composer-drop-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--bitstream-text);
+    margin-bottom: 0.25rem;
+    line-height: 1.3;
+}
+
+.bitstream-composer-drop-subtitle {
+    font-size: 0.85rem;
+    color: var(--bitstream-text-muted);
+    line-height: 1.2;
+}
+
+@keyframes bitstreamDropBounce {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-5px);
+    }
+}
+
+/* Inline Rebit Metadata Editor */
+.bitstream-composer-rebit-inline-meta {
+    margin-top: 0.75rem;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 14px;
+    padding: 0.85rem 1rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    animation: bitstreamFadeIn 0.2s ease-out;
+}
+
+.bitstream-rebit-inline-meta-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-rebit-inline-meta-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--bitstream-accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.bitstream-rebit-inline-meta-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.bitstream-rebit-inline-meta-btn-action {
+    background: transparent;
+    border: none;
+    font-size: 0.88rem;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s, background-color 0.15s;
+}
+
+.bitstream-rebit-inline-meta-save {
+    color: var(--bitstream-accent);
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+}
+
+.bitstream-rebit-inline-meta-save:hover {
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+}
+
+.bitstream-rebit-inline-meta-close {
+    color: var(--bitstream-text-subtle);
+}
+
+.bitstream-rebit-inline-meta-close:hover {
+    color: var(--bitstream-danger);
+    background-color: var(--bitstream-danger-soft);
+}
+
+.bitstream-rebit-inline-meta-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.bitstream-rebit-inline-meta-field label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--bitstream-text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.bitstream-rebit-inline-meta-field label i,
+.bitstream-rebit-inline-meta-field label svg.svg-inline--fa {
+    font-size: 0.75rem;
+    color: var(--bitstream-text-subtle);
+}
+
+.bitstream-rebit-inline-meta-field input,
+.bitstream-rebit-inline-meta-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 8px;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.82rem;
+    color: var(--bitstream-text-secondary);
+    background: var(--bitstream-surface);
+    font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.bitstream-rebit-inline-meta-field input:focus,
+.bitstream-rebit-inline-meta-field textarea:focus {
+    border-color: var(--bitstream-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
+    background: var(--bitstream-surface);
+    outline: none;
+}
+
+.bitstream-rebit-inline-img-card {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 10px;
+    padding: 0.55rem 0.75rem;
+}
+
+.bitstream-rebit-inline-img-thumb {
+    width: 72px;
+    height: 54px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bitstream-surface-muted);
+    border: 1px solid var(--bitstream-border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.bitstream-rebit-inline-img-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.bitstream-rebit-inline-img-thumb img[hidden] {
+    display: none !important;
+}
+
+.bitstream-rebit-inline-img-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--bitstream-text-subtle);
+    background: var(--bitstream-surface-alt);
+    border: 1.5px dashed var(--bitstream-border-strong);
+    border-radius: 7px;
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    text-align: center;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.bitstream-rebit-inline-img-empty[hidden] {
+    display: none !important;
+}
+
+.bitstream-rebit-inline-img-empty i,
+.bitstream-rebit-inline-img-empty svg.svg-inline--fa {
+    font-size: 1.1rem;
+    color: var(--bitstream-text-subtle);
+}
+
+.bitstream-rebit-inline-img-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.bitstream-rebit-inline-img-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid var(--bitstream-border);
+    background: var(--bitstream-surface-alt);
+    color: var(--bitstream-text-secondary);
+    cursor: pointer;
+    transition: all 0.12s;
+}
+
+.bitstream-rebit-inline-img-btn:hover {
+    border-color: var(--bitstream-accent);
+    color: var(--bitstream-accent);
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+}
+
+.bitstream-rebit-inline-img-btn.is-danger {
+    color: var(--bitstream-danger);
+}
+
+.bitstream-rebit-inline-img-btn.is-danger:hover {
+    border-color: var(--bitstream-danger-border);
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger);
+}
+
+/* Anchored Popovers */
+.bitstream-composer-popover[hidden],
+.bitstream-composer-rebit-inline-meta[hidden] {
+    display: none !important;
+}
+
+.bitstream-composer-popover-anchor {
+    position: relative;
+    display: inline-flex;
+}
+
+.bitstream-composer-popover {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    z-index: 100010;
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.04);
+    padding: 0.75rem;
+    box-sizing: border-box;
+    animation: bitstreamModalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-composer-popover-media {
+    width: 220px;
+    padding: 0.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.bitstream-composer-popover-option {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    background: none;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--bitstream-text-secondary);
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s, color 0.12s;
+}
+
+.bitstream-composer-popover-option i,
+.bitstream-composer-popover-option svg.svg-inline--fa {
+    font-size: 1rem;
+    color: var(--bitstream-accent);
+    width: 18px;
+    text-align: center;
+}
+
+.bitstream-composer-popover-option:hover {
+    background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
+    color: var(--bitstream-accent);
+}
+
+.bitstream-composer-popover-rebit {
+    width: 300px;
+}
+
+.bitstream-composer-popover-schedule {
+    width: 270px;
+}
+
+.bitstream-composer-popover-mood {
+    width: 320px;
+    max-width: calc(100vw - 24px);
+    padding: 10px 12px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+    background: var(--bitstream-surface);
+    border: 1.5px solid var(--bitstream-border);
+    overflow: visible;
+    display: block;
+    box-sizing: border-box;
+}
+
+.bitstream-composer-popover-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-composer-popover-header h4 {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--bitstream-accent);
+}
+
+.bitstream-composer-popover-close {
+    background: none;
+    border: none;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: var(--bitstream-text-subtle);
+    cursor: pointer;
+    padding: 0 4px;
+}
+
+.bitstream-composer-popover-close:hover {
+    color: var(--bitstream-danger);
+}
+
+.bitstream-schedule-custom-row input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--bitstream-border);
+    border-radius: 8px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.82rem;
+    background: var(--bitstream-surface-alt);
+}
+
+.bitstream-schedule-custom-row label,
+.bitstream-rebit-popover-row label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--bitstream-text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.bitstream-rebit-popover-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--bitstream-surface-alt);
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 8px;
+    padding: 0.4rem 0.6rem;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.bitstream-rebit-popover-input-wrap:focus-within {
+    background: var(--bitstream-surface);
+    border-color: var(--bitstream-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
+}
+
+.bitstream-rebit-popover-icon {
+    color: var(--bitstream-text-subtle);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.bitstream-rebit-popover-input-wrap input {
+    flex: 1;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    font-size: 0.82rem !important;
+    color: var(--bitstream-text) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.bitstream-rebit-popover-status {
+    font-size: 0.75rem;
+    margin-top: 0.4rem;
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-rebit-popover-status.is-success {
+    color: var(--bitstream-accent);
+}
+
+.bitstream-rebit-popover-status.is-error {
+    color: var(--bitstream-danger-strong);
+}
+
+.bitstream-composer-popover-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.65rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--bitstream-border-subtle);
+}
+
+.bitstream-composer-popover-btn-clear {
+    padding: 0.3rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    background: var(--bitstream-surface-alt);
+    border: 1px solid var(--bitstream-border);
+    border-radius: 8px;
+    color: var(--bitstream-text-muted);
+    cursor: pointer;
+}
+
+.bitstream-composer-popover-btn-clear:hover {
+    color: var(--bitstream-danger);
+    border-color: var(--bitstream-danger-border);
+}
+
+.bitstream-composer-popover-btn-confirm {
+    padding: 0.3rem 0.75rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--bitstream-accent);
+    border: none;
+    border-radius: 8px;
+    color: var(--bitstream-accent-contrast);
+    cursor: pointer;
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
+}
+
+.bitstream-composer-popover-btn-confirm:hover {
+    opacity: 0.92;
+}
+
+@media (max-width: 1023px) {
+    .bitstream-composer-popover {
+        max-width: calc(100vw - 32px);
+    }
+    .bitstream-composer-popover-media {
+        width: 200px;
+    }
+    .bitstream-composer-popover-rebit {
+        width: min(300px, calc(100vw - 32px));
+    }
+    .bitstream-composer-popover-schedule {
+        width: min(280px, calc(100vw - 32px));
+    }
+    .bitstream-composer-popover-mood {
+        max-width: calc(100vw - 32px);
+    }
+}
+
+/* Preview area */
+.bitstream-composer-preview-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+/* Carousel container — on desktop it just shows whatever card is visible (no snap) */
+.bitstream-composer-preview-carousel {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Dot indicators below the carousel */
+.bitstream-composer-preview-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+}
+
+.bitstream-composer-preview-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--bitstream-accent-border-strong);
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+    flex-shrink: 0;
+}
+
+.bitstream-composer-preview-dot.is-active {
+    background: var(--bitstream-accent);
+    transform: scale(1.35);
+}
+
+.bitstream-composer-preview-rebit,
+.bitstream-composer-preview-media,
+.bitstream-composer-preview-schedule {
+    border: 1px solid var(--bitstream-accent-border);
+    border-radius: 10px;
+    background: var(--bitstream-accent-faint);
+    padding: 0.55rem;
+}
+
+/* Quoted Bit Single Card Preview */
+.bitstream-composer-preview-quote {
+    position: relative;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+.bitstream-composer-preview-quote .bit-card-quoted-nested {
+    margin: 0 !important;
+    position: relative;
+}
+
+.bitstream-composer-preview-quote .bit-card-quoted-nested .bit-card-header {
+    padding-right: 2.2rem;
+}
+
+.bitstream-composer-preview-quote .bitstream-composer-quote-remove {
+    position: absolute;
+    top: 0.95rem;
+    right: 0.95rem;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--bitstream-text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.bitstream-composer-preview-quote .bitstream-composer-quote-remove:hover {
+    background: var(--bitstream-danger-soft);
+    color: var(--bitstream-danger);
+    transform: scale(1.1);
+}
+
+/* Composer Edit Mode Banner */
+.bitstream-composer-edit-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bitstream-accent-soft);
+    border: 1px solid var(--bitstream-accent-border);
+    border-radius: 10px;
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.65rem;
+    animation: bitstreamFadeIn 0.2s ease-out;
+}
+
+.bitstream-composer-edit-banner[hidden] {
+    display: none !important;
+}
+
+.bitstream-composer-edit-banner-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--bitstream-accent);
+}
+
+.bitstream-composer-edit-cancel-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: color-mix(in srgb, var(--bitstream-danger) 8%, transparent);
+    color: var(--bitstream-danger-strong);
+    border: 1px solid color-mix(in srgb, var(--bitstream-danger) 20%, transparent);
+    border-radius: 16px;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.bitstream-composer-edit-cancel-btn:hover {
+    background: color-mix(in srgb, var(--bitstream-danger) 18%, transparent);
+}
+
+.bitstream-composer-preview-quote-card {
+    font-size: 0.85rem;
+    line-height: 1.4;
+    overflow: hidden;
+    margin-top: 0.35rem;
+}
+
+.bitstream-composer-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+}
+
+.bitstream-composer-preview-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--bitstream-accent);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.bitstream-composer-preview-label i,
+.bitstream-composer-preview-label svg.svg-inline--fa {
+    font-size: 0.85rem;
+}
+
+.bitstream-composer-preview-actions {
+    display: flex;
+    gap: 0.35rem;
+}
+
+.bitstream-composer-preview-remove,
+.bitstream-composer-preview-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: none;
+    border-radius: 50%;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.bitstream-composer-preview-remove {
+    background: color-mix(in srgb, var(--bitstream-danger) 10%, transparent);
+    color: var(--bitstream-danger-strong);
+}
+
+.bitstream-composer-preview-remove:hover {
+    background: color-mix(in srgb, var(--bitstream-danger) 20%, transparent);
+}
+
+.bitstream-composer-preview-edit {
+    background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
+    color: var(--bitstream-accent);
+}
+
+.bitstream-composer-preview-edit:hover {
+    background: color-mix(in srgb, var(--bitstream-accent) 20%, transparent);
+}
+
+.bitstream-composer-rebit-note {
+    font-size: 0.85rem;
+    color: var(--bitstream-text-secondary);
+}
+
+.bitstream-composer-preview-rebit-card {
+    font-size: 0.85rem;
+    line-height: 1.4;
+    overflow: hidden;
+}
+
+.bitstream-composer-preview-media-thumb {
+    position: relative;
+    text-align: center;
+}
+
+.bitstream-composer-preview-media-thumb img,
+.bitstream-composer-preview-media-thumb video {
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+    border-radius: 8px;
+    margin: 0;
+    overflow: hidden;
+    -webkit-mask-image: -webkit-radial-gradient(white, black);
+    mask-image: radial-gradient(white, black);
+}
+
+.bitstream-composer-preview-media-thumb span {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--bitstream-accent-ink-muted);
+    margin-top: 0.25rem;
+    word-break: break-word;
+}
+
+.bitstream-composer-preview-schedule-date {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--bitstream-accent-ink);
+    font-weight: 500;
+}
+
+.bitstream-composer-submit-row {
+    width: 100%;
+}
+
+/* Submit button */
+.bitstream-composer-submit {
+    width: 100%;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.92rem;
+    font-family: inherit;
+    font-weight: 600;
+    border: none;
+    border-radius: 15px;
+    background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.bitstream-composer-submit:hover {
+    background: var(--bitstream-accent-hover);
+}
+
+.bitstream-composer-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

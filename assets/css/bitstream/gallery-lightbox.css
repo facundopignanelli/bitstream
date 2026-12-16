@@ -1,0 +1,370 @@
+/* BitStream: Media galleries in cards and the lightbox.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* BitStream Media Gallery Grid Styles */
+.bitstream-gallery {
+    display: grid;
+    gap: 6px;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-top: 0.75rem;
+    width: 100%;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.bitstream-gallery-2 {
+    grid-template-columns: 1fr 1fr;
+    aspect-ratio: 16 / 9;
+}
+
+.bitstream-gallery-3 {
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    aspect-ratio: 16 / 9;
+}
+
+.bitstream-gallery-3 .bitstream-gallery-item:first-child {
+    grid-row: span 2;
+}
+
+.bitstream-gallery-4 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    aspect-ratio: 16 / 9;
+}
+
+.bitstream-gallery-item {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bitstream-surface-muted);
+}
+
+/* Items past the fourth: only in the lightbox (older bits also carry an inline display: none). */
+.bitstream-gallery-item-hidden {
+    display: none;
+}
+
+.bitstream-gallery-item img,
+.bitstream-gallery-item video {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    object-fit: cover !important;
+    display: block !important;
+    cursor: pointer;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    transition: transform 0.25s ease;
+}
+
+.bitstream-gallery-item img:hover,
+.bitstream-gallery-item video:hover {
+    transform: scale(1.02);
+}
+
+.bitstream-gallery-video-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.bitstream-gallery-video-play-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.15);
+    color: #fff;
+    font-size: 2.25rem;
+    pointer-events: none;
+    transition: background 0.2s ease;
+}
+
+.bitstream-gallery-item:hover .bitstream-gallery-video-play-overlay {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.bitstream-gallery-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    pointer-events: none;
+}
+
+.bitstream-gallery-overlay span {
+    font-size: 1.85rem;
+    font-weight: 700;
+}
+
+
+/* ==========================================================================
+   LIGHTBOX
+   ========================================================================== */
+.bitstream-lightbox {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 999999;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-lightbox.is-open {
+    opacity: 1;
+}
+
+.bitstream-lightbox-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.bitstream-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.bitstream-lightbox-stage {
+    position: relative;
+    width: 90vw;
+    height: 80vh;
+    max-width: 100%;
+    max-height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+}
+
+.bitstream-lightbox-media {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 4px;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: block;
+    transform: scale(0.96);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bitstream-lightbox.is-open .bitstream-lightbox-media {
+    transform: scale(1);
+}
+
+.bitstream-lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+    z-index: 10;
+}
+
+.bitstream-lightbox-nav:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: translateY(-50%) scale(1.05);
+}
+
+.bitstream-lightbox-nav-prev {
+    left: 20px;
+}
+
+.bitstream-lightbox-nav-next {
+    right: 20px;
+}
+
+.bitstream-lightbox-counter {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.875rem;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+/* Composer / Edit Previews */
+.bitstream-media-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    box-sizing: border-box;
+}
+
+.bitstream-media-preview-item {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1.5px solid var(--bitstream-border);
+    background: var(--bitstream-surface-alt);
+}
+
+/* Video play-icon overlay inside composer preview grid */
+.bitstream-media-preview-video-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1.6rem;
+    pointer-events: none;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    background: rgba(0, 0, 0, 0.18);
+}
+
+/* Dark placeholder so the play icon is visible before the video frame loads */
+.bitstream-media-preview-item.is-video-item {
+    background: #1a1a2e;
+}
+
+.bitstream-media-preview-item img,
+.bitstream-media-preview-item video {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    margin: 0 !important;
+    display: block !important;
+    border-radius: 0 !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+}
+
+.bitstream-media-preview-remove-item {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    border: none;
+    font-size: 11px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+    padding: 0;
+}
+
+.bitstream-media-preview-remove-item:hover {
+    background: #ef4444;
+    transform: scale(1.1);
+}
+
+.bitstream-media-preview-remove-item:active,
+.bitstream-media-preview-crop-item:active {
+    transform: scale(0.95);
+}
+
+.bitstream-media-preview-crop-item {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    border: none;
+    font-size: 9px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+    padding: 0;
+    z-index: 2;
+}
+
+.bitstream-media-preview-crop-item:hover {
+    background: var(--bitstream-accent);
+    transform: scale(1.1);
+}
+
+/* Single Media Hover/Pointer Styles */
+.bit-card-content img:not(.emoji):not(.bitstream-gallery-media),
+.bit-rebit-preview img:not(.emoji):not(.bitstream-gallery-media),
+.bitstream-quoted-preview img:not(.emoji):not(.bitstream-gallery-media) {
+    cursor: pointer;
+    transition: transform 0.25s ease;
+}
+
+.bit-card-content img:not(.emoji):not(.bitstream-gallery-media):hover,
+.bit-rebit-preview img:not(.emoji):not(.bitstream-gallery-media):hover,
+.bitstream-quoted-preview img:not(.emoji):not(.bitstream-gallery-media):hover {
+    transform: scale(1.02);
+}
+
+.bit-card-content video:not(.bitstream-gallery-media),
+.bit-rebit-preview video:not(.bitstream-gallery-media),
+.bitstream-quoted-preview video:not(.bitstream-gallery-media) {
+    cursor: pointer;
+}

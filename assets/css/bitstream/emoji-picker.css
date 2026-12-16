@@ -1,0 +1,277 @@
+/* BitStream: The emoji picker.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ==========================================================================
+   EMOJI PICKER
+   ========================================================================== */
+.bs-emoji-picker {
+    position: fixed;
+    z-index: 100010;
+    width: 320px;
+    background: var(--bitstream-surface);
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--bitstream-border-subtle);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: bitstreamModalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bs-emoji-picker[hidden] {
+    display: none;
+}
+
+/* ── Top bar: search + tone toggle ── */
+
+.bs-emoji-picker-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 10px 0;
+}
+
+.bs-emoji-picker-search {
+    flex: 1;
+    height: 34px;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 20px;
+    padding: 0 12px;
+    font-size: 0.85rem;
+    background: var(--bitstream-surface-alt);
+    outline: none;
+    color: var(--bitstream-text);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.bs-emoji-picker-search:focus {
+    border-color: var(--bitstream-accent);
+    background: var(--bitstream-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
+}
+
+.bs-emoji-tone-toggle {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--bitstream-border);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.bs-emoji-tone-toggle:hover {
+    border-color: var(--bitstream-text-subtle);
+    transform: scale(1.1);
+}
+
+/* ── Skin tone swatch row ── */
+
+.bs-emoji-tone-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px 0;
+}
+
+.bs-emoji-tone-row[hidden] {
+    display: none;
+}
+
+.bs-tone-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.12s, border-color 0.12s;
+}
+
+.bs-tone-swatch:hover {
+    transform: scale(1.2);
+}
+
+.bs-tone-swatch.is-active {
+    border-color: var(--bitstream-accent);
+    transform: scale(1.1);
+}
+
+/* ── Category tabs ── */
+
+.bs-emoji-picker-tabs {
+    display: flex;
+    padding: 8px 6px 0;
+    gap: 2px;
+    border-bottom: 1px solid var(--bitstream-border-subtle);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.bs-emoji-picker-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.bs-emoji-tab {
+    flex: 1;
+    max-width: 50px;
+    height: 32px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    color: var(--bitstream-text-subtle);
+    padding: 0;
+    transition: background 0.12s, color 0.12s;
+}
+
+.bs-emoji-tab img.emoji {
+    width: 17px;
+    height: 17px;
+    pointer-events: none;
+}
+
+.bs-emoji-tab:hover {
+    background: var(--bitstream-surface-muted);
+    color: var(--bitstream-text-secondary);
+}
+
+.bs-emoji-tab.is-active {
+    background: var(--bitstream-accent-soft);
+    color: var(--bitstream-accent);
+}
+
+/* ── Scrollable body ── */
+
+.bs-emoji-picker-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+    min-height: 180px;
+    max-height: 272px;
+    overscroll-behavior: contain;
+}
+
+/* ── Emoji grid ── */
+
+.bs-emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+    gap: 4px;
+    justify-items: center;
+}
+
+.bs-emoji-grid[hidden] {
+    display: none;
+}
+
+.bs-emoji-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    font-size: 1.2rem;
+    transition: background 0.08s, transform 0.08s;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bs-emoji-btn img.emoji {
+    width: 22px;
+    height: 22px;
+    pointer-events: none;
+}
+
+.bs-emoji-btn:hover {
+    background: var(--bitstream-surface-muted);
+    transform: scale(1.18);
+}
+
+.bs-emoji-btn:active {
+    transform: scale(0.92);
+}
+
+/* ── Status views (loading / empty / error) ── */
+
+.bs-emoji-picker-status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 160px;
+    color: var(--bitstream-text-subtle);
+    font-size: 0.875rem;
+    gap: 8px;
+    text-align: center;
+    padding: 1rem;
+}
+
+.bs-emoji-picker-status[hidden] {
+    display: none;
+}
+
+.bs-emoji-picker-status p {
+    margin: 0;
+}
+
+.bs-emoji-retry-btn {
+    padding: 6px 14px;
+    border: 1.5px solid var(--bitstream-border);
+    border-radius: 8px;
+    background: var(--bitstream-surface-alt);
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--bitstream-text-secondary);
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.bs-emoji-retry-btn:hover {
+    background: var(--bitstream-surface-muted);
+    border-color: var(--bitstream-border-strong);
+}
+
+/* ── Mobile adjustments ── */
+
+@media (max-width: 1023px) {
+    /* ==========================================================================
+   EMOJI PICKER
+   ========================================================================== */
+.bs-emoji-picker {
+        width: min(320px, calc(100vw - 2rem));
+    }
+}
+
+/* Fix text overflow for very long bits, ensuring card and highlight boundary wraps correctly */
+.bit-card-content,
+.bit-card-pure-mood,
+.bitstream-quoted-preview {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Prevent downloading/copying of images */
+.bitstream-lightbox img,
+.bitstream-lightbox-media,
+.bit-card-content img:not(.emoji),
+.bit-rebit-preview img:not(.emoji),
+.bitstream-quoted-preview img:not(.emoji),
+.bitstream-gallery-item img,
+.bitstream-media-preview-item img {
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    -khtml-user-select: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+    user-select: none !important;
+}

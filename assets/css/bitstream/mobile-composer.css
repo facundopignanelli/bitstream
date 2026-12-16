@@ -1,0 +1,410 @@
+/* BitStream: The composer as a mobile screen and inline on desktop, and BitStream.confirm().
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle. */
+
+/* ==========================================================================
+   MOBILE COMPOSER & DESKTOP INLINE LAYOUT
+   ========================================================================== */
+
+/* ── Mobile Composer Modal & Desktop Inline Restructuring ── */
+@media (max-width: 1023px) {
+
+    /* Full-screen mobile modal layout — applies to the top-level cropper only.
+       Nested sub-modals inside .bitstream-composer use popup style (overridden below). */
+    .bitstream-cropper-modal {
+        padding: 0 !important;
+        align-items: flex-start !important;
+    }
+
+    .bitstream-cropper-backdrop {
+        display: none !important;
+    }
+
+    .bitstream-cropper-dialog {
+        width: 100% !important;
+        max-width: 100% !important;
+        /* Full screen: the composer (which opens the cropper) hides the bottom nav. */
+        height: 100% !important;
+        max-height: 100dvh !important;
+        padding-bottom: env(safe-area-inset-bottom);
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        animation: bitstreamMobileModalIn 0.28s cubic-bezier(0.32, 0.94, 0.6, 1) !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .bitstream-cropper-header {
+        border-radius: 0 !important;
+    }
+
+    /* The image area takes the free height, so the buttons sit at the bottom of the screen. */
+    .bitstream-cropper-body {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .bitstream-cropper-stage {
+        flex: 1 1 auto;
+    }
+
+    .bitstream-cropper-footer {
+        border-radius: 0 !important;
+    }
+
+    /* ── Main Composer wrapper (full-screen on mobile) ── */
+    .bitstream-composer {
+        position: fixed !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        z-index: 100000 !important;
+        display: none !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: var(--bitstream-surface) !important;
+        max-width: none !important;
+        margin: 0 !important;
+    }
+
+    .bitstream-composer:not([hidden]) {
+        display: flex !important;
+    }
+
+    .bitstream-composer[data-from-edit-modal="true"]>.bitstream-composer-modal-dialog,
+    .bitstream-composer:has(.bitstream-composer-modal-settings:not([hidden]))>.bitstream-composer-modal-dialog {
+        display: none !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-backdrop {
+        display: none !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog {
+        position: relative;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        height: 100dvh !important;
+        height: var(--bs-viewport-height, 100dvh) !important;
+        max-height: 100% !important;
+        max-height: 100dvh !important;
+        max-height: var(--bs-viewport-height, 100dvh) !important;
+        background: var(--bitstream-surface);
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        display: flex !important;
+        flex-direction: column;
+        overflow: hidden;
+        animation: bitstreamMobileModalIn 0.28s cubic-bezier(0.32, 0.94, 0.6, 1) !important;
+        z-index: 2;
+        border: none !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.4rem;
+        border-bottom: 1px solid var(--bitstream-border-subtle);
+        position: sticky;
+        top: 0;
+        background: var(--bitstream-surface);
+        border-radius: 0 !important;
+        z-index: 1;
+        flex-shrink: 0;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body {
+        padding: 1rem 1.4rem calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        position: relative !important;
+    }
+
+    /* ── Nested sub-modals (media, rebit, schedule, drafts…) → popup style on mobile ── */
+    .bitstream-composer .bitstream-composer-modal {
+        /* Re-use the standard modal backdrop/centering so they float above the full-screen composer */
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        z-index: 100001 !important;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem !important;
+        box-sizing: border-box;
+        background: transparent;
+    }
+
+    .bitstream-composer .bitstream-composer-modal:not([hidden]) {
+        display: flex !important;
+    }
+
+    /* Show the backdrop for nested sub-modals */
+    .bitstream-composer .bitstream-composer-modal>.bitstream-composer-modal-backdrop {
+        display: block !important;
+        /* position:absolute keeps it contained within the already-fixed parent.
+           position:fixed would let backdrop-filter composite against the entire
+           viewport stack, blurring the main page behind the composer. */
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.50);
+        z-index: 0;
+    }
+
+    /* Popup dialog style for nested sub-modals on mobile */
+    .bitstream-composer .bitstream-composer-modal>.bitstream-composer-modal-dialog {
+        position: relative;
+        z-index: 1;
+        width: 100% !important;
+        max-width: 480px !important;
+        height: auto !important;
+        /* Cap at the available viewport above the bottom nav, minus 1rem breathing room */
+        max-height: calc(100svh - 56px - env(safe-area-inset-bottom) - 1rem) !important;
+        border-radius: 20px !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        background: var(--bitstream-surface);
+        overflow: hidden;
+        animation: bitstreamModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    .bitstream-composer .bitstream-composer-modal>.bitstream-composer-modal-dialog>.bitstream-composer-modal-header {
+        border-radius: 20px 20px 0 0 !important;
+    }
+
+    .bitstream-composer .bitstream-composer-modal>.bitstream-composer-modal-dialog>.bitstream-composer-modal-footer {
+        border-radius: 0 0 20px 20px !important;
+    }
+
+    .bitstream-composer .bitstream-composer-modal>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body {
+        overflow-y: auto;
+        flex: 1 1 auto;
+    }
+
+    /* Wide dialog variant */
+    .bitstream-composer .bitstream-composer-modal>.bitstream-composer-modal-dialog.bitstream-composer-modal-dialog-wide {
+        max-width: min(90vw, 600px) !important;
+    }
+
+    /* ── Drafts & Scheduled List → SCREEN pattern on mobile ────────────────────
+       These are task-entry points (not configuration pickers), so they take over
+       the full viewport like the main composer and edit-bit screens.
+       The parent .bitstream-composer acts as a transparent host; closing these
+       screens also closes the composer host (handled in JS closeModal). */
+    .bitstream-composer .bitstream-composer-modal-drafts,
+    .bitstream-composer .bitstream-composer-modal-scheduled-list,
+    .bitstream-composer .bitstream-composer-modal-settings {
+        padding: 0 !important;
+        align-items: flex-start !important;
+    }
+
+    .bitstream-composer .bitstream-composer-modal-drafts>.bitstream-composer-modal-backdrop,
+    .bitstream-composer .bitstream-composer-modal-scheduled-list>.bitstream-composer-modal-backdrop,
+    .bitstream-composer .bitstream-composer-modal-settings>.bitstream-composer-modal-backdrop {
+        display: none !important;
+    }
+
+    .bitstream-composer .bitstream-composer-modal-drafts>.bitstream-composer-modal-dialog,
+    .bitstream-composer .bitstream-composer-modal-drafts>.bitstream-composer-modal-dialog.bitstream-composer-modal-dialog-wide,
+    .bitstream-composer .bitstream-composer-modal-scheduled-list>.bitstream-composer-modal-dialog,
+    .bitstream-composer .bitstream-composer-modal-scheduled-list>.bitstream-composer-modal-dialog.bitstream-composer-modal-dialog-wide,
+    .bitstream-composer .bitstream-composer-modal-settings>.bitstream-composer-modal-dialog,
+    .bitstream-composer .bitstream-composer-modal-settings>.bitstream-composer-modal-dialog.bitstream-composer-modal-dialog-wide {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        animation: bitstreamMobileModalIn 0.28s cubic-bezier(0.32, 0.94, 0.6, 1) !important;
+    }
+
+    /* Composer on mobile: form is a flex column filling the modal body.
+       Textarea starts at a fixed height (JS can grow it), buttons are anchored to the
+       bottom, and the textarea shrinks automatically if the preview area appears. */
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-form {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.65rem !important;
+    }
+
+    /* flex: 0 1 160px — starts at 160px, grows as user types (via JS flex-basis), and shrinks to 80px if previews are added. */
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bs-textarea-container {
+        flex: 0 1 160px !important;
+        min-height: 80px !important;
+        display: flex !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-textarea {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        min-height: 100% !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        overflow-y: auto !important;
+        resize: none !important;
+    }
+
+    /* Preview area displays fully without internal scrollbars. Textarea shrinks to accommodate it. */
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-preview-area {
+        flex: 0 0 auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    /* Carousel: horizontal scroll-snap on mobile/tablet only */
+    .bitstream-composer-preview-carousel {
+        display: flex !important;
+        flex-direction: row !important;
+        overflow-x: scroll !important;
+        scroll-snap-type: x mandatory !important;
+        scroll-behavior: smooth !important;
+        -webkit-overflow-scrolling: touch !important;
+        /* Hide scrollbar visually */
+        scrollbar-width: none !important;
+    }
+
+    .bitstream-composer-preview-carousel::-webkit-scrollbar {
+        display: none !important;
+    }
+
+    /* Each card takes the full width of the carousel slot */
+    .bitstream-composer-preview-carousel>.bitstream-composer-preview-rebit,
+    .bitstream-composer-preview-carousel>.bitstream-composer-preview-media,
+    .bitstream-composer-preview-carousel>.bitstream-composer-preview-mood {
+        flex: 0 0 100% !important;
+        min-width: 0 !important;
+        scroll-snap-align: start !important;
+        /* Cards are always in the DOM flow; hidden ones are excluded by JS via display:none */
+        box-sizing: border-box !important;
+    }
+
+    /* Cap standard link/OG preview images slightly on mobile so they don't consume unnecessary vertical space */
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-preview-rebit .bit-rebit-preview>img {
+        max-height: 120px !important;
+        width: 100% !important;
+        object-fit: cover !important;
+    }
+
+    /* ── Sticky bottom bar: actions row + status + submit button pinned at the scroll viewport bottom ── */
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-bottom-bar {
+        position: sticky !important;
+        bottom: -1rem !important;
+        bottom: calc(-1rem - env(safe-area-inset-bottom, 0px)) !important;
+        z-index: 2 !important;
+        background: var(--bitstream-surface) !important;
+        flex-shrink: 0 !important;
+        margin-top: auto !important;
+        padding-top: 0.5rem !important;
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+        border-top: 1px solid var(--bitstream-border-subtle) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.45rem !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-actions-row {
+        flex-shrink: 0 !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-submit-row {
+        flex-shrink: 0 !important;
+    }
+
+    /* Status message is now inside the form — hide it when empty so it takes no space */
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-sidebar-composer-status:empty {
+        display: none !important;
+    }
+
+}
+
+@media (min-width: 1024px) {
+    .bitstream-composer[hidden] {
+        display: block !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-backdrop {
+        display: none !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-header {
+        display: none !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog {
+        background: transparent !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        display: block !important;
+        max-height: none !important;
+        max-width: none !important;
+        overflow: visible !important;
+        animation: none !important;
+        position: static !important;
+        width: auto !important;
+        border: none !important;
+    }
+
+    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body {
+        padding: 0 !important;
+        overflow: visible !important;
+        display: block !important;
+    }
+}
+
+.bitstream-composer-modal-share-image .bitstream-composer-modal-footer i,
+.bitstream-composer-modal-share-image .bitstream-composer-modal-footer svg.svg-inline--fa {
+    margin-right: 0.4rem;
+}
+
+.bitstream-composer-modal-confirm.is-delete {
+    background: var(--bitstream-danger-strong);
+    color: var(--bitstream-danger-contrast);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--bitstream-danger) 22%, transparent);
+}
+
+.bitstream-composer-modal-confirm.is-delete:hover {
+    background: var(--bitstream-danger);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--bitstream-danger) 32%, transparent);
+}
+
+.bitstream-composer-modal-confirm.is-delete:active {
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--bitstream-danger) 18%, transparent);
+}
+
+/* BitStream.confirm(): message and the optional "Save Draft" choice */
+.bitstream-confirm-message {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--bitstream-text-secondary);
+    line-height: 1.5;
+}
+
+.bitstream-composer-modal-confirm.bitstream-confirm-save-draft,
+.bitstream-composer-modal-confirm.bitstream-confirm-save-draft:hover,
+.bitstream-composer-modal-confirm.bitstream-confirm-save-draft:active {
+    background: var(--bitstream-text-muted);
+    box-shadow: none;
+}
