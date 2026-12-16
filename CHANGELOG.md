@@ -85,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Backslashes in Shared Text**: Text with quotes shared to the installed app arrived with extra backslashes (`It\'s`).
 - **Push Tasks After Deactivation**: Deactivating BitStream left pending push notification tasks scheduled.
 - **Media Limit**: The limit of 10 images or videos per bit is now also checked by the server.
+- **Media Library**: Picking media from the WordPress Media Library in the composer now adds it to what is already attached instead of replacing it, and keeps to the limit of 10.
+- **Drafts Count**: The Drafts badge no longer stops at 50 when you have more drafts.
 - **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
 
 ### Added

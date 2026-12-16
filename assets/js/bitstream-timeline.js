@@ -601,7 +601,7 @@
     }
 
     function getCardTextTitle(mediaEl) {
-        const card = mediaEl.closest('.bit-card, .bitstream-media-preview, .bitstream-composer');
+        const card = mediaEl.closest('.bit-card, .bitstream-composer');
         if (!card) return '';
 
         const explicitTitle = card.querySelector('.bitstream-audio-title, .bitstream-rebit-preview-title');
@@ -674,7 +674,7 @@
 
         if (tagName === 'video') {
             const composerSrc = mediaEl.getAttribute('composer') || '';
-            const fallbackImage = mediaEl.closest('.bit-card, .bitstream-media-preview, .bitstream-composer')
+            const fallbackImage = mediaEl.closest('.bit-card, .bitstream-composer')
                 ?.querySelector('img')
                 ?.getAttribute('src') || '';
             const bitContentTitle = sanitizeVideoTitleFromBitContent(getCardTextTitle(mediaEl), mediaEl);
@@ -738,30 +738,6 @@
         mediaEl.addEventListener('loadedmetadata', () => {
             if (activeMediaElement === mediaEl) {
                 setMediaSessionMetadataFor(mediaEl);
-            }
-        });
-    }
-
-    function adjustCardMediaDimensions(scope = document) {
-        scope.querySelectorAll('.bit-card-content img:not(.emoji):not(.bitstream-gallery-media), .bit-rebit-preview img:not(.emoji):not(.bitstream-gallery-media), .bitstream-quoted-preview img:not(.emoji):not(.bitstream-gallery-media), .bitstream-composer-preview-media-thumb img:not(.emoji):not(.bitstream-gallery-media)').forEach(img => {
-            const processImage = () => {
-                const width = img.naturalWidth;
-                const height = img.naturalHeight;
-                if (width && height) {
-                    if (height / width > 1.2) {
-                        img.classList.add('bit-image-portrait');
-                        img.classList.remove('bit-image-landscape');
-                    } else {
-                        img.classList.add('bit-image-landscape');
-                        img.classList.remove('bit-image-portrait');
-                    }
-                }
-            };
-
-            if (img.complete) {
-                processImage();
-            } else {
-                img.addEventListener('load', processImage);
             }
         });
     }

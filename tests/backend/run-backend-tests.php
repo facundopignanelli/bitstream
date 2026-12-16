@@ -1922,6 +1922,36 @@ wp_set_current_user(0);
 echo "\n";
 
 // -----------------------------------------------------------------------------
+// More duplicate and dead code (AUDIT.md 5d)
+// -----------------------------------------------------------------------------
+echo "More duplicate and dead code:\n";
+$d5_suffix = strtolower(wp_generate_password(6, false, false));
+$d5_author = wp_insert_user(['user_login' => 'bs_d5_' . $d5_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 'd5' . $d5_suffix . '@example.com', 'role' => 'author', 'display_name' => 'D5 Author']);
+$d5_posts = [];
+for ($d5_i = 0; $d5_i < 52; $d5_i++) {
+    $d5_posts[] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => $d5_author, 'post_content' => 'Draft ' . $d5_i]);
+}
+$d5_posts[] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'future', 'post_author' => $d5_author, 'post_content' => 'Later', 'post_date' => gmdate('Y-m-d H:i:s', time() + 86400 * 3)]);
+BitStream_Shortcodes::flush_user_post_counts($d5_author);
+assert_test("5d: the draft count is not capped at 50", BitStream_Shortcodes::user_bit_count($d5_author, 'draft') === 52, (string) BitStream_Shortcodes::user_bit_count($d5_author, 'draft'));
+assert_test("5d: the scheduled count is counted the same way", BitStream_Shortcodes::user_bit_count($d5_author, 'future') === 1);
+assert_test("5d: the count is cached until a bit changes", (int) get_user_meta($d5_author, '_bitstream_draft_count', true) === 52);
+wp_trash_post($d5_posts[0]);
+assert_test("5d: changing a bit refreshes the count", BitStream_Shortcodes::user_bit_count($d5_author, 'draft') === 51);
+assert_test("5d: an unknown status counts nothing", BitStream_Shortcodes::user_bit_count($d5_author, 'publish') === 0 && BitStream_Shortcodes::user_bit_count(0, 'draft') === 0);
+assert_test("5d: the unused quick-action builders are gone", !method_exists('BitStream_Shortcodes', 'get_quick_actions') && !method_exists('BitStream_Shortcodes', 'render_quick_action_links'));
+assert_test("5d: the unused wrappers and bulk mapping save are gone", !function_exists('bitstream_render_rebit_section') && !function_exists('bitstream_render_nested_quoted_card') && !method_exists('BitStream_ReBit_Mappings', 'save_mappings') && function_exists('bitstream_render_card'));
+//@@D5_MORE@@
+foreach ($d5_posts as $d5_pid) {
+    if ($d5_pid && get_post($d5_pid)) {
+        wp_delete_post($d5_pid, true);
+    }
+}
+wp_delete_user($d5_author);
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 echo "=======================================================\n";

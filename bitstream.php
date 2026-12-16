@@ -428,29 +428,6 @@ class BitStream_Plugin
 }
 
 /**
- * Render ReBit media/preview section for a card
- *
- * @param int $post_id
- * @return string
- */
-function bitstream_render_rebit_section($post_id)
-{
-    return BitStream_Content_Display::render_rebit_section($post_id);
-}
-
-/**
- * Render a nested quoted Bit card without action buttons/comments
- *
- * @param int $post_id
- * @param int $depth
- * @return string
- */
-function bitstream_render_nested_quoted_card($post_id, $depth = 0)
-{
-    return BitStream_Content_Display::render_nested_quoted_card($post_id, $depth);
-}
-
-/**
  * Custom walker callback for modern, semantic comment layout rendering on frontend posts.
  */
 if (!function_exists('bitstream_comment_callback')) {

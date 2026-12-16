@@ -249,41 +249,4 @@ class BitStream_ReBit_Mappings {
         
         return false;
     }
-    
-    /**
-     * Save all mappings (bulk update from admin form)
-     */
-    public static function save_mappings($mappings) {
-        if (!is_array($mappings)) {
-            return false;
-        }
-        
-        $sanitized = [];
-        foreach ($mappings as $mapping) {
-            $domain = self::normalize_domain(sanitize_text_field($mapping['domain'] ?? ''));
-            $label = sanitize_text_field($mapping['label'] ?? '');
-            $icon = sanitize_text_field($mapping['icon'] ?? '');
-            
-            if (!empty($domain) && !empty($label) && !empty($icon)) {
-                // Skip duplicates
-                $is_duplicate = false;
-                foreach ($sanitized as $existing) {
-                    if ($existing['domain'] === $domain) {
-                        $is_duplicate = true;
-                        break;
-                    }
-                }
-                
-                if (!$is_duplicate) {
-                    $sanitized[] = [
-                        'domain' => $domain,
-                        'label' => $label,
-                        'icon' => $icon,
-                    ];
-                }
-            }
-        }
-        
-        return update_option(self::OPTION_KEY, $sanitized);
-    }
 }

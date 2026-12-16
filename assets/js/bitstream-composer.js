@@ -48,14 +48,6 @@
                 // Hidden inputs
                 const hAttachmentId = form.querySelector('#bitstream-composer-attachment-id');
                 const hAttachmentIds = form.querySelector('#bitstream-composer-attachment-ids');
-                const modalAttachmentId = composerRoot.querySelector('#bitstream-composer-modal-media-attachment-id');
-                const modalAttachmentIds = composerRoot.querySelector('#bitstream-composer-modal-media-attachment-ids');
-                if (hAttachmentId && modalAttachmentId && hAttachmentId.value && !modalAttachmentId.value) {
-                    modalAttachmentId.value = hAttachmentId.value;
-                }
-                if (hAttachmentIds && modalAttachmentIds && hAttachmentIds.value && !modalAttachmentIds.value) {
-                    modalAttachmentIds.value = hAttachmentIds.value;
-                }
                 const hRebitUrl = form.querySelector('#bitstream-composer-rebit-url');
                 const hRebitOgTitle = form.querySelector('#bitstream-composer-rebit-og-title');
                 const hRebitOgDesc = form.querySelector('#bitstream-composer-rebit-og-desc');
@@ -126,19 +118,16 @@
                 const previewQuoteCard = form.querySelector('.bitstream-composer-preview-quote-card');
 
                 // Mood popover/modal elements
-                const moodModal = composerRoot.querySelector('.bitstream-composer-popover-mood, .bitstream-composer-modal-mood');
+                const moodModal = composerRoot.querySelector('.bitstream-composer-popover-mood');
                 let customMoods = (window.bitstream_ajax && bitstream_ajax.custom_moods) || [];
                 if (typeof customMoods === 'object' && !Array.isArray(customMoods)) {
                     customMoods = Object.values(customMoods);
                 }
-                const previewDraft = null;
-                const previewDraftLabel = null;
 
                 // Carousel scroll listener reference so we can remove it when re-syncing
                 let _carouselScrollHandler = null;
 
                 // Save Draft Button
-                const composerSaveDraftBtn = null;
                 const composerSaveDraftActionBtn = form.querySelector('.bitstream-composer-save-draft-action');
                 const scheduleBtn = form.querySelector('[data-composer-popover-trigger="schedule"], [data-composer-modal="schedule"]');
 
@@ -182,9 +171,8 @@
                     const hasMedia = previewMedia && !previewMedia.hidden;
                     const hasSched = previewSchedule && !previewSchedule.hidden;
                     const hasMood = previewMood && !previewMood.hidden;
-                    const hasDraft = previewDraft && !previewDraft.hidden;
                     const hasQuote = previewQuote && !previewQuote.hidden;
-                    if (previewArea) previewArea.hidden = !(hasRebit || hasMedia || hasSched || hasDraft || hasMood || hasQuote);
+                    if (previewArea) previewArea.hidden = !(hasRebit || hasMedia || hasSched || hasMood || hasQuote);
                     if (textarea) textarea.required = !(hasRebit || hasMedia || hasMood || hasQuote);
 
                     // Carousel dot indicators — only on mobile/tablet (<1024px)
@@ -277,65 +265,6 @@
                             window.BitStream.updateUrlParams({ show_settings: '1' });
                         }
 
-                        if (name === 'media') {
-                            const mMediaPreview = modal.querySelector('#bitstream-composer-modal-media-preview');
-                            if (mMediaPreview && previewMediaThumb) {
-                                const currentAttachments = typeof window.BitStream.Media?.getExistingAttachments === 'function' ? window.BitStream.Media?.getExistingAttachments(previewMediaThumb) : [];
-                                if (typeof window.BitStream.Media?.updateAttachmentsList === 'function') {
-                                    window.BitStream.Media?.updateAttachmentsList(mMediaPreview, currentAttachments);
-                                }
-                            }
-                        }
-
-                        if (name === 'rebit') {
-                            const mRebitUrl = modal.querySelector('#bitstream-composer-modal-rebit-url');
-                            const mRebitFetch = modal.querySelector('.bitstream-composer-rebit-fetch');
-                            const rebitMetaModal = composerRoot.querySelector('.bitstream-composer-modal-rebit-meta');
-
-                            if (hRebitUrl && mRebitUrl) {
-                                mRebitUrl.value = hRebitUrl.value || '';
-                            }
-
-                            if (hRebitUrl && hRebitUrl.value) {
-                                const mRebitTitle = rebitMetaModal ? rebitMetaModal.querySelector('#bitstream-composer-modal-rebit-og-title') : null;
-                                const mRebitDesc = rebitMetaModal ? rebitMetaModal.querySelector('#bitstream-composer-modal-rebit-og-desc') : null;
-
-                                if (mRebitTitle && hRebitOgTitle) {
-                                    mRebitTitle.value = hRebitOgTitle.value || '';
-                                }
-                                if (mRebitDesc && hRebitOgDesc) {
-                                    mRebitDesc.value = hRebitOgDesc.value || '';
-                                }
-
-                                if (mRebitFetch) {
-                                    mRebitFetch.classList.add('is-edit-mode');
-                                    mRebitFetch.textContent = 'Edit metadata';
-                                }
-
-                                if (renderRebitLivePreview) {
-                                    renderRebitLivePreview(hRebitUrl.value);
-                                }
-                            } else {
-                                if (mRebitFetch) {
-                                    mRebitFetch.classList.remove('is-edit-mode');
-                                    mRebitFetch.textContent = 'Fetch metadata';
-                                }
-                                const mRebitPreviewRoot = modal.querySelector('.bitstream-composer-rebit-live-preview');
-                                const mRebitPreviewCard = modal.querySelector('.bitstream-composer-rebit-live-preview-card');
-                                if (mRebitPreviewRoot) mRebitPreviewRoot.hidden = true;
-                                if (mRebitPreviewCard) mRebitPreviewCard.innerHTML = '';
-                            }
-                        }
-
-                        if (name === 'rebit-meta') {
-                            if (typeof updateModalImagePreview === 'function') {
-                                updateModalImagePreview();
-                            }
-                        }
-
-                        if (name === 'mood') {
-                            renderMoodReactions();
-                        }
                     }
                     if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
                         window.BitStream.Timeline?.syncBottomNav();
@@ -510,18 +439,6 @@
                         if (inlineRebitTitle) inlineRebitTitle.value = d.og_title || '';
                         if (inlineRebitDesc) inlineRebitDesc.value = d.og_desc || '';
 
-                        const mRebitUrl = composerRoot.querySelector('#bitstream-composer-modal-rebit-url');
-                        const mRebitTitle = composerRoot.querySelector('#bitstream-composer-modal-rebit-og-title');
-                        const mRebitDesc = composerRoot.querySelector('#bitstream-composer-modal-rebit-og-desc');
-                        const mRebitFetch = composerRoot.querySelector('.bitstream-composer-rebit-fetch');
-                        if (mRebitUrl) mRebitUrl.value = d.rebit_url;
-                        if (mRebitTitle) mRebitTitle.value = d.og_title || '';
-                        if (mRebitDesc) mRebitDesc.value = d.og_desc || '';
-                        if (mRebitFetch) {
-                            mRebitFetch.classList.add('is-edit-mode');
-                            mRebitFetch.textContent = 'Edit metadata';
-                        }
-
                         if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
                         if (previewRebitCard) previewRebitCard.replaceChildren(bsRebitUrlNote(d.rebit_url));
                         if (previewRebit) previewRebit.hidden = false;
@@ -675,7 +592,6 @@
                     if (hScheduleEnabled) hScheduleEnabled.value = '0';
                     setScheduleDatetime('');
                     if (previewSchedule) previewSchedule.hidden = true;
-                    if (previewDraft) previewDraft.hidden = true;
                     if (hMoodEmoji) hMoodEmoji.value = '';
                     if (hMoodEmotion) hMoodEmotion.value = '';
                     if (previewMood) previewMood.hidden = true;
@@ -749,32 +665,12 @@
                         const modal = composerRoot.querySelector('.bitstream-composer-modal-' + name);
                         if (modal) {
                             const isMobile = window.BitStream.isMobileLayout();
-                            if (name === 'rebit') {
-                                const mRebitUrl = modal.querySelector('#bitstream-composer-modal-rebit-url');
-                                const urlVal = mRebitUrl ? mRebitUrl.value.trim() : '';
-                                const currentUrl = hRebitUrl ? hRebitUrl.value.trim() : '';
-                                if (urlVal && urlVal !== currentUrl) {
-                                    if (typeof window.BitStream.Timeline?.showDiscardConfirmation === 'function') {
-                                        window.BitStream.Timeline?.showDiscardConfirmation('Are you sure you want to discard this ReBit link?', () => {
-                                            modal.hidden = true;
-                                            const quickActionSource = composerRoot.dataset.quickActionSource || '';
-                                            const shouldCloseComposer = isMobile && !keepPosterOpen && quickActionSource === 'new-rebit';
-                                            if (shouldCloseComposer) {
-                                                composerRoot.hidden = true;
-                                                delete composerRoot.dataset.quickActionSource;
-                                            }
-                                        });
-                                    }
-                                    return;
-                                }
-                            }
                             modal.hidden = true;
 
                             const quickActionSource = composerRoot.dataset.quickActionSource || '';
                             const shouldCloseComposer = isMobile && !keepPosterOpen && (
                                 name === 'settings'
                                 || name === 'about'
-                                || (name === 'rebit' && quickActionSource === 'new-rebit')
                             );
                             if (shouldCloseComposer) {
                                 composerRoot.hidden = true;
@@ -907,8 +803,6 @@
                         }
                         if (type === 'draft') {
                             if (hEditPostId) hEditPostId.value = '0';
-                            if (previewDraft) previewDraft.hidden = true;
-                            if (composerSaveDraftBtn) composerSaveDraftBtn.style.display = 'none';
                             if (submitBtn) {
                                 const isRebit = form.dataset.composerType === 'rebit';
                                 submitBtn.textContent = isRebit ? 'Publish Rebit' : 'Post Bit';
@@ -2022,14 +1916,6 @@
 
                             const isScheduled = d.schedule_enabled === '1';
                             const isPublished = d.post_status === 'publish';
-                            if (previewDraftLabel) {
-                                if (isPublished) {
-                                    previewDraftLabel.textContent = d.post_type === 'rebit' ? 'Editing Rebit #' + postId : 'Editing Bit #' + postId;
-                                } else {
-                                    previewDraftLabel.textContent = isScheduled ? 'Editing Scheduled #' + postId : 'Editing Draft #' + postId;
-                                }
-                            }
-                            if (previewDraft) previewDraft.hidden = false;
 
                             if (submitBtn) {
                                 if (isPublished) {
@@ -2039,9 +1925,6 @@
                                 }
                             }
 
-                            if (composerSaveDraftBtn) {
-                                composerSaveDraftBtn.style.display = isScheduled ? 'none' : 'block';
-                            }
 
                             syncPreviewArea();
                             setStatus('Post loaded.');
@@ -2145,7 +2028,6 @@
                 const inlineRebitImgChange = form.querySelector('#bitstream-composer-rebit-img-change');
                 const inlineRebitImgCrop = form.querySelector('#bitstream-composer-rebit-img-crop');
                 const inlineRebitImgRemove = form.querySelector('#bitstream-composer-rebit-img-remove');
-                const inlineRebitImgPreview = form.querySelector('#bitstream-composer-rebit-img-preview');
                 const inlineRebitImgEl = form.querySelector('#bitstream-composer-rebit-img-el');
                 const inlineRebitImgEmpty = form.querySelector('#bitstream-composer-rebit-img-empty');
                 const inlineRebitMetaSave = form.querySelector('#bitstream-composer-rebit-meta-save');
@@ -2181,7 +2063,6 @@
                     rebitPopoverStatus.hidden = false;
                     window.BitStream.setStatus(rebitPopoverStatus, msg, isError);
                 }
-                const setInlineRebitStatus = setRebitStatus;
 
                 updateModalImagePreview = function () {
                     const imageUrl = hRebitOgImage ? (hRebitOgImage.value || '').trim() : '';
@@ -2513,48 +2394,17 @@
                     });
                 }
 
-                let composerMediaFrame;
                 if (popoverMediaLibraryBtn) {
                     popoverMediaLibraryBtn.addEventListener('click', (e) => {
                         e.preventDefault();
                         closeAllPopovers();
-                        if (composerMediaFrame) {
-                            composerMediaFrame.open();
-                            return;
-                        }
-                        composerMediaFrame = wp.media({
-                            title: 'Select Media',
-                            button: { text: 'Use selected media' },
-                            multiple: true,
-                            library: { type: ['image', 'video'] }
-                        });
-                        composerMediaFrame.on('select', () => {
-                            const selection = composerMediaFrame.state().get('selection');
-                            const attachments = selection.map(att => {
-                                const json = att.toJSON();
-                                return {
-                                    id: json.id,
-                                    url: json.url,
-                                    type: json.type,
-                                    mime: json.mime,
-                                    filename: json.filename
-                                };
-                            });
-                            if (attachments.length > 0) {
-                                if (previewMediaThumb && typeof window.BitStream.Media?.updateAttachmentsList === 'function') {
-                                    window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, attachments);
-                                } else {
-                                    const attachId = attachments[0].id;
-                                    const attachIds = attachments.map(item => item.id).join(',');
-                                    if (hAttachmentId) hAttachmentId.value = String(attachId);
-                                    if (hAttachmentIds) hAttachmentIds.value = attachIds;
-                                }
+                        window.BitStream.Media.openMediaLibrary('bitstream-composer-attachment-id', previewMediaThumb, {
+                            onSelect: () => {
                                 if (previewMedia) previewMedia.hidden = false;
                                 syncPreviewArea();
                                 setStatus('Media attached.');
                             }
                         });
-                        composerMediaFrame.open();
                     });
                 }
 
@@ -3306,7 +3156,7 @@
                         Promise.all(fetchPromises).then(results => {
                             const validAttachments = results.filter(Boolean);
                             if (validAttachments.length > 0) {
-                                const previewEl = previewMediaThumb || form.querySelector('.bitstream-media-preview, .bitstream-composer-preview-media-thumb');
+                                const previewEl = previewMediaThumb || form.querySelector('.bitstream-composer-preview-media-thumb');
                                 if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewEl) {
                                     window.BitStream.Media?.updateAttachmentsList(previewEl, validAttachments);
                                 }

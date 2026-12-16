@@ -142,133 +142,33 @@ class BitStream_Shortcodes
 
 
     /**
-     * Shared quick actions used by both right rail and floating menu
+     * How many bits an author has with a status ('draft' or 'future'), cached in user meta
+     * until one of their bits changes (see flush_user_post_counts()).
+     *
+     * @param int    $author_id
+     * @param string $status
+     * @return int
      */
-    public static function get_quick_actions()
+    public static function user_bit_count($author_id, $status)
     {
-        if (!is_user_logged_in() || !current_user_can('edit_posts')) {
-            return [];
+        $keys = ['draft' => '_bitstream_draft_count', 'future' => '_bitstream_scheduled_count'];
+        $author_id = (int) $author_id;
+        if ($author_id <= 0 || !isset($keys[$status])) {
+            return 0;
         }
-
-        $author_id = get_current_user_id();
-
-        // Try to get cached counts from user meta
-        $draft_count = get_user_meta($author_id, '_bitstream_draft_count', true);
-        if ($draft_count === '') {
-            $draft_count = (int) (new WP_Query([
-                'post_type' => 'bit',
-                'post_status' => 'draft',
-                'author' => $author_id,
-                'posts_per_page' => 1,
-                'fields' => 'ids'
-            ]))->found_posts;
-            update_user_meta($author_id, '_bitstream_draft_count', $draft_count);
-        } else {
-            $draft_count = (int) $draft_count;
+        $cached = get_user_meta($author_id, $keys[$status], true);
+        if ($cached !== '') {
+            return (int) $cached;
         }
-
-        // Try to get cached scheduled counts from user meta
-        $future_count = get_user_meta($author_id, '_bitstream_scheduled_count', true);
-        if ($future_count === '') {
-            $future_count = (int) (new WP_Query([
-                'post_type' => 'bit',
-                'post_status' => 'future',
-                'author' => $author_id,
-                'posts_per_page' => 1,
-                'fields' => 'ids'
-            ]))->found_posts;
-            update_user_meta($author_id, '_bitstream_scheduled_count', $future_count);
-        } else {
-            $future_count = (int) $future_count;
-        }
-
-        $actions = [
-            [
-                'url' => self::get_feed_page_url(['composer_tab' => 'bit']),
-                'icon' => 'fa-solid fa-comment',
-                'label' => 'New Bit',
-                'type' => 'link',
-                'modal' => 'new-bit',
-            ],
-            [
-                'url' => self::get_feed_page_url(['composer_tab' => 'rebit']),
-                'icon' => 'fa-solid fa-link',
-                'label' => 'New Rebit',
-                'type' => 'link',
-                'modal' => 'new-rebit',
-            ],
-            [
-                'type' => 'divider',
-                'class' => 'hide-on-desktop',
-            ],
-            [
-                'url' => self::get_feed_page_url(['composer_tab' => 'drafts']),
-                'icon' => 'fa-solid fa-file-lines',
-                'label' => 'Drafts (' . $draft_count . ')',
-                'type' => 'link',
-                'modal' => 'drafts',
-            ],
-            [
-                'url' => self::get_feed_page_url(['composer_tab' => 'scheduled']),
-                'icon' => 'fa-solid fa-clock',
-                'label' => 'Scheduled (' . $future_count . ')',
-                'type' => 'link',
-                'modal' => 'scheduled-list',
-            ],
-        ];
-
-        if (current_user_can('manage_options')) {
-            $actions[] = [
-                'type' => 'divider',
-            ];
-            $actions[] = [
-                'url' => self::get_feed_page_url(['composer_tab' => 'settings']),
-                'icon' => 'fa-solid fa-gear',
-                'label' => 'Settings',
-                'type' => 'link',
-                'modal' => 'settings',
-            ];
-        }
-
-        return $actions;
-    }
-
-    /**
-     * Render quick action links with a shared source of options
-     */
-    public static function render_quick_action_links($link_class = 'bitstream-filter-link')
-    {
-        $actions = self::get_quick_actions();
-        if (empty($actions)) {
-            return '';
-        }
-
-        $html = '';
-        foreach ($actions as $action) {
-            $classes = [];
-            if (isset($action['class'])) {
-                $classes[] = $action['class'];
-            }
-            if (isset($action['modal']) && in_array($action['modal'], ['new-bit', 'new-rebit'], true)) {
-                $classes[] = 'hide-on-desktop';
-            }
-
-            if (isset($action['type']) && $action['type'] === 'divider') {
-                $class_list = !empty($classes) ? ' ' . implode(' ', $classes) : '';
-                $html .= '<hr class="bitstream-quick-action-divider' . esc_attr($class_list) . '" style="margin: 0.5rem 0; border: 0; border-top: 1px solid var(--bitstream-border, #e0e0e0);">';
-            } else {
-                $classes[] = $link_class;
-                $classes[] = 'bitstream-quick-action-link';
-                $class_list = implode(' ', $classes);
-                $modal_attr = isset($action['modal']) ? ' data-composer-modal-trigger="' . esc_attr($action['modal']) . '"' : '';
-                $html .= '<a class="' . esc_attr(trim($class_list)) . '" href="' . esc_url($action['url']) . '"' . $modal_attr . '>';
-                $html .= '<i class="' . esc_attr($action['icon']) . '" aria-hidden="true"></i>';
-                $html .= '<span>' . esc_html($action['label']) . '</span>';
-                $html .= '</a>';
-            }
-        }
-
-        return $html;
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+        $count = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'bit' AND post_status = %s AND post_author = %d",
+            $status,
+            $author_id
+        ));
+        update_user_meta($author_id, $keys[$status], $count);
+        return $count;
     }
 
     /**
@@ -440,21 +340,8 @@ class BitStream_Shortcodes
         $highlight_scheduled_id = isset($_GET['highlight_scheduled']) ? intval($_GET['highlight_scheduled']) : 0;
         $highlight_draft_id = isset($_GET['highlight_draft']) ? intval($_GET['highlight_draft']) : 0;
 
-        $draft_count = get_user_meta($author_id, '_bitstream_draft_count', true);
-        if ($draft_count === '') {
-            $draft_count = (int) $drafts_query->post_count;
-            update_user_meta($author_id, '_bitstream_draft_count', $draft_count);
-        } else {
-            $draft_count = (int) $draft_count;
-        }
-
-        $future_count = get_user_meta($author_id, '_bitstream_scheduled_count', true);
-        if ($future_count === '') {
-            $future_count = (int) $scheduled_query->post_count;
-            update_user_meta($author_id, '_bitstream_scheduled_count', $future_count);
-        } else {
-            $future_count = (int) $future_count;
-        }
+        $draft_count = self::user_bit_count($author_id, 'draft');
+        $future_count = self::user_bit_count($author_id, 'future');
 
         $should_open_composer = !empty($shared_url) || !empty($bit_attachment_id_prefill) || (isset($_GET['composer_tab']) && in_array($_GET['composer_tab'], ['bit', 'rebit'], true)) || isset($_GET['focus_composer']) || isset($_GET['show_rebit']);
 

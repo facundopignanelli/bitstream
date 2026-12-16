@@ -96,7 +96,7 @@
     function updateAttachmentsList(previewEl, attachments) {
         if (!previewEl) return;
 
-        const form = previewEl.closest('form, .bitstream-media-field, .bitstream-composer');
+        const form = previewEl.closest('form, .bitstream-composer');
         if (!form) return;
 
         const targetInput = form.querySelector('#bitstream-composer-attachment-id');
@@ -119,11 +119,6 @@
         if (targetInputs) {
             targetInputs.value = allIds;
             targetInputs.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-
-        const dropzone = previewEl.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            dropzone.classList.toggle('has-media', attachments.length > 0);
         }
 
         previewEl.dataset.attachmentsJson = JSON.stringify(attachments);
@@ -378,133 +373,6 @@
         });
     }
 
-    function renderMediaPreview(previewEl, attachment) {
-        if (!previewEl) {
-            return;
-        }
-
-        const dropzone = previewEl.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            dropzone.classList.toggle('has-media', !!attachment);
-        }
-
-        if (!attachment) {
-            previewEl.innerHTML = '';
-            previewEl.removeAttribute('data-attachment-id');
-            previewEl.removeAttribute('data-attachment-url');
-            previewEl.removeAttribute('data-attachment-mime');
-            return;
-        }
-
-        const mimeType = attachment.mime || '';
-        const previewUrl = attachment.preview_url || (attachment.sizes && ((attachment.sizes.large && attachment.sizes.large.url) || (attachment.sizes.medium_large && attachment.sizes.medium_large.url) || (attachment.sizes.medium && attachment.sizes.medium.url))) || attachment.url || '';
-
-        if (attachment.id) {
-            previewEl.dataset.attachmentId = attachment.id;
-        }
-        if (previewUrl) {
-            previewEl.dataset.attachmentUrl = previewUrl;
-        }
-        if (mimeType) {
-            previewEl.dataset.attachmentMime = mimeType;
-        }
-
-        const buildAudioMetaBlock = (item) => {
-            const meta = item.audio_meta || item.meta || (item.media_details && item.media_details.meta) || {};
-            const title = meta.title || item.title || item.filename || 'Audio';
-            const artist = meta.artist || '';
-            const album = meta.album || '';
-
-            if (!title && !artist && !album) {
-                return null;
-            }
-
-            const wrapper = document.createElement('div');
-            wrapper.className = 'bitstream-audio-meta';
-
-            if (title) {
-                const titleEl = document.createElement('div');
-                titleEl.className = 'bitstream-audio-title';
-                titleEl.textContent = title;
-                wrapper.appendChild(titleEl);
-            }
-
-            if (artist) {
-                const artistEl = document.createElement('div');
-                artistEl.className = 'bitstream-audio-artist';
-                artistEl.textContent = artist;
-                wrapper.appendChild(artistEl);
-            }
-
-            if (album) {
-                const albumEl = document.createElement('div');
-                albumEl.className = 'bitstream-audio-album';
-                albumEl.textContent = album;
-                wrapper.appendChild(albumEl);
-            }
-
-            return wrapper;
-        };
-
-        if (mimeType.startsWith('image/')) {
-            previewEl.innerHTML = '<img src="' + previewUrl + '" alt="">';
-            return;
-        }
-
-        if (mimeType.startsWith('video/')) {
-            const video = document.createElement('video');
-            video.src = previewUrl;
-            video.controls = true;
-            video.setAttribute('controlsList', 'nodownload noplaybackrate');
-            video.setAttribute('disablepictureinpicture', '');
-            video.disablePictureInPicture = true;
-            previewEl.innerHTML = '';
-            previewEl.appendChild(video);
-            return;
-        }
-
-        if (mimeType.startsWith('audio/')) {
-            const audio = document.createElement('audio');
-            audio.src = previewUrl;
-            audio.controls = true;
-            audio.setAttribute('controlsList', 'nodownload noplaybackrate');
-            const meta = attachment.audio_meta || attachment.meta || (attachment.media_details && attachment.media_details.meta) || {};
-            const artwork = meta.artwork || '';
-            const embed = document.createElement('div');
-            embed.className = 'bitstream-audio-embed';
-
-            if (artwork) {
-                const artworkWrap = document.createElement('div');
-                artworkWrap.className = 'bitstream-audio-artwork-wrap';
-                const img = document.createElement('img');
-                img.className = 'bitstream-audio-artwork';
-                img.src = artwork;
-                img.alt = '';
-                artworkWrap.appendChild(img);
-                embed.appendChild(artworkWrap);
-            } else {
-                embed.classList.add('no-artwork');
-            }
-
-            const player = document.createElement('div');
-            player.className = 'bitstream-audio-player';
-            player.appendChild(audio);
-
-            const metaBlock = buildAudioMetaBlock(attachment);
-            if (metaBlock) {
-                embed.appendChild(metaBlock);
-            }
-
-            embed.appendChild(player);
-
-            previewEl.innerHTML = '';
-            previewEl.appendChild(embed);
-            applyMediaDeterrents(previewEl);
-            return;
-        }
-
-        previewEl.innerHTML = '<p>Selected: ' + (attachment.filename || attachment.title || 'media') + '</p>';
-    }
     // A rebit has one image; a bit adds the new files to the ones already attached (up to MAX_MEDIA).
     function mergeAttachments(previewEl, loadedAttachments, isRebit) {
         if (isRebit) {
@@ -676,7 +544,8 @@
         }
     }
 
-    function openMediaLibrary(targetInputId, targetPreviewId) {
+    // options.onSelect(attachments) runs after the picked media are merged into the list.
+    function openMediaLibrary(targetInputId, targetPreviewId, options = {}) {
         if (!window.wp || !wp.media) {
             window.BitStream.notify('Media library is unavailable on this page.', { type: 'error' });
             return;
@@ -716,82 +585,13 @@
             const finalAttachments = mergeAttachments(previewEl, loadedAttachments, isRebit);
 
             updateAttachmentsList(previewEl, finalAttachments);
+            if (loadedAttachments.length && typeof options.onSelect === 'function') {
+                options.onSelect(finalAttachments);
+            }
         });
 
         frame.open();
     }
-
-    // Global Event Listeners for dropzone & library button interaction
-    document.addEventListener('click', (event) => {
-        const libraryButton = event.target.closest('.bitstream-media-library, .bitstream-media-choose-library');
-        if (libraryButton) {
-            event.preventDefault();
-            const targetInputId = libraryButton.dataset.targetInput || 'bitstream-composer-modal-media-attachment-id';
-            const targetPreviewId = libraryButton.dataset.targetPreview || 'bitstream-composer-modal-media-preview';
-            openMediaLibrary(targetInputId, targetPreviewId);
-            return;
-        }
-
-        const dropzone = event.target.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            const input = dropzone.querySelector('.bitstream-media-file');
-            if (input && event.target !== input) {
-                if (event.target.closest('.bitstream-media-preview-item') ||
-                    event.target.closest('.bitstream-media-preview-remove-item')) {
-                    return;
-                }
-                event.preventDefault();
-                input.click();
-            }
-        }
-    });
-
-    document.addEventListener('change', (event) => {
-        if (event.target && event.target.classList && event.target.classList.contains('bitstream-media-file')) {
-            const input = event.target;
-            const dropzone = input.closest('.bitstream-media-dropzone');
-            const targetInputId = input.dataset.targetInput || (dropzone ? dropzone.dataset.targetInput : 'bitstream-composer-modal-media-attachment-id');
-            const targetPreviewId = input.dataset.targetPreview || (dropzone ? dropzone.dataset.targetPreview : 'bitstream-composer-modal-media-preview');
-
-            const files = input.files;
-            if (files && files.length > 0) {
-                uploadMultipleFiles(Array.from(files), targetInputId, targetPreviewId);
-            }
-            input.value = '';
-        }
-    });
-
-    document.addEventListener('dragover', (event) => {
-        const dropzone = event.target.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            event.preventDefault();
-            dropzone.classList.add('is-dragover');
-        }
-    });
-
-    document.addEventListener('dragleave', (event) => {
-        const dropzone = event.target.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            dropzone.classList.remove('is-dragover');
-        }
-    });
-
-    document.addEventListener('drop', (event) => {
-        const dropzone = event.target.closest('.bitstream-media-dropzone');
-        if (dropzone) {
-            event.preventDefault();
-            dropzone.classList.remove('is-dragover');
-
-            const input = dropzone.querySelector('.bitstream-media-file');
-            const targetInputId = dropzone ? dropzone.dataset.targetInput : (input ? input.dataset.targetInput : 'bitstream-composer-modal-media-attachment-id');
-            const targetPreviewId = dropzone ? dropzone.dataset.targetPreview : (input ? input.dataset.targetPreview : 'bitstream-composer-modal-media-preview');
-
-            const files = event.dataTransfer.files;
-            if (files && files.length > 0) {
-                uploadMultipleFiles(Array.from(files), targetInputId, targetPreviewId);
-            }
-        }
-    });
 
     // Export namespace
     window.BitStream = window.BitStream || {};
@@ -804,8 +604,5 @@
         uploadMultipleFiles: uploadMultipleFiles,
         applyMediaDeterrents: applyMediaDeterrents,
         openMediaLibrary: openMediaLibrary,
-    };
-    window.BitStream.Uploader = {
-        init: function () {}
     };
 })();

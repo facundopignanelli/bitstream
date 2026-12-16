@@ -417,27 +417,8 @@
                     return;
                 }
 
-                if (cropperState.targetInputId === 'bitstream-rebit-attachment-id') {
-                    const rebitOgImageInput = document.querySelector('#bitstream-rebit-og-image');
-                    const rebitOgImageRemovedInput = document.querySelector('#bitstream-rebit-og-image-removed');
-                    if (rebitOgImageInput) {
-                        rebitOgImageInput.value = url || '';
-                    }
-                    if (rebitOgImageRemovedInput) {
-                        rebitOgImageRemovedInput.value = '0';
-                    }
-                }
-
                 if (typeof cropperState.onComplete === 'function') {
                     cropperState.onComplete(croppedMedia, url);
-                } else if (typeof window.handleMediaSelection === 'function') {
-                    window.handleMediaSelection(cropperState.targetInputId, cropperState.targetPreviewId, croppedMedia);
-                }
-
-                if (cropperState.targetInputId === 'bitstream-rebit-attachment-id') {
-                    if (typeof window.refreshRebitEditorImagePreview === 'function') {
-                        window.refreshRebitEditorImagePreview();
-                    }
                 }
 
                 setStatus('Image cropped.');

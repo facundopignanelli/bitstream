@@ -612,6 +612,124 @@ desktop E2E 55/55, mobile 2/2.
 
 ---
 
+## 5d. Fourth pass: same job, dead code (audit 2026-12-16)
+
+Found by checking every selector the scripts look up against the markup PHP prints, every CSS class
+against the source, every PHP function against its callers, and the remaining repeated patterns.
+Line numbers are as of commit `be91bf7`.
+
+### Bugs caused by this
+
+- [x] **Media Library replaces the attached media.** The composer's *WordPress Media Library* button
+  has its own picker (`bitstream-composer.js` 2516). It replaces what is already attached instead
+  of adding to it, ignores the 10-item limit and sends no `preview_url`/size. The uploader's
+  `openMediaLibrary()` (`bitstream-uploader.js` 679) does all of that, but nothing calls it.
+  Already in 3.4.1.
+  *Done:* the button calls `BitStream.Media.openMediaLibrary()`, which now takes an `onSelect`
+  callback. Checked in a browser: an uploaded image stays and the picked one is added.
+- [x] **Draft count stops at 50.** The draft and scheduled counts are worked out three ways:
+  - `get_quick_actions()` with `found_posts`;
+  - `render_composer_form()` with the list query's `post_count`, which is capped at 50 and then
+    cached in user meta;
+  - `build_composer_response()` with its own SQL `COUNT(*)`.
+
+  So a writer with more than 50 drafts can see "50". Fix: one
+  `BitStream_Shortcodes::user_bit_count($author_id, $status)`. Already in 3.4.1.
+  *Done:* `user_bit_count()` counts with one SQL query and caches in the same user meta. All three
+  places use it.
+
+### Dead code
+
+- [x] **The old modal composer.** The media, mood, rebit and link-details modals were replaced by
+  popovers, but about 100 lines of JS still serve them:
+  - `bitstream-composer.js`: 51–57, the `name === 'media' | 'rebit' | 'rebit-meta' | 'mood'` branches of
+    `openModal()`/`closeModal()` (280–340, 752–760) and 513–523;
+  - `bitstream-uploader.js` 725–790: the dropzone, file-input and library-button handlers for
+    `.bitstream-media-dropzone`, `.bitstream-media-file`, `.bitstream-media-library`;
+  - `bitstream-cropper.js`: `#bitstream-rebit-og-image(-removed)`.
+
+  None of these elements is printed.
+  *Done.* Also removed: the always-`null` `previewDraft`, `previewDraftLabel` and
+  `composerSaveDraftBtn`, the uploader's unused `renderMediaPreview()` and empty `Uploader.init()`,
+  the cropper's `handleMediaSelection`/`refreshRebitEditorImagePreview` fallbacks (both callers pass
+  `onComplete`), and the timeline's `adjustCardMediaDimensions()`, which nothing called (even in
+  3.4.1), with its `.bit-image-portrait/-landscape` CSS.
+- [x] **Quick actions.** `get_quick_actions()` and `render_quick_action_links()` only call each
+  other. The text branch of `updateQuickActionCounter()` (`bitstream.js`) only served their links.
+  *Done.*
+- [x] **Other unused PHP:**
+  - `BitStream_ReBit_Mappings::save_mappings()` (for the removed form handlers);
+  - `bitstream_render_rebit_section()` and `bitstream_render_nested_quoted_card()`. Unlike
+    `bitstream_render_card()` and `bitstream_comment_callback()`, they are not `function_exists`
+    templates for themes.
+  *Done.* No theme or plugin on the dev site calls the wrappers.
+- [x] **Unused CSS (about 100 classes)** from earlier designs, for example:
+  - the old link card (`.bitstream-og-*`) and the old rebit preview (`.bitstream-rebit-preview-card/
+    -content/-description/-image/-embed`, `-refresh-preview`, `-live-preview-*`, `-url-row`,
+    `-presets-shelf`, `.bitstream-presets-*`);
+  - the old mood grid and manager (`.bitstream-mood-btn*`, `-mood-grid`, `-mood-manage-*`,
+    `.bitstream-saved-moods-*`);
+  - the old schedule and scheduled list (`.bitstream-schedule-datetime/-options/-radio/-toggle`,
+    `.bitstream-scheduled-actions/-delete/-edit/-filter*/-preview`);
+  - the old drafts list (`.bitstream-composer-draft-*`, `-drafts-empty`, `-drafts-actions`,
+    `-preview-draft*`);
+  - the old quote preview (`.bitstream-composer-quote-preview*`) and `-editing-banner`;
+  - `.bitstream-media-controls`, `-media-select`, `-fetch-og`, `.bitstream-post-options*`,
+    `.bs-hashtag-*`, `.quickbit-*` and others.
+
+  The gallery classes (`.bitstream-gallery-2/3/4`) stay: old bits have that markup in their content.
+  Theme and WordPress classes (`.entry-*`, `.form-table`, comment classes) stay too.
+  *Done:* a script dropped every selector that names one of these classes (177 rules, 44 more
+  selectors out of selector lists), plus `#bitstream-floating-quickbit` and comments left with no
+  rule. `.bitstream-composer-draft-item`/`-scheduled-item` are live (built from a prefix) and stay.
+  Checked by comparing every element's computed style on the feed (desktop, phone, logged out) and
+  a single bit before and after: no differences.
+- [x] **CSS selectors defined twice.** 54 selectors have two or more rules in the same context (e.g.
+  `.bitstream-composer` ×5, `.bitstream-composer-submit` ×3, `.bit-card` ×3, `.bitstream-og-*` ×2).
+  Merge each into one rule, or drop the dead one.
+  *Done where safe:* after the clean-up 10 duplicates were left in the same context. Three were
+  merged (`.bitstream-composer`, `.bitstream-feed-sidebar-panel`, `.comment-list .children`). The
+  other seven stay: a rule between the two copies sets the same property, so merging them changes
+  what wins (the computed-style check showed it).
+
+### Backend (PHP)
+
+- [ ] **Settings buttons and fields.** The Settings screen has 97 inline styles. The buttons come in
+  five inline styles, four with hard-coded colours (`#666`, `#007cba`, `#ccc`, `#dc3545`) that ignore
+  dark mode and the colour tokens. Fields, labels and tables repeat their own inline styles. The
+  Colours section already uses a class (`.bitstream-settings-save-btn`). Fix: button and field
+  classes (primary, secondary, danger) built on the tokens.
+- [ ] **Native `confirm()` in Settings.** *Delete unused media* and *Reset* use `onclick="return
+  confirm(...)"`, while `BitStream.confirm()` exists.
+- [ ] **"Is this bit public / quotable".** Checked by hand in several places:
+  - public (published, no password): `BitStream_Bit_API::is_public_bit()`, the like handler, push;
+  - quotable (published bit): composer prefill, `save_quoted_bit()`, the quote preview,
+    `render_nested_quoted_card()`.
+
+  Move both to `BitStream_Bit`.
+- [ ] **"Get a bit the user may edit, or stop".** The same `get_post` + `post_type === 'bit'` +
+  `current_user_can()` + `wp_send_json_error` steps appear in about six AJAX handlers. Fix: one
+  private helper.
+- [ ] **Empty feed message** is printed twice with different inline styles (feed, preview mode).
+
+### Frontend (JS)
+
+- [ ] **One more toast.** `bitstream.js` builds its own "Content shared to BitStream!" toast. Use
+  `BitStream.notify()`.
+- [ ] **Opening and closing modals.** The composer modals, Share-as-image, About, the icon picker and
+  the confirm dialog each set `hidden`, lock page scrolling (`body.style.overflow` or a class),
+  wire their close buttons and handle Escape their own way. About has no Escape at all. Fix: a
+  small `BitStream.modal(el)` helper in `bitstream-helpers.js`.
+- [ ] **HTML escaping ×2.** `escapeHTML()` (editor) and `escapeHtml()` (settings). Also, four
+  template strings put mood names and emoji into `innerHTML` unescaped (`bitstream-composer.js` 110,
+  1541, 1817, 1874). The server strips tags from mood names, so this is hardening, not an open hole.
+  Add `BitStream.escapeHtml()` and use `textContent` there.
+- [ ] **Two writers of `body.bitstream-composer-open`.** The composer sets it only on phones, then
+  calls `syncBottomNav()`, which sets it on every screen size. It is harmless today (the CSS is
+  phone-only); keep one writer.
+
+---
+
 ## Plan
 
 **Phase 1 — security** *(done 2026-12-15)*: C1–C4 and all High items above, with 28 new backend

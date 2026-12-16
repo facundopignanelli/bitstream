@@ -1648,12 +1648,7 @@ class BitStream_Ajax_Handlers
                 ? ($schedule['is_scheduled'] ? "{$item_label} updated and scheduled successfully." : "{$item_label} updated successfully.")
                 : ($schedule['is_scheduled'] ? "{$item_label} scheduled successfully." : "{$item_label} published successfully."));
 
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-        $draft_count = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'bit' AND post_status = 'draft' AND post_author = %d",
-            $author_id
-        ));
+        $draft_count = BitStream_Shortcodes::user_bit_count($author_id, 'draft');
 
         $response = array_merge([
             'message'       => $message,

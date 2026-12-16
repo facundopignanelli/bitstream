@@ -86,8 +86,7 @@
 }
 
 .bit-card-content img,
-.bitstream-quoted-preview img,
-.bitstream-og-card img {
+.bitstream-quoted-preview img {
     max-width: 100% !important;
     max-height: 560px;
     height: auto !important;
@@ -104,8 +103,7 @@
 /* WordPress emoji images must stay inline text-size — our !important rules above would otherwise blow them up */
 .bit-card-content img.emoji,
 .bit-rebit-preview img.emoji,
-.bitstream-quoted-preview img.emoji,
-.bitstream-og-card img.emoji {
+.bitstream-quoted-preview img.emoji {
     display: inline !important;
     width: 1em !important;
     height: 1em !important;
@@ -119,17 +117,13 @@
     object-fit: unset !important;
 }
 
-/* Twitter & Instagram Rebit card image resets (prevent general card img rules from inflating avatars or forcing min-height) */
-
 /* Constrain video/mediaelement output inside cards */
 .bit-card-content video,
 .bit-rebit-preview video,
 .bitstream-quoted-preview video,
-.bitstream-og-card video,
 .bit-card-content .wp-video-shortcode,
 .bit-rebit-preview .wp-video-shortcode,
-.bitstream-quoted-preview .wp-video-shortcode,
-.bitstream-og-card .wp-video-shortcode {
+.bitstream-quoted-preview .wp-video-shortcode {
     max-width: 100% !important;
     width: auto !important;
     max-height: 560px;
@@ -163,38 +157,12 @@
     background: color-mix(in srgb, var(--bitstream-accent) 7%, transparent) !important;
 }
 
-/* Landscape/Square images: same width as card content area */
-.bit-card-content img.bit-image-landscape,
-.bit-rebit-preview img.bit-image-landscape,
-.bitstream-quoted-preview img.bit-image-landscape,
-.bitstream-og-card img.bit-image-landscape {
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    object-fit: cover;
-}
-
-/* Portrait/Tall and narrow images: centered, height-bounded, original aspect ratio */
-.bit-card-content img.bit-image-portrait,
-.bit-rebit-preview img.bit-image-portrait,
-.bitstream-quoted-preview img.bit-image-portrait,
-.bitstream-og-card img.bit-image-portrait {
-    width: auto !important;
-    max-width: 100% !important;
-    max-height: 560px;
-    height: auto !important;
-    margin: 0.5em auto !important;
-    object-fit: contain;
-}
-
 .bit-card-content .wp-video,
 .bit-rebit-preview .wp-video,
 .bitstream-quoted-preview .wp-video,
-.bitstream-og-card .wp-video,
 .bit-card-content .mejs-container,
 .bit-rebit-preview .mejs-container,
-.bitstream-quoted-preview .mejs-container,
-.bitstream-og-card .mejs-container {
+.bitstream-quoted-preview .mejs-container {
     max-width: 100% !important;
     width: 100% !important;
     display: block;
@@ -207,8 +175,7 @@
 
 .bit-card-content .mejs-container video,
 .bit-rebit-preview .mejs-container video,
-.bitstream-quoted-preview .mejs-container video,
-.bitstream-og-card .mejs-container video {
+.bitstream-quoted-preview .mejs-container video {
     width: 100% !important;
     height: auto !important;
     display: block !important;
@@ -217,22 +184,16 @@
 /* Remove min-height once image is loaded */
 .bit-card-content img[src]:not([src=""]),
 .bit-rebit-preview img[src]:not([src=""]),
-.bitstream-quoted-preview img[src]:not([src=""]),
-.bitstream-og-card img[src]:not([src=""]) {
+.bitstream-quoted-preview img[src]:not([src=""]) {
     min-height: auto;
 }
 
-.bit-rebit-preview,
-.bitstream-og-card,
-.bitstream-og-meta,
-.bitstream-og-url {
+.bit-rebit-preview {
     min-width: 0;
     max-width: 100%;
 }
 
-.bit-rebit-preview a,
-.bitstream-og-card a,
-.bitstream-og-url a {
+.bit-rebit-preview a {
     white-space: normal !important;
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
@@ -264,21 +225,10 @@
     max-width: 100%;
 }
 
-/* Top rail is removed. Quick actions and Composer styles are now handled in the main columns. */
-
 /* ==========================================================================
    COMPOSER
    ========================================================================== */
 /* ── Composer (redesigned) ───────────────────────────────────────── */
-.bitstream-composer {
-    max-width: none;
-    margin: 0;
-    padding: 0.9rem;
-    border: 1px solid var(--bitstream-border);
-    border-radius: 15px;
-    background: var(--bitstream-surface);
-    box-sizing: border-box;
-}
 
 .bitstream-composer .bitstream-composer-status {
     margin-top: 0.6rem;
@@ -557,7 +507,6 @@
     }
 }
 
-/* Inline Rebit URL Input Bar */
 /* Inline Rebit Metadata Editor */
 .bitstream-composer-rebit-inline-meta {
     margin-top: 0.75rem;
@@ -1060,8 +1009,7 @@
 
 .bitstream-composer-preview-rebit,
 .bitstream-composer-preview-media,
-.bitstream-composer-preview-schedule,
-.bitstream-composer-preview-draft {
+.bitstream-composer-preview-schedule {
     border: 1px solid var(--bitstream-accent-border);
     border-radius: 10px;
     background: var(--bitstream-accent-faint);
@@ -1228,10 +1176,6 @@
     overflow: hidden;
 }
 
-.bitstream-composer-preview-rebit-card .bitstream-og-card {
-    margin: 0;
-}
-
 .bitstream-composer-preview-media-thumb {
     position: relative;
     text-align: center;
@@ -1249,28 +1193,8 @@
     mask-image: radial-gradient(white, black);
 }
 
-/* Landscape/Square composer preview images */
-.bitstream-composer-preview-media-thumb img.bit-image-landscape {
-    width: 100% !important;
-    height: auto !important;
-    object-fit: cover;
-}
-
-/* Portrait/Tall composer preview images */
-.bitstream-composer-preview-media-thumb img.bit-image-portrait {
-    width: auto !important;
-    max-width: 100% !important;
-    max-height: 240px;
-    height: auto !important;
-    margin: 0.5em auto !important;
-    object-fit: contain;
-    display: block;
-}
-
 /* Specific overrides for uploader grid preview items inside composer preview area to keep them square */
 .bitstream-composer-preview-media-thumb .bitstream-media-preview-item img,
-.bitstream-composer-preview-media-thumb .bitstream-media-preview-item img.bit-image-landscape,
-.bitstream-composer-preview-media-thumb .bitstream-media-preview-item img.bit-image-portrait,
 .bitstream-composer-preview-media-thumb .bitstream-media-preview-item video {
     width: 100% !important;
     height: 100% !important;
@@ -1292,8 +1216,7 @@
     word-break: break-word;
 }
 
-.bitstream-composer-preview-schedule-date,
-.bitstream-composer-preview-draft-label {
+.bitstream-composer-preview-schedule-date {
     display: block;
     font-size: 0.82rem;
     color: var(--bitstream-accent-ink);
@@ -1483,13 +1406,6 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
-.bitstream-composer-rebit-image-controls {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 0.5rem;
-}
-
 .bitstream-composer-modal-footer {
     display: flex;
     justify-content: flex-end;
@@ -1549,85 +1465,12 @@
     box-shadow: none;
 }
 
-/* Rebit modal live preview */
-.bitstream-composer-rebit-live-preview {
-    margin-top: 0.75rem;
-    border: 1px solid var(--bitstream-accent-border);
-    border-radius: 10px;
-    padding: 0.55rem;
-    background: var(--bitstream-accent-faint);
-}
-
-.bitstream-composer-rebit-fetch.is-edit-mode {
-    background: transparent !important;
-    border: 1.5px solid var(--bitstream-accent) !important;
-    color: var(--bitstream-accent) !important;
-    box-shadow: none !important;
-}
-
-.bitstream-composer-rebit-fetch.is-edit-mode:hover {
-    background: color-mix(in srgb, var(--bitstream-accent) 5%, transparent) !important;
-    color: var(--bitstream-accent) !important;
-}
-
-/* Ensure metadata submodal stacks on top of the main Rebit modal */
-.bitstream-composer-modal-rebit-meta {
-    z-index: 100002 !important;
-}
-
-.bitstream-composer-rebit-image-preview-wrapper {
-    margin-top: 0.75rem;
-    border: 1px solid var(--bitstream-border);
-    border-radius: 12px;
-    padding: 0.35rem;
-    background: var(--bitstream-surface-alt);
-    display: inline-block;
-    max-width: 100%;
-}
-
-.bitstream-composer-rebit-image-preview-el {
-    display: block;
-    max-width: 100%;
-    max-height: 160px;
-    border-radius: 10px;
-    object-fit: cover;
-}
-
 /* Drafts modal */
-.bitstream-composer-drafts-actions {
-    margin-bottom: 0.65rem;
-}
-
-.bitstream-composer-save-draft-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    border: 1px dashed var(--bitstream-accent-border-strong);
-    border-radius: 8px;
-    background: var(--bitstream-accent-faint);
-    color: var(--bitstream-accent);
-    font-size: 0.85rem;
-    font-weight: 600;
-    padding: 0.4rem 0.75rem;
-    cursor: pointer;
-    transition: background 0.15s ease;
-    width: 100%;
-    justify-content: center;
-}
-
-.bitstream-composer-save-draft-btn:hover {
-    background: var(--bitstream-accent-soft);
-}
-
-.bitstream-composer-drafts-filter {
-    margin-bottom: 0.5rem;
-}
 
 .bitstream-composer-draft-item {
     cursor: default;
 }
 
-.bitstream-composer-draft-info,
 .bitstream-composer-scheduled-info {
     flex: 1 1 0%;
     min-width: 0;
@@ -1635,7 +1478,6 @@
     overflow: hidden;
 }
 
-.bitstream-composer-draft-info p,
 .bitstream-composer-scheduled-info p {
     margin: 0.15rem 0;
     font-size: 0.85rem;
@@ -1645,7 +1487,6 @@
     white-space: normal;
 }
 
-.bitstream-composer-draft-info small,
 .bitstream-composer-scheduled-info small {
     font-size: 0.78rem;
     color: var(--bitstream-text-subtle);
@@ -1728,24 +1569,7 @@
     border: 1px solid var(--bitstream-badge-quote-border);
 }
 
-.bitstream-composer-draft-actions {
-    display: flex;
-    gap: 0.35rem;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.bitstream-composer-drafts-empty {
-    text-align: center;
-    color: var(--bitstream-text-subtle);
-    font-size: 0.88rem;
-    padding: 1rem 0;
-}
-
 /* Scheduled posts list modal */
-.bitstream-composer-scheduled-filter {
-    margin-bottom: 0.5rem;
-}
 
 .bitstream-composer-scheduled-item {
     cursor: default;
@@ -1807,10 +1631,6 @@
     gap: 1rem;
 }
 
-.bitstream-right-rail-reserved {
-    min-height: 1px;
-}
-
 .bitstream-feed-main {
     grid-area: main;
 }
@@ -1865,17 +1685,6 @@ a.bitstream-filter-chip:hover {
     font-size: 0.9rem;
 }
 
-.bitstream-filter-box {
-    border: 1px solid var(--bitstream-border);
-    border-radius: 12px;
-    background: var(--bitstream-surface);
-    padding: 0.6rem;
-}
-
-.bitstream-filter-box+.bitstream-filter-box {
-    margin-top: 0.75rem;
-}
-
 .bitstream-feed-sidebar-title {
     margin: 0 0 0.55rem;
     font-size: 0.95rem;
@@ -1883,6 +1692,7 @@ a.bitstream-filter-chip:hover {
 
 .bitstream-feed-sidebar-panel {
     display: none;
+    min-width: 0;
 }
 
 .bitstream-feed-sidebar-tabs {
@@ -1891,10 +1701,6 @@ a.bitstream-filter-chip:hover {
 
 .bitstream-composer-container {
     display: block;
-}
-
-.bitstream-feed-sidebar-panel {
-    min-width: 0;
 }
 
 .bitstream-feed-sidebar-panel[open] {
@@ -2308,12 +2114,6 @@ a.bitstream-filter-chip:hover {
     font-weight: 600;
 }
 
-.bitstream-filter-link.bitstream-filter-clear {
-    margin-top: 0.55rem;
-    border: 1px dashed var(--bitstream-accent-border-strong);
-    color: var(--bitstream-accent-ink-muted);
-}
-
 .bitstream-quick-action-link {
     justify-content: flex-start;
     gap: 0.5rem;
@@ -2505,10 +2305,6 @@ a.bitstream-filter-chip:hover {
         top: auto;
     }
 
-    .bitstream-feed-sidebar-summary {
-        display: none;
-    }
-
     .bitstream-feed-sidebar-right {
         display: flex;
         flex-direction: column;
@@ -2593,26 +2389,6 @@ a.bitstream-filter-chip:hover {
     .bit-card {
         width: 100%;
     }
-}
-
-/* Date and Edit link: italic, secondary color, clickable, smaller */
-.bit-comment-meta a {
-    color: var(--bitstream-accent-2) !important;
-    font-style: italic !important;
-    font-size: 0.8em !important;
-    text-decoration: none !important;
-}
-
-/* Nested replies separator: top border on nested comments */
-.comment .children .bit-comment {
-    border-top: 1px solid var(--wp--preset--color--accent-3, var(--bitstream-border-strong)) !important;
-    padding-top: 1em !important;
-    margin-top: 0.5em !important;
-}
-
-/* Reduce composer name size */
-.bit-comment-header .bit-comment-author-name {
-    font-size: 0.85em !important;
 }
 
 /* ==========================================================================
@@ -2717,10 +2493,8 @@ a.bitstream-filter-chip:hover {
 }
 
 .bit-like.pulse,
-.bit-permalink i.pulse,
 .bit-share i.pulse,
 .bit-edit i.pulse,
-.bit-permalink svg.svg-inline--fa.pulse,
 .bit-share svg.svg-inline--fa.pulse,
 .bit-edit svg.svg-inline--fa.pulse {
     animation: bitstream-pulse 0.3s ease-in-out;
@@ -2778,16 +2552,6 @@ a.bitstream-filter-chip:hover {
 
 .bit-like:hover {
     opacity: 0.8;
-}
-
-/* Permalink button hover effect */
-.bit-permalink {
-    transition: color 0.2s ease;
-}
-
-.bit-permalink:focus,
-.bit-permalink:hover {
-    color: var(--wp--preset--color--primary, var(--bitstream-heading));
 }
 
 /* Share button hover effect */
@@ -2916,6 +2680,7 @@ a.bitstream-filter-chip:hover {
     margin-left: 15px;
     border-left: 1px solid var(--bitstream-border-strong);
     padding-left: 15px;
+    margin-top: 20px;
 }
 
 @media (min-width: 768px) {
@@ -2943,9 +2708,6 @@ a.bitstream-filter-chip:hover {
 }
 
 /* Spacing between parent and replies */
-.comment-list .children {
-    margin-top: 20px;
-}
 
 /* Spacing between sibling replies */
 .comment-list .children>li {
@@ -3120,10 +2882,8 @@ a.bitstream-filter-chip:hover {
     .bit-card,
     .bit-card-content,
     .bit-card-header,
-    .bit-author-info,
     .bit-rebit-preview,
-    .bitstream-quoted-preview,
-    .bitstream-og-card {
+    .bitstream-quoted-preview {
         min-width: 0 !important;
         max-width: 100% !important;
     }
@@ -3139,8 +2899,6 @@ a.bitstream-filter-chip:hover {
         /* Reduce spacing on mobile */
     }
 }
-
-/* Ensure embedded content works properly in feed cards */
 
 /* Responsive iframe and embed handling */
 iframe,
@@ -3160,87 +2918,6 @@ video {
     border-radius: 15px;
     background: var(--bitstream-surface);
     box-sizing: border-box;
-}
-
-.bitstream-composer-tabs {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    padding: 0.65rem 0.75rem;
-    margin-bottom: 1rem;
-    margin: 0 0 0.75rem;
-}
-
-.bitstream-composer-tab {
-    border: 1px solid var(--bitstream-border-strong);
-    border-radius: 15px;
-    background: var(--bitstream-surface);
-    color: var(--bitstream-text);
-    padding: 0.7rem 0.9rem;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.bitstream-composer-tab.is-active {
-    border-color: var(--bitstream-accent);
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-}
-
-.bitstream-composer-panel {
-    display: none;
-}
-
-.bitstream-composer-panel.is-active {
-    display: block;
-}
-
-.bitstream-composer-quote-preview-compact {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.7rem 0.9rem;
-    cursor: pointer;
-}
-
-.bitstream-composer-quote-preview-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-}
-
-.bitstream-composer-quote-preview-header p {
-    margin: 0;
-}
-
-/* Settings Tabs */
-.bitstream-composer-quote-preview-time,
-.bitstream-composer-quote-preview-link {
-    flex-shrink: 0;
-    font-size: 0.8rem;
-    color: var(--wp--preset--color--secondary, var(--bitstream-text-muted));
-}
-
-.bitstream-composer-quote-preview-link {
-    color: var(--bitstream-accent);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.bitstream-composer-quote-preview-link:hover {
-    text-decoration: underline;
-}
-
-.bitstream-composer-quote-preview-excerpt {
-    margin: 0;
-    color: var(--bitstream-text);
-    font-size: 0.95rem;
-    line-height: 1.45;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
 }
 
 /* Settings Tabs */
@@ -3418,20 +3095,6 @@ video {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
 }
 
-.bitstream-settings-field {
-    margin-bottom: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-}
-
-.bitstream-settings-field label {
-    font-weight: 600;
-    font-size: 0.9rem;
-    color: var(--bitstream-text-secondary);
-}
-
-/* Override WP admin .wrap inside settings panels */
 /* Settings → Personalisation → Colours (BitStream_Colors::render_settings_section(), bitstream-colors-settings.js) */
 .bitstream-settings-section-title {
     margin-top: 2rem !important;
@@ -3939,36 +3602,6 @@ video {
     border-radius: 8px;
 }
 
-/* Preset Quick Add styling */
-.bitstream-presets-row {
-    display: flex;
-    gap: 1rem;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    margin-top: 0.5rem;
-}
-
-.bitstream-presets-select-wrap {
-    flex: 1;
-    min-width: 200px;
-}
-
-.bitstream-presets-select-wrap label {
-    font-weight: 600;
-    font-size: 0.875rem;
-    color: var(--bitstream-text-secondary);
-    display: inline-block;
-    margin-bottom: 0.25rem;
-}
-
-.bitstream-presets-select-wrap br {
-    display: none;
-}
-
-.bitstream-presets-btn-wrap {
-    flex: 0 0 auto;
-}
-
 /* Cards inside settings */
 .bitstream-settings .card {
     background: var(--bitstream-surface-alt);
@@ -3985,19 +3618,6 @@ video {
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--bitstream-heading);
-}
-
-/* Flex containers in layouts */
-.bitstream-settings .flex-container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.25rem;
-    margin-bottom: 1.25rem;
-}
-
-.bitstream-settings .flex-item {
-    flex: 1;
-    min-width: 280px;
 }
 
 /* ── Modern ReBit Mappings Hub ─────────────────────────────────────── */
@@ -4159,8 +3779,7 @@ video {
     border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
-.bitstream-rebit-drawer-presets[hidden],
-.bitstream-rebit-presets-shelf[hidden] {
+.bitstream-rebit-drawer-presets[hidden] {
     display: none !important;
 }
 
@@ -5008,20 +4627,13 @@ video {
 /* Notices and Alerts */
 .bitstream-settings .notice,
 .bitstream-settings .updated,
-.bitstream-settings .error,
-.bitstream-settings-welcome {
+.bitstream-settings .error {
     padding: 1rem;
     margin-bottom: 1.25rem;
     border-radius: 12px;
     border: none;
     border-left: 4px solid var(--bitstream-accent);
     background: var(--bitstream-accent-soft);
-    color: var(--bitstream-accent-strong);
-}
-
-.bitstream-settings-welcome h3 {
-    margin-top: 0;
-    margin-bottom: 0.35rem;
     color: var(--bitstream-accent-strong);
 }
 
@@ -5069,35 +4681,6 @@ video {
 
 .bitstream-settings .form-table td {
     padding: 0.75rem 0;
-}
-
-/* Icon picker input container */
-.bitstream-settings .icon-input-container {
-    position: relative;
-}
-
-.bitstream-settings .icon-picker-button {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: var(--bitstream-surface-strong);
-    border: none;
-    border-radius: 6px;
-    padding: 4px 8px;
-    cursor: pointer;
-    height: 28px;
-    width: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--bitstream-text-secondary);
-    transition: all 0.2s ease;
-}
-
-.bitstream-settings .icon-picker-button:hover {
-    background: var(--bitstream-surface-strong);
-    color: var(--bitstream-heading);
 }
 
 /* Mobile responsive modifications */
@@ -5150,17 +4733,6 @@ video {
     }
 }
 
-.bitstream-composer-editing-banner {
-    margin: 0 0 0.75rem;
-    padding: 0.45rem 0.7rem;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--bitstream-accent-2) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--bitstream-accent-2) 35%, transparent);
-    color: var(--bitstream-accent-2);
-    font-size: 0.9rem;
-    font-weight: 600;
-}
-
 .bitstream-composer-form {
     display: grid;
     gap: 0.65rem;
@@ -5177,16 +4749,6 @@ video {
     font-family: inherit;
 }
 
-.bitstream-rebit-url-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.65rem;
-}
-
-.bitstream-fetch-og,
-.bitstream-composer-rebit-fetch,
-.bitstream-rebit-edit-preview,
-.bitstream-media-select,
 .bitstream-media-remove,
 .bitstream-composer-submit {
     border: none;
@@ -5198,20 +4760,6 @@ video {
 }
 
 /* CSS-only spinner: independent of Font Awesome version and technology (webfont or SVG). */
-.bitstream-fetch-og.is-loading::before,
-.bitstream-composer-rebit-fetch.is-loading::before {
-    content: "";
-    width: 0.85em;
-    height: 0.85em;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    box-sizing: border-box;
-    vertical-align: -0.1em;
-    margin-right: 0.45rem;
-    display: inline-block;
-    animation: bitstream-fetch-spin 0.8s linear infinite;
-}
 
 @keyframes bitstream-fetch-spin {
     from {
@@ -5223,174 +4771,16 @@ video {
     }
 }
 
-.bitstream-fetch-og,
-.bitstream-composer-rebit-fetch,
-.bitstream-rebit-edit-preview,
-.bitstream-media-select,
 .bitstream-composer-submit {
     background: var(--bitstream-accent);
     color: var(--bitstream-accent-contrast);
-}
-
-.bitstream-rebit-preview-actions {
-    display: flex;
-    justify-content: flex-start;
-    gap: 0.6rem;
-    margin-top: 0.2rem;
-}
-
-.bitstream-rebit-preview-actions .bitstream-rebit-edit-preview,
-.bitstream-rebit-preview-actions .bitstream-rebit-refresh-preview {
-    font-size: 0.8rem;
-    padding: 0.35rem 0.6rem;
-    border-radius: 15px;
-}
-
-.bitstream-rebit-preview-actions .bitstream-rebit-refresh-preview {
-    border: none;
-    background: var(--bitstream-accent-2);
-    color: #fff;
-    font-weight: 600;
-    cursor: pointer;
 }
 
 .bitstream-rebit-live-preview {
     margin-top: 0.4rem;
 }
 
-.bitstream-rebit-live-preview-label {
-    margin: 0 0 0.55rem;
-}
-
-.bitstream-rebit-live-preview-loading {
-    margin: 0 0 0.55rem;
-    font-size: 0.88rem;
-    color: var(--bitstream-text-muted);
-}
-
-.bitstream-rebit-live-preview-card {
-    border-radius: 15px;
-    overflow: hidden;
-}
-
-.bitstream-media-control-icon.is-hidden {
-    display: none !important;
-}
-
-.bitstream-media-controls {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.6rem;
-    align-items: center;
-}
-
-.bitstream-media-control-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border: none;
-    border-radius: 50%;
-    background: var(--bitstream-surface-muted);
-    color: var(--bitstream-text-secondary);
-    font-size: 0.82rem;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.bitstream-media-control-icon:hover {
-    background: var(--bitstream-surface-strong);
-    color: var(--bitstream-text);
-}
-
-.bitstream-media-control-icon.bitstream-media-remove {
-    background: rgba(200, 30, 30, 0.1);
-    color: var(--bitstream-danger-strong);
-}
-
-.bitstream-media-control-icon.bitstream-media-remove:hover {
-    background: rgba(200, 30, 30, 0.2);
-}
-
-.bitstream-media-dropzone {
-    border: 2px dashed var(--bitstream-accent-border-strong);
-    border-radius: 15px;
-    padding: 1rem;
-    text-align: center;
-    color: var(--bitstream-accent-ink-muted);
-    background: var(--bitstream-accent-faint);
-    cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease;
-    margin-bottom: 0.6rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    align-items: center;
-    justify-content: center;
-}
-
-.bitstream-media-dropzone-icon {
-    font-size: 1.5rem;
-    line-height: 1;
-    color: var(--bitstream-accent);
-}
-
-.bitstream-media-dropzone.has-media>span {
-    display: none;
-}
-
-.bitstream-media-dropzone.has-media>.bitstream-media-dropzone-icon {
-    display: none;
-}
-
-.bitstream-media-dropzone:not(.has-media) .bitstream-media-preview {
-    display: none;
-    margin-top: 0;
-}
-
-.bitstream-media-dropzone.is-dragover {
-    border-color: var(--bitstream-accent);
-    background: var(--bitstream-accent-soft);
-}
-
-.bitstream-media-file {
-    display: none !important;
-}
-
 /* Ensure modal composer actions are spaced and aligned */
-.bitstream-composer-actions {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    margin-top: 0.5rem;
-}
-
-.bitstream-media-preview {
-    margin-top: 0.2rem;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-}
-
-.bitstream-media-preview img {
-    max-width: 100%;
-    max-height: 240px;
-    border-radius: 15px;
-    border: 1px solid var(--bitstream-border);
-    object-fit: contain;
-}
-
-.bitstream-media-preview video {
-    max-width: 100%;
-    border-radius: 15px;
-    border: 1px solid var(--bitstream-border);
-    overflow: hidden;
-    -webkit-mask-image: -webkit-radial-gradient(white, black);
-    mask-image: radial-gradient(white, black);
-}
 
 .bitstream-media-progress {
     display: flex;
@@ -5651,50 +5041,8 @@ body.bitstream-cropper-open {
     overflow: hidden;
 }
 
-.bitstream-rebit-preview-card {
-    border: 1px solid var(--bitstream-border);
-    border-radius: 15px;
-    overflow: hidden;
-    background: var(--bitstream-surface-alt);
-}
-
-.bitstream-rebit-preview-image {
-    max-width: 100%;
-    max-height: 400px;
-    width: auto;
-    object-fit: contain;
-    display: block;
-    margin: 0 auto;
-}
-
-.bitstream-rebit-preview-embed {
-    position: relative;
-    width: 100%;
-    padding-bottom: 56.25%;
-    height: 0;
-    overflow: hidden;
-    background: #000;
-}
-
-.bitstream-rebit-preview-embed iframe {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-}
-
-.bitstream-rebit-preview-content {
-    padding: 0.75rem;
-}
-
 .bitstream-rebit-preview-title {
     margin: 0 0 0.35rem;
-}
-
-.bitstream-rebit-preview-description {
-    margin: 0;
-    color: var(--bitstream-text-secondary);
 }
 
 .bitstream-composer-status {
@@ -5735,130 +5083,6 @@ body.bitstream-cropper-open {
     color: var(--bitstream-accent);
 }
 
-.bitstream-composer-quote-preview {
-    border: 1px solid var(--bitstream-border);
-    border-radius: 15px;
-    padding: 0.75rem;
-    background: var(--bitstream-surface-alt);
-    margin-top: 0.75rem;
-    overflow: visible;
-    box-sizing: border-box;
-}
-
-.bitstream-composer-quote-preview>p {
-    margin: 0 0 0.7rem;
-}
-
-.bitstream-composer-quote-preview .bit-card-quoted-nested {
-    position: static !important;
-    width: 100% !important;
-    left: auto !important;
-    top: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-}
-
-.bitstream-post-options {
-    border: 1px solid var(--bitstream-border);
-    border-radius: 15px;
-    padding: 0.65rem 0.8rem;
-    background: var(--bitstream-surface-alt);
-}
-
-.bitstream-post-options summary {
-    cursor: pointer;
-    font-weight: 600;
-    margin-bottom: 0.65rem;
-}
-
-.bitstream-post-options-section-title {
-    margin: 0 0 0.55rem;
-    font-size: 0.95rem;
-}
-
-.bitstream-schedule-options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-}
-
-@media (max-width: 600px) {
-    .bitstream-schedule-options {
-        grid-template-columns: 1fr;
-    }
-}
-
-.bitstream-schedule-radio {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    padding: 0.4rem 0.5rem;
-    border-radius: 15px;
-    transition: background 0.2s ease;
-}
-
-.bitstream-schedule-radio:hover {
-    background: var(--bitstream-surface-muted);
-}
-
-.bitstream-schedule-radio input[type="radio"] {
-    cursor: pointer;
-    width: 18px;
-    height: 18px;
-    margin: 0;
-}
-
-.bitstream-schedule-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.5rem;
-}
-
-.bitstream-schedule-datetime {
-    width: 100%;
-    border: 1px solid var(--bitstream-border-strong);
-    border-radius: 15px;
-    padding: 0.55rem 0.7rem;
-    box-sizing: border-box;
-    font-family: inherit;
-    font-size: 0.95rem;
-}
-
-.bitstream-schedule-datetime:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.bitstream-scheduled-filter {
-    display: flex;
-    gap: 0.55rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.8rem;
-}
-
-.bitstream-scheduled-filter-btn {
-    border: 1px solid var(--bitstream-border-strong);
-    border-radius: 15px;
-    background: var(--bitstream-surface);
-    color: var(--bitstream-text);
-    padding: 0.45rem 0.7rem;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.bitstream-scheduled-filter-btn.is-active {
-    background: var(--bitstream-accent);
-    border-color: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-}
-
 .bitstream-scheduled-list {
     display: flex;
     flex-direction: column;
@@ -5881,12 +5105,7 @@ body.bitstream-cropper-open {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.bitstream-scheduled-item.is-filtered-out {
-    display: none;
-}
-
-.bitstream-scheduled-item.is-highlighted,
-.bitstream-highlight-target {
+.bitstream-scheduled-item.is-highlighted {
     border-color: var(--bitstream-accent) !important;
     border-width: 2px !important;
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--bitstream-accent) 15%, transparent), 0 8px 16px rgba(0, 0, 0, 0.1) !important;
@@ -5915,114 +5134,14 @@ body.bitstream-cropper-open {
     margin: 0.25rem 0 0;
 }
 
-.bitstream-scheduled-actions {
-    display: flex;
-    flex-direction: row;
-    gap: 0.55rem;
-    align-items: center;
-}
-
-.bitstream-scheduled-actions a,
-.bitstream-scheduled-delete {
-    text-decoration: none;
-    background: none;
-    color: inherit;
-    border: none;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-}
-
-.bitstream-scheduled-edit i,
-.bitstream-scheduled-preview i,
-.bitstream-scheduled-edit svg.svg-inline--fa,
-.bitstream-scheduled-preview svg.svg-inline--fa {
-    color: var(--bitstream-accent);
-}
-
-.bitstream-scheduled-delete {
-    color: #ff9900;
-}
-
-.bitstream-scheduled-delete:disabled {
-    opacity: 0.7;
-    cursor: wait;
-}
-
-.bitstream-scheduled-actions i,
-.bitstream-scheduled-actions svg.svg-inline--fa {
-    font-size: 0.95rem;
-    line-height: 1;
-}
-
-/* Poster action buttons row */
-.bitstream-composer-actions {
-    display: flex;
-    gap: 0.65rem;
-}
-
-.bitstream-composer-actions .bitstream-composer-submit,
-.bitstream-composer-actions .bitstream-composer-save-draft {
-    flex: 1;
-    text-align: center;
-}
-
-/* Save to Drafts button */
-.bitstream-composer-save-draft {
-    border: 1.5px solid var(--bitstream-border-strong);
-    border-radius: 15px;
-    padding: 0.6rem 0.9rem;
-    cursor: pointer;
-    font-family: inherit;
-    font-weight: 600;
-    background: var(--bitstream-surface);
-    color: var(--bitstream-text-secondary);
-    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-}
-
-.bitstream-composer-save-draft:hover {
-    border-color: var(--bitstream-accent-ink-subtle);
-    background: var(--bitstream-accent-faint);
-    color: var(--bitstream-text);
-}
-
-.bitstream-composer-save-draft:disabled {
-    opacity: 0.5;
-    cursor: wait;
-}
-
-/* Draft items reuse scheduled item styles */
-.bitstream-draft-item small {
-    color: var(--bitstream-accent-ink-subtle);
-}
-
 /* Filter empty-state message */
-.bitstream-filter-empty {
-    color: var(--bitstream-accent-ink-subtle);
-    font-size: 0.9rem;
-    margin: 0.5rem 0 0;
-}
 
 @media (max-width: 640px) {
-    .bitstream-rebit-url-row {
-        grid-template-columns: 1fr;
-    }
 
     .bitstream-scheduled-item {
         flex-direction: column;
     }
 
-    .bitstream-composer-actions {
-        flex-direction: column;
-    }
-
-    .bitstream-composer-actions .bitstream-composer-submit,
-    .bitstream-composer-actions .bitstream-composer-save-draft {
-        flex: 1 1 100%;
-        text-align: center;
-    }
 }
 
 /* ── Composer Header Top Bar & Action Pills (Drafts / Scheduled) ── */
@@ -6047,31 +5166,6 @@ body.bitstream-cropper-open {
     line-height: 1.2;
 }
 
-.bitstream-composer-pill-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
-    font-size: 0.78rem;
-    font-weight: 500;
-    color: var(--bitstream-accent);
-    background: color-mix(in srgb, var(--bitstream-accent) 7%, transparent);
-    border: 1px solid color-mix(in srgb, var(--bitstream-accent) 18%, transparent);
-    border-radius: 9999px;
-    cursor: pointer;
-    line-height: 1.3;
-    text-decoration: none;
-    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-    -webkit-tap-highlight-color: transparent;
-}
-
-.bitstream-composer-pill-btn i,
-.bitstream-composer-pill-btn svg.svg-inline--fa {
-    font-size: 0.78rem;
-    color: var(--bitstream-accent);
-    opacity: 0.9;
-}
-
 .bitstream-composer-pill-count {
     display: inline-flex;
     align-items: center;
@@ -6085,40 +5179,6 @@ body.bitstream-cropper-open {
     padding: 0 4px;
     border-radius: 9999px;
     line-height: 1;
-}
-
-.bitstream-composer-pill-btn:hover {
-    background: color-mix(in srgb, var(--bitstream-accent) 14%, transparent);
-    border-color: var(--bitstream-accent);
-    color: var(--bitstream-accent);
-    transform: translateY(-1px);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
-}
-
-.bitstream-composer-pill-btn:active {
-    transform: translateY(0);
-}
-
-.bitstream-composer-pill-btn[hidden] {
-    display: none !important;
-}
-
-/* Twitter / X Embed Container & Native Tweet Card */
-
-/* Twitter / X Tweet Media & Galleries */
-
-/* Twitter Card Dark Mode Overrides */
-
-/* Native Instagram Card */
-.bit-rebit-embed-instagram {
-    position: relative;
-    padding-bottom: 0 !important;
-    height: auto !important;
-    overflow: hidden !important;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    margin: 0.5rem 0 0.5rem 0;
 }
 
 /* Specific YouTube embed fixes */
@@ -6224,8 +5284,7 @@ iframe[src*="youtube-nocookie.com"] {
     margin-bottom: 0 !important;
 }
 
-.bitstream-quoted-preview .bit-card-quoted-nested .bit-card-header,
-.bitstream-composer-quote-preview .bit-card-quoted-nested .bit-card-header {
+.bitstream-quoted-preview .bit-card-quoted-nested .bit-card-header {
     margin-bottom: 0.45rem !important;
 }
 
@@ -6275,13 +5334,10 @@ iframe[src*="youtube-nocookie.com"] {
 
 /* Remove focus outline on action buttons and icons */
 .bit-like:focus,
-.bit-permalink:focus,
 .bit-action:focus,
 .bit-like i:focus,
-.bit-permalink i:focus,
 .bit-action i:focus,
 .bit-like svg.svg-inline--fa:focus,
-.bit-permalink svg.svg-inline--fa:focus,
 .bit-action svg.svg-inline--fa:focus {
     outline: none !important;
     box-shadow: none !important;
@@ -6318,125 +5374,6 @@ iframe[src*="youtube-nocookie.com"] {
         position: relative !important;
         left: 0 !important;
         top: 0 !important;
-    }
-}
-
-/* Floating QuickBit Button */
-#bitstream-floating-quickbit {
-    position: fixed;
-    bottom: 30px;
-    right: 30px;
-    z-index: 9999;
-}
-
-.quickbit-menu {
-    position: relative;
-}
-
-.quickbit-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 60px;
-    height: 60px;
-    background: var(--bitstream-accent);
-    color: var(--bitstream-accent-contrast);
-    border-radius: 15px;
-    border: none;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 25%, transparent);
-    transition: all 0.3s ease;
-    font-size: 24px;
-    cursor: pointer;
-}
-
-.quickbit-toggle:hover {
-    transform: scale(1.1);
-    background: var(--bitstream-accent-hover);
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--bitstream-accent) 35%, transparent);
-}
-
-.quickbit-toggle:focus {
-    outline: 2px solid var(--bitstream-surface);
-    outline-offset: 2px;
-}
-
-.quickbit-dropdown {
-    position: absolute;
-    bottom: 70px;
-    right: 0;
-    background: white;
-    border-radius: 15px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
-    min-width: 160px;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(10px);
-    transition: all 0.3s ease;
-    overflow: hidden;
-}
-
-.quickbit-dropdown a {
-    display: flex;
-    align-items: center;
-    padding: 12px 16px;
-    text-decoration: none;
-    color: var(--bitstream-text);
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 0.2s ease;
-}
-
-.quickbit-dropdown a:first-child {
-    border-bottom: 1px solid var(--bitstream-border-subtle);
-}
-
-.quickbit-dropdown a:hover {
-    background: var(--bitstream-surface-muted);
-    text-decoration: none;
-}
-
-.quickbit-dropdown a i,
-.quickbit-dropdown a svg.svg-inline--fa {
-    margin-right: 8px;
-    color: var(--bitstream-accent);
-    width: 16px;
-    text-align: center;
-}
-
-/* Mobile adjustments */
-@media (max-width: 768px) {
-    #bitstream-floating-quickbit {
-        bottom: 20px;
-        right: 20px;
-    }
-
-    .quickbit-toggle {
-        width: 50px;
-        height: 50px;
-        font-size: 20px;
-    }
-
-    .quickbit-dropdown {
-        bottom: 60px;
-        min-width: 140px;
-    }
-
-    .quickbit-dropdown a {
-        padding: 10px 12px;
-        font-size: 13px;
-    }
-}
-
-/* Ensure it doesn't interfere with admin bar */
-.admin-bar #bitstream-floating-quickbit {
-    bottom: 62px;
-    /* Account for WordPress admin bar height */
-}
-
-@media screen and (max-width: 782px) {
-    .admin-bar #bitstream-floating-quickbit {
-        bottom: 76px;
-        /* Adjust for mobile admin bar */
     }
 }
 
@@ -6479,83 +5416,9 @@ iframe[src*="youtube-nocookie.com"] {
     white-space: nowrap;
 }
 
-/* Hashtag Autocomplete Inline Panel */
 /* ==========================================================================
    HASHTAG AUTOCOMPLETE
    ========================================================================== */
-.bitstream-hashtag-autocomplete-inline {
-    width: 100%;
-    background: var(--bitstream-surface);
-    border: 1.5px solid var(--bitstream-border);
-    border-radius: 12px;
-    margin-top: 8px;
-    margin-bottom: 8px;
-    max-height: 160px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    padding: 4px;
-    box-sizing: border-box;
-    animation: bitstreamModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.bs-hashtag-item {
-    display: flex;
-    align-items: center;
-    padding: 8px 12px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 0.9rem;
-    color: var(--bitstream-text-secondary);
-    user-select: none;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.bs-hashtag-item:hover,
-.bs-hashtag-item.is-active {
-    background: var(--bitstream-surface-muted);
-    color: var(--bitstream-accent);
-}
-
-.bs-hashtag-symbol {
-    color: var(--bitstream-text-subtle);
-    font-weight: 600;
-    margin-right: 2px;
-}
-
-.bs-hashtag-name {
-    font-weight: 500;
-    flex-grow: 1;
-}
-
-.bs-hashtag-count {
-    font-size: 0.75rem;
-    color: var(--bitstream-text-subtle);
-    background: var(--bitstream-surface-alt);
-    padding: 2px 6px;
-    border-radius: 6px;
-}
-
-.bs-hashtag-item:hover .bs-hashtag-count,
-.bs-hashtag-item.is-active .bs-hashtag-count {
-    background: var(--bitstream-surface-strong);
-    color: var(--bitstream-accent);
-}
-
-@media (max-width: 1023px) {
-    /* ==========================================================================
-   HASHTAG AUTOCOMPLETE
-   ========================================================================== */
-.bitstream-hashtag-autocomplete-inline {
-        max-height: 140px;
-        margin-top: 6px;
-        margin-bottom: 6px;
-    }
-    .bs-hashtag-item {
-        padding: 10px 14px;
-        font-size: 0.95rem;
-    }
-}
 
 /* ── Mobile Composer Modal & Desktop Inline Restructuring ── */
 @media (max-width: 1023px) {
@@ -6853,18 +5716,11 @@ iframe[src*="youtube-nocookie.com"] {
     }
 
     /* Cap standard link/OG preview images slightly on mobile so they don't consume unnecessary vertical space */
-    .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-preview-rebit .bitstream-og-card img,
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-preview-rebit .bit-rebit-preview>img {
         max-height: 120px !important;
         width: 100% !important;
         object-fit: cover !important;
     }
-
-    /* Tweet media thumbnail inside mobile composer: keep aspect ratio without cropping into slivers */
-    
-
-    /* Instagram media thumbnail inside mobile composer: keep aspect ratio without cropping into slivers */
-    
 
     /* ── Sticky bottom bar: actions row + status + submit button pinned at the scroll viewport bottom ── */
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-bottom-bar {
@@ -6988,13 +5844,7 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bitstream-gallery-item img,
-.bitstream-gallery-item video,
-.bitstream-gallery-item img.bit-image-landscape,
-.bitstream-gallery-item img.bit-image-portrait,
-.bit-card-content .bitstream-gallery-item img.bit-image-landscape,
-.bit-card-content .bitstream-gallery-item img.bit-image-portrait,
-.bitstream-quoted-preview .bitstream-gallery-item img.bit-image-landscape,
-.bitstream-quoted-preview .bitstream-gallery-item img.bit-image-portrait {
+.bitstream-gallery-item video {
     width: 100% !important;
     height: 100% !important;
     max-width: none !important;
@@ -7079,7 +5929,6 @@ iframe[src*="youtube-nocookie.com"] {
      9 999   tooltips / dropdowns             (in-page overlays)
    ─────────────────────────────────────────────────────────────────────────── */
 
-/* Lightbox Styling */
 /* ==========================================================================
    LIGHTBOX
    ========================================================================== */
@@ -7311,15 +6160,6 @@ iframe[src*="youtube-nocookie.com"] {
     transform: scale(1.1);
 }
 
-.bitstream-media-dropzone.has-media .bitstream-media-preview {
-    display: block !important;
-    margin-top: 0;
-}
-
-.bitstream-media-dropzone.has-media .bitstream-media-preview-grid {
-    margin-top: 0;
-}
-
 /* Single Media Hover/Pointer Styles */
 .bit-card-content img:not(.emoji):not(.bitstream-gallery-media),
 .bit-rebit-preview img:not(.emoji):not(.bitstream-gallery-media),
@@ -7470,13 +6310,6 @@ iframe[src*="youtube-nocookie.com"] {
     border-radius: 10px;
     border: 1px solid #eef0f2;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-}
-
-.bitstream-share-image-actions {
-    display: flex;
-    gap: 0.65rem;
-    width: 100%;
-    justify-content: flex-end;
 }
 
 /* ==========================================================================
@@ -7803,118 +6636,6 @@ iframe[src*="youtube-nocookie.com"] {
     color: var(--bitstream-text-secondary);
 }
 
-/* Predefined Mood buttons inside modal */
-.bitstream-mood-btn {
-    border: 1.5px solid var(--bitstream-border);
-    border-radius: 12px;
-    background: var(--bitstream-surface-alt);
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    font-family: inherit;
-}
-
-.bitstream-mood-btn:hover {
-    border-color: var(--bitstream-border-strong);
-    background: var(--bitstream-surface);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-}
-
-.bitstream-mood-btn.is-active {
-    border-color: var(--bitstream-accent) !important;
-    background-color: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
-    transform: scale(1.03);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
-}
-
-/* Manage mode vertical list */
-.bitstream-saved-moods-edit-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 200px;
-    overflow-y: auto;
-    border: 1.5px solid var(--bitstream-border);
-    border-radius: 12px;
-    padding: 10px;
-    background: var(--bitstream-surface-alt);
-    box-sizing: border-box;
-}
-
-.bitstream-mood-manage-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--bitstream-surface);
-    border: 1px solid var(--bitstream-border);
-    border-radius: 8px;
-    padding: 8px 12px;
-    transition: all 0.2s ease;
-}
-
-.bitstream-mood-manage-item:hover {
-    border-color: var(--bitstream-border-strong);
-}
-
-.bitstream-mood-manage-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: var(--bitstream-text);
-}
-
-.bitstream-mood-manage-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.bitstream-mood-sort-btn {
-    background: none;
-    border: 1px solid var(--bitstream-border);
-    border-radius: 6px;
-    color: var(--bitstream-text-muted);
-    padding: 4px 8px;
-    cursor: pointer;
-    font-size: 0.8rem;
-    transition: all 0.15s ease;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.bitstream-mood-sort-btn:hover:not(:disabled) {
-    border-color: var(--bitstream-border-strong);
-    background: var(--bitstream-surface-alt);
-    color: var(--bitstream-text);
-}
-
-.bitstream-mood-sort-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-}
-
-.bitstream-mood-delete-btn {
-    background: none;
-    border: 1px solid var(--bitstream-danger-border);
-    border-radius: 6px;
-    color: var(--bitstream-danger);
-    padding: 4px 8px;
-    cursor: pointer;
-    font-size: 0.8rem;
-    transition: all 0.15s ease;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.bitstream-mood-delete-btn:hover {
-    background: var(--bitstream-danger-soft);
-    border-color: var(--bitstream-danger-border);
-}
-
 /* Dynamic preview badges inside composer */
 .bitstream-composer-preview-mood {
     border: 1px solid var(--bitstream-border-subtle);
@@ -8223,13 +6944,6 @@ img.emoji {
     border-color: var(--bitstream-border-strong);
 }
 
-/* ── Trigger button shared style ── */
-
-.bs-emoji-trigger:hover {
-    border-color: var(--bitstream-accent) !important;
-    background: var(--bitstream-accent-soft) !important;
-}
-
 /* ── Mobile adjustments ── */
 
 @media (max-width: 1023px) {
@@ -8492,74 +7206,6 @@ img.emoji {
     padding: 0.75rem;
 }
 
-/* ── Step 7: OG Preview Cards ── */
-.bitstream-og-card {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    margin-top: 14px;
-    background: var(--bitstream-surface);
-    border-radius: 12px;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.09);
-    padding: 14px;
-}
-
-.bitstream-og-thumb {
-    min-width: 72px;
-    width: 72px;
-    height: 72px;
-    background: var(--bitstream-surface-muted);
-    border-radius: 8px;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-}
-
-.bitstream-og-thumb img {
-    width: 100%;
-    height: auto;
-    max-height: 72px;
-    object-fit: cover;
-    display: block;
-}
-
-.bitstream-og-meta {
-    flex: 1 1 0%;
-}
-
-.bitstream-og-title {
-    font-weight: 600;
-    font-size: 1em;
-    line-height: 1.25;
-    margin-bottom: 4px;
-}
-
-.bitstream-og-title a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.bitstream-og-desc {
-    font-size: 0.97em;
-    line-height: 1.5;
-    color: var(--bitstream-text-secondary);
-    margin-top: 2px;
-}
-
-.bitstream-og-url {
-    font-size: 0.92em;
-    color: var(--bitstream-accent);
-    overflow-wrap: anywhere;
-    word-break: break-all;
-    margin-top: 6px;
-}
-
-.bitstream-og-url a {
-    color: var(--bitstream-accent);
-    text-decoration: underline;
-    word-break: break-all;
-}
-
 /* ── Step 8: Single Bit View Styles ── */
 .bitstream-single-bit .entry-footer:not(.bitstream-single-wrapper .entry-footer),
 .bitstream-single-bit .post-navigation,
@@ -8667,53 +7313,6 @@ img.emoji {
     display: block !important;
     opacity: 1 !important;
     visibility: visible !important;
-}
-
-/* ── Step 9: Mood Modal Buttons & Form ── */
-.bitstream-mood-grid,
-.bitstream-saved-moods-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin-bottom: 20px;
-}
-
-.bitstream-mood-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 0.85rem 0.5rem;
-    border: 1.5px solid var(--bitstream-border);
-    border-radius: 14px;
-    background: var(--bitstream-surface-alt);
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.bitstream-mood-btn:hover {
-    border-color: var(--bitstream-accent);
-    background: var(--bitstream-surface);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-}
-
-.bitstream-mood-btn.is-selected {
-    border-color: var(--bitstream-accent);
-    background: var(--bitstream-surface);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
-}
-
-.bitstream-mood-btn-emoji {
-    font-size: 2rem;
-    line-height: 1;
-    margin-bottom: 0.35rem;
-}
-
-.bitstream-mood-btn-label {
-    font-size: 0.825rem;
-    font-weight: 500;
-    color: var(--bitstream-text-secondary);
 }
 
 /* ── Toasts (BitStream.notify, assets/js/bitstream-notify.js) ──
