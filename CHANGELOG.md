@@ -99,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Composer & Editing
 - **Leaving While Editing Unpublished a Bit**: Leaving or closing the page while editing a published or scheduled bit auto-saved the unfinished text and turned the bit back into a draft. Only drafts are auto-saved now; for other bits the browser asks before leaving.
+- **Text After a "<" Disappeared**: Everything between a `<` and the next `>` in a bit (e.g. "x<y … I <3 it") was silently dropped on saving, and tags typed in the text were turned into formatting. Bit text is now kept exactly as typed.
 - **Posting a Quote With a Link Failed**: Quoting a bit while also attaching a link that has a preview image stopped with a server error and left a half-saved post.
 - **Quotes Lost When Saving Again**: Opening a draft or scheduled bit that quotes another bit from the Drafts or Scheduled list and saving it again removed the quote (a rebit draft also lost the image chosen for its link), and so did updating such a bit from WP Admin with the Classic Editor.
 - **Edited Rebit Previews Were Overwritten**: Saving a rebit again (e.g. when a scheduled rebit published, or after editing it in WP Admin) re-downloaded the link preview, undoing an edited description or a removed image. Link previews are now only fetched when missing or when the link changes.

@@ -2314,6 +2314,15 @@ assert_test("Bug hunt: a comment awaiting moderation is shown to its author with
 assert_test("Bug hunt: other visitors do not see a comment awaiting moderation", strpos($bh_other, 'pending words') === false);
 wp_delete_comment($bh_cid, true);
 wp_delete_post($bh_cbit, true);
+// Bit text is plain text: a "<" is kept and typed tags stay text.
+wp_set_current_user($bh_admin);
+$bh_lt_text = 'x<y, a <b>bold</b> tag, I <3 u & &amp; "q"' . "\nline two";
+$bh_r = bs_sec_ajax([$ajax, 'handle_submit_composer'], wp_slash(['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => $bh_lt_text]), $bh_admin);
+$bh_lt_bit = (int) ($bh_r['data']['post_id'] ?? 0);
+$bh_lt_card = $bh_lt_bit ? BitStream_Content_Display::render_card($bh_lt_bit) : '';
+assert_test("Bug hunt: text after a \"<\" in a bit is kept and round-trips to the edit box", $bh_lt_bit > 0 && BitStream_Bit::text(get_post_field('post_content', $bh_lt_bit)) === $bh_lt_text, wp_json_encode($bh_r));
+assert_test("Bug hunt: tags typed in a bit are shown as text, not HTML", strpos($bh_lt_card, '&lt;b&gt;bold&lt;/b&gt;') !== false && strpos($bh_lt_card, '<b>bold') === false);
+wp_delete_post($bh_lt_bit, true);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

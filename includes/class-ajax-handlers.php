@@ -1344,8 +1344,7 @@ class BitStream_Ajax_Handlers
             $mood_emotion = sanitize_text_field(wp_unslash($_POST['bit_mood_emotion'] ?? ''));
 
             if ($composer_type === 'bit') {
-                $raw_content = wp_unslash($_POST['bit_content'] ?? '');
-                $content = wp_kses_post($raw_content);
+                $content = $this->read_bit_text();
                 
                 $attachment_ids = $this->read_attachment_ids($edit_post_id);
                 
@@ -1389,7 +1388,7 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('A valid URL is required for Rebit.');
             }
 
-            $commentary = wp_kses_post(wp_unslash($_POST['bit_content'] ?? ''));
+            $commentary = $this->read_bit_text();
 
             $attachment_ids = $this->read_attachment_ids($edit_post_id);
 
@@ -1506,6 +1505,16 @@ class BitStream_Ajax_Handlers
         } elseif ($clear_if_none) {
             delete_post_meta($post_id, '_bitstream_quoted_bit');
         }
+    }
+
+    /**
+     * The composer's text. It is plain text, so it is escaped rather than filtered:
+     * a "<" typed in a bit ("x<y", "I <3 it") is kept, and typed tags stay text.
+     */
+    private function read_bit_text()
+    {
+        $text = (string) wp_unslash($_POST['bit_content'] ?? '');
+        return htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**
