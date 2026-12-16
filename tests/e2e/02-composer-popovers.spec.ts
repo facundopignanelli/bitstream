@@ -80,4 +80,26 @@ test.describe('Composer Inline Popovers (v3.4.0)', () => {
     await page.locator('#bitstream-popover-schedule-clear').click();
     await expect(scheduleBadge).toBeHidden();
   });
+
+  // One status helper for every status line: an empty message clears it (boxed statuses hide).
+  test('clearing a status message hides its box (v4.0.0)', async ({ page }) => {
+    const shown = await page.evaluate(() => {
+      const el = document.createElement('div');
+      el.className = 'bitstream-modal-status bitstream-composer-status';
+      document.body.appendChild(el);
+      const display = () => getComputedStyle(el).display;
+      (window as any).BitStream.setStatus(el, 'Saved', false);
+      const ok = display();
+      (window as any).BitStream.setStatus(el, '', false);
+      const cleared = display();
+      (window as any).BitStream.setStatus(el, 'Failed', true);
+      const failed = el.className;
+      el.remove();
+      return { ok, cleared, failed };
+    });
+    expect(shown.ok).toBe('block');
+    expect(shown.cleared).toBe('none');
+    expect(shown.failed).toContain('is-error');
+    expect(shown.failed).not.toContain('is-success');
+  });
 });

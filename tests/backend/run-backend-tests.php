@@ -2130,6 +2130,15 @@ assert_test("5k: one reader for share requests (POST and GET), capped in length"
 $k5_pwa = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
 assert_test("5k: the share fields are read in one place", substr_count($k5_pwa, "\$_POST['text']") === 0 && substr_count($k5_pwa, "\$_GET['text']") === 0);
 echo "\n";
+// One helper per job (AUDIT.md 5l)
+echo "Testing one helper per job (AUDIT.md 5l)...\n";
+$l5_req = BitStream_PWA_Manager::read_share_request(['shared_url' => 'https://example.com/?q=a%26b', 'url' => 'https://example.com/other', 'title' => 'Plain title', 'shared_text' => ''], 'shared_');
+assert_test("5l: the composer reads shared_* first, then the plain names, without decoding again", $l5_req === ['text' => '', 'title' => 'Plain title', 'url' => 'https://example.com/?q=a%26b'], wp_json_encode($l5_req));
+$l5_sc = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php');
+assert_test("5l: no second urldecode of share fields", strpos($l5_sc, 'urldecode(') === false);
+$l5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
+assert_test("5l: the composer's modal status uses BitStream.setStatus", strpos($l5_comp, "modalStatusEl.classList.toggle") === false && strpos($l5_comp, "rebitPopoverStatus.classList.remove") === false);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

@@ -146,22 +146,12 @@
                                 modalStatusEl.setAttribute('aria-live', 'polite');
                                 bodyEl.insertBefore(modalStatusEl, bodyEl.firstChild);
                             }
-                            modalStatusEl.textContent = msg;
-                            modalStatusEl.classList.toggle('is-error', isError);
-                            modalStatusEl.classList.toggle('is-success', !isError && !!msg);
-
-                            if (!msg) {
-                                modalStatusEl.textContent = '';
-                                modalStatusEl.className = 'bitstream-modal-status bitstream-composer-status';
-                            }
+                            window.BitStream.setStatus(modalStatusEl, msg, isError);
                         }
                     }
 
                     if (!msg) {
-                        document.querySelectorAll('.bitstream-modal-status').forEach(el => {
-                            el.textContent = '';
-                            el.className = 'bitstream-modal-status bitstream-composer-status';
-                        });
+                        document.querySelectorAll('.bitstream-modal-status').forEach(el => window.BitStream.setStatus(el, ''));
                     }
                 }
 
@@ -2061,13 +2051,7 @@
 
                 function setRebitStatus(msg, isError = false) {
                     if (!rebitPopoverStatus) return;
-                    if (!msg) {
-                        rebitPopoverStatus.hidden = true;
-                        rebitPopoverStatus.textContent = '';
-                        rebitPopoverStatus.classList.remove('is-error');
-                        return;
-                    }
-                    rebitPopoverStatus.hidden = false;
+                    rebitPopoverStatus.hidden = !msg;
                     window.BitStream.setStatus(rebitPopoverStatus, msg, isError);
                 }
 

@@ -497,15 +497,22 @@ class BitStream_PWA_Manager {
     }
 
     /**
-     * The text, title and URL fields of a share (the share target's POST, or the GET of the
-     * "New ReBit" shortcut), sanitized and capped in length.
+     * The text, title and URL fields of a share (the share target's POST, the GET of the
+     * "New ReBit" shortcut, or the composer link), sanitized and capped in length. Values are
+     * used as PHP decoded them: decoding again would change a link's own %-escapes.
      *
-     * @param array $source $_POST or $_GET.
+     * @param array  $source $_POST or $_GET.
+     * @param string $prefix Read "{$prefix}text" etc. first (the composer link uses "shared_").
      * @return array{text: string, title: string, url: string}
      */
-    private static function read_share_request(array $source) {
-        $field = static function ($key) use ($source) {
-            return isset($source[$key]) && is_string($source[$key]) ? wp_unslash($source[$key]) : '';
+    public static function read_share_request(array $source, $prefix = '') {
+        $field = static function ($key) use ($source, $prefix) {
+            foreach (array_unique([$prefix . $key, $key]) as $name) {
+                if (isset($source[$name]) && is_string($source[$name]) && $source[$name] !== '') {
+                    return wp_unslash($source[$name]);
+                }
+            }
+            return '';
         };
         return [
             'text'  => mb_substr(sanitize_textarea_field($field('text')), 0, 5000),

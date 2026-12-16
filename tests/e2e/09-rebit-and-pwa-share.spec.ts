@@ -117,6 +117,12 @@ test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', 
     await expect(editor).not.toContainText('https://wordpress.org');
   });
 
+  test('a shared link keeps its own %-escapes', async ({ page }) => {
+    const link = 'https://wordpress.org/?s=a%26b';
+    await page.goto(`/bitstream/?shared_url=${encodeURIComponent(link)}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#bitstream-composer-rebit-url')).toHaveValue(link);
+  });
+
   test('shared text keeps its line breaks', async ({ page }) => {
     const stamp = Date.now();
     const text = `First line ${stamp}\nsecond   line\n\n\n\nafter gap https://wordpress.org/`;

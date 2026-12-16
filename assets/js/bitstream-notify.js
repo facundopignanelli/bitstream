@@ -150,8 +150,9 @@
     window.BitStream.setStatus = function (element, message, isError) {
         if (!element) return;
         element.textContent = message || '';
-        // Coloured by the .is-error / .is-success rules of each status element.
-        element.classList.toggle('is-error', !!isError);
-        element.classList.toggle('is-success', !isError);
+        // Coloured by the .is-error / .is-success rules of each status element; an empty
+        // message clears both (boxed statuses such as .bitstream-modal-status then hide).
+        element.classList.toggle('is-error', !!message && !!isError);
+        element.classList.toggle('is-success', !!message && !isError);
     };
 })();

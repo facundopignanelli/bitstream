@@ -1049,6 +1049,41 @@ its line breaks"; the accent test also checks the redirect and notice), mobile 2
 - The browser copy of the share rule in `bitstream-composer.js` stays: files shared through the
   service worker never reach the server as a share.
 
+## 5l. Twelfth pass: one helper per job (audit 2026-12-16)
+
+Found by listing functions defined in more than one script, every direct `fetch()` and hand-made
+status or escaping code, and the composer's request reading. Line numbers are as of commit `58e8b4e`.
+
+**Done 2026-12-16**: all items below. Backend 433/433, desktop E2E 62/62 (new: "a shared link keeps
+its own %-escapes", "clearing a status message hides its box"), mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **Shared links lost their %-escapes.** The composer read `shared_url`/`shared_title`/
+  `shared_text` itself and ran `urldecode()` on values PHP had already decoded (a left-over from
+  when the share link was built without encoding). `https://example.com/?q=a%26b` reached the
+  composer as `?q=a&b`. 3.4.1 broke the same links another way (unencoded query values). *Done:* the
+  composer uses `BitStream_PWA_Manager::read_share_request($_GET, 'shared_')`, the same reader as
+  the share target and the shortcut, which decodes nothing.
+
+### Same job, two ways
+
+- [x] The composer's modal status box and the rebit popover status set `.is-error`/`.is-success`
+  and cleared themselves by hand, because `BitStream.setStatus()` marked an empty message as a
+  success (which shows an empty box for `.bitstream-modal-status`). *Done:* `setStatus()` clears
+  both classes for an empty message; the composer calls it for every status line.
+
+### Kept on purpose
+
+- Direct `fetch()` calls that do not fit `BitStream.ajax()`: Load more (HTML reply), the push
+  subscription (JSON body), the block editor script (does not load `bitstream-ajax.js`), and static
+  files (emoji data, icon catalogue, cached share images, the feed check).
+- `getTextContent()` and `setCaretOffset()` in `bitstream-editor.js` each walk the editor, for
+  different results; the timeline and cropper `setStatus()` are one-line wrappers naming their
+  status element.
+- All AJAX handlers check their nonce the same way (`check_ajax_referer(..., 'nonce')`), and all
+  HTML escaping in scripts goes through `BitStream.escapeHtml()`.
+
 ---
 
 ## Plan

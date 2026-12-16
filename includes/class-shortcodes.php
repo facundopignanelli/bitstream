@@ -248,23 +248,7 @@ class BitStream_Shortcodes
         $author_id = get_current_user_id();
 
         // Prefill values
-        $shared_url_param = isset($_GET['shared_url']) ? wp_unslash($_GET['shared_url']) : (isset($_GET['url']) ? wp_unslash($_GET['url']) : '');
-        if (!empty($shared_url_param) && strpos($shared_url_param, '%') !== false) {
-            $shared_url_param = urldecode($shared_url_param);
-        }
-        $shared_url = !empty($shared_url_param) ? esc_url_raw($shared_url_param) : '';
-
-        $shared_title_param = isset($_GET['shared_title']) ? wp_unslash($_GET['shared_title']) : (isset($_GET['title']) ? wp_unslash($_GET['title']) : '');
-        if (!empty($shared_title_param) && strpos($shared_title_param, '%') !== false) {
-            $shared_title_param = urldecode($shared_title_param);
-        }
-        $shared_title = !empty($shared_title_param) ? sanitize_text_field($shared_title_param) : '';
-
-        $shared_text_param = isset($_GET['shared_text']) ? wp_unslash($_GET['shared_text']) : (isset($_GET['text']) ? wp_unslash($_GET['text']) : '');
-        if (!empty($shared_text_param) && strpos($shared_text_param, '%') !== false) {
-            $shared_text_param = urldecode($shared_text_param);
-        }
-        $shared_text = !empty($shared_text_param) ? sanitize_textarea_field($shared_text_param) : '';
+        ['url' => $shared_url, 'title' => $shared_title, 'text' => $shared_text] = BitStream_PWA_Manager::read_share_request($_GET, 'shared_');
         $edit_post_id = isset($_GET['edit_post_id']) ? intval($_GET['edit_post_id']) : 0;
         $quote_post_id_prefill = isset($_GET['quote_post_id']) ? intval($_GET['quote_post_id']) : 0;
         if ($quote_post_id_prefill > 0) {
