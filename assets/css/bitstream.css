@@ -5637,9 +5637,10 @@ video {
 .bitstream-cropper-size {
     margin: 0;
     font-size: 0.85rem;
-    color: #1a1a1a;
+    color: var(--bitstream-heading);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .bitstream-cropper-size span {
@@ -6573,8 +6574,10 @@ iframe[src*="youtube-nocookie.com"] {
     .bitstream-cropper-dialog {
         width: 100% !important;
         max-width: 100% !important;
-        height: calc(100% - 56px - env(safe-area-inset-bottom)) !important;
-        max-height: calc(100vh - 56px - env(safe-area-inset-bottom)) !important;
+        /* Full screen: the composer (which opens the cropper) hides the bottom nav. */
+        height: 100% !important;
+        max-height: 100dvh !important;
+        padding-bottom: env(safe-area-inset-bottom);
         border-radius: 0 !important;
         box-shadow: none !important;
         animation: bitstreamMobileModalIn 0.28s cubic-bezier(0.32, 0.94, 0.6, 1) !important;
@@ -6584,6 +6587,16 @@ iframe[src*="youtube-nocookie.com"] {
 
     .bitstream-cropper-header {
         border-radius: 0 !important;
+    }
+
+    /* The image area takes the free height, so the buttons sit at the bottom of the screen. */
+    .bitstream-cropper-body {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .bitstream-cropper-stage {
+        flex: 1 1 auto;
     }
 
     .bitstream-cropper-footer {
