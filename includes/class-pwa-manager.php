@@ -830,8 +830,9 @@ class BitStream_PWA_Manager {
         if ($action) {
             // Check if user is logged in
             if (!is_user_logged_in()) {
-                // Back to this shortcut after logging in.
-                wp_redirect(wp_login_url(home_url($_SERVER['REQUEST_URI'])));
+                // Back to this shortcut after logging in. REQUEST_URI already holds the site's
+                // folder (example.com/blog/…), so it is not passed through home_url().
+                wp_redirect(wp_login_url(set_url_scheme('http://' . wp_unslash($_SERVER['HTTP_HOST'] ?? '') . wp_unslash($_SERVER['REQUEST_URI'] ?? '/'))));
                 exit;
             }
             

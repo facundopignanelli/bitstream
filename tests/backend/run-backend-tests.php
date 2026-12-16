@@ -2272,6 +2272,25 @@ $bh_s2 = $bh_share('(see https://example.com/x)');
 $bh_s3 = $bh_share('Wiki https://en.wikipedia.org/wiki/Foo_(bar) is good');
 assert_test("Bug hunt: a link shared inside a sentence leaves out the punctuation after it", $bh_s1['url'] === 'https://example.com/article' && $bh_s1['text'] === 'Great read:' && $bh_s2['url'] === 'https://example.com/x' && $bh_s2['text'] === '(see)', json_encode([$bh_s1, $bh_s2]));
 assert_test("Bug hunt: brackets that are part of a shared link are kept", $bh_s3['url'] === 'https://en.wikipedia.org/wiki/Foo_(bar)' && $bh_s3['text'] === 'Wiki is good', json_encode($bh_s3));
+// A logged-out shortcut visit on a site installed in a folder returns to the same address after login.
+$bh_server = $_SERVER;
+$bh_home = static function ($url) { return preg_replace('#^(https?://[^/]+)#', '$1/blog', $url, 1); };
+add_filter('home_url', $bh_home);
+$_SERVER['HTTP_HOST'] = wp_parse_url(home_url(), PHP_URL_HOST);
+$_SERVER['REQUEST_URI'] = '/blog/bitstream/new-bit/';
+$_SERVER['REQUEST_METHOD'] = 'GET';
+wp_set_current_user(0);
+set_query_var('bitstream_action', 'new-bit');
+$bh_redirect = '';
+$bh_catch = static function ($location) use (&$bh_redirect) { $bh_redirect = $location; throw new BitStream_Test_Ajax_Done(); };
+add_filter('wp_redirect', $bh_catch, 1);
+try { bitstream_component('pwa_manager')->handle_shortcut_requests(); } catch (BitStream_Test_Ajax_Done $e) {}
+remove_filter('wp_redirect', $bh_catch, 1);
+remove_filter('home_url', $bh_home);
+set_query_var('bitstream_action', '');
+$_SERVER = $bh_server;
+$bh_back = rawurldecode((string) wp_parse_url($bh_redirect, PHP_URL_QUERY));
+assert_test("Bug hunt: logging in from a shortcut on a site in a folder returns to it (no doubled folder)", strpos($bh_back, '/blog/bitstream/new-bit/') !== false && strpos($bh_back, '/blog/blog/') === false, $bh_redirect);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);
