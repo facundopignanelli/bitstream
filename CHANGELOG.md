@@ -110,6 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Media Library Images Deleted With a Bit**: An image or video picked from the WordPress Media Library (rather than uploaded through BitStream) was attached to the bit and deleted from the library when the bit was permanently deleted. Library media is now only shown in the bit; only files uploaded through BitStream are removed with it.
 - **Composer Button**: The submit button's label always matches what it will do; for example, it no longer stays on "Publish Rebit" after you remove the link.
 - **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
+- **Link Previews for Some Non-English Pages**: Linking to a page in a character set PHP does not know by its name (common on some Thai, Hebrew and Korean sites) stopped the preview with a server error. Such pages are now read as they are, and the usual Hebrew and Korean labels are understood.
 - **Link Preview Images With Relative Paths**: Pages that give their preview image as a relative path (e.g. `img.png` on `/blog/post`) got a broken image.
 
 #### Feed, Links & Filters

@@ -2323,6 +2323,17 @@ $bh_lt_card = $bh_lt_bit ? BitStream_Content_Display::render_card($bh_lt_bit) : 
 assert_test("Bug hunt: text after a \"<\" in a bit is kept and round-trips to the edit box", $bh_lt_bit > 0 && BitStream_Bit::text(get_post_field('post_content', $bh_lt_bit)) === $bh_lt_text, wp_json_encode($bh_r));
 assert_test("Bug hunt: tags typed in a bit are shown as text, not HTML", strpos($bh_lt_card, '&lt;b&gt;bold&lt;/b&gt;') !== false && strpos($bh_lt_card, '<b>bold') === false);
 wp_delete_post($bh_lt_bit, true);
+// A link preview for a page in a charset PHP does not know still works.
+$bh_http = function ($pre, $args, $url) {
+    if (strpos($url, 'bh-charset.example') === false) { return $pre; }
+    return ['headers' => ['content-type' => 'text/html; charset=TIS-620'], 'body' => '<html><head><title>Thai page</title><meta property="og:title" content="Thai news"></head></html>', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+};
+add_filter('pre_http_request', $bh_http, 10, 3);
+$bh_og = null; $bh_og_err = '';
+try { $bh_og = (new BitStream_OG_Fetcher())->fetch_og_data('https://bh-charset.example/page'); } catch (Throwable $e) { $bh_og_err = $e->getMessage(); }
+remove_filter('pre_http_request', $bh_http, 10);
+delete_transient('bitstream_og_' . md5('https://bh-charset.example/page'));
+assert_test("Bug hunt: a link preview for a page in an unknown charset does not fail", is_array($bh_og) && ($bh_og['title'] ?? '') === 'Thai news', $bh_og_err);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

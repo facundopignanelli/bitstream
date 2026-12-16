@@ -97,9 +97,18 @@ class BitStream_OG_Fetcher
         // Charset decoding for non-UTF-8 sites
         $content_type = wp_remote_retrieve_header($resp, 'content-type');
         if (preg_match('/charset=([^\s;]+)/i', $content_type, $matches) || preg_match('/<meta[^>]+charset=["\']?([^"\'>\s]+)/i', $html, $matches)) {
-            $charset = strtoupper(trim($matches[1]));
+            $charset = strtoupper(trim($matches[1], " \t\"'"));
+            // Common labels mbstring does not know by that name.
+            $charset = ['ISO-8859-8-I' => 'ISO-8859-8', 'KS_C_5601-1987' => 'UHC'][$charset] ?? $charset;
             if ($charset && $charset !== 'UTF-8' && function_exists('mb_convert_encoding')) {
-                $html = @mb_convert_encoding($html, 'UTF-8', $charset);
+                try {
+                    $converted = @mb_convert_encoding($html, 'UTF-8', $charset);
+                    if (is_string($converted)) {
+                        $html = $converted;
+                    }
+                } catch (\ValueError $e) {
+                    // A charset PHP does not know (e.g. TIS-620): read the page as it is.
+                }
             }
         }
 
