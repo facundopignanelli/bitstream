@@ -2006,12 +2006,14 @@ assert_test("5d: Settings buttons and fields use classes, not inline styles", $d
 assert_test("5d: destructive Settings buttons use BitStream's confirm dialog", strpos($d5_settings, 'return confirm(') === false && substr_count($d5_settings, 'data-bitstream-confirm="') === 3 && substr_count($d5_settings, 'button-danger') >= 2);
 
 // One empty-feed message.
-$d5_empty = new ReflectionMethod('BitStream_Feed_Widgets', 'render_empty_feed');
-$d5_empty->setAccessible(true);
 ob_start();
-$d5_empty->invoke(null, 'Nothing <here>');
+BitStream_Feed_Widgets::render_empty_feed('Nothing <here>');
 $d5_empty_html = ob_get_clean();
 assert_test("5d: the empty feed message is one escaped block", $d5_empty_html === '<div class="bitstream-feed-empty"><p>Nothing &lt;here&gt;</p></div>');
+$_GET['bitstream_hashtag'] = 'nosuchtag' . wp_rand(10000, 99999);
+$d5_empty_feed = do_shortcode('[bitstream]');
+unset($_GET['bitstream_hashtag']);
+assert_test("5d: a hashtag filter with no bits renders the empty feed message", strpos($d5_empty_feed, 'bitstream-feed-empty') !== false);
 assert_test("5d: the dark palette has a text colour for danger buttons", isset(BitStream_Colors::dark_tokens()['danger-contrast']) && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-colors.css'), '--bitstream-danger-contrast') !== false);
 
 // Dead code and hard-coded colours (AUDIT.md 5e)

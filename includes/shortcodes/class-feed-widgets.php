@@ -98,7 +98,7 @@ class BitStream_Feed_Widgets
     /**
      * The "nothing here" card of the feed and the preview grid.
      */
-    private static function render_empty_feed($message)
+    public static function render_empty_feed($message)
     {
         echo '<div class="bitstream-feed-empty"><p>' . esc_html($message) . '</p></div>';
     }
