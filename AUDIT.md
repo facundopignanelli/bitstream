@@ -1084,6 +1084,32 @@ its own %-escapes", "clearing a status message hides its box"), mobile 2/2.
 - All AJAX handlers check their nonce the same way (`check_ajax_referer(..., 'nonce')`), and all
   HTML escaping in scripts goes through `BitStream.escapeHtml()`.
 
+## 5m. Thirteenth pass: URL parameters (audit 2026-12-16)
+
+Found by counting every `$_GET` key read in `includes/` and comparing the readers of each.
+Line numbers are as of commit `b881c04`.
+
+**Done 2026-12-16**: all items below. Backend 435/435, desktop E2E 62/62, mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **Hashtag links inside bits.** `linkify_hashtags()` read the type, month and search filters
+  from `$_GET` itself and added them with `add_query_arg()`, while the sidebar builds the same links
+  with `BitStream_Feed_Sidebar::url()`. So the in-bit links dropped the mood filter, cut a search
+  containing "&", and lost every filter in bits added by Load more (which sends `filter_*` fields).
+  Already in 3.4.1. *Done:* the filters come from `BitStream_Feed_Query::read_filters()` (`$_GET` or,
+  during Load more, `$_POST`) and the link from `BitStream_Feed_Sidebar::url()`.
+
+### Repeated
+
+- [x] `render_feed()` read `highlight_bit` twice. *Done:* once.
+- [x] The composer section printed `class="bitstream-composer bitstream-composer"`. *Done:* once.
+
+### Kept on purpose
+
+- `composer_tab`, `post_type` and `post` are read by unrelated screens (the wp-admin "Add New"
+  redirect, the block editor, the composer); every other parameter has one reader.
+
 ---
 
 ## Plan

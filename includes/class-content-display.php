@@ -239,22 +239,12 @@ class BitStream_Content_Display
             return $content;
         }
 
-        // Build base URL with current filters
-        $feed_url = BitStream_Shortcodes::get_feed_page_url();
-
-        $requested_type = isset($_GET['bitstream_type']) ? sanitize_key(wp_unslash($_GET['bitstream_type'])) : '';
-        $requested_month = isset($_GET['bitstream_month']) ? sanitize_text_field(wp_unslash($_GET['bitstream_month'])) : '';
-        $requested_search = isset($_GET['bitstream_search']) ? sanitize_text_field(wp_unslash($_GET['bitstream_search'])) : '';
-
-        if (!empty($requested_type) && $requested_type !== 'all') {
-            $feed_url = add_query_arg('bitstream_type', $requested_type, $feed_url);
-        }
-        if (!empty($requested_month)) {
-            $feed_url = add_query_arg('bitstream_month', $requested_month, $feed_url);
-        }
-        if (!empty($requested_search)) {
-            $feed_url = add_query_arg('bitstream_search', $requested_search, $feed_url);
-        }
+        // Hashtag links keep the feed's current filters, like the sidebar's (the first page reads
+        // them from the URL, "load more" from its filter_* fields).
+        $filters = wp_doing_ajax()
+            ? BitStream_Feed_Query::read_filters($_POST, 'filter_')
+            : BitStream_Feed_Query::read_filters($_GET, 'bitstream_');
+        $links = new BitStream_Feed_Sidebar($filters, BitStream_Shortcodes::get_feed_page_url());
 
         // Split content by HTML tags so we only process text nodes
         $parts = preg_split('/(<[^>]*>)/i', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -281,9 +271,9 @@ class BitStream_Content_Display
             // Replace #hashtag patterns in text nodes
             $part = preg_replace_callback(
                 self::HASHTAG_PATTERN,
-                function ($matches) use ($feed_url) {
+                function ($matches) use ($links) {
                 $tag = $matches[1];
-                $url = add_query_arg('bitstream_hashtag', rawurlencode($tag), $feed_url);
+                $url = $links->url(['hashtag' => $tag]);
                 return '<a class="bitstream-hashtag-link" href="' . esc_url($url) . '">#' . esc_html($tag) . '</a>';
             },
                 $part

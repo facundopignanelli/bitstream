@@ -327,7 +327,7 @@ class BitStream_Shortcodes
 
         ob_start();
         ?>
-        <section class="bitstream-composer bitstream-composer" data-submit-nonce="<?php echo esc_attr($submit_nonce); ?>"<?php echo $should_open_composer ? '' : ' hidden'; ?>>
+        <section class="bitstream-composer" data-submit-nonce="<?php echo esc_attr($submit_nonce); ?>"<?php echo $should_open_composer ? '' : ' hidden'; ?>>
             <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="composer"></div>
             <div class="bitstream-composer-modal-dialog" role="dialog" aria-modal="true" aria-label="Post a Bit">
                 <header class="bitstream-composer-modal-header">
@@ -1284,7 +1284,6 @@ class BitStream_Shortcodes
         $filters_active = $has_active_filters ? '1' : '0';
         $nav_classes = 'bitstream-bottom-nav';
 
-        $highlight_id = isset($_GET['highlight_bit']) ? intval($_GET['highlight_bit']) : 0;
         $home_icon = ($highlight_id > 0) ? 'fa-arrow-left' : 'fa-house';
         $home_label = ($highlight_id > 0) ? 'Go back to timeline' : 'Home';
         $home_text = ($highlight_id > 0) ? 'Back' : 'Home';

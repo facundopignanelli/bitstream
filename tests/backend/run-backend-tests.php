@@ -2139,6 +2139,23 @@ assert_test("5l: no second urldecode of share fields", strpos($l5_sc, 'urldecode
 $l5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
 assert_test("5l: the composer's modal status uses BitStream.setStatus", strpos($l5_comp, "modalStatusEl.classList.toggle") === false && strpos($l5_comp, "rebitPopoverStatus.classList.remove") === false);
 echo "\n";
+// Filters and links (AUDIT.md 5m)
+echo "Testing filters and links (AUDIT.md 5m)...\n";
+$m5_prev = [$GLOBALS['post'] ?? null, $_GET, $_POST];
+$GLOBALS['post'] = (object) ['ID' => 999998, 'post_type' => 'bit'];
+$_GET = ['bitstream_type' => 'bits', 'bitstream_search' => 'a&b', 'bitstream_emotion' => 'happy'];
+$m5_first = $display->linkify_hashtags('Hello #m5tag');
+$_GET = [];
+$_POST = ['filter_type' => 'rebits', 'filter_month' => '2026-01'];
+add_filter('wp_doing_ajax', '__return_true');
+$m5_more = $display->linkify_hashtags('Hello #m5tag');
+remove_filter('wp_doing_ajax', '__return_true');
+[$GLOBALS['post'], $_GET, $_POST] = $m5_prev;
+$m5_href = static function ($html) { return preg_match('/href="([^"]+)"/', $html, $m) ? html_entity_decode($m[1]) : ''; };
+$m5_q = static function ($url) { parse_str((string) parse_url($url, PHP_URL_QUERY), $q); return $q; };
+assert_test("5m: hashtag links in a bit keep the feed's filters (search with \"&\", mood) like the sidebar", $m5_q($m5_href($m5_first)) === ['bitstream_type' => 'bits', 'bitstream_search' => 'a&b', 'bitstream_hashtag' => 'm5tag', 'bitstream_emotion' => 'happy'], $m5_href($m5_first));
+assert_test("5m: hashtag links in bits added by Load more keep the feed's filters", $m5_q($m5_href($m5_more)) === ['bitstream_type' => 'rebits', 'bitstream_month' => '2026-01', 'bitstream_hashtag' => 'm5tag'], $m5_href($m5_more));
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {
