@@ -988,6 +988,7 @@ assert_test("Security: another user's attachment is not re-parented to my bit", 
 wp_delete_post($sec_borrow_post, true);
 assert_test("Security: deleting my bit does not delete another user's attachment", get_post($sec_att) instanceof WP_Post);
 $sec_own_att = wp_insert_attachment(['post_title' => 'author media', 'post_mime_type' => 'image/png', 'post_author' => $sec_users['author'], 'post_status' => 'inherit', 'guid' => content_url('uploads/bs-sec-author.png')]);
+update_post_meta($sec_own_att, '_bitstream_uploaded_via_composer', 1);
 wp_set_current_user($sec_users['author']);
 $sec_res = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => 'My media', 'bit_attachment_ids' => (string) $sec_own_att], $sec_users['author']);
 $sec_own_post = (int) ($sec_res['data']['post_id'] ?? 0);
@@ -2291,6 +2292,16 @@ set_query_var('bitstream_action', '');
 $_SERVER = $bh_server;
 $bh_back = rawurldecode((string) wp_parse_url($bh_redirect, PHP_URL_QUERY));
 assert_test("Bug hunt: logging in from a shortcut on a site in a folder returns to it (no doubled folder)", strpos($bh_back, '/blog/bitstream/new-bit/') !== false && strpos($bh_back, '/blog/blog/') === false, $bh_redirect);
+// Media picked from the Media Library is shown in the bit but not taken from the library.
+$bh_lib = wp_insert_attachment(['post_title' => 'library media', 'post_mime_type' => 'image/png', 'post_author' => $bh_admin, 'post_status' => 'inherit', 'guid' => content_url('uploads/bh-library.png')]);
+wp_set_current_user($bh_admin);
+$bh_r = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => 'Library pick', 'bit_attachment_ids' => (string) $bh_lib], $bh_admin);
+$bh_lib_bit = (int) ($bh_r['data']['post_id'] ?? 0);
+clean_post_cache($bh_lib);
+assert_test("Bug hunt: media picked from the Media Library is shown in the bit but not attached to it", $bh_lib_bit > 0 && in_array($bh_lib, BitStream_Bit::media_ids($bh_lib_bit), true) && (int) get_post_field('post_parent', $bh_lib) === 0, wp_json_encode($bh_r));
+wp_delete_post($bh_lib_bit, true);
+assert_test("Bug hunt: deleting the bit keeps the Media Library item", get_post($bh_lib) instanceof WP_Post);
+wp_delete_attachment($bh_lib, true);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

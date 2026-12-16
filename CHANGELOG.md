@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The share-target debug page and its log file, and the public share test page, were removed.
   - Contributors can no longer publish or schedule bits directly; they can still save drafts.
   - Media uploaded by someone else can be shown in a bit but is no longer taken over by it: it is not re-attached to the bit, not deleted with it, and cropping it never deletes the original.
+- **Media Library Images Deleted With a Bit**: An image or video picked from the WordPress Media Library (rather than uploaded through BitStream) was attached to the bit and deleted from the library when the bit was permanently deleted. Library media is now only shown in the bit; only files uploaded through BitStream are removed with it.
   - Link previews, share images and quote previews now check that you may edit (or read) the bit involved; share images must be real PNG files of at most 8 MB. Looking up an attachment's details from the composer requires permission to view it.
   - The share hand-off used after logging in only reads BitStream's own temporary data, and logged-out shares are rate-limited.
 - **RSS Feeds Published Author Emails**: BitStream's RSS feeds listed each author's account email address (or the site admin's). Items now name the author only. They also use the bit's real title and its correct publish time (it was the site's local time labelled as UTC), password-protected bits are left out of the feeds, and the feeds declare the site's language instead of always `en-US`.

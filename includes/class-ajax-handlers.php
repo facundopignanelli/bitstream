@@ -227,7 +227,14 @@ class BitStream_Ajax_Handlers
                 if (!$this->can_claim_attachment($attachment_id, $post_id)) {
                     continue;
                 }
-                if ((int) get_post_field('post_parent', $attachment_id) !== (int) $post_id) {
+                // Only files uploaded through BitStream for a bit (composer, share sheet, crops)
+                // belong to it. Media picked from the Media Library is shown but left where it is,
+                // so deleting the bit never deletes it from the library.
+                $parent_id = (int) get_post_field('post_parent', $attachment_id);
+                if ($parent_id !== (int) $post_id && !get_post_meta($attachment_id, '_bitstream_uploaded_via_composer', true)) {
+                    continue;
+                }
+                if ($parent_id !== (int) $post_id) {
                     wp_update_post([
                         'ID' => $attachment_id,
                         'post_parent' => $post_id,
