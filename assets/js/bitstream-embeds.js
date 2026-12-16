@@ -194,5 +194,4 @@
         }).observe(document.documentElement, { childList: true, subtree: true });
     }
 
-    window.BitStreamEmbeds = { clamp: clampLongText };
 })();

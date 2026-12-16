@@ -910,6 +910,43 @@ element with the old and new stylesheet on the same content: no differences.
   adjusts (`entry-*`, `wp-block-post-*`, `comment-reply-title`, `#wpadminbar`…).
 - `BitStream_Colors::reset_cache()` / `contrast_ratio()`: used by the tests.
 
+## 5h. Eighth pass: what each side sends and reads (audit 2026-12-16)
+
+Found by comparing what the server sends with what the scripts read (AJAX replies, feed
+attributes, shortcode attributes) and by listing the globals the scripts leave on `window` in a
+browser. Line numbers are as of commit `3057107`.
+
+**Done 2026-12-16**: all items below. Backend 418/418 ("Feed paging and the composer reply"
+block), desktop E2E 57/57, mobile 2/2.
+
+### Bugs caused by this
+
+- [x] **Load more skips bits.** The first page uses the shortcode's `posts_per_page`, but
+  `handle_load_more()` always asked for 10 per page. With `posts_per_page="5"`, page 2 started at
+  bit 11, so bits 6–10 never showed. Already in 3.4.1. *Done:* the feed prints `data-per-page`,
+  the script sends it, the server uses it (capped at 100).
+
+### Same job, two places / unused
+
+- [x] **Composer reply.** `build_composer_response()` sent `rendered_html` (a full card render on
+  every save), `draft_count` (a count query), `custom_moods`, `permalink`, `view_url`,
+  `edit_url`, `is_draft`, `was_updated` and, for rebits, `og`. The script reads only `message`,
+  `post_id` and `is_scheduled`, then opens the feed. *Done:* the reply holds those three.
+- [x] `handle_load_more()` read a `preview_mode` field that no script sends. *Done:* removed.
+
+### Globals
+
+- [x] `bitstream.js` declared `bsMobileAutoResize()` and `updateQuickActionCounter()` at the top
+  level, and the composer assigned `openRebitMetaEditor` and `updateRebitEditVisibility` without
+  declaring them, so all four ended up on `window` (two composers would also overwrite each
+  other's). `bitstream-embeds.js` exported `window.BitStreamEmbeds`, which nothing reads.
+  *Done:* scoped or declared; the export is removed. A browser check now finds only
+  `window.BitStream` and `window.bitstream_ajax`.
+
+### Kept on purpose
+
+- `collect_bit_attachment_ids()` and the other items kept in 5f and 5g.
+
 ---
 
 ## Plan

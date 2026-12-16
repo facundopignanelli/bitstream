@@ -78,7 +78,7 @@
                 const hMoodEmoji = form.querySelector('#bitstream-composer-mood-emoji');
                 const hMoodEmotion = form.querySelector('#bitstream-composer-mood-emotion');
                 const hQuotePostId = form.querySelector('#bitstream-composer-quote-post-id');
-                let renderRebitLivePreview, updateModalImagePreview, closeRebitMetaEditor;
+                let renderRebitLivePreview, updateModalImagePreview, openRebitMetaEditor, closeRebitMetaEditor, updateRebitEditVisibility;
 
                 // Preview containers
                 const previewArea = form.querySelector('.bitstream-composer-preview-area');

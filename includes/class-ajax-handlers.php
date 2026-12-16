@@ -1419,7 +1419,7 @@ class BitStream_Ajax_Handlers
                 }
 
                 $this->persist_common_metadata($post_id, $author_id, $attachment_ids, $mood_emoji, $mood_emotion, $is_update);
-                $this->build_composer_response($post_id, $author_id, $is_update, $save_as_draft, $is_auto_draft, $schedule, 'Bit');
+                $this->build_composer_response($post_id, $is_update, $save_as_draft, $schedule, 'Bit');
             }
 
             $is_bit_to_rebit_conversion = $is_update && !BitStream_Bit::is_rebit($edit_post_id);
@@ -1443,14 +1443,12 @@ class BitStream_Ajax_Handlers
 
             $post_id = $this->save_bit_post($schedule, $post_content, $is_update ? $edit_post_id : 0, $author_id, 'Rebit');
 
-            $link = BitStream_Link_Data::save($post_id, $url, $this->read_link_fields($post_id));
+            BitStream_Link_Data::save($post_id, $url, $this->read_link_fields($post_id));
 
             $this->save_quoted_bit($post_id, intval($_POST['quote_post_id'] ?? 0), $is_bit_to_rebit_conversion);
 
             $this->persist_common_metadata($post_id, $author_id, $attachment_ids, $mood_emoji, $mood_emotion, $is_update);
-            $this->build_composer_response($post_id, $author_id, $is_update, $save_as_draft, $is_auto_draft, $schedule, 'Rebit', [
-                'og' => $link,
-            ]);
+            $this->build_composer_response($post_id, $is_update, $save_as_draft, $schedule, 'Rebit');
         }
         catch (Exception $e) {
             wp_send_json_error($e->getMessage() ?: 'An error occurred while creating the post.');
@@ -1608,18 +1606,16 @@ class BitStream_Ajax_Handlers
     }
 
     /**
-     * Build and send standard composer submission JSON success response.
+     * Send the composer's success reply: the message to show, the bit's ID and whether it was
+     * scheduled (the script then opens the feed or the Scheduled list).
      *
      * @param int    $post_id
-     * @param int    $author_id
      * @param bool   $is_update
      * @param bool   $save_as_draft
-     * @param bool   $is_auto_draft
      * @param array  $schedule
      * @param string $item_label
-     * @param array  $extra
      */
-    private function build_composer_response($post_id, $author_id, $is_update, $save_as_draft, $is_auto_draft, array $schedule, $item_label = 'Bit', array $extra = [])
+    private function build_composer_response($post_id, $is_update, $save_as_draft, array $schedule, $item_label = 'Bit')
     {
         $message = $save_as_draft
             ? ($is_update ? 'Draft updated successfully.' : 'Saved as draft.')
@@ -1627,23 +1623,11 @@ class BitStream_Ajax_Handlers
                 ? ($schedule['is_scheduled'] ? "{$item_label} updated and scheduled successfully." : "{$item_label} updated successfully.")
                 : ($schedule['is_scheduled'] ? "{$item_label} scheduled successfully." : "{$item_label} published successfully."));
 
-        $draft_count = BitStream_Shortcodes::user_bit_count($author_id, 'draft');
-
-        $response = array_merge([
-            'message'       => $message,
-            'post_id'       => $post_id,
-            'permalink'     => get_permalink($post_id),
-            'view_url'      => ($save_as_draft || $schedule['is_scheduled']) ? get_preview_post_link($post_id) : get_permalink($post_id),
-            'edit_url'      => get_edit_post_link($post_id, ''),
-            'rendered_html' => $is_update ? BitStream_Content_Display::render_card($post_id) : $this->sanitize_live_preview_markup(BitStream_Content_Display::render_card($post_id)),
-            'is_scheduled'  => $schedule['is_scheduled'],
-            'is_draft'      => $save_as_draft || $is_auto_draft,
-            'was_updated'   => $is_update,
-            'draft_count'   => $draft_count,
-            'custom_moods'  => get_user_meta($author_id, '_bitstream_custom_moods', true) ?: [],
-        ], $extra);
-
-        wp_send_json_success($response);
+        wp_send_json_success([
+            'message'      => $message,
+            'post_id'      => $post_id,
+            'is_scheduled' => $schedule['is_scheduled'],
+        ]);
     }
 
     /**
@@ -1938,21 +1922,19 @@ class BitStream_Ajax_Handlers
         }
 
         $page = isset($_POST['page']) ? intval($_POST['page']) : 1;
-        $is_preview_mode = isset($_POST['preview_mode']) && $_POST['preview_mode'] === '1';
+        // The feed's own page size ([bitstream posts_per_page="…"]), so no bit is skipped.
+        $per_page = isset($_POST['per_page']) ? max(1, min(100, intval($_POST['per_page']))) : 10;
 
         $filters = BitStream_Feed_Query::read_filters($_POST, 'filter_');
         $highlight_id = isset($_POST['highlight_bit']) ? intval($_POST['highlight_bit']) : 0;
-        $query_args = BitStream_Feed_Query::build_args($filters, 10, $page, $highlight_id);
+        $query_args = BitStream_Feed_Query::build_args($filters, $per_page, $page, $highlight_id);
 
         $q = new WP_Query($query_args);
 
         if ($q->have_posts()) {
             while ($q->have_posts()) {
                 $q->the_post();
-                echo BitStream_Content_Display::render_card(get_the_ID(), false, [
-                    'comment_action' => $is_preview_mode ? 'link' : 'toggle',
-                    'is_preview'      => $is_preview_mode,
-                ]);
+                echo BitStream_Content_Display::render_card(get_the_ID());
             }
         }
 

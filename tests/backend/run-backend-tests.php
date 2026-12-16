@@ -2047,6 +2047,25 @@ $g5_timeline = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bit
 assert_test("5g: the one-click preset endpoint and its unused script are gone", !method_exists('BitStream_Ajax_Handlers', 'handle_add_rebit_preset') && !has_action('wp_ajax_bitstream_add_rebit_preset') && strpos($g5_settings, 'addPreset') === false && strpos($g5_settings, 'presetsShelf') === false);
 assert_test("5g: the bottom nav script only looks for buttons the page prints", strpos($g5_timeline, 'bs-nav-drafts') === false && strpos($g5_timeline, 'bs-nav-compose') === false);
 echo "\n";
+// Feed paging and the composer reply (AUDIT.md 5h)
+echo "Testing feed paging and the composer reply (AUDIT.md 5h)...\n";
+$h5_ids = static function ($html) { preg_match_all('/<article[^>]+id="bit-(\d+)"/', (string) $html, $m); return array_map('intval', $m[1]); };
+$h5_expect = get_posts(BitStream_Feed_Query::build_args(BitStream_Feed_Query::read_filters([], 'filter_'), 2, 2, 0) + ['fields' => 'ids']);
+$h5_page2 = bs_sec_ajax([$ajax, 'handle_load_more'], ['page' => 2, 'per_page' => 2], 0);
+assert_test("5h: Load more uses the feed's page size", $h5_ids($h5_page2['raw'] ?? '') === array_map('intval', $h5_expect) && count($h5_expect) === 2, wp_json_encode([$h5_ids($h5_page2['raw'] ?? ''), $h5_expect]));
+$h5_big = bs_sec_ajax([$ajax, 'handle_load_more'], ['page' => 1, 'per_page' => 100000], 0);
+assert_test("5h: the page size is capped", count($h5_ids($h5_big['raw'] ?? '')) <= 100);
+$h5_admin = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ids'])[0] ?? 0;
+$h5_save = bs_sec_ajax([$ajax, 'handle_submit_composer'], ['nonce' => (function () use ($h5_admin) { wp_set_current_user($h5_admin); return wp_create_nonce('bitstream_composer_submit_nonce'); })(), 'composer_type' => 'bit', 'bit_content' => 'h5 reply shape', 'save_as_draft' => '1'], $h5_admin);
+$h5_pid = (int) ($h5_save['data']['post_id'] ?? 0);
+assert_test("5h: the composer reply holds only what the script reads", !empty($h5_save['success']) && array_keys($h5_save['data']) === ['message', 'post_id', 'is_scheduled'] && $h5_save['data']['message'] === 'Saved as draft.', wp_json_encode($h5_save));
+if ($h5_pid) { wp_delete_post($h5_pid, true); }
+$h5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream.js');
+$h5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
+$h5_emb = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-embeds.js');
+assert_test("5h: scripts add no globals besides window.BitStream", !preg_match('/^function\s/m', $h5_main) && strpos($h5_emb, 'window.BitStreamEmbeds') === false && preg_match('/let renderRebitLivePreview, updateModalImagePreview, openRebitMetaEditor, closeRebitMetaEditor, updateRebitEditVisibility;/', $h5_comp) === 1);
+wp_set_current_user(0);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

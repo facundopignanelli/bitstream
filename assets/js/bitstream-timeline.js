@@ -894,6 +894,7 @@
         const formData = new FormData();
         formData.append('action', 'bitstream_load_more');
         formData.append('page', nextPage);
+        formData.append('per_page', feed.dataset.perPage || '10');
         formData.append('nonce', bitstream_ajax.load_more_nonce);
         formData.append('filter_type', feed.dataset.filterType || 'all');
         formData.append('filter_month', feed.dataset.filterMonth || '');
