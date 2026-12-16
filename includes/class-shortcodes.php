@@ -872,7 +872,7 @@ class BitStream_Shortcodes
         $this->register_shortcodes();
         add_action('wp_enqueue_scripts', [$this, 'enqueue_shortcode_assets']);
         add_filter('show_admin_bar', [__CLASS__, 'hide_mobile_admin_bar']);
-        add_action('clean_post_cache', [__CLASS__, 'clear_feed_page_url_cache']);
+        add_action('clean_post_cache', [__CLASS__, 'clear_feed_page_url_cache'], 10, 2);
         add_action('transition_post_status', [__CLASS__, 'flush_user_post_counts_on_transition'], 10, 3);
         add_action('before_delete_post', [__CLASS__, 'flush_user_post_counts_on_delete']);
     }
@@ -1876,8 +1876,14 @@ class BitStream_Shortcodes
     /**
      * Clear the feed page URL cache.
      */
-    public static function clear_feed_page_url_cache()
+    public static function clear_feed_page_url_cache($post_id = 0, $post = null)
     {
+        // Only pages and posts can hold the feed; saving a bit or uploading media does not
+        // move it (finding the feed again reads every page and post on the site).
+        $type = $post instanceof WP_Post ? $post->post_type : get_post_type($post_id);
+        if ($post_id && !in_array($type, ['page', 'post'], true)) {
+            return;
+        }
         delete_option('bitstream_feed_page_url');
     }
 

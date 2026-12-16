@@ -2243,6 +2243,14 @@ $bh_saved = BitStream_ReBit_Mappings::get_mapping_for_domain('bh-test.example');
 assert_test("Bug hunt: a mapping label with quotes is saved without backslashes", !empty($bh_r1['success']) && $bh_saved && $bh_saved['label'] === "shared Tom's \"pick\"", json_encode([$bh_r1, $bh_saved]));
 $bh_r2 = $bh_save(['mode' => 'edit', 'original_domain' => 'bh-test.example', 'domain' => 'bh-test.example', 'label' => "shared Tom's \"pick\"", 'icon' => 'fa-solid fa-link']);
 assert_test("Bug hunt: saving a mapping without changes succeeds", !empty($bh_r2['success']), json_encode($bh_r2));
+BitStream_Shortcodes::get_feed_page_url();
+update_option('bitstream_feed_page_url', 'https://example.com/bh-feed/');
+$bh_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_content' => 'bug hunt']);
+assert_test("Bug hunt: saving a bit keeps the cached feed address (no scan of every page)", get_option('bitstream_feed_page_url') === 'https://example.com/bh-feed/');
+wp_delete_post($bh_bit, true);
+$bh_page = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'bh page']);
+assert_test("Bug hunt: saving a page clears the cached feed address", get_option('bitstream_feed_page_url', '') === '');
+wp_delete_post($bh_page, true);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

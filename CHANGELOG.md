@@ -109,6 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Feed, Links & Filters
 - **Feeds Not at /bitstream/**: When the `[bitstream]` feed was on another page, links to quoted bits, hashtags, comments, the single bit's *Back* link and notification clicks opened `/bitstream/` instead of the feed.
+- **Slow Page After Every Save**: Publishing a bit, uploading media or saving any post made BitStream forget where its feed page is, so the next page view read every page and post on the site to find it again. Only saving a page or post does that now.
 - **Pages Under /bitstream/ Returned 404**: Pages placed under the feed's address (e.g. `/bitstream/settings/`) showed "not found"; they now open normally.
 - **Hashtags**:
   - Filtering by `#cat` also showed bits tagged `#category` and links ending in `#cat`; it now shows exactly the bits counted next to the tag in the sidebar.
