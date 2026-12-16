@@ -1210,6 +1210,43 @@ unsent new bit sends it as an auto-draft"), mobile 2/2.
 - The media session `play`/`pause`/`ended` listeners and the cropper's pointer/mouse/touch
   listener pairs: one line per event.
 
+## 5q. Seventeenth pass: what modules offer each other (audit 2026-12-16)
+
+Found by listing every `window.BitStream.*` export and member against its callers, the registered
+scripts and styles against their users, the `@keyframes` against their animations, the z-index
+values against the ladder, and the AJAX error messages. Line numbers are as of commit `10d36e6`.
+
+**Done 2026-12-16**: all items below. Backend 442/442, desktop E2E 64/64, mobile 2/2.
+
+### Unused
+
+- [x] `bitstream-js` depended on jQuery for one `jQuery(document).ready()` wrapper inside
+  `bindTimelineEvents()`, which already runs after `DOMContentLoaded`. *Done:* the wrapper and the
+  dependency are gone; visitors' pages no longer load jQuery for BitStream (signed-in pages still get
+  it from the media library). In the changelog under "Changed".
+- [x] Exports nothing calls: `Editor.getTextContent`/`setTextContent` (the same as
+  `getEditorValue`/`setEditorValue`), `Media.getExistingAttachmentIds`, `getPreviewElement`,
+  `renderMultiplePreviews`, `Lightbox.open`, `close`, `openWithVideo`, `Cropper.close` and
+  `BitStream.setColorScheme`. *Done:* removed from the namespaces (the functions stay where they are
+  used inside their file).
+
+### Same message, two wordings
+
+- [x] The push subscription rate limit answered "Too many requests", the like rate limit "Too many
+  requests. Please try again later.". *Done:* the second wording for both.
+
+### Documentation
+
+- [x] The z-index ladder in `bitstream.css` (and its copy in AGENTS.md) lacked the composer
+  popovers, emoji picker, hashtag autocomplete, icon picker, desktop modals and share popover.
+  *Done:* listed.
+
+### Kept on purpose
+
+- `BitStream.parseColor()` / `contrastText()` (used by the colour-parity test), every registered
+  script and style, all seven `@keyframes`, and "Insufficient permissions." as the one permission
+  message.
+
 ---
 
 ## Plan

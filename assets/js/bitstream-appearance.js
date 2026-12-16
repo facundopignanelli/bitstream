@@ -69,7 +69,4 @@
     } else {
         apply(read());
     }
-
-    window.BitStream = window.BitStream || {};
-    window.BitStream.setColorScheme = set;
 })();

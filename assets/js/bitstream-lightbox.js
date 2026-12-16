@@ -306,9 +306,6 @@
                 // Composer preview items are opened by the uploader (BitStream.Lightbox.openFromPreviewItem).
             });
         },
-        open: openLightbox,
-        openFromPreviewItem: openFromPreviewItem,
-        close: closeLightbox,
-        openWithVideo: openLightboxWithVideo
+        openFromPreviewItem: openFromPreviewItem
     };
 })();

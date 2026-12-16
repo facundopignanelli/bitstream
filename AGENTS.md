@@ -129,15 +129,16 @@ Keep the comment block in `bitstream.css` (`/* Z-INDEX LADDER */`) up to date. C
 |---|---|
 | 999 999 | `.bitstream-lightbox` |
 | 100 020 | `.bitstream-toast` (messages and Undo) |
-| 100 010 | `.bitstream-cropper-modal` |
+| 100 016 | `.bitstream-icon-picker-dialog` (100 015: its `.bitstream-composer-modal-icon-picker` host) |
+| 100 010 | `.bitstream-cropper-modal`, `.bitstream-composer-popover`, `.bs-emoji-picker` |
 | 100 005 | `.bitstream-bottom-nav` (mobile bottom nav bar) |
 | 100 004 | `.bitstream-compose-fab` (mobile compose floating action button) |
-| 100 001 | Composer sub-modal popup (mobile) |
-| 100 000 | `.bitstream-composer` (mobile host) |
+| 100 001 | Composer sub-modal popup (mobile), `.bs-editor-autocomplete-popup` |
+| 100 000 | `.bitstream-composer` (mobile host), `.bitstream-composer-modal` (desktop) |
 | 99 997 | `.bitstream-bottom-sheet` (More sheet drawer) |
 | 99 996 | `.bitstream-mobile-screen` (Search screen — full-height above nav) |
 |         | `.bitstream-bottom-sheet-backdrop` (More sheet backdrop) |
-| 9 999 | tooltips / dropdowns |
+| 9 999 | `.bitstream-share-popover`, tooltips / dropdowns |
 
 ### Drafts & Scheduled list — special note
 These live inside `.bitstream-composer` (which acts as a transparent host on mobile) but render as screens, not popups. The CSS overrides in `@media (max-width: 1023px)` under the "Drafts & Scheduled List → SCREEN pattern" comment remove the popup styling and apply the screen pattern. Closing either screen also closes the composer host (intentional — see `closeModal()` in `bitstream.js`).

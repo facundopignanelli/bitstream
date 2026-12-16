@@ -459,7 +459,6 @@
         init: function () {
             initCropperElements();
         },
-        open: openCropper,
-        close: closeCropper
+        open: openCropper
     };
 })();

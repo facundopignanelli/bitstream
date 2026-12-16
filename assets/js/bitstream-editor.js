@@ -547,8 +547,6 @@
     window.BitStream = window.BitStream || {};
     window.BitStream.Editor = {
         init: init,
-        getTextContent: getTextContent,
-        setTextContent: setTextContent,
         insertAtCaret: insertAtCaret,
         getEditorValue: getEditorValue,
         setEditorValue: setEditorValue,

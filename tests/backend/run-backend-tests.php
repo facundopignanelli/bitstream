@@ -2179,6 +2179,14 @@ assert_test("5p: gallery items past the fourth are hidden by class, without inli
 $p5_ref = new ReflectionClass('BitStream_Ajax_Handlers');
 assert_test("5p: one size picker for preview and full-size image URLs", $p5_ref->hasMethod('first_size_url'));
 echo "\n";
+// What modules offer each other (AUDIT.md 5q)
+echo "Testing what modules offer each other (AUDIT.md 5q)...\n";
+$q5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'bitstream.php');
+assert_test("5q: BitStream's scripts do not need jQuery", strpos($q5_main, "'jquery'") === false && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js'), 'jQuery') === false);
+$q5_src = '';
+foreach (['editor', 'uploader', 'lightbox', 'cropper', 'appearance'] as $q5_f) { $q5_src .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-' . $q5_f . '.js'); }
+assert_test("5q: no exports nothing calls (Editor text helpers, Media internals, Lightbox open/close, Cropper.close, setColorScheme)", !preg_match('/^\s*(getTextContent|setTextContent|getExistingAttachmentIds|getPreviewElement|renderMultiplePreviews|openWithVideo|close):/m', $q5_src) && strpos($q5_src, 'BitStream.setColorScheme') === false);
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

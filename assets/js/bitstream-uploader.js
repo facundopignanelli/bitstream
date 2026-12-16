@@ -596,11 +596,8 @@
     // Export namespace
     window.BitStream = window.BitStream || {};
     window.BitStream.Media = {
-        getExistingAttachmentIds: getExistingAttachmentIds,
-        getPreviewElement: getPreviewElement,
         getExistingAttachments: getExistingAttachments,
         updateAttachmentsList: updateAttachmentsList,
-        renderMultiplePreviews: renderMultiplePreviews,
         uploadMultipleFiles: uploadMultipleFiles,
         applyMediaDeterrents: applyMediaDeterrents,
         openMediaLibrary: openMediaLibrary,

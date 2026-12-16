@@ -1094,7 +1094,7 @@ class BitStream_PWA_Manager {
         }
 
         if (!BitStream_Rate_Limit::hit('push_subscription', 20, HOUR_IN_SECONDS)) {
-            wp_send_json_error('Too many requests', 429);
+            wp_send_json_error('Too many requests. Please try again later.', 429);
         }
         
         $endpoint = $subscription['endpoint'];

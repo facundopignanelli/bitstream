@@ -975,33 +975,31 @@
             loadMoreButton.addEventListener('click', loadNextPage);
         }
 
-        // Delegate timeline card events (likes, timestamp expansions, etc.)
-        jQuery(document).ready(function ($) {
-            document.addEventListener('click', (e) => {
-                const timestampEl = e.target.closest('.bit-timestamp');
-                if (timestampEl) {
-                    e.preventDefault();
-                    const fullSpan = timestampEl.querySelector('.bit-timestamp-full');
-                    if (fullSpan) {
-                        fullSpan.style.display = fullSpan.style.display === 'none' ? 'inline' : 'none';
-                    }
+        // Timeline card events: timestamp toggles, the hashtag search shortcut, likes.
+        document.addEventListener('click', (e) => {
+            const timestampEl = e.target.closest('.bit-timestamp');
+            if (timestampEl) {
+                e.preventDefault();
+                const fullSpan = timestampEl.querySelector('.bit-timestamp-full');
+                if (fullSpan) {
+                    fullSpan.style.display = fullSpan.style.display === 'none' ? 'inline' : 'none';
                 }
-            });
+            }
+        });
 
-            document.querySelectorAll('.bitstream-filter-search').forEach(form => {
-                form.addEventListener('submit', (e) => {
-                    const input = form.querySelector('input[name="bitstream_search"]');
-                    if (!input) return;
-                    const value = input.value.trim();
-                    if (value.startsWith('#') && value.length > 1) {
-                        e.preventDefault();
-                        const tag = value.substring(1);
-                        const url = new URL(form.action || window.location.href);
-                        url.searchParams.delete('bitstream_search');
-                        url.searchParams.set('bitstream_hashtag', tag);
-                        window.location.href = url.toString();
-                    }
-                });
+        document.querySelectorAll('.bitstream-filter-search').forEach(form => {
+            form.addEventListener('submit', (e) => {
+                const input = form.querySelector('input[name="bitstream_search"]');
+                if (!input) return;
+                const value = input.value.trim();
+                if (value.startsWith('#') && value.length > 1) {
+                    e.preventDefault();
+                    const tag = value.substring(1);
+                    const url = new URL(form.action || window.location.href);
+                    url.searchParams.delete('bitstream_search');
+                    url.searchParams.set('bitstream_hashtag', tag);
+                    window.location.href = url.toString();
+                }
             });
         });
 

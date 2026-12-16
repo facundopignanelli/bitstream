@@ -122,7 +122,7 @@ class BitStream_Plugin
         wp_register_script(
             'bitstream-js',
             BITSTREAM_PLUGIN_URL . 'assets/js/bitstream.js',
-            ['jquery', 'bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings', 'bitstream-colors-settings', 'bitstream-appearance'],
+            ['bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings', 'bitstream-colors-settings', 'bitstream-appearance'],
             bitstream_asset_version('assets/js/bitstream.js'),
             true
         );

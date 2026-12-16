@@ -6172,15 +6172,21 @@ iframe[src*="youtube-nocookie.com"] {
 
    999 999   .bitstream-lightbox              (media viewer — always topmost)
    100 020   .bitstream-toast                 (messages and Undo, bitstream-notify.js)
+   100 016   .bitstream-icon-picker-dialog    (Settings → rebit mappings icon picker)
+   100 015   .bitstream-composer-modal-icon-picker (its backdrop/host)
    100 010   .bitstream-cropper-modal         (image cropper — above everything except lightbox)
+             .bitstream-composer-popover      (composer link/media/schedule/mood popovers)
+             .bs-emoji-picker                 (emoji picker)
    100 005   .bitstream-bottom-nav            (mobile bottom nav bar)
    100 004   .bitstream-compose-fab           (mobile compose floating action button)
    100 001   composer sub-modal (mobile)      (.bitstream-composer .bitstream-composer-modal, mobile only)
+             .bs-editor-autocomplete-popup    (hashtag autocomplete)
    100 000   .bitstream-composer (mobile)     (full-screen composer / host for Drafts & Scheduled screens)
+             .bitstream-composer-modal        (modal popups, desktop)
     99 997   .bitstream-bottom-sheet          (More sheet drawer)
     99 996   .bitstream-mobile-screen         (Search screen — full-height above nav)
              .bitstream-bottom-sheet-backdrop (More sheet backdrop)
-     9 999   tooltips / dropdowns             (in-page overlays)
+     9 999   .bitstream-share-popover, tooltips / dropdowns (in-page overlays)
    ─────────────────────────────────────────────────────────────────────────── */
 
 /* ==========================================================================
