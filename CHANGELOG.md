@@ -5,106 +5,129 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0] - Unreleased
 
+### Added
+
+#### Appearance
+- **Dark Mode**: BitStream now has a complete dark appearance — timeline, cards, composer, modals, settings, mobile screens and embed cards — set in **Settings → Personalisation → Colours → Appearance**: *Match theme* (default: dark on dark themes, and when the theme switches on its own dark mode), *Match device* (follows each visitor's light/dark system setting), *Light* or *Dark*. Dark mode uses dark grey cards and keeps your accent colour exactly as chosen. When the chosen appearance differs from the theme (e.g. *Dark* on a light theme), BitStream pages also take a matching page background (pure black in dark mode). This replaces the previous partial dark styling, which only covered a few composer elements and could turn them dark on light sites when the visitor's device was in dark mode.
+  - Visitors — logged in or not — can also pick **Auto / Light / Dark** for themselves from the sidebar on desktop or the **More** menu on mobile and in the installed app; the choice is remembered on their device and applied before the page draws. Admins can turn this off with *Let visitors choose light or dark*.
+- **Accent Colour From Your Theme's Palette**: BitStream's buttons, links, highlights and tints now follow your theme's colour palette (Global Styles / `theme.json`) instead of a fixed green — including themes that name their accent `accent`, `primary` or `brand`, not only `accent-1`.
+  - **Settings → Personalisation → Colours** shows the theme palette as a grid of swatches, or takes a custom colour from a colour picker or typed as hex (`#2C6E49`) or RGB (`rgb(44, 110, 73)`); the custom colour is also used when the theme has no accent colour.
+  - Text on accent-coloured buttons switches to dark automatically on light accents (e.g. a yellow accent), and the installed app's title-bar colour matches the accent.
+  - Developers can adjust the offered palette with the `bitstream_theme_palette` filter.
+- **Works With the Official Font Awesome Plugin (incl. Pro & Kits)**: When the site runs the [Font Awesome plugin](https://wordpress.org/plugins/font-awesome/) with Font Awesome 6.5.2 or newer, BitStream uses it instead of loading a second copy — so Font Awesome Pro styles and custom Kit icons can be used in ReBit mappings.
+  - The ReBit icon picker lists the site's own icons, with a tab for every style its license includes (e.g. Light, Thin, Duotone, Sharp with Pro) and a *Kit* tab for custom Kit icons.
+  - Administrators see a notice if the plugin is configured with a version too old for BitStream (e.g. a Kit on "latest", which is Font Awesome 5).
+  - Both its *Web Font* and *SVG with JavaScript* modes are supported. Developers can opt a theme-provided Font Awesome in with the `bitstream_use_site_font_awesome` filter.
+
+#### ReBits
+- **More Networks**: Shared posts from **Bluesky**, **Mastodon and the fediverse** (Pleroma/Akkoma, Pixelfed, GoToSocial), **Threads**, and videos and music from **TikTok**, **Vimeo**, **Spotify** and **SoundCloud** now get rich cards. Players load only when clicked.
+- **Blog Posts & Articles**: Links to blog posts become an article card (cover, site name and icon, title, excerpt, author, date, reading time) labelled "shared a blog post" or "shared an article". Works with posts from your own site (kept up to date), other WordPress sites and WordPress.com (via their REST API), Medium (via RSS), Blogger, Ghost, Substack and news sites (via the page's article metadata).
+- **Rebit a Bit**: Sharing a bit from your own site shows it like a quote, always up to date, under a "shared a bit" or "shared a rebit" line with the BitStream logo. Each site now publishes a read-only API for published bits (`/wp-json/bitstream/v1/bits/{id}`) with a discovery link on bit pages, so bits shared from *other* BitStream sites become full cards too.
+
+#### Documentation & Tooling
+- **Credits & Third-Party Services**: README section crediting every bundled library and Twemoji's graphics, and disclosing every external service BitStream contacts (link previews, social embed sources, media hosts, jsDelivr, browser push services) with when it is used, what data is sent, and terms/privacy links.
+- **Vendor Sync & Release Tooling** (developers): `tools/vendor/vendor.json` pins every bundled library; `node tools/vendor/sync.mjs` rebuilds `assets/vendor/` from npm and `--outdated` reports available updates; `tools/build-zip.sh` builds the distributable zip using `.distignore` and enforces the WordPress.org 10 MB limit.
+
 ### Changed
-- **Social Embeds Rebuilt**: Shared posts now come from sources built for embedding and render as one consistent card: author avatar, name and handle, rich text with working links, image/video grids, link previews and quoted posts, with no like or repost counts.
+
+#### ReBits
+- **Social Embeds Rebuilt**: Shared posts now come from sources built for embedding and render as one consistent card: author avatar, name and handle, rich text with working links, image/video grids, link previews and quoted posts, with no like or repost counts. Cards inherit the active theme's font (as does the block editor's quote preview) instead of a hardcoded system font stack.
   - **X / Twitter** posts are read from the FxTwitter API (full text, every image and video, quoted posts). X's `widgets.js` is no longer loaded on every BitStream page, and avatars no longer go through unavatar.io.
   - **Instagram** posts and reels (with their video) are read through the fxinstagram and FixEmbed embed fixers (full caption, every carousel image, real display name), and stories show the account with a link to the story, replacing the old page scraping that often returned only a title or a cropped image. When both fixers fail, Instagram's official widget loads on click.
   - **YouTube** videos load from the privacy-enhanced `youtube-nocookie.com` player, and only when a visitor presses play.
   - Cards are built once when you post and stored with the bit, instead of being re-fetched while the timeline renders, so feeds load faster and survive a service being down. Rebits shared before 4.0 are converted in the background.
   - Instagram and TikTok media links expire after a few days; those cards now refresh in the background before they break, and a broken image falls back to the author's initial or is hidden instead of showing a broken icon. Media is still hotlinked, never copied to your site.
-- **No More CDN-Hosted Code — Third-Party Libraries Bundled**: All libraries now ship inside the plugin under `assets/vendor/<library>/`, each with its license, instead of loading from cdnjs/jsDelivr at runtime:
+- **Link Previews**: Link previews download at most 1 MB per page and identify themselves as BitStream instead of posing as Chrome (the user agent can be changed with the `bitstream_og_user_agent` filter). The ReBit live preview no longer creates and deletes a temporary post each time it refreshes.
+
+#### Lighter & Self-Contained
+- **No More CDN-Hosted Code**: All third-party libraries now ship inside the plugin under `assets/vendor/<library>/`, each with its license, instead of loading from cdnjs/jsDelivr at runtime:
   - **Font Awesome Free 7.3.1** (previously 6.5.2 from cdnjs), registered under the prefixed `bitstream-font-awesome` handle so it no longer collides with themes or plugins that register their own `font-awesome`. Icon names renamed in Font Awesome 7 (e.g. `fa-user-large`) keep working through aliases.
   - **html-to-image 1.11.13** for "Share as Image" (previously 1.11.11 from cdnjs), still lazy-loaded only when used.
   - **Twemoji 17.0.3** script (previously `@latest` from jsDelivr).
   - **Emoji picker data** from emoji-datasource 16.0.0 (previously an Emoji 15 copy, with a `@latest` jsDelivr download tried first), trimmed from 2.1 MB to 376 KB.
-- **Pinned Twemoji Graphics**: Emoji images still load from jsDelivr (to keep emoji identical on every device without adding ~8 MB to the plugin), but are now pinned to the bundled Twemoji release instead of `@latest`, so an upstream release can no longer change or break emoji on existing sites.
-- **Theme Font Inheritance**: Social embed cards and the block editor quote preview now inherit the active theme's font instead of forcing a hardcoded system font stack.
+  - Emoji *images* still load from jsDelivr (to keep emoji identical on every device without adding ~8 MB to the plugin), but are now pinned to the bundled Twemoji release instead of `@latest`, so an upstream release can no longer change or break emoji on existing sites.
+- **BitStream Only Loads on BitStream Pages**: Its styles, scripts and app tags are no longer added to every page of the site — only to bit pages, the bit archive, pages with a BitStream shortcode and `/bitstream/` addresses (a shortcode placed elsewhere, e.g. in a widget, still loads them). It also no longer overwrites the site's global `$`. Developers can widen the detection with the `bitstream_is_bitstream_request` filter.
+- **No jQuery Needed**: BitStream's scripts no longer depend on jQuery, so its pages no longer load it unless the theme or another plugin does.
+- **Smaller Pages for Visitors**: The list of every hashtag used on the site is no longer sent to visitors on every page (only writers need it, for autocomplete).
 - **Smaller Plugin Package**: README screenshots moved out of the plugin into `.wordpress-org/`, shrinking the installable plugin from ~23 MB to under 1 MB.
 
-- **Works With the Official Font Awesome Plugin (incl. Pro & Kits)**: When the site runs the [Font Awesome plugin](https://wordpress.org/plugins/font-awesome/) with Font Awesome 6.5.2 or newer, BitStream uses it instead of loading a second copy — so Font Awesome Pro styles and custom Kit icons can be used in ReBit mappings. The ReBit icon picker lists the site's own icons, with a tab for every style its license includes (e.g. Light, Thin, Duotone, Sharp with Pro) and a *Kit* tab for custom Kit icons, and administrators see a notice if the plugin is configured with a version too old for BitStream (e.g. a Kit on "latest", which is Font Awesome 5). Both its *Web Font* and *SVG with JavaScript* modes are supported. Developers can opt a theme-provided Font Awesome in with the `bitstream_use_site_font_awesome` filter.
-
-- **No jQuery Needed**: BitStream's scripts no longer depend on jQuery, so its pages no longer load it unless the theme or another plugin does.
-- **BitStream Only Loads on BitStream Pages**: Its styles, scripts and app tags are no longer added to every page of the site — only to bit pages, the bit archive, pages with a BitStream shortcode and `/bitstream/` addresses (a shortcode placed elsewhere, e.g. in a widget, still loads them). It also no longer overwrites the site's global `$`. Developers can widen the detection with the `bitstream_is_bitstream_request` filter.
+#### Posting & Managing Bits
 - **Deleting a Bit Moves It to the Trash**: Deleting from the feed now moves the bit to the WordPress Trash, so it can be restored from WP Admin; its media is removed when the Trash is emptied.
-- **Settings Forms Save Before the Page Loads**: Saving in the front-end Settings (feed intro, RSS, notifications, Advanced tools) now goes through WordPress's `admin-post.php`, then returns to the same tab with a confirmation; reloading the page no longer repeats the action.
-- **Notifications Show the Right Bit**: Push notifications now carry the bit they are about (encrypted, as the Web Push standard requires), so two bits posted in quick succession produce two different notifications instead of the latest bit twice.
 - **Bit Numbers Without Gaps**: Bits get their "Bit #date:number" title when they are published or scheduled, not when saved as drafts or previewed, so a day's numbering no longer skips; days with more than 999 bits continue with four digits.
 - **Image Privacy Clean-Up Limited to BitStream Uploads**: Location and camera data are still removed from images uploaded through BitStream — now also from the full-size original WordPress keeps of very large photos — but images uploaded elsewhere on the site are no longer re-saved, animated images keep all their frames, and photos stay upright. MKV and AVI videos are accepted only in BitStream. Developers can change which uploads are cleaned with the `bitstream_strip_image_metadata` filter.
+- **Upload Limits**: Uploads from the composer are limited to images and videos and to the site's upload size (at least 256 MB, since large videos are sent in parts); larger files are refused before uploading. Developers can change the limit with the `bitstream_max_upload_size` filter. A writer can have at most five large uploads in progress, and unfinished ones are removed after a day. The limit of 10 images or videos per bit is now also checked by the server.
+- **Likes Follow Your Account**: Logged-in users now see the bits they liked on every device and browser, and a shared computer no longer shows another person's likes. Logged-out visitors' likes are still remembered in their browser.
+
+#### Settings & Notifications
+- **Settings Forms Save Before the Page Loads**: Saving in the front-end Settings (feed intro, RSS, notifications, Advanced tools) now goes through WordPress's `admin-post.php`, then returns to the same tab with a confirmation; reloading the page no longer repeats the action.
+- **Notifications Show the Right Bit**: Push notifications now carry the bit they are about (encrypted, as the Web Push standard requires), so two bits posted in quick succession produce two different notifications instead of the latest bit twice.
+- **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, BitStream's settings, cached share images and scheduled tasks, and keeps media uploaded through BitStream that other posts or pages still use.
+- **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
+- **Debug Logs**: Push key errors are written to BitStream's debug log correctly; the unused WP Admin debug logs page was removed (logs are in Settings → Advanced).
 
 ### Fixed
-- **Installable App Not Working for Visitors**: The service worker failed to register on BitStream pages ("The script resource is behind a redirect"), so the app could not be installed or work offline for visitors who had not registered it before. Its address was HTML-encoded inside a script, which broke the URL and triggered a redirect.
-- **Icons With Font Awesome's "SVG with JavaScript" Mode**: Sites whose Font Awesome plugin uses SVG mode lost BitStream's icon sizing and colors, and some icon changes (share confirmation, image-share spinner, notification bell, edited ReBit badges) did not appear. Icon styles and icon swaps now work in both webfont and SVG modes, and loading spinners no longer depend on Font Awesome.
-- **Broken Emoji Images**: About a quarter of emoji (keycaps such as #️⃣ and 1️⃣, and many multi-part sequences like 🏳️‍🌈 or people with skin tones) showed as broken images in the emoji picker and on the timeline, because their Twemoji file names were built incorrectly. Emoji file names now follow Twemoji's own rules, and the picker only offers emoji that have an image.
-- **Test-Build Branding on Public Sites**: Sites whose domain happened to contain "nightly" or "beta" (e.g. `alphabeta.blog`) were branded as "BitStream Nightly" / "BS BETA" in the installed app, notifications and shared cards. Test-build branding is now opt-in only, with `define('BITSTREAM_NIGHTLY', true);` or `define('BITSTREAM_BETA', true);` in `wp-config.php`.
-- **Blank Icons in the ReBit Icon Picker**: The icon picker listed icons from a newer Font Awesome than the one loaded, so some choices (e.g. `fa-square-bluesky`) rendered blank. The catalogue is now generated from the bundled Font Awesome release.
-- **Pages Hanging After Posting in the Installed App**: After posting, the timeline sometimes never finished loading while the service worker was active. The page and the push-notification button registered the service worker under two different addresses, so each replaced the other mid-navigation. Both now use the same address.
-- **Posting a Quote With a Link Failed**: Quoting a bit while also attaching a link that has a preview image stopped with a server error and left a half-saved post.
+
+#### Security & Privacy
 - **Security Hardening**:
   - Files shared to the installed app (Web Share Target) are checked against WordPress's allowed upload types again, only images and videos are kept, and share requests started by other websites are refused.
   - Push notification subscriptions are only accepted for the browsers' push services (Chrome/Edge, Firefox, Safari, Windows); requests are rate-limited, existing subscribers are never pushed out when the list is full, and notifications are sent with WordPress's safe HTTP API. Developers can extend the accepted services with the `bitstream_push_service_hosts` filter. Sites behind a reverse proxy or CDN can pass the visitor's real IP to these limits with the `bitstream_client_ip` filter.
   - The share-target debug page and its log file, and the public share test page, were removed.
   - Contributors can no longer publish or schedule bits directly; they can still save drafts.
   - Media uploaded by someone else can be shown in a bit but is no longer taken over by it: it is not re-attached to the bit, not deleted with it, and cropping it never deletes the original.
-  - Link previews, share images and quote previews now check that you may edit (or read) the bit involved; share images must be real PNG files of at most 8 MB.
+  - Link previews, share images and quote previews now check that you may edit (or read) the bit involved; share images must be real PNG files of at most 8 MB. Looking up an attachment's details from the composer requires permission to view it.
   - The share hand-off used after logging in only reads BitStream's own temporary data, and logged-out shares are rate-limited.
-- **Privacy & Reliability**:
-  - The app's offline cache only keeps BitStream's own files and WordPress core files, one copy of each and a bounded number, is renewed on every plugin update, and is deleted after logging out, so a logged-in feed is not left on a shared device. The app no longer removes other plugins' service workers.
-  - Likes from visitors no longer store an (easily reversed) hash of their IP address; visitors sharing an internet connection can each like a bit; likes are counted safely when several arrive at once; and likes and "load more" keep working on cached pages.
-  - The ReBit live preview no longer creates and deletes a temporary post each time it refreshes.
-  - Link previews download at most 1 MB per page and identify themselves as BitStream instead of posing as Chrome (the user agent can be changed with the `bitstream_og_user_agent` filter).
-  - Searching bits matches each word anywhere in the bit or its link preview (e.g. one word in the text and another in the link title), and password-protected bits no longer show up in visitors' search results or in notifications.
-  - Push key errors are written to BitStream's debug log correctly; the unused WP Admin debug logs page was removed (logs are in Settings → Advanced).
-- **Leaving While Editing Unpublished a Bit**: Leaving or closing the page while editing a published or scheduled bit auto-saved the unfinished text and turned the bit back into a draft. Only drafts are auto-saved now; for other bits the browser asks before leaving.
-- **Password-Protected Bits Were Shown in Full**: The feed, highlighted bits, hashtag pages, "load more" and quotes of them showed a password-protected bit's text and mood. They now show the password form, quotes say "This bit is password protected.", and publishing one no longer sends a push notification.
-- **Edited Rebit Previews Were Overwritten**: Saving a rebit again (e.g. when a scheduled rebit published, or after editing it in WP Admin) re-downloaded the link preview, undoing an edited description or a removed image. Link previews are now only fetched when missing or when the link changes.
-- **Pages Under /bitstream/ Returned 404**: Pages placed under the feed's address (e.g. `/bitstream/settings/`) showed "not found"; they now open normally.
-- **Upload Limits**: Uploads from the composer are limited to images and videos and to the site's upload size (at least 256 MB, since large videos are sent in parts); larger files are refused before uploading. Developers can change the limit with the `bitstream_max_upload_size` filter. A writer can have at most five large uploads in progress, and unfinished ones are removed after a day.
-- **Likes Follow Your Account**: Logged-in users now see the bits they liked on every device and browser, and a shared computer no longer shows another person's likes. Logged-out visitors' likes are still remembered in their browser.
-- **Editing Another Author's Bit**: The author's draft and scheduled counts are now refreshed when an editor saves their bit.
-- **Mood Counts After Renaming a Mood**: Renaming a mood now updates the mood list in the sidebar right away instead of up to an hour later.
-- **Attachment Details**: Looking up an attachment's details from the composer now requires permission to view it.
-- **Comments of Password-Protected Bits**: The comments (and comment form) of a password-protected bit were shown below its password form; they are now hidden with the rest of the bit.
 - **RSS Feeds Published Author Emails**: BitStream's RSS feeds listed each author's account email address (or the site admin's). Items now name the author only. They also use the bit's real title and its correct publish time (it was the site's local time labelled as UTC), and password-protected bits are left out of the feeds.
-- **Replying to Comments**: Clicking *Reply* under a comment used another bit's comment form. The feed now has a single comment form that moves into the bit whose comments you open, so comments and replies always go to the right bit; the comment box also has a label for screen readers.
-- **Shared Text and Links Cut Off**: Text or links shared to the installed app lost everything after an `&` or `#` (and `+` or `%` were garbled), e.g. "Tom & Jerry" arrived as "Tom" and a link with several parameters kept only the first.
-- **Hashtag Filter**: Filtering by `#cat` also showed bits tagged `#category` and links ending in `#cat`; it now shows exactly the bits counted next to the tag in the sidebar.
-- **Password-Protected Bits in Lists**: Their hashtags and moods were counted in the sidebar, filtering by them showed which bit they were in, and the WordPress REST API showed a protected rebit's link. They are now left out.
-- **Scheduling From Another Timezone**: The schedule picker shows your own time, but the bit was scheduled at that time in the site's timezone. It is now scheduled at the moment you picked, wherever you are.
-- **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, BitStream's settings, cached share images and scheduled tasks, and keeps media uploaded through BitStream that other posts or pages still use.
-- **Push Notifications**: *Send test notification* no longer picks a password-protected bit, and two visitors subscribing at the same moment can no longer overwrite each other's subscription.
-- **Smaller Pages for Visitors**: The list of every hashtag used on the site is no longer sent to visitors on every page (only writers need it, for autocomplete).
-- **Opening Drafts and Scheduled Bits**: Opening a draft or scheduled bit that quotes another bit from the Drafts or Scheduled list and saving it again removed the quote. A rebit draft also lost the image chosen for its link.
-- **Filter Links With Special Characters**: After searching for text that contains `&` or `#`, the type, month, hashtag and mood links in the sidebar dropped part of the search.
-- **Editing Bits With Many Images**: Editing a bit with five or more images put the gallery's "+N" counter into the text box.
-- **"+N" in Notifications and the Drafts List**: Push notifications and the Drafts/Scheduled list showed the gallery's "+N" counter as text for bits with five or more images (an image-only draft showed "+2" instead of "(Empty draft)").
-- **Feeds Not at /bitstream/**: When the `[bitstream]` feed was on another page, links to quoted bits, hashtags, comments, the single bit's *Back* link and notification clicks opened `/bitstream/` instead of the feed.
-- **Quotes Removed in the Classic Editor**: Updating a bit that quotes another bit from WP Admin with the Classic Editor removed its quote.
-- **iPhone Photos Shared to the App**: HEIC photos shared to the installed app are now converted to JPEG like photos uploaded in the composer.
-- **"Force Update" Cleared Other Apps**: *Settings → Advanced → Force update* removed every cache and service worker on the site, including other plugins' and apps'. It now only removes BitStream's.
-- **Deleted Moods Came Back**: Deleting a custom mood and then leaving the mood editor before the Undo message disappeared kept the mood.
-- **Link Preview Images With Relative Paths**: Pages that give their preview image as a relative path (e.g. `img.png` on `/blog/post`) got a broken image.
-- **Backslashes in Shared Text**: Text with quotes shared to the installed app arrived with extra backslashes (`It\'s`).
-- **Push Tasks After Deactivation**: Deactivating BitStream left pending push notification tasks scheduled.
-- **Media Limit**: The limit of 10 images or videos per bit is now also checked by the server.
-- **Media Library**: Picking media from the WordPress Media Library in the composer now adds it to what is already attached instead of replacing it, and keeps to the limit of 10.
-- **Drafts Count**: The Drafts badge no longer stops at 50 when you have more drafts.
-- **Renamed Moods**: Changing a custom mood's emoji or label updates your earlier bits that use it again, as it did before 3.4.
-- **Load More**: When a feed shows a number of bits other than 10 (`[bitstream posts_per_page="…"]`), *Load More* and infinite scroll no longer skip bits.
-- **Shared Text**: Text shared to BitStream from another app keeps its line breaks instead of arriving as one line.
-- **Shared Links**: A shared link whose address contains encoded characters (such as `%26`) reaches the composer unchanged.
-- **Hashtag Links**: Hashtags inside bits link to the feed with all of its current filters (including the mood, and searches containing "&"), also in bits added by *Load More*.
-- **Composer Button**: The submit button's label always matches what it will do; for example, it no longer stays on "Publish Rebit" after you remove the link.
-- **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
-- **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
+- **Password-Protected Bits Were Shown in Full**:
+  - The feed, highlighted bits, hashtag pages, "load more" and quotes of them showed a password-protected bit's text and mood. They now show the password form, and quotes say "This bit is password protected."
+  - Their comments (and comment form) were shown below the password form; they are now hidden with the rest of the bit.
+  - Their hashtags and moods were counted in the sidebar, filtering by them showed which bit they were in, and the WordPress REST API showed a protected rebit's link. They are now left out.
+  - They showed up in visitors' search results, and publishing one sent a push notification (as could *Send test notification*). They no longer do.
+- **Likes**: Likes from visitors no longer store an (easily reversed) hash of their IP address; visitors sharing an internet connection can each like a bit; likes are counted safely when several arrive at once; and likes and "load more" keep working on cached pages.
+- **Offline Cache**: The app's offline cache only keeps BitStream's own files and WordPress core files, one copy of each and a bounded number, is renewed on every plugin update, and is deleted after logging out, so a logged-in feed is not left on a shared device. The app no longer removes other plugins' service workers, and *Settings → Advanced → Force update* only removes BitStream's caches and service worker instead of every one on the site.
 
-### Added
-- **Dark Mode**: BitStream now has a complete dark appearance — timeline, cards, composer, modals, settings, mobile screens and embed cards — set in **Settings → Personalisation → Colours → Appearance**: *Match theme* (default: dark on dark themes, and when the theme switches on its own dark mode), *Match device* (follows each visitor's light/dark system setting), *Light* or *Dark*. Dark mode uses dark grey cards and keeps your accent colour exactly as chosen. When the chosen appearance differs from the theme (e.g. *Dark* on a light theme), BitStream pages also take a matching page background (pure black in dark mode). Visitors — logged in or not — can also pick **Auto / Light / Dark** for themselves from the sidebar on desktop or the **More** menu on mobile and in the installed app; the choice is remembered on their device and applied before the page draws. Admins can turn this off with *Let visitors choose light or dark*. This replaces the previous partial dark styling, which only covered a few composer elements and could turn them dark on light sites when the visitor's device was in dark mode.
-- **Accent Colour From Your Theme's Palette**: BitStream's buttons, links, highlights and tints now follow your theme's colour palette (Global Styles / `theme.json`) instead of a fixed green — including themes that name their accent `accent`, `primary` or `brand`, not only `accent-1`. **Settings → Personalisation → Colours** shows the theme palette as a grid of swatches, or takes a custom colour from a colour picker or typed as hex (`#2C6E49`) or RGB (`rgb(44, 110, 73)`); the custom colour is also used when the theme has no accent colour. Text on accent-coloured buttons switches to dark automatically on light accents (e.g. a yellow accent), and the installed app's title-bar colour matches the accent. Developers can adjust the offered palette with the `bitstream_theme_palette` filter.
-- **More Networks for ReBits**: Shared posts from **Bluesky**, **Mastodon and the fediverse** (Pleroma/Akkoma, Pixelfed, GoToSocial), **Threads**, and videos and music from **TikTok**, **Vimeo**, **Spotify** and **SoundCloud** now get rich cards. Players load only when clicked.
-- **Blog Posts & Articles in ReBits**: Links to blog posts become an article card (cover, site name and icon, title, excerpt, author, date, reading time) labelled "shared a blog post" or "shared an article". Works with posts from your own site (kept up to date), other WordPress sites and WordPress.com (via their REST API), Medium (via RSS), Blogger, Ghost, Substack and news sites (via the page's article metadata).
-- **Rebit a Bit**: Sharing a bit from your own site shows it like a quote, always up to date, under a "shared a bit" or "shared a rebit" line with the BitStream logo. Each site now publishes a read-only API for published bits (`/wp-json/bitstream/v1/bits/{id}`) with a discovery link on bit pages, so bits shared from *other* BitStream sites become full cards too.
-- **Credits & Third-Party Services**: README section crediting every bundled library and Twemoji's graphics, and disclosing every external service BitStream contacts (link previews, social embed sources, media hosts, jsDelivr, browser push services) with when it is used, what data is sent, and terms/privacy links.
-- **Vendor Sync & Release Tooling** (developers): `tools/vendor/vendor.json` pins every bundled library; `node tools/vendor/sync.mjs` rebuilds `assets/vendor/` from npm and `--outdated` reports available updates; `tools/build-zip.sh` builds the distributable zip using `.distignore` and enforces the WordPress.org 10 MB limit.
+#### Installed App & Sharing
+- **Installable App Not Working for Visitors**: The service worker failed to register on BitStream pages ("The script resource is behind a redirect"), so the app could not be installed or work offline for visitors who had not registered it before. Its address was HTML-encoded inside a script, which broke the URL and triggered a redirect.
+- **Pages Hanging After Posting**: After posting in the installed app, the timeline sometimes never finished loading while the service worker was active. The page and the push-notification button registered the service worker under two different addresses, so each replaced the other mid-navigation. Both now use the same address.
+- **Shared Text and Links**: Text and links shared to the installed app now arrive as they were sent:
+  - They lost everything after an `&` or `#` (and `+` or `%` were garbled), e.g. "Tom & Jerry" arrived as "Tom" and a link with several parameters kept only the first.
+  - Text with quotes arrived with extra backslashes (`It\'s`), and line breaks were lost.
+  - A link whose address contains encoded characters (such as `%26`) was changed on its way to the composer.
+- **iPhone Photos Shared to the App**: HEIC photos shared to the installed app are now converted to JPEG like photos uploaded in the composer.
+- **Push Notifications**: Two visitors subscribing at the same moment can no longer overwrite each other's subscription, notifications for bits with five or more images no longer show the gallery's "+N" counter as text, and deactivating BitStream no longer leaves pending push tasks scheduled.
+
+#### Composer & Editing
+- **Leaving While Editing Unpublished a Bit**: Leaving or closing the page while editing a published or scheduled bit auto-saved the unfinished text and turned the bit back into a draft. Only drafts are auto-saved now; for other bits the browser asks before leaving.
+- **Posting a Quote With a Link Failed**: Quoting a bit while also attaching a link that has a preview image stopped with a server error and left a half-saved post.
+- **Quotes Lost When Saving Again**: Opening a draft or scheduled bit that quotes another bit from the Drafts or Scheduled list and saving it again removed the quote (a rebit draft also lost the image chosen for its link), and so did updating such a bit from WP Admin with the Classic Editor.
+- **Edited Rebit Previews Were Overwritten**: Saving a rebit again (e.g. when a scheduled rebit published, or after editing it in WP Admin) re-downloaded the link preview, undoing an edited description or a removed image. Link previews are now only fetched when missing or when the link changes.
+- **Galleries With Five or More Images**: Editing such a bit put the gallery's "+N" counter into the text box, and the Drafts/Scheduled list showed it as text (an image-only draft showed "+2" instead of "(Empty draft)").
+- **Scheduling From Another Timezone**: The schedule picker shows your own time, but the bit was scheduled at that time in the site's timezone. It is now scheduled at the moment you picked, wherever you are.
+- **Media Library**: Picking media from the WordPress Media Library in the composer now adds it to what is already attached instead of replacing it, and keeps to the limit of 10.
+- **Composer Button**: The submit button's label always matches what it will do; for example, it no longer stays on "Publish Rebit" after you remove the link.
+- **Image Cropper on Phones**: The cropper now fills the screen with its buttons at the bottom (the composer's *Post Bit* button no longer shows through below it), and the crop size is readable in dark mode.
+- **Link Preview Images With Relative Paths**: Pages that give their preview image as a relative path (e.g. `img.png` on `/blog/post`) got a broken image.
+
+#### Feed, Links & Filters
+- **Feeds Not at /bitstream/**: When the `[bitstream]` feed was on another page, links to quoted bits, hashtags, comments, the single bit's *Back* link and notification clicks opened `/bitstream/` instead of the feed.
+- **Pages Under /bitstream/ Returned 404**: Pages placed under the feed's address (e.g. `/bitstream/settings/`) showed "not found"; they now open normally.
+- **Hashtags**:
+  - Filtering by `#cat` also showed bits tagged `#category` and links ending in `#cat`; it now shows exactly the bits counted next to the tag in the sidebar.
+  - Hashtags inside bits link to the feed with all of its current filters (including the mood, and searches containing "&"), also in bits added by *Load More*.
+- **Search**: Searching bits matches each word anywhere in the bit or its link preview (e.g. one word in the text and another in the link title). After searching for text that contains `&` or `#`, the type, month, hashtag and mood links in the sidebar no longer drop part of the search.
+- **Load More**: When a feed shows a number of bits other than 10 (`[bitstream posts_per_page="…"]`), *Load More* and infinite scroll no longer skip bits.
+- **Replying to Comments**: Clicking *Reply* under a comment used another bit's comment form. The feed now has a single comment form that moves into the bit whose comments you open, so comments and replies always go to the right bit; the comment box also has a label for screen readers.
+
+#### Moods & Counts
+- **Renamed Moods**: Changing a custom mood's emoji or label updates your earlier bits that use it again, as it did before 3.4, and the sidebar's mood list updates right away instead of up to an hour later.
+- **Deleted Moods Came Back**: Deleting a custom mood and then leaving the mood editor before the Undo message disappeared kept the mood.
+- **Drafts Count**: The Drafts badge no longer stops at 50 when you have more drafts.
+- **Editing Another Author's Bit**: The author's draft and scheduled counts are now refreshed when an editor saves their bit.
+
+#### Icons, Emoji & Branding
+- **Icons With Font Awesome's "SVG with JavaScript" Mode**: Sites whose Font Awesome plugin uses SVG mode lost BitStream's icon sizing and colors, and some icon changes (share confirmation, image-share spinner, notification bell, edited ReBit badges) did not appear. Icon styles and icon swaps now work in both webfont and SVG modes, and loading spinners no longer depend on Font Awesome.
+- **Blank Icons in the ReBit Icon Picker**: The icon picker listed icons from a newer Font Awesome than the one loaded, so some choices (e.g. `fa-square-bluesky`) rendered blank. The catalogue is now generated from the bundled Font Awesome release.
+- **Broken Emoji Images**: About a quarter of emoji (keycaps such as #️⃣ and 1️⃣, and many multi-part sequences like 🏳️‍🌈 or people with skin tones) showed as broken images in the emoji picker and on the timeline, because their Twemoji file names were built incorrectly. Emoji file names now follow Twemoji's own rules, and the picker only offers emoji that have an image.
+- **Test-Build Branding on Public Sites**: Sites whose domain happened to contain "nightly" or "beta" (e.g. `alphabeta.blog`) were branded as "BitStream Nightly" / "BS BETA" in the installed app, notifications and shared cards. Test-build branding is now opt-in only, with `define('BITSTREAM_NIGHTLY', true);` or `define('BITSTREAM_BETA', true);` in `wp-config.php`.
 
 ## [3.4.1] - 2026-09-28
 
