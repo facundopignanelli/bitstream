@@ -2334,6 +2334,13 @@ try { $bh_og = (new BitStream_OG_Fetcher())->fetch_og_data('https://bh-charset.e
 remove_filter('pre_http_request', $bh_http, 10);
 delete_transient('bitstream_og_' . md5('https://bh-charset.example/page'));
 assert_test("Bug hunt: a link preview for a page in an unknown charset does not fail", is_array($bh_og) && ($bh_og['title'] ?? '') === 'Thai news', $bh_og_err);
+// Searching for "R&D" finds a bit saying "R&D" (stored as "R&amp;D").
+$bh_amp = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_content' => 'Our R&amp;D budget bhamp', 'post_author' => $bh_admin]);
+$bh_amp_q = new WP_Query(BitStream_Feed_Query::build_args(['type' => 'all', 'emotion' => '', 'month' => '', 'search' => 'R&D', 'hashtag' => ''], 20, 1));
+$bh_amp_x = new WP_Query(BitStream_Feed_Query::build_args(['type' => 'all', 'emotion' => '', 'month' => '', 'search' => 'bhamp -R&D', 'hashtag' => ''], 20, 1));
+assert_test("Bug hunt: searching for a word with \"&\" finds the bit", in_array($bh_amp, wp_list_pluck($bh_amp_q->posts, 'ID'), true));
+assert_test("Bug hunt: excluding a word with \"&\" leaves the bit out", !in_array($bh_amp, wp_list_pluck($bh_amp_x->posts, 'ID'), true));
+wp_delete_post($bh_amp, true);
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);

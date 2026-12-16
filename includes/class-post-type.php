@@ -85,6 +85,8 @@ class BitStream_Post_Type
             }
 
             $like = $wildcard . $wpdb->esc_like($term) . $wildcard;
+            // Bit text is stored HTML-escaped ("R&amp;D"), so "R&D" is looked for in that form too.
+            $like_html = $wildcard . $wpdb->esc_like(htmlspecialchars($term, ENT_NOQUOTES, 'UTF-8')) . $wildcard;
             $meta_match = $wpdb->prepare(
                 "EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS bitstream_sm WHERE bitstream_sm.post_id = {$wpdb->posts}.ID AND bitstream_sm.meta_key IN ({$meta_keys}) AND bitstream_sm.meta_value LIKE %s)",
                 $like
@@ -93,13 +95,13 @@ class BitStream_Post_Type
             // Prepared separately and joined: a prepared string must not be prepared again.
             if ($exclude) {
                 $clauses[] = '(' . $wpdb->prepare(
-                    "{$wpdb->posts}.post_title NOT LIKE %s AND {$wpdb->posts}.post_excerpt NOT LIKE %s AND {$wpdb->posts}.post_content NOT LIKE %s",
-                    $like, $like, $like
+                    "{$wpdb->posts}.post_title NOT LIKE %s AND {$wpdb->posts}.post_excerpt NOT LIKE %s AND {$wpdb->posts}.post_content NOT LIKE %s AND {$wpdb->posts}.post_content NOT LIKE %s",
+                    $like, $like, $like, $like_html
                 ) . ' AND NOT ' . $meta_match . ')';
             } else {
                 $clauses[] = '(' . $wpdb->prepare(
-                    "{$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s OR {$wpdb->posts}.post_content LIKE %s",
-                    $like, $like, $like
+                    "{$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_content LIKE %s",
+                    $like, $like, $like, $like_html
                 ) . ' OR ' . $meta_match . ')';
             }
         }
