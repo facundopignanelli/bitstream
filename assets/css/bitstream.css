@@ -865,14 +865,6 @@
     color: var(--bitstream-danger);
 }
 
-.bitstream-schedule-custom-row label {
-    display: block;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--bitstream-text-muted);
-    margin-bottom: 0.25rem;
-}
-
 .bitstream-schedule-custom-row input {
     width: 100%;
     box-sizing: border-box;
@@ -883,6 +875,7 @@
     background: var(--bitstream-surface-alt);
 }
 
+.bitstream-schedule-custom-row label,
 .bitstream-rebit-popover-row label {
     display: block;
     font-size: 0.78rem;
@@ -1228,21 +1221,6 @@
     mask-image: radial-gradient(white, black);
 }
 
-/* Specific overrides for uploader grid preview items inside composer preview area to keep them square */
-.bitstream-composer-preview-media-thumb .bitstream-media-preview-item img,
-.bitstream-composer-preview-media-thumb .bitstream-media-preview-item video {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: none !important;
-    max-height: none !important;
-    object-fit: cover !important;
-    margin: 0 !important;
-    display: block !important;
-    border-radius: 0 !important;
-    -webkit-mask-image: none !important;
-    mask-image: none !important;
-}
-
 .bitstream-composer-preview-media-thumb span {
     display: block;
     font-size: 0.82rem;
@@ -1471,14 +1449,6 @@
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.bitstream-composer-modal-body input:focus,
-.bitstream-composer-modal-body textarea:focus {
-    border-color: var(--bitstream-accent);
-    outline: none;
-    background: var(--bitstream-surface);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent);
-}
-
 .bitstream-composer-modal-footer {
     display: flex;
     justify-content: flex-end;
@@ -1646,13 +1616,6 @@
 
 .bitstream-composer-scheduled-item {
     cursor: default;
-}
-
-.bitstream-composer-scheduled-actions {
-    display: flex;
-    gap: 0.35rem;
-    align-items: center;
-    flex-shrink: 0;
 }
 
 .bitstream-composer-scheduled-empty {
@@ -1989,20 +1952,6 @@ a.bitstream-filter-chip:hover {
         color: var(--bitstream-accent);
     }
 
-    .bitstream-mobile-screen-close {
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: var(--bitstream-text-muted);
-        font-size: 1.2rem;
-        padding: 0.25rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 6px;
-        -webkit-tap-highlight-color: transparent;
-    }
-
     .bitstream-mobile-screen-body {
         flex: 1;
         overflow-y: auto;
@@ -2072,6 +2021,7 @@ a.bitstream-filter-chip:hover {
         color: var(--bitstream-accent);
     }
 
+    .bitstream-mobile-screen-close,
     .bitstream-bottom-sheet-close {
         background: none;
         border: none;
@@ -3179,6 +3129,8 @@ video {
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.bitstream-composer-modal-body input:focus,
+.bitstream-composer-modal-body textarea:focus,
 .bitstream-settings input[type="text"]:focus,
 .bitstream-settings input[type="url"]:focus,
 .bitstream-settings textarea:focus,
@@ -3763,13 +3715,6 @@ video {
     color: var(--bitstream-text-muted);
 }
 
-.bitstream-settings-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
 .bitstream-settings-actions .bitstream-settings-code {
     flex: 1;
     min-width: 200px;
@@ -3780,6 +3725,7 @@ video {
     font-family: monospace;
 }
 
+.bitstream-settings-actions,
 .bitstream-settings-subscribe {
     display: flex;
     flex-wrap: wrap;
@@ -4775,6 +4721,7 @@ video {
     text-overflow: ellipsis;
 }
 
+.bitstream-composer-scheduled-actions,
 .bitstream-rebit-item-actions {
     display: flex;
     align-items: center;

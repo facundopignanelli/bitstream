@@ -44,7 +44,7 @@ class BitStream_Embed_Renderer
      */
     private static function live_article(array $card)
     {
-        if (empty($card['local_post']) || !class_exists('BitStream_Embed_Provider_Article')) {
+        if (empty($card['local_post'])) {
             return $card;
         }
         $fresh = BitStream_Embed_Provider_Article::local_card((int) $card['local_post']);
@@ -59,9 +59,7 @@ class BitStream_Embed_Renderer
         if (($card['provider'] ?? '') === 'bitstream') {
             return '<div class="bit-rebit-label bit-rebit-label--bitstream">' . self::icon($card) . ' ' . esc_html(self::bitstream_label($card)) . '</div>';
         }
-        $map = class_exists('BitStream_ReBit_Mappings')
-            ? BitStream_ReBit_Mappings::get_mapping_for_domain((string) wp_parse_url($rebit_url, PHP_URL_HOST), $rebit_url)
-            : null;
+        $map = BitStream_ReBit_Mappings::get_mapping_for_domain((string) wp_parse_url($rebit_url, PHP_URL_HOST), $rebit_url);
         $icon = $map['icon'] ?? ($card['icon'] ?? 'fa-solid fa-link');
         $text = $map['label'] ?? (($card['label'] ?? '') !== '' ? $card['label'] : __('shared a link', 'bitstream'));
         return '<div class="bit-rebit-label"><i class="' . esc_attr($icon) . '" aria-hidden="true"></i> ' . esc_html($text) . '</div>';
@@ -98,7 +96,7 @@ class BitStream_Embed_Renderer
      */
     public static function logo_url($local = true)
     {
-        $file = $local && class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::branding()['logo_svg'] : 'bitstream.svg';
+        $file = $local ? BitStream_PWA_Manager::branding()['logo_svg'] : 'bitstream.svg';
         return BITSTREAM_PLUGIN_URL . 'assets/images/' . $file;
     }
 

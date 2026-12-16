@@ -1247,6 +1247,127 @@ values against the ladder, and the AJAX error messages. Line numbers are as of c
   script and style, all seven `@keyframes`, and "Insufficient permissions." as the one permission
   message.
 
+## 5r. Eighteenth pass: rules with the same declarations (audit 2026-12-16)
+
+Found by grouping the rules in `bitstream.css` by their declarations (same media query, same
+properties and values) and checking each group in the browser: computed styles of every element on
+the feed, Settings, Scheduled and Drafts, desktop and mobile, before and after. Line numbers are as of
+commit `e003764`.
+
+**Done 2026-12-16**: all items below. Backend 444/444, desktop E2E 64/64, mobile 2/2.
+
+### Same declarations, written twice
+
+- [x] `.bitstream-schedule-custom-row label` and `.bitstream-rebit-popover-row label`, the composer
+  modal input focus and the Settings text input focus, `.bitstream-composer-scheduled-actions` and
+  `.bitstream-rebit-item-actions`, `.bitstream-mobile-screen-close` and
+  `.bitstream-bottom-sheet-close` (mobile), `.bitstream-settings-actions` and
+  `.bitstream-settings-subscribe`. *Done:* one rule each, with both selectors.
+- [x] The composer preview's thumbnails had their own `img`/`video` rule, the same `!important`
+  declarations as the uploader's `.bitstream-media-preview-item img, video` rule that already applies
+  to them. *Done:* removed.
+
+### Kept on purpose
+
+- `.bitstream-composer-modal-header h3` and `.bitstream-rebit-drawer-header h3`: the same
+  declarations, but moving the first next to the second makes it win over a later header rule, which
+  turned a modal title the accent colour.
+- `style.display` and `hidden` both show and hide elements in the scripts; changing one to the other
+  needs CSS for each element, and the two work the same.
+
+## 5s. Nineteenth pass: checks that are always true (audit 2026-12-16)
+
+Found by listing every `class_exists()`, `method_exists()`, `function_exists()` and `defined()` in
+the PHP and checking what it can see. `load_includes()` loads every BitStream class on
+`plugins_loaded`, before any request, activation or deactivation code runs. Line numbers are as of
+commit `e003764`.
+
+**Done 2026-12-16**: all items below. Backend 445/445, desktop E2E 64/64, mobile 2/2.
+
+### Checks for classes that are always loaded
+
+- [x] 42 `class_exists('BitStream_…')` checks in `bitstream.php`, the AJAX handlers, shortcodes,
+  settings actions, PWA manager, content display, link data, admin interface and embeds, each with a
+  fallback that never ran (some different from the real value: `'/bitstream/'` as the service
+  worker scope, `#2c6e49` as the theme colour, `home_url('/')` as the redirect).
+  `render_nested_quoted_card()` checked for its own class. *Done:* removed; a backend test keeps them
+  out.
+
+### Other checks that are always true
+
+- [x] `defined('BITSTREAM_VERSION')` (defined at the top of `bitstream.php`), `method_exists()` on
+  the `WP_Query` that `posts_search` passes and on the components the activation hook calls,
+  `is_object($wpdb)` around the archive query, `function_exists('getimagesizefromstring')` (part of
+  PHP) and `class_exists('WP_Http')` (always loaded by WordPress). *Done:* removed. The archive query now falls back to
+  no months when the database fails, instead of an error.
+
+### Kept on purpose
+
+- The `class-wp-oembed.php` include before `_wp_oembed_get_object()` (WordPress's own pattern),
+  `function_exists('wp_get_global_settings')` (WordPress 5.9; BitStream supports 5.8), and the
+  checks for PHP extensions (OpenSSL, GD, Imagick, mbstring, DOM, fileinfo).
+- `function_exists()` around `bitstream_comment_callback()` and `bitstream_render_card()`, so a
+  theme can replace them; `method_exists(static::class, 'parse_url')` in the embed provider base
+  (some providers have no `parse_url()`); `defined('BITSTREAM_NIGHTLY')`/`BITSTREAM_BETA` (set only
+  on test sites); the Imagick `autoOrient()` check (older Imagick lacks it).
+
+## 5t. Twentieth pass: checks for modules that are always loaded (audit 2026-12-16)
+
+Found by listing every `window.BitStream && …` and `typeof window.BitStream.X?.y === 'function'` in
+the scripts and checking when `y` is attached. `bitstream-js` depends on every module, so each one is
+loaded on any page with BitStream's scripts. Line numbers are as of commit `e003764`.
+
+**Done 2026-12-16**: all items below. Backend 446/446, desktop E2E 64/64, mobile 2/2.
+
+### Checks that are always true
+
+- [x] About 40 checks in the composer, editor, lightbox, uploader, timeline and `bitstream.js` for
+  `BitStream.Editor`, `Media`, `Lightbox`, `UI` and `Timeline.parseEmojis` /
+  `showDiscardConfirmation`, which their files attach when they load, and for the five modules
+  `bitstream.js` starts. Six of them came with fallbacks that never ran (setting `textarea.value`
+  instead of the editor's value, `document.execCommand` instead of `insertAtCaret`). *Done:* removed;
+  a backend test keeps them out.
+- [x] `Cropper.open` (also attached when its file loads) was checked three times before opening
+  the cropper, twice with an "Image cropper is unavailable." message that could not show. *Done:*
+  removed.
+- [x] 22 `typeof fn === 'function'` checks in the composer and timeline for their own functions
+  (`openModal`, `setStatus`, `togglePopover`, `closeAllPopovers`, `fetchAndAttachRebit`,
+  `exitMoodEditMode`, `closeAllBsEmojiPickers`, `parseEmojis`), which are declared in the same
+  scope. Six came with fallbacks that never ran: opening the composer by syncing the bottom nav and
+  showing a link preview without attaching it. *Done:* removed.
+
+### Kept on purpose
+
+- `renderRebitLivePreview`, `updateModalImagePreview`, `openRebitMetaEditor` and
+  `closeRebitMetaEditor` are assigned partway through the composer's set-up, so their checks stay.
+- `Timeline.syncBottomNav`, `closeMore` and `closeSearch` are attached when the timeline starts,
+  which is after the composer starts, and the composer can call them before that.
+- `Composer.openEdit`, `openQuote`, `closeModal` and the others are attached only when the page has a
+  composer, which visitors don't.
+
+## 5u. Twenty-first pass: data read before it is printed (audit 2026-12-16)
+
+Found while checking the `window.bitstream_ajax` guards of 5t. WordPress prints a script's localized
+data just before that script's own tag, so `bitstream_ajax` comes after every module `bitstream-js`
+depends on. A module that reads it when its file loads gets nothing. Line numbers are as of commit
+`e003764`.
+
+**Done 2026-12-16**: all items below. Backend 447/447, desktop E2E 64/64, mobile 2/2.
+
+### Read too early (both new in 4.0, so not in the changelog)
+
+- [x] `bitstream-uploader.js:15-16` read `media_types` and `max_media` when it loaded, so the
+  extension list was always empty. A file the browser gave no type got none, and a pasted file with
+  no name was always named `.jpg`/`.mp4`. *Done:* read when used.
+- [x] `bitstream-embeds.js:15` read the "Show more"/"Show less" strings when it loaded, so they were
+  never translated. *Done:* read when used.
+- [x] A backend test checks that no module reads `bitstream_ajax` in a top-level declaration.
+
+### Kept on purpose
+
+- The `window.bitstream_ajax && …` checks inside functions. They run after the data is printed and
+  are always true, but removing them would touch some 25 lines for no change in behaviour.
+
 ---
 
 ## Plan

@@ -12,8 +12,9 @@
 
     // Extension => MIME type of every image and video type the site accepts (from PHP:
     // BitStream_Ajax_Handlers::media_types_by_extension), and the most media a bit can have.
-    const MEDIA_TYPES = (window.bitstream_ajax && bitstream_ajax.media_types) || {};
-    const MAX_MEDIA = parseInt((window.bitstream_ajax && bitstream_ajax.max_media) || '10', 10);
+    // Read when needed: the localized data (bitstream_ajax) is printed after this script.
+    const mediaTypes = () => (window.bitstream_ajax && bitstream_ajax.media_types) || {};
+    const maxMedia = () => parseInt((window.bitstream_ajax && bitstream_ajax.max_media) || '10', 10);
 
     function getUploadMimeType(file) {
         if (!file) return '';
@@ -22,7 +23,7 @@
             return type;
         }
         // Missing or generic type: infer it from the extension.
-        return MEDIA_TYPES[getFileExtension(file.name)] || '';
+        return mediaTypes()[getFileExtension(file.name)] || '';
     }
 
     function ensureFileExtension(filename, mimeType) {
@@ -31,7 +32,8 @@
             name = (mimeType && mimeType.startsWith('video/')) ? `video-${Date.now()}` : `upload-${Date.now()}`;
         }
         if (!getFileExtension(name) && mimeType) {
-            let ext = Object.keys(MEDIA_TYPES).find(key => MEDIA_TYPES[key] === mimeType) || '';
+            const types = mediaTypes();
+            let ext = Object.keys(types).find(key => types[key] === mimeType) || '';
             if (!ext && mimeType.startsWith('video/')) ext = 'mp4';
             else if (!ext && mimeType.startsWith('image/')) ext = 'jpg';
             if (ext) name = name + '.' + ext;
@@ -104,9 +106,9 @@
         const removeButton = form.querySelector('.bitstream-composer-preview-remove[data-composer-remove="media"]');
         const cropButton = form.querySelector('.bitstream-composer-preview-edit[data-composer-edit="media"]');
 
-        if (attachments.length > MAX_MEDIA) {
-            window.BitStream.notify(`You can attach up to ${MAX_MEDIA} images or videos.`, { type: 'error' });
-            attachments = attachments.slice(0, MAX_MEDIA);
+        if (attachments.length > maxMedia()) {
+            window.BitStream.notify(`You can attach up to ${maxMedia()} images or videos.`, { type: 'error' });
+            attachments = attachments.slice(0, maxMedia());
         }
 
         const firstId = attachments.length > 0 ? attachments[0].id : 0;
@@ -154,10 +156,7 @@
                     e.stopPropagation();
                     e.preventDefault();
 
-                    const lightbox = window.BitStream && window.BitStream.Lightbox;
-                    if (lightbox && typeof lightbox.openFromPreviewItem === 'function') {
-                        lightbox.openFromPreviewItem(previewItem);
-                    }
+                    window.BitStream.Lightbox.openFromPreviewItem(previewItem);
                 }
             });
         }
@@ -198,25 +197,22 @@
                 cropBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    const openCropperFn = window.BitStream.Cropper && window.BitStream.Cropper.open;
-                    if (openCropperFn) {
-                        const targetInput = previewEl.closest('form') ? (previewEl.closest('form').querySelector('#bitstream-composer-attachment-id')) : null;
-                        const targetInputId = targetInput ? targetInput.id : 'bitstream-composer-attachment-id';
-                        const cropperUrl = item.full_web_url || item.preview_url || item.url;
-                        openCropperFn(targetInputId, previewEl.id || previewEl, {
-                            attachmentId: item.id,
-                            url: cropperUrl,
-                            originalWidth: item.width || 0,
-                            originalHeight: item.height || 0,
-                            onComplete: (croppedMedia) => {
-                                if (croppedMedia && croppedMedia.id) {
-                                    const currentAttachments = getExistingAttachments(previewEl);
-                                    const updated = currentAttachments.map(att => parseInt(att.id, 10) === parseInt(item.id, 10) ? croppedMedia : att);
-                                    updateAttachmentsList(previewEl, updated);
-                                }
+                    const targetInput = previewEl.closest('form') ? (previewEl.closest('form').querySelector('#bitstream-composer-attachment-id')) : null;
+                    const targetInputId = targetInput ? targetInput.id : 'bitstream-composer-attachment-id';
+                    const cropperUrl = item.full_web_url || item.preview_url || item.url;
+                    window.BitStream.Cropper.open(targetInputId, previewEl.id || previewEl, {
+                        attachmentId: item.id,
+                        url: cropperUrl,
+                        originalWidth: item.width || 0,
+                        originalHeight: item.height || 0,
+                        onComplete: (croppedMedia) => {
+                            if (croppedMedia && croppedMedia.id) {
+                                const currentAttachments = getExistingAttachments(previewEl);
+                                const updated = currentAttachments.map(att => parseInt(att.id, 10) === parseInt(item.id, 10) ? croppedMedia : att);
+                                updateAttachmentsList(previewEl, updated);
                             }
-                        });
-                    }
+                        }
+                    });
                 });
                 wrap.appendChild(cropBtn);
             } else if (mime.startsWith('video/')) {
@@ -373,12 +369,12 @@
         });
     }
 
-    // A rebit has one image; a bit adds the new files to the ones already attached (up to MAX_MEDIA).
+    // A rebit has one image; a bit adds the new files to the ones already attached (up to bitstream_ajax.max_media).
     function mergeAttachments(previewEl, loadedAttachments, isRebit) {
         if (isRebit) {
             return loadedAttachments.slice(0, 1);
         }
-        return [...getExistingAttachments(previewEl), ...loadedAttachments].slice(0, MAX_MEDIA);
+        return [...getExistingAttachments(previewEl), ...loadedAttachments].slice(0, maxMedia());
     }
 
     async function prepareMediaFileForUpload(file) {
@@ -459,10 +455,10 @@
 
         const existingIds = getExistingAttachmentIds(targetInputId);
         const currentCount = existingIds.length;
-        if (!isRebit && currentCount + validFiles.length > MAX_MEDIA) {
-            setStatusFn(`You can attach up to ${MAX_MEDIA} images or videos.`, true);
+        if (!isRebit && currentCount + validFiles.length > maxMedia()) {
+            setStatusFn(`You can attach up to ${maxMedia()} images or videos.`, true);
             if (!options.setStatus) {
-                window.BitStream.notify(`You can attach up to ${MAX_MEDIA} images or videos.`, { type: 'error' });
+                window.BitStream.notify(`You can attach up to ${maxMedia()} images or videos.`, { type: 'error' });
             }
             return [];
         }

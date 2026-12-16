@@ -169,7 +169,7 @@ class BitStream_Content_Display
             return;
         }
 
-        $card = class_exists('BitStream_Embeds') ? BitStream_Embeds::get_post_card($post_id) : null;
+        $card = BitStream_Embeds::get_post_card($post_id);
         if ($card && ($card['source_url'] ?? '') === $rebit_url) {
             return;
         }
@@ -452,14 +452,14 @@ class BitStream_Content_Display
         }
 
         // Social posts, videos, music and bits: one card layout (includes/embeds/).
-        $card = class_exists('BitStream_Embeds') ? BitStream_Embeds::get_post_card($post_id) : null;
+        $card = BitStream_Embeds::get_post_card($post_id);
         if ($card) {
             return BitStream_Embed_Renderer::render($post_id, $card, $rebit_url);
         }
 
         // Rebit saved before 4.0 that a provider can now handle: show the link card and
         // build its embed card in the background.
-        if (class_exists('BitStream_Embeds') && BitStream_Embeds::provider_for($rebit_url)) {
+        if (BitStream_Embeds::provider_for($rebit_url)) {
             BitStream_Embeds::maybe_schedule_refresh($post_id, ['expires_at' => 1]);
         }
 
@@ -529,16 +529,14 @@ class BitStream_Content_Display
 
         $content = wpautop(get_post_field('post_content', $post_id));
 
-        if (class_exists('BitStream_Content_Display')) {
-            global $post;
-            $original_post = $post;
-            $post = $quoted_post;
-            $display = bitstream_component('content_display');
-            if ($display) {
-                $content = $display->linkify_hashtags($content);
-            }
-            $post = $original_post;
+        global $post;
+        $original_post = $post;
+        $post = $quoted_post;
+        $display = bitstream_component('content_display');
+        if ($display) {
+            $content = $display->linkify_hashtags($content);
         }
+        $post = $original_post;
 
         $card = self::card_parts($post_id);
         $card['content'] = $content;

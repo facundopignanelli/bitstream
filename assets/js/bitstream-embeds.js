@@ -12,7 +12,11 @@
 (function () {
     'use strict';
 
-    var i18n = (window.bitstream_ajax && window.bitstream_ajax.embeds_i18n) || {};
+    // Read when needed: the localized data is printed after this script.
+    function label(key, fallback) {
+        var i18n = (window.bitstream_ajax && window.bitstream_ajax.embeds_i18n) || {};
+        return i18n[key] || fallback;
+    }
     var loadedScripts = {};
 
     function startPlayer(button) {
@@ -68,7 +72,7 @@
             return;
         }
         var clamped = text.classList.toggle('is-clamped');
-        button.textContent = clamped ? (i18n.more || 'Show more') : (i18n.less || 'Show less');
+        button.textContent = clamped ? label('more', 'Show more') : label('less', 'Show less');
         button.setAttribute('aria-expanded', clamped ? 'false' : 'true');
     }
 
@@ -161,7 +165,7 @@
             button.type = 'button';
             button.className = 'bs-embed-more';
             button.setAttribute('aria-expanded', 'false');
-            button.textContent = i18n.more || 'Show more';
+            button.textContent = label('more', 'Show more');
             text.after(button);
         });
     }

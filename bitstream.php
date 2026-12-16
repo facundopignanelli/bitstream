@@ -95,9 +95,7 @@ class BitStream_Plugin
 
         // Font Awesome: the site's own (official Font Awesome plugin, incl. Pro/Kits) when available, else the bundled copy.
         // Prefixed handle avoids clashing with themes/plugins registering 'font-awesome'. See includes/class-font-awesome.php.
-        if (class_exists('BitStream_Font_Awesome')) {
-            BitStream_Font_Awesome::register_style();
-        }
+        BitStream_Font_Awesome::register_style();
 
         // The main stylesheet, with Font Awesome and the social embed card styles. Enqueue it by handle.
         wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], bitstream_asset_version('assets/css/bitstream-embeds.css'));
@@ -127,9 +125,7 @@ class BitStream_Plugin
             true
         );
 
-        if (class_exists('BitStream_Ajax_Handlers')) {
-            wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Ajax_Handlers::get_localized_data());
-        }
+        wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Ajax_Handlers::get_localized_data());
     }
 
     /**
@@ -354,9 +350,7 @@ class BitStream_Plugin
                 }
             } catch (Exception $e) {
                 // If Imagick fails, we fall back to GD
-                if (class_exists('BitStream_Error_Logger')) {
-                    BitStream_Error_Logger::log('Imagick metadata stripping failed: ' . $e->getMessage());
-                }
+                BitStream_Error_Logger::log('Imagick metadata stripping failed: ' . $e->getMessage());
             }
         }
 
@@ -468,7 +462,7 @@ function bitstream_plugin_activate()
     // The plugin object already exists: a second one would register every hook twice.
     foreach ([['post_type', 'register_post_type'], ['pwa_manager', 'add_service_worker_rewrite'], ['pwa_manager', 'add_shortcut_rewrite'], ['rss_feeds', 'add_rss_feeds'], ['admin_interface', 'ensure_weekly_media_cleanup_scheduled']] as $step) {
         $component = bitstream_component($step[0]);
-        if ($component && method_exists($component, $step[1])) {
+        if ($component) {
             $component->{$step[1]}();
         }
     }
@@ -487,9 +481,7 @@ function bitstream_unschedule_events()
 {
     wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
     wp_unschedule_hook('bitstream_send_push_notifications_job');
-    if (class_exists('BitStream_Embeds')) {
-        BitStream_Embeds::unschedule_events();
-    }
+    BitStream_Embeds::unschedule_events();
 }
 
 /**

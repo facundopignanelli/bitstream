@@ -73,7 +73,7 @@ class BitStream_PWA_Manager {
             'logo_192'    => $nightly ? 'logo_nightly_192.png' : 'logo_192.png',
             'logo_512'    => $nightly ? 'logo_nightly_512.png' : 'logo_512.png',
             'logo_svg'    => $nightly ? 'bitstream-nightly.svg' : 'bitstream.svg',
-            'theme_color' => $nightly ? '#044389' : (class_exists('BitStream_Colors') ? BitStream_Colors::get_accent_hex() : '#2c6e49'),
+            'theme_color' => $nightly ? '#044389' : BitStream_Colors::get_accent_hex(),
         ];
     }
 
@@ -84,7 +84,7 @@ class BitStream_PWA_Manager {
         global $post;
         
         // Load on BitStream pages only (bits, the bit archive, shortcode pages, /bitstream/ URLs)
-        if (class_exists('BitStream_Shortcodes') && BitStream_Shortcodes::is_bitstream_request()) {
+        if (BitStream_Shortcodes::is_bitstream_request()) {
             $base = BITSTREAM_PLUGIN_URL;
             $manifest_url = add_query_arg('bitstream_manifest', '1', home_url('/'));
             $sw_url = self::service_worker_url();
@@ -213,7 +213,7 @@ class BitStream_PWA_Manager {
      * Version string of the served service worker (plugin version + sw.js mtime).
      */
     public static function service_worker_version() {
-        $sw_v = defined('BITSTREAM_VERSION') ? BITSTREAM_VERSION : '1.0.0';
+        $sw_v = BITSTREAM_VERSION;
         if (file_exists(BITSTREAM_PLUGIN_PATH . 'sw.js')) {
             $sw_v .= '.' . filemtime(BITSTREAM_PLUGIN_PATH . 'sw.js');
         }
@@ -539,7 +539,7 @@ class BitStream_PWA_Manager {
     /**
      * The link in a share: its URL field, or the first URL in its text or title. The composer
      * (BitStream_Shortcodes::render_composer_form) uses the same rule; for files shared through the
-     * service worker the browser applies it (shareLink() in bitstream-composer.js).
+     * service worker the browser applies it (extractShareUrl() in bitstream-composer.js).
      */
     public static function extract_share_url($shared_url, $shared_text, $shared_title) {
         $normalized_url = sanitize_url((string) $shared_url);
@@ -876,9 +876,7 @@ class BitStream_PWA_Manager {
      */
     public static function generate_vapid_keys() {
         if (!extension_loaded('openssl')) {
-            if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('BitStream Push: OpenSSL extension is not enabled. VAPID keys cannot be generated.', 'error');
-            }
+            BitStream_Error_Logger::log('BitStream Push: OpenSSL extension is not enabled. VAPID keys cannot be generated.', 'error');
             return false;
         }
 
@@ -900,9 +898,7 @@ class BitStream_PWA_Manager {
             if ($cnf_path) {
                 @unlink($cnf_path);
             }
-            if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('BitStream Push: Failed to generate EC key pair using OpenSSL. ' . openssl_error_string(), 'error');
-            }
+            BitStream_Error_Logger::log('BitStream Push: Failed to generate EC key pair using OpenSSL. ' . openssl_error_string(), 'error');
             return false;
         }
         
@@ -918,17 +914,13 @@ class BitStream_PWA_Manager {
         }
 
         if (!$export_res) {
-            if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('BitStream Push: Failed to export EC private key. ' . openssl_error_string(), 'error');
-            }
+            BitStream_Error_Logger::log('BitStream Push: Failed to export EC private key. ' . openssl_error_string(), 'error');
             return false;
         }
         
         $details = openssl_pkey_get_details($res);
         if (!isset($details['ec'])) {
-            if (class_exists('BitStream_Error_Logger')) {
-                BitStream_Error_Logger::log('BitStream Push: Failed to get EC details from key.', 'error');
-            }
+            BitStream_Error_Logger::log('BitStream Push: Failed to get EC details from key.', 'error');
             return false;
         }
         

@@ -54,7 +54,7 @@ class BitStream_Settings_Actions
             $tab = $result['tab'];
             self::set_notice($tab, $result['type'], $result['message']);
             $back = wp_get_referer();
-            if (!$back && class_exists('BitStream_Shortcodes')) {
+            if (!$back) {
                 $back = BitStream_Shortcodes::get_feed_page_url();
             }
             // show_settings reopens the Settings modal when the form lives in the feed page.
@@ -74,7 +74,7 @@ class BitStream_Settings_Actions
     private function dispatch()
     {
         // Personalisation → Colours.
-        if (isset($_POST['bitstream_save_accent']) && self::verify('bitstream_accent_save', 'bitstream_accent_nonce') && class_exists('BitStream_Colors')) {
+        if (isset($_POST['bitstream_save_accent']) && self::verify('bitstream_accent_save', 'bitstream_accent_nonce')) {
             BitStream_Colors::save_settings_from_post();
             return self::result('personalisation', 'success', __('Colours updated.', 'bitstream'));
         }
@@ -104,7 +104,7 @@ class BitStream_Settings_Actions
             }
 
             if (isset($_POST['bitstream_regenerate_vapid'])) {
-                $keys = class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::generate_vapid_keys() : false;
+                $keys = BitStream_PWA_Manager::generate_vapid_keys();
                 if (!$keys) {
                     return self::result('push', 'error', __('Failed to generate VAPID keys. Please check if the PHP OpenSSL extension is enabled and configured correctly on your server.', 'bitstream'));
                 }
@@ -113,7 +113,7 @@ class BitStream_Settings_Actions
                 return self::result('push', 'success', __('Push settings updated successfully.', 'bitstream'));
             }
 
-            if (isset($_POST['bitstream_send_test_push']) && class_exists('BitStream_PWA_Manager')) {
+            if (isset($_POST['bitstream_send_test_push'])) {
                 $latest = get_posts([
                     'post_type'      => 'bit',
                     'post_status'    => 'publish',
@@ -162,7 +162,7 @@ class BitStream_Settings_Actions
         if (isset($_POST['bitstream_confirm_reset']) && self::verify('bitstream_reset', 'bitstream_reset_nonce')) {
             bitstream_component('admin_interface')->perform_bitstream_reset();
             $result = self::result('advanced', 'success', __('BitStream Reset Complete. All posts, media, and settings have been removed.', 'bitstream'));
-            $result['redirect'] = class_exists('BitStream_Shortcodes') ? BitStream_Shortcodes::get_feed_page_url() : home_url('/');
+            $result['redirect'] = BitStream_Shortcodes::get_feed_page_url();
             return $result;
         }
 

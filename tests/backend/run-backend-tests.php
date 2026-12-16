@@ -2187,6 +2187,34 @@ $q5_src = '';
 foreach (['editor', 'uploader', 'lightbox', 'cropper', 'appearance'] as $q5_f) { $q5_src .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-' . $q5_f . '.js'); }
 assert_test("5q: no exports nothing calls (Editor text helpers, Media internals, Lightbox open/close, Cropper.close, setColorScheme)", !preg_match('/^\s*(getTextContent|setTextContent|getExistingAttachmentIds|getPreviewElement|renderMultiplePreviews|openWithVideo|close):/m', $q5_src) && strpos($q5_src, 'BitStream.setColorScheme') === false);
 echo "\n";
+// Rules with the same declarations (AUDIT.md 5r)
+echo "Testing rules with the same declarations (AUDIT.md 5r)...\n";
+assert_test("5r: composer preview thumbnails use the uploader's image rule", strpos($n5_css, '.bitstream-composer-preview-media-thumb .bitstream-media-preview-item img') === false);
+assert_test("5r: merged rules are written once", substr_count($n5_css, '.bitstream-mobile-screen-close,') === 1 && substr_count($n5_css, '.bitstream-composer-scheduled-actions,') === 1 && substr_count($n5_css, '.bitstream-settings-actions,') === 1 && substr_count($n5_css, '.bitstream-schedule-custom-row label,') === 1);
+echo "\n";
+// Checks for classes that are always loaded (AUDIT.md 5s)
+echo "Testing checks for classes that are always loaded (AUDIT.md 5s)...\n";
+$s5_hits = [];
+$s5_files = array_merge([BITSTREAM_PLUGIN_PATH . 'bitstream.php'], glob(BITSTREAM_PLUGIN_PATH . 'includes/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'includes/embeds/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'includes/embeds/providers/*.php'));
+foreach ($s5_files as $s5_f) {
+    if (preg_match("/class_exists\\(\\s*'BitStream_/", (string) file_get_contents($s5_f))) { $s5_hits[] = basename($s5_f); }
+}
+assert_test("5s: no class_exists() checks for BitStream's own classes", $s5_hits === [], implode(', ', $s5_hits));
+echo "\n";
+// Checks for modules that are always loaded (AUDIT.md 5t)
+echo "Testing checks for modules that are always loaded (AUDIT.md 5t)...\n";
+$t5_src = '';
+foreach (glob(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream*.js') as $t5_f) { $t5_src .= (string) file_get_contents($t5_f); }
+assert_test("5t: scripts call BitStream's modules without checking they exist", strpos($t5_src, 'window.BitStream &&') === false && !preg_match("/typeof window\\.BitStream\\.(UI|Media|Editor|Lightbox)/", $t5_src) && !preg_match('/Timeline\\?\\.(parseEmojis|showDiscardConfirmation)/', $t5_src) && !preg_match("/typeof (openModal|setStatus|togglePopover|closeAllPopovers|fetchAndAttachRebit|exitMoodEditMode|closeAllBsEmojiPickers|parseEmojis) === 'function'/", $t5_src) && strpos($t5_src, 'window.BitStream.Cropper ?') === false && strpos($t5_src, 'window.BitStream.Cropper &&') === false);
+echo "\n";
+// Data read before it is printed (AUDIT.md 5u)
+echo "Testing data read before it is printed (AUDIT.md 5u)...\n";
+$u5_hits = [];
+foreach (glob(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-*.js') as $u5_f) {
+    if (preg_match('/^(    )?(var|const|let) [^=(\n]+=[^>\n]*bitstream_ajax/m', (string) file_get_contents($u5_f))) { $u5_hits[] = basename($u5_f); }
+}
+assert_test("5u: modules read bitstream_ajax when they need it, not when they load (it is printed after them)", $u5_hits === [], implode(', ', $u5_hits));
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

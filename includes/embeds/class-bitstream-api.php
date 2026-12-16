@@ -124,7 +124,7 @@ class BitStream_Bit_API
 
         $rebit = BitStream_Bit::rebit_url($post_id);
         if ($rebit !== '') {
-            $summary = class_exists('BitStream_Embeds') && ($card = BitStream_Embeds::get_post_card($post_id)) ? BitStream_Embeds::summary($card) : BitStream_Link_Data::get_summary($post_id);
+            $summary = ($card = BitStream_Embeds::get_post_card($post_id)) ? BitStream_Embeds::summary($card) : BitStream_Link_Data::get_summary($post_id);
             $data['link'] = ['url' => $rebit] + $summary;
         }
         return apply_filters('bitstream_bit_api_data', $data, $post_id);

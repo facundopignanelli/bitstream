@@ -35,8 +35,7 @@ class BitStream_Link_Data
         $url = esc_url_raw($url);
         update_post_meta($post_id, 'bitstream_rebit_url', $url);
 
-        $embeds = class_exists('BitStream_Embeds');
-        if ($card === null && $embeds) {
+        if ($card === null) {
             $card = BitStream_Embeds::fetch_card($url);
         }
         if ($card) {
@@ -49,9 +48,7 @@ class BitStream_Link_Data
                 'image' => (string) $summary['image'],
             ];
         }
-        if ($embeds) {
-            BitStream_Embeds::clear_post($post_id);
-        }
+        BitStream_Embeds::clear_post($post_id);
 
         $link = self::resolve($url, $manual);
         if ($link['attachment_id'] > 0) {
@@ -151,9 +148,7 @@ class BitStream_Link_Data
         foreach (['bitstream_rebit_url', '_bitstream_og_title', '_bitstream_og_desc', '_bitstream_og_image', '_bitstream_rebit_attachment_id'] as $key) {
             delete_post_meta((int) $post_id, $key);
         }
-        if (class_exists('BitStream_Embeds')) {
-            BitStream_Embeds::clear_post((int) $post_id);
-        }
+        BitStream_Embeds::clear_post((int) $post_id);
     }
 
     /**
@@ -161,9 +156,6 @@ class BitStream_Link_Data
      */
     public static function fetch_og($url)
     {
-        if (!class_exists('BitStream_OG_Fetcher')) {
-            return [];
-        }
         $fetcher = new BitStream_OG_Fetcher();
         $data = $fetcher->fetch_og_data($url);
         return is_array($data) ? $data : [];

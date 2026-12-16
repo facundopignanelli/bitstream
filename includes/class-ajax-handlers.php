@@ -153,8 +153,8 @@ class BitStream_Ajax_Handlers
             'feed_url'           => BitStream_Shortcodes::get_feed_page_url(),
             'composer_url'       => BitStream_Shortcodes::get_feed_page_url(),
             'plugin_url'         => BITSTREAM_PLUGIN_URL,
-            'sw_url'             => class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::service_worker_url() : '',
-            'sw_scope'           => class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::service_worker_scope() : '/bitstream/',
+            'sw_url'             => BitStream_PWA_Manager::service_worker_url(),
+            'sw_scope'           => BitStream_PWA_Manager::service_worker_scope(),
             'max_upload_bytes'   => self::max_upload_bytes(),
             'max_media'          => self::MAX_MEDIA,
             'media_types'        => self::media_types_by_extension(),
@@ -165,13 +165,13 @@ class BitStream_Ajax_Handlers
                 'fa_icons'      => bitstream_vendor_url('fontawesome', 'icons.json'),
                 'html_to_image' => bitstream_vendor_url('html-to-image', 'html-to-image.js'),
             ],
-            'font_awesome'       => class_exists('BitStream_Font_Awesome') ? BitStream_Font_Awesome::client_data() : ['source' => 'bundled'],
+            'font_awesome'       => BitStream_Font_Awesome::client_data(),
             'save_share_image_nonce' => wp_create_nonce('bitstream_save_share_image_nonce'),
             'rebit_mappings_nonce' => wp_create_nonce('bitstream_rebit_mappings_nonce'),
             'preset_moods'       => self::PRESET_MOODS,
             'custom_moods'       => is_user_logged_in() ? (get_user_meta(get_current_user_id(), '_bitstream_custom_moods', true) ?: []) : [],
             // Only the composer's autocomplete uses it: visitors get none, writers the 500 most used.
-            'hashtags'           => (class_exists('BitStream_Content_Display') && current_user_can('edit_posts')) ? array_slice(BitStream_Content_Display::get_hashtag_counts(), 0, 500, true) : [],
+            'hashtags'           => current_user_can('edit_posts') ? array_slice(BitStream_Content_Display::get_hashtag_counts(), 0, 500, true) : [],
             'embeds_i18n'        => ['more' => __('Show more', 'bitstream'), 'less' => __('Show less', 'bitstream')],
         ];
     }
@@ -563,7 +563,7 @@ class BitStream_Ajax_Handlers
             if ($png === false || strlen($png) < 100 || strncmp($png, "\x89PNG\r\n\x1a\n", 8) !== 0) {
                 wp_send_json_error('Could not decode image.');
             }
-            $info = function_exists('getimagesizefromstring') ? @getimagesizefromstring($png) : false;
+            $info = @getimagesizefromstring($png);
             if (!$info || (int) $info[2] !== IMAGETYPE_PNG) {
                 wp_send_json_error('Invalid image data.');
             }
@@ -672,8 +672,8 @@ class BitStream_Ajax_Handlers
      */
     private function get_rebit_embed_preview_data($url)
     {
-        $class = class_exists('BitStream_Embeds') ? BitStream_Embeds::provider_for($url) : null;
-        if (!$class && class_exists('BitStream_Embeds')) {
+        $class = BitStream_Embeds::provider_for($url);
+        if (!$class) {
             // Bits on other BitStream sites and blog posts are found by reading the page.
             $card = BitStream_Embeds::fetch_card($url);
             if ($card) {
@@ -1563,14 +1563,12 @@ class BitStream_Ajax_Handlers
             $this->clear_share_image_cache_for_quoters($post_id);
         }
 
-        if (class_exists('BitStream_Shortcodes')) {
-            // $author_id is the user saving; when an editor edits someone else's bit,
-            // the counts that change are the bit author's.
-            $post_author = (int) get_post_field('post_author', $post_id);
-            BitStream_Shortcodes::flush_user_post_counts($post_author ?: $author_id);
-            if ($post_author && $post_author !== (int) $author_id) {
-                BitStream_Shortcodes::flush_user_post_counts($author_id);
-            }
+        // $author_id is the user saving; when an editor edits someone else's bit,
+        // the counts that change are the bit author's.
+        $post_author = (int) get_post_field('post_author', $post_id);
+        BitStream_Shortcodes::flush_user_post_counts($post_author ?: $author_id);
+        if ($post_author && $post_author !== (int) $author_id) {
+            BitStream_Shortcodes::flush_user_post_counts($author_id);
         }
     }
 
@@ -2193,9 +2191,7 @@ class BitStream_Ajax_Handlers
                 wp_send_json_error('Post not found.');
             }
 
-            $quote_preview_html = class_exists('BitStream_Content_Display')
-                ? BitStream_Content_Display::render_nested_quoted_card($post_id)
-                : '';
+            $quote_preview_html = BitStream_Content_Display::render_nested_quoted_card($post_id);
 
             if ($quote_preview_html === '') {
                 wp_send_json_error('Could not build quote preview.');

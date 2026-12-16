@@ -455,9 +455,7 @@
             checkAutocomplete(editor);
 
             if (window.BitStream.isMobileLayout()) {
-                if (typeof window.BitStream.UI?.bsMobileAutoResize === 'function') {
-                    window.BitStream.UI?.bsMobileAutoResize(editor);
-                }
+                window.BitStream.UI.bsMobileAutoResize(editor);
             }
         }
 

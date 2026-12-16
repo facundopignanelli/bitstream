@@ -3,28 +3,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const urlParams = new URLSearchParams(window.location.search);
     const isShareTarget = urlParams.has('url') || urlParams.has('shared_url') || urlParams.has('share_target') || urlParams.has('media_ids');
 
-    if (isShareTarget && window.BitStream && typeof window.BitStream.notify === 'function') {
+    if (isShareTarget) {
         window.BitStream.notify('Content shared to BitStream!', { type: 'success' });
     }
 
-    // Initialize modules
-    if (window.BitStream) {
-        if (window.BitStream.Lightbox && typeof window.BitStream.Lightbox.init === 'function') {
-            window.BitStream.Lightbox.init();
-        }
-        if (window.BitStream.Cropper && typeof window.BitStream.Cropper.init === 'function') {
-            window.BitStream.Cropper.init();
-        }
-        if (window.BitStream.Composer && typeof window.BitStream.Composer.init === 'function') {
-            window.BitStream.Composer.init();
-        }
-        if (window.BitStream.Timeline && typeof window.BitStream.Timeline.init === 'function') {
-            window.BitStream.Timeline.init();
-        }
-        if (window.BitStream.Settings && typeof window.BitStream.Settings.init === 'function') {
-            window.BitStream.Settings.init();
-        }
-    }
+    // Initialize modules (all of them are dependencies of this script).
+    window.BitStream.Lightbox.init();
+    window.BitStream.Cropper.init();
+    window.BitStream.Composer.init();
+    window.BitStream.Timeline.init();
+    window.BitStream.Settings.init();
 });
 
 // UI helpers, shared through BitStream.UI (kept out of the global scope).

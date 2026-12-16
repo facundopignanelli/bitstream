@@ -463,7 +463,7 @@
         if (quoteButton) {
             event.preventDefault();
             const postId = quoteButton.dataset.postId;
-            if (postId && window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openQuote === 'function') {
+            if (postId && typeof window.BitStream.Composer.openQuote === 'function') {
                 window.BitStream.Composer.openQuote(postId);
                 pulseIcon(quoteButton);
                 return;
@@ -492,7 +492,7 @@
         const postId = button.dataset.postId;
         const postType = (button.dataset.postType === 'rebit') ? 'rebit' : 'bit';
 
-        if (postId && window.BitStream && window.BitStream.Composer && typeof window.BitStream.Composer.openEdit === 'function') {
+        if (postId && typeof window.BitStream.Composer.openEdit === 'function') {
             window.BitStream.Composer.openEdit(postId, postType);
             pulseIcon(button);
             return;
@@ -1656,9 +1656,7 @@
     window.BitStream.Timeline = {
         init: function () {
             highlightFromQueryParams();
-            if (window.BitStream.Media) {
-                window.BitStream.Media.applyMediaDeterrents(document);
-            }
+            window.BitStream.Media.applyMediaDeterrents(document);
             initCommentToggles();
             initMediaSession(document);
             makeEmbedsResponsive();
@@ -1670,9 +1668,7 @@
             initImageDownloadProtection();
             cleanupUrlParams();
             parseTimelineCards();
-            if (typeof parseEmojis === 'function') {
-                document.querySelectorAll('.bitstream-emotion-list, .bitstream-feed-sidebar-panel-emotions, .bs-search-section').forEach(el => parseEmojis(el));
-            }
+            document.querySelectorAll('.bitstream-emotion-list, .bitstream-feed-sidebar-panel-emotions, .bs-search-section').forEach(el => parseEmojis(el));
         },
         showDeleteConfirmation: showDeleteConfirmation,
         showDiscardConfirmation: showDiscardConfirmation,

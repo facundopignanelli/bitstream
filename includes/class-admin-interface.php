@@ -130,9 +130,7 @@ class BitStream_Admin_Interface
         echo '<div class="wrap">';
         echo '<h1>' . esc_html__('New Bit', 'bitstream') . '</h1>';
         echo '<div style="max-width: 600px; margin-top: 20px;">';
-        if (class_exists('BitStream_Shortcodes')) {
-            echo BitStream_Shortcodes::render_composer_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-        }
+        echo BitStream_Shortcodes::render_composer_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo '</div>';
         echo '</div>';
     }

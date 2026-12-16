@@ -214,7 +214,7 @@ class BitStream_Shortcodes
             return '';
         }
 
-        $keys = class_exists('BitStream_PWA_Manager') ? BitStream_PWA_Manager::get_vapid_keys() : null;
+        $keys = BitStream_PWA_Manager::get_vapid_keys();
         $vapid_public = isset($keys['public_key']) ? $keys['public_key'] : '';
         if (empty($vapid_public)) {
             return '';
@@ -1029,18 +1029,15 @@ class BitStream_Shortcodes
         $has_limit = !empty($atts['limit']);
 
         global $wpdb;
-        $archive_rows = [];
-        if (is_object($wpdb) && isset($wpdb->posts) && method_exists($wpdb, 'get_results')) {
-            $posts_table = (string) $wpdb->posts;
-            $archive_rows = $wpdb->get_results(
-                "SELECT YEAR(post_date) AS y, MONTH(post_date) AS m, COUNT(ID) AS c
-                 FROM {$posts_table}
-                 WHERE post_type = 'bit' AND post_status = 'publish'
-                 GROUP BY YEAR(post_date), MONTH(post_date)
-                 ORDER BY post_date DESC
-                 LIMIT 18"
-            );
-        }
+        $posts_table = (string) $wpdb->posts;
+        $archive_rows = $wpdb->get_results(
+            "SELECT YEAR(post_date) AS y, MONTH(post_date) AS m, COUNT(ID) AS c
+             FROM {$posts_table}
+             WHERE post_type = 'bit' AND post_status = 'publish'
+             GROUP BY YEAR(post_date), MONTH(post_date)
+             ORDER BY post_date DESC
+             LIMIT 18"
+        ) ?: [];
 
         $base_filter_url = remove_query_arg([
             'bitstream_type',
@@ -1099,8 +1096,8 @@ class BitStream_Shortcodes
         echo '<div class="bitstream-feed-sidebar-left">';
 
         // Hashtag counts needed for sidebar and search screen
-        $hashtag_counts = class_exists('BitStream_Content_Display') ? BitStream_Content_Display::get_hashtag_counts() : [];
-        $emotion_counts = class_exists('BitStream_Content_Display') ? BitStream_Content_Display::get_emotion_counts() : [];
+        $hashtag_counts = BitStream_Content_Display::get_hashtag_counts();
+        $emotion_counts = BitStream_Content_Display::get_emotion_counts();
 
 
         echo '<div class="bitstream-feed-sidebar-tabs">';
@@ -1262,7 +1259,7 @@ class BitStream_Shortcodes
         }
 
         // Desktop: visitor light/dark switch (same control as the mobile More sheet).
-        $bs_desktop_toggle = class_exists('BitStream_Colors') ? BitStream_Colors::visitor_toggle_html('bs-sidebar-appearance-title') : '';
+        $bs_desktop_toggle = BitStream_Colors::visitor_toggle_html('bs-sidebar-appearance-title');
         if ($bs_desktop_toggle !== '') {
             echo '<aside class="hide-on-mobile">';
             echo '<div class="bitstream-feed-sidebar bitstream-appearance-panel">';
@@ -1378,7 +1375,7 @@ class BitStream_Shortcodes
         }
 
         // Appearance: each visitor's own light/dark choice, saved on their device (hidden when the admin turned it off).
-        $bs_mobile_toggle = class_exists('BitStream_Colors') ? BitStream_Colors::visitor_toggle_html('bs-more-appearance-title') : '';
+        $bs_mobile_toggle = BitStream_Colors::visitor_toggle_html('bs-more-appearance-title');
         if ($bs_mobile_toggle !== '') {
             echo '<div class="bs-more-section">';
             echo '<p class="bs-more-section-title" id="bs-more-appearance-title">Appearance</p>';
@@ -1596,9 +1593,7 @@ class BitStream_Shortcodes
         echo '<button type="submit" name="bitstream_save_feed_intro">Save Intro</button>';
         echo '</form>';
 
-        if (class_exists('BitStream_Colors')) {
-            BitStream_Colors::render_settings_section();
-        }
+        BitStream_Colors::render_settings_section();
     }
 
     /**
@@ -1697,11 +1692,8 @@ class BitStream_Shortcodes
         $enable_push = get_option('bitstream_enable_push_notifications', '1') === '1';
         $push_subject = BitStream_PWA_Manager::push_subject();
 
-        $vapid_public = '';
-        if (class_exists('BitStream_PWA_Manager')) {
-            $keys = BitStream_PWA_Manager::get_vapid_keys();
-            $vapid_public = isset($keys['public_key']) ? $keys['public_key'] : '';
-        }
+        $keys = BitStream_PWA_Manager::get_vapid_keys();
+        $vapid_public = isset($keys['public_key']) ? $keys['public_key'] : '';
 
         $subscriptions = get_option('bitstream_push_subscriptions', []);
         $subscriber_count = is_array($subscriptions) ? count($subscriptions) : 0;

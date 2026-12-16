@@ -30,7 +30,7 @@ class BitStream_Post_Type
      */
     private function is_bit_search_query($query)
     {
-        if (!$query || !method_exists($query, 'is_search') || !$query->is_search()) {
+        if (!$query->is_search()) {
             return false;
         }
 

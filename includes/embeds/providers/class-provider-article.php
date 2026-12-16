@@ -707,6 +707,6 @@ class BitStream_Embed_Provider_Article extends BitStream_Embed_Provider
         if (preg_match('#^https?://#i', $href)) {
             return $href;
         }
-        return class_exists('WP_Http') ? WP_Http::make_absolute_url($href, $base) : '';
+        return WP_Http::make_absolute_url($href, $base);
     }
 }

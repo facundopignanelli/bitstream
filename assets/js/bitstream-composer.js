@@ -22,25 +22,19 @@
 
                 // Mobile only: grow textarea as user types (unconditionally bind, check inside)
                 if (textarea) {
-                    if (window.BitStream && window.BitStream.Editor) {
-                        window.BitStream.Editor.init(textarea);
-                    }
+                    window.BitStream.Editor.init(textarea);
 
                     textarea.addEventListener('input', () => {
                         if (window.BitStream.isMobileLayout()) {
-                            if (typeof window.BitStream.UI?.bsMobileAutoResize === 'function') {
-                                window.BitStream.UI?.bsMobileAutoResize(textarea);
-                            }
+                            window.BitStream.UI.bsMobileAutoResize(textarea);
                         } else {
                             const flexItem = textarea.closest('.bs-textarea-container') || textarea;
                             flexItem.style.removeProperty('flex-basis');
                         }
                     });
                     
-                    if (window.BitStream.isMobileLayout() && (window.BitStream && window.BitStream.Editor ? window.BitStream.Editor.getEditorValue(textarea) : (textarea.value || ''))) {
-                        if (typeof window.BitStream.UI?.bsMobileAutoResize === 'function') {
-                            window.BitStream.UI?.bsMobileAutoResize(textarea);
-                        }
+                    if (window.BitStream.isMobileLayout() && window.BitStream.Editor.getEditorValue(textarea)) {
+                        window.BitStream.UI.bsMobileAutoResize(textarea);
                     }
                 }
 
@@ -99,10 +93,8 @@
                     if (emotion) {
                         if (previewMoodEmoji) previewMoodEmoji.textContent = emoji || '';
                         if (previewMoodText) previewMoodText.innerHTML = `feeling <strong>${window.BitStream.escapeHtml(emotion)}</strong>`;
-                        if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
-                            if (previewMoodEmoji) window.BitStream.Timeline?.parseEmojis(previewMoodEmoji);
-                            if (previewMoodText) window.BitStream.Timeline?.parseEmojis(previewMoodText);
-                        }
+                        if (previewMoodEmoji) window.BitStream.Timeline.parseEmojis(previewMoodEmoji);
+                        if (previewMoodText) window.BitStream.Timeline.parseEmojis(previewMoodText);
                         previewMood.hidden = false;
                     } else {
                         if (previewMoodEmoji) previewMoodEmoji.textContent = '';
@@ -267,9 +259,7 @@
                         }
 
                         if (name === 'drafts' || name === 'scheduled-list') {
-                            if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
-                                window.BitStream.Timeline?.parseEmojis(modal);
-                            }
+                            window.BitStream.Timeline.parseEmojis(modal);
                         }
 
                         if (name === 'settings') {
@@ -352,11 +342,7 @@
 
                     if (stashedDraft) {
                         if (textarea) {
-                            if (window.BitStream && window.BitStream.Editor) {
-                                window.BitStream.Editor.setEditorValue(textarea, stashedDraft.content);
-                            } else {
-                                textarea.value = stashedDraft.content;
-                            }
+                            window.BitStream.Editor.setEditorValue(textarea, stashedDraft.content);
                         }
                         if (hAttachmentId) hAttachmentId.value = stashedDraft.attachmentId;
                         if (hAttachmentIds) hAttachmentIds.value = stashedDraft.attachmentIds;
@@ -406,9 +392,8 @@
 
                 // What the composer currently holds (used to decide whether there is a draft to keep).
                 function readComposerState() {
-                    const editor = window.BitStream && window.BitStream.Editor;
                     return {
-                        content: textarea ? (editor ? editor.getEditorValue(textarea) : (textarea.value || '')).trim() : '',
+                        content: textarea ? window.BitStream.Editor.getEditorValue(textarea).trim() : '',
                         hasRebit: hRebitUrl ? hRebitUrl.value.trim() : '',
                         hasMedia: !!hAttachmentId && parseInt(hAttachmentId.value || '0', 10) > 0,
                         hasMood: hMoodEmotion ? hMoodEmotion.value.trim() : '',
@@ -451,11 +436,7 @@
                 // the timeline and opening a draft or scheduled bit from its list).
                 function applyEditData(d) {
                     if (textarea) {
-                        if (window.BitStream && window.BitStream.Editor) {
-                            window.BitStream.Editor.setEditorValue(textarea, d.content || '');
-                        } else {
-                            textarea.value = d.content || '';
-                        }
+                        window.BitStream.Editor.setEditorValue(textarea, d.content || '');
                     }
 
                     if (hMoodEmoji) hMoodEmoji.value = d.mood_emoji || '';
@@ -493,8 +474,8 @@
                     const attachments = Array.isArray(d.attachments) ? d.attachments : [];
                     if (hAttachmentIds) hAttachmentIds.value = attachments.length ? (d.attachment_ids || '') : '';
                     if (hAttachmentId) hAttachmentId.value = attachments.length ? String(d.attachment_id || attachments[0].id) : '';
-                    if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewMediaThumb) {
-                        window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, attachments);
+                    if (previewMediaThumb) {
+                        window.BitStream.Media.updateAttachmentsList(previewMediaThumb, attachments);
                     }
                     if (previewMedia) previewMedia.hidden = attachments.length === 0;
 
@@ -602,9 +583,7 @@
 
                 function clearComposer() {
                     if (form) form.reset();
-                    if (typeof closeAllBsEmojiPickers === 'function') {
-                        closeAllBsEmojiPickers();
-                    }
+                    closeAllBsEmojiPickers();
                     if (hAttachmentId) hAttachmentId.value = '';
                     if (hAttachmentIds) hAttachmentIds.value = '';
                     if (previewMediaThumb) previewMediaThumb.innerHTML = '';
@@ -612,11 +591,7 @@
                     clearRebitFields();
                     if (previewArea) previewArea.hidden = true;
                     if (textarea) {
-                        if (window.BitStream && window.BitStream.Editor) {
-                            window.BitStream.Editor.setEditorValue(textarea, '');
-                        } else {
-                            textarea.value = '';
-                        }
+                        window.BitStream.Editor.setEditorValue(textarea, '');
                     }
                     if (hScheduleEnabled) hScheduleEnabled.value = '0';
                     setScheduleDatetime('');
@@ -647,7 +622,7 @@
                     if (typeof updateModalImagePreview === 'function') updateModalImagePreview();
                     const fileInput = form.querySelector('#bitstream-composer-file-input');
                     if (fileInput) fileInput.value = '';
-                    if (typeof closeAllPopovers === 'function') closeAllPopovers();
+                    closeAllPopovers();
                     if (hEditPostId) hEditPostId.value = '0';
                     form.dataset.composerType = 'bit';
                     if (textarea) textarea.required = true;
@@ -661,25 +636,21 @@
 
                 function closeModal(name, keepPosterOpen = false) {
                     setStatus('');
-                    if (typeof closeAllBsEmojiPickers === 'function') {
-                        closeAllBsEmojiPickers();
-                    }
+                    closeAllBsEmojiPickers();
                     if (name === 'composer') {
                         const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                         if (content || hasRebit || hasMedia || hasMood || hasQuote) {
-                            if (typeof window.BitStream.Timeline?.showDiscardConfirmation === 'function') {
-                                window.BitStream.Timeline?.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
-                                    composerFormIsDirty = false;
-                                    composerRoot.hidden = true;
-                                    delete composerRoot.dataset.quickActionSource;
-                                    composerRoot.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                                    clearComposer();
-                                }, () => {
-                                    if (composerSaveDraftActionBtn) {
-                                        composerSaveDraftActionBtn.click();
-                                    }
-                                });
-                            }
+                            window.BitStream.Timeline.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
+                                composerFormIsDirty = false;
+                                composerRoot.hidden = true;
+                                delete composerRoot.dataset.quickActionSource;
+                                composerRoot.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
+                                clearComposer();
+                            }, () => {
+                                if (composerSaveDraftActionBtn) {
+                                    composerSaveDraftActionBtn.click();
+                                }
+                            });
                             return;
                         }
                         composerRoot.hidden = true;
@@ -751,40 +722,35 @@
                             }
                         } else if (editType === 'schedule') {
                             const schedBtn = composerRoot.querySelector('[data-composer-popover-trigger="schedule"]');
-                            if (typeof togglePopover === 'function') togglePopover('schedule', schedBtn);
+                            togglePopover('schedule', schedBtn);
                         } else if (editType === 'mood') {
                             const moodBtn = composerRoot.querySelector('[data-composer-popover-trigger="mood"]');
-                            if (typeof togglePopover === 'function') togglePopover('mood', moodBtn);
+                            togglePopover('mood', moodBtn);
                         } else if (editType === 'media') {
-                            const openCropperFn = window.BitStream.Cropper && window.BitStream.Cropper.open;
-                            if (openCropperFn) {
-                                const attachments = previewMediaThumb && typeof window.BitStream.Media?.getExistingAttachments === 'function' ? window.BitStream.Media?.getExistingAttachments(previewMediaThumb) : [];
-                                const targetAttachment = attachments.length > 0 ? attachments[0] : null;
-                                const targetId = targetAttachment ? targetAttachment.id : (hAttachmentId ? parseInt(hAttachmentId.value || '0', 10) : 0);
-                                // full_web_url is the original for web formats and a JPEG copy for HEIC.
-                                const targetUrl = targetAttachment ? (targetAttachment.full_web_url || targetAttachment.preview_url || targetAttachment.url || '') : '';
+                            const attachments = previewMediaThumb ? window.BitStream.Media.getExistingAttachments(previewMediaThumb) : [];
+                            const targetAttachment = attachments.length > 0 ? attachments[0] : null;
+                            const targetId = targetAttachment ? targetAttachment.id : (hAttachmentId ? parseInt(hAttachmentId.value || '0', 10) : 0);
+                            // full_web_url is the original for web formats and a JPEG copy for HEIC.
+                            const targetUrl = targetAttachment ? (targetAttachment.full_web_url || targetAttachment.preview_url || targetAttachment.url || '') : '';
 
-                                openCropperFn('bitstream-composer-attachment-id', 'bitstream-composer-preview-media-thumb', {
-                                    attachmentId: targetId,
-                                    url: targetUrl,
-                                    originalWidth: targetAttachment ? (targetAttachment.width || 0) : 0,
-                                    originalHeight: targetAttachment ? (targetAttachment.height || 0) : 0,
-                                    onComplete: (croppedMedia) => {
-                                        if (croppedMedia && croppedMedia.id) {
-                                            const updated = attachments.length > 0 ? [croppedMedia, ...attachments.slice(1)] : [croppedMedia];
-                                            if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewMediaThumb) {
-                                                window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, updated);
-                                            }
-                                            if (hAttachmentId) hAttachmentId.value = String(croppedMedia.id);
-                                            if (hAttachmentIds) hAttachmentIds.value = updated.map(a => a.id).join(',');
-                                            syncPreviewArea();
-                                            if (typeof setStatus === 'function') setStatus('Image cropped.');
+                            window.BitStream.Cropper.open('bitstream-composer-attachment-id', 'bitstream-composer-preview-media-thumb', {
+                                attachmentId: targetId,
+                                url: targetUrl,
+                                originalWidth: targetAttachment ? (targetAttachment.width || 0) : 0,
+                                originalHeight: targetAttachment ? (targetAttachment.height || 0) : 0,
+                                onComplete: (croppedMedia) => {
+                                    if (croppedMedia && croppedMedia.id) {
+                                        const updated = attachments.length > 0 ? [croppedMedia, ...attachments.slice(1)] : [croppedMedia];
+                                        if (previewMediaThumb) {
+                                            window.BitStream.Media.updateAttachmentsList(previewMediaThumb, updated);
                                         }
+                                        if (hAttachmentId) hAttachmentId.value = String(croppedMedia.id);
+                                        if (hAttachmentIds) hAttachmentIds.value = updated.map(a => a.id).join(',');
+                                        syncPreviewArea();
+                                        setStatus('Image cropped.');
                                     }
-                                });
-                            } else if (typeof setStatus === 'function') {
-                                setStatus('Image cropper is unavailable.', true);
-                            }
+                                }
+                            });
                         } else {
                             openModal(editType);
                         }
@@ -803,13 +769,11 @@
                             if (rInput) rInput.value = '';
                             form.dataset.composerType = 'bit';
                             if (textarea) textarea.required = true;
-                            if (typeof setStatus === 'function') setStatus('');
+                            setStatus('');
                         }
                         if (type === 'media') {
                             if (previewMediaThumb) {
-                                if (typeof window.BitStream.Media?.updateAttachmentsList === 'function') {
-                                    window.BitStream.Media?.updateAttachmentsList(previewMediaThumb, []);
-                                }
+                                window.BitStream.Media.updateAttachmentsList(previewMediaThumb, []);
                             } else {
                                 if (hAttachmentId) hAttachmentId.value = '';
                                 if (hAttachmentIds) hAttachmentIds.value = '';
@@ -1640,16 +1604,14 @@
                                 } else {
                                     applyMoodSelection(mood.emoji, mood.emotion);
                                 }
-                                if (typeof closeAllPopovers === 'function') closeAllPopovers();
+                                closeAllPopovers();
                             }
                         });
 
                         reactionsList.appendChild(btn);
                     });
 
-                    if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
-                        window.BitStream.Timeline?.parseEmojis(reactionsList);
-                    }
+                    window.BitStream.Timeline.parseEmojis(reactionsList);
                 }
 
                 function reorderMoods(fromIdx, toIdx) {
@@ -1721,7 +1683,7 @@
                     if (creatorEmojiInput) creatorEmojiInput.value = mood.emoji;
                     if (creatorEmojiTrigger) {
                         creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${window.BitStream.escapeHtml(mood.emoji)}</span>`;
-                        if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
+                        window.BitStream.Timeline.parseEmojis(creatorEmojiTrigger);
                     }
                     if (creatorEmotionInput) {
                         creatorEmotionInput.value = mood.emotion;
@@ -1756,7 +1718,7 @@
                             if (creatorEmojiInput && creatorEmojiTrigger) {
                                 creatorEmojiInput.value = '😊';
                                 creatorEmojiTrigger.innerHTML = '<span class="bs-creator-emoji-val">😊</span>';
-                                if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
+                                window.BitStream.Timeline.parseEmojis(creatorEmojiTrigger);
                             }
                         }
                     });
@@ -1778,7 +1740,7 @@
                         moodEmojiPicker.open(creatorEmojiTrigger, (emoji) => {
                             if (creatorEmojiInput) creatorEmojiInput.value = emoji;
                             creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${window.BitStream.escapeHtml(emoji)}</span>`;
-                            if (typeof window.BitStream.Timeline?.parseEmojis === 'function') window.BitStream.Timeline?.parseEmojis(creatorEmojiTrigger);
+                            window.BitStream.Timeline.parseEmojis(creatorEmojiTrigger);
                         });
                     });
                 }
@@ -1826,7 +1788,7 @@
                         }
                         applyMoodSelection(emoji, emotion);
                         renderMoodReactions();
-                        if (typeof closeAllPopovers === 'function') closeAllPopovers();
+                        closeAllPopovers();
                     }
                 }
 
@@ -1851,12 +1813,7 @@
                 function insertEmojiAtCursor(inputEl, emoji) {
                     if (!inputEl) return;
                     if (inputEl.hasAttribute('contenteditable') || inputEl.getAttribute('role') === 'textbox') {
-                        if (window.BitStream && window.BitStream.Editor && typeof window.BitStream.Editor.insertAtCaret === 'function') {
-                            window.BitStream.Editor.insertAtCaret(inputEl, emoji);
-                        } else {
-                            inputEl.focus();
-                            document.execCommand('insertText', false, emoji);
-                        }
+                        window.BitStream.Editor.insertAtCaret(inputEl, emoji);
                     } else {
                         const startPos = inputEl.selectionStart || 0;
                         const endPos = inputEl.selectionEnd || 0;
@@ -1943,7 +1900,7 @@
 
                 // ── POPOVER MANAGER ──
                 function closeAllPopovers() {
-                    if (typeof exitMoodEditMode === 'function') exitMoodEditMode();
+                    exitMoodEditMode();
                     composerRoot.querySelectorAll('.bitstream-composer-popover').forEach(p => p.hidden = true);
                     composerRoot.querySelectorAll('[data-composer-popover-trigger]').forEach(btn => btn.classList.remove('is-active'));
                 }
@@ -1984,7 +1941,7 @@
                                 }, 50);
                             }
                         } else if (popoverName === 'mood') {
-                            if (typeof exitMoodEditMode === 'function') exitMoodEditMode();
+                            exitMoodEditMode();
                             renderMoodReactions();
                         }
                         positionPopover(popover, triggerBtn);
@@ -2290,14 +2247,7 @@
                         }
 
                         const openCropperForRebit = (targetAttachmentId, targetUrl) => {
-                            const cropperOpener = window.BitStream.Cropper ? window.BitStream.Cropper.open : null;
-
-                            if (!cropperOpener) {
-                                setStatus('Image cropper is unavailable.', true);
-                                return;
-                            }
-
-                            cropperOpener('', '', {
+                            window.BitStream.Cropper.open('', '', {
                                 attachmentId: targetAttachmentId,
                                 url: targetUrl,
                                 onComplete: (croppedMedia, croppedUrl) => {
@@ -2514,7 +2464,7 @@
                         const previewEl = previewMediaThumb || document.getElementById('bitstream-composer-preview-media-thumb') || form.querySelector('.bitstream-composer-preview-media-thumb');
                         const attachments = (Array.isArray(resultAttachments) && resultAttachments.length > 0)
                             ? resultAttachments
-                            : (previewEl && typeof window.BitStream.Media?.getExistingAttachments === 'function' ? window.BitStream.Media?.getExistingAttachments(previewEl) : []);
+                            : (previewEl ? window.BitStream.Media.getExistingAttachments(previewEl) : []);
 
                         if (attachments.length > 0) {
                             const attachId = attachments[0].id;
@@ -2544,9 +2494,7 @@
                     const clipboardData = e.clipboardData || window.clipboardData;
                     if (!clipboardData) return;
 
-                    const mediaFiles = (window.BitStream && window.BitStream.Editor && window.BitStream.Editor.getClipboardMedia)
-                        ? window.BitStream.Editor.getClipboardMedia(clipboardData)
-                        : [];
+                    const mediaFiles = window.BitStream.Editor.getClipboardMedia(clipboardData);
 
                     if (mediaFiles.length > 0) {
                         e.preventDefault();
@@ -2558,9 +2506,7 @@
                 function bindPostListModal(modalName, prefix, filterClass, listClass, noun, emptyText) {
                     const modal = composerRoot.querySelector('.bitstream-composer-modal-' + modalName);
                     if (!modal) return;
-                    if (typeof window.BitStream.Timeline?.parseEmojis === 'function') {
-                        window.BitStream.Timeline?.parseEmojis(modal);
-                    }
+                    window.BitStream.Timeline.parseEmojis(modal);
                     const filterBtns = modal.querySelectorAll('.' + filterClass);
                     filterBtns.forEach(btn => {
                         btn.addEventListener('click', () => {
@@ -2601,9 +2547,7 @@
                                         list.innerHTML = '<p class="bitstream-composer-scheduled-empty"></p>';
                                         list.firstChild.textContent = emptyText;
                                     }
-                                    if (typeof window.BitStream.UI?.updateQuickActionCounter === 'function') {
-                                        window.BitStream.UI?.updateQuickActionCounter(modalName);
-                                    }
+                                    window.BitStream.UI.updateQuickActionCounter(modalName);
                                     setStatus(noun.charAt(0).toUpperCase() + noun.slice(1) + ' deleted.');
                                 })
                                 .catch(err => { setStatus(err.message || 'Delete failed.', true); deleteBtn.disabled = false; });
@@ -2726,11 +2670,7 @@
 
                 if (hasSharedLink) {
                     composerRoot.hidden = false;
-                    if (typeof openModal === 'function') {
-                        openModal('composer');
-                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
-                        window.BitStream.Timeline?.syncBottomNav();
-                    }
+                    openModal('composer');
                     if (!window.BitStream.isMobileLayout()) {
                         composerRoot.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     }
@@ -2748,22 +2688,12 @@
                         mRebitUrl.value = sharedUrlParam;
                     }
 
-                    if (typeof fetchAndAttachRebit === 'function') {
-                        fetchAndAttachRebit(sharedUrlParam);
-                    } else if (typeof renderRebitLivePreview === 'function') {
-                        renderRebitLivePreview(sharedUrlParam);
-                        if (previewRebit) previewRebit.hidden = false;
-                        syncPreviewArea();
-                    }
+                    fetchAndAttachRebit(sharedUrlParam);
 
                     window.BitStream.removeUrlParams(['shared_url', 'url', 'shared_text', 'text', 'shared_title', 'title', 'shared_key', 'composer_tab', 'show_rebit']);
                 } else if (isRebitRequest) {
                     composerRoot.hidden = false;
-                    if (typeof openModal === 'function') {
-                        openModal('composer');
-                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
-                        window.BitStream.Timeline?.syncBottomNav();
-                    }
+                    openModal('composer');
                     const rebitBtn = composerRoot.querySelector('[data-composer-popover-trigger="rebit"], [data-composer-action="rebit"], [data-composer-modal="rebit"]');
                     if (rebitBtn) {
                         setTimeout(() => {
@@ -2781,11 +2711,7 @@
                     }
                 } else if (urlParams.has('focus_composer') || urlParams.get('composer_tab') === 'bit') {
                     composerRoot.hidden = false;
-                    if (typeof openModal === 'function') {
-                        openModal('composer');
-                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
-                        window.BitStream.Timeline?.syncBottomNav();
-                    }
+                    openModal('composer');
                     if (textarea) {
                         setTimeout(() => {
                             textarea.focus();
@@ -2796,11 +2722,7 @@
                     }
                 } else if (sharedTextParam && textarea) {
                     composerRoot.hidden = false;
-                    if (typeof openModal === 'function') {
-                        openModal('composer');
-                    } else if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
-                        window.BitStream.Timeline?.syncBottomNav();
-                    }
+                    openModal('composer');
                     applySharedText();
                     window.BitStream.removeUrlParams(['shared_text', 'text', 'shared_title', 'title', 'shared_key']);
                 }
@@ -2821,9 +2743,7 @@
                     const isMobile = window.BitStream.isMobileLayout();
                     if (isMobile) {
                         composerRoot.hidden = false;
-                        if (typeof openModal === 'function') {
-                            openModal('composer');
-                        }
+                        openModal('composer');
                     }
                     setStatus('Loading shared content...');
 
@@ -2916,11 +2836,7 @@
                             const cleanText = cleanShareText(payload.text, finalUrl);
 
                             if (cleanText && textarea) {
-                                if (window.BitStream && window.BitStream.Editor) {
-                                    window.BitStream.Editor.setEditorValue(textarea, cleanText);
-                                } else {
-                                    textarea.value = cleanText;
-                                }
+                                window.BitStream.Editor.setEditorValue(textarea, cleanText);
                                 textarea.dispatchEvent(new Event('input', { bubbles: true }));
                             }
 
@@ -2936,13 +2852,7 @@
                                     mRebitUrl.value = finalUrl;
                                 }
 
-                                if (typeof fetchAndAttachRebit === 'function') {
-                                    fetchAndAttachRebit(finalUrl);
-                                } else if (typeof renderRebitLivePreview === 'function') {
-                                    renderRebitLivePreview(finalUrl);
-                                    if (previewRebit) previewRebit.hidden = false;
-                                    syncPreviewArea();
-                                }
+                                fetchAndAttachRebit(finalUrl);
                             }
 
                             if (payload.mediaFiles && payload.mediaFiles.length > 0) {
@@ -3087,7 +2997,7 @@
                     const isMobile = window.BitStream.isMobileLayout();
                     if (isMobile) {
                         composerRoot.hidden = false;
-                        if (typeof openModal === 'function') openModal('composer');
+                        openModal('composer');
                     }
                     if (err === 'post_max_size') {
                         setStatus('The shared video exceeds the server upload limit. Please attach it using the media button.', true);
@@ -3106,9 +3016,7 @@
                         const isMobile = window.BitStream.isMobileLayout();
                         if (isMobile) {
                             composerRoot.hidden = false;
-                            if (typeof openModal === 'function') {
-                                openModal('composer');
-                            }
+                            openModal('composer');
                         }
 
                         applySharedText();
@@ -3126,8 +3034,8 @@
                             const validAttachments = results.filter(Boolean);
                             if (validAttachments.length > 0) {
                                 const previewEl = previewMediaThumb || form.querySelector('.bitstream-composer-preview-media-thumb');
-                                if (typeof window.BitStream.Media?.updateAttachmentsList === 'function' && previewEl) {
-                                    window.BitStream.Media?.updateAttachmentsList(previewEl, validAttachments);
+                                if (previewEl) {
+                                    window.BitStream.Media.updateAttachmentsList(previewEl, validAttachments);
                                 }
                                 if (hAttachmentId) hAttachmentId.value = String(validAttachments[0].id);
                                 if (hAttachmentIds) hAttachmentIds.value = validAttachments.map(a => a.id).join(',');
