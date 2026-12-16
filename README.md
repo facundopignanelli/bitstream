@@ -267,7 +267,7 @@ A full map of every file, class, hook and test is kept in **[ARCHITECTURE.md](AR
 - **PWA**: [includes/class-pwa-manager.php](includes/class-pwa-manager.php) & [sw.js](sw.js) — manifest and service worker; [includes/pwa/](includes/pwa/) — Web Share Target / shortcuts and VAPID push notifications.
 - **Client Modules**:
   - [assets/js/bitstream.js](assets/js/bitstream.js) — Lightweight bootstrap router.
-  - [assets/js/bitstream-composer.js](assets/js/bitstream-composer.js) — Inline composer, popovers, and edit/quote state machine.
+  - [assets/js/bitstream-composer.js](assets/js/bitstream-composer.js) — Inline composer core; its parts (edit/quote, moods, emoji picker, link preview, media, lists, sharing, saving) are in [assets/js/composer/](assets/js/composer/).
   - [assets/js/bitstream-editor.js](assets/js/bitstream-editor.js) — Contenteditable micro-editor with hashtag autocomplete.
   - [assets/js/bitstream-timeline.js](assets/js/bitstream-timeline.js) — Feed scrolling, share popovers, and timestamp toggling.
   - [assets/js/bitstream-uploader.js](assets/js/bitstream-uploader.js) — Multi-part chunked media uploader.

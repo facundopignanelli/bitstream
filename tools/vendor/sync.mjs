@@ -29,7 +29,7 @@ const major = (v) => parseInt(String(v).split('.')[0], 10);
 
 /** Twemoji image file name for an emoji-datasource "unified" code — mirrors twemoji's own rule
  *  (no leading zeros; U+FE0F dropped unless the sequence contains a ZWJ U+200D). Keep in sync with
- *  twemojiFileName() in assets/js/bitstream-composer.js. */
+ *  twemojiFileName() in assets/js/composer/composer-emoji-picker.js. */
 export function twemojiFileName(unified) {
   let cps = unified.toLowerCase().split('-').map((c) => c.replace(/^0+(?=.)/, ''));
   if (!cps.includes('200d')) cps = cps.filter((c) => c !== 'fe0f');

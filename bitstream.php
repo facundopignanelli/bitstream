@@ -109,7 +109,14 @@ class BitStream_Plugin
         wp_register_script('bitstream-cropper', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-cropper.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-cropper.js'), true);
         wp_register_script('bitstream-uploader', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-uploader.js', ['bitstream-notify'], bitstream_asset_version('assets/js/bitstream-uploader.js'), true);
         wp_register_script('bitstream-editor', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-editor.js', ['bitstream-helpers'], bitstream_asset_version('assets/js/bitstream-editor.js'), true);
-        wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-composer.js'), true);
+        // The composer's parts (assets/js/composer/), run in order by BitStream.Composer.init().
+        $composer_parts = [];
+        foreach (['edit', 'emoji-picker', 'moods', 'link', 'media', 'lists', 'share', 'submit'] as $part) {
+            $file = 'assets/js/composer/composer-' . $part . '.js';
+            wp_register_script('bitstream-composer-' . $part, BITSTREAM_PLUGIN_URL . $file, ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version($file), true);
+            $composer_parts[] = 'bitstream-composer-' . $part;
+        }
+        wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $composer_parts), bitstream_asset_version('assets/js/bitstream-composer.js'), true);
         wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-timeline.js'), true);
         wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], bitstream_asset_version('assets/js/bitstream-embeds.js'), true);
         wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-settings.js'), true);

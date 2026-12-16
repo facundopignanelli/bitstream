@@ -60,7 +60,7 @@ class BitStream_Share_Target
     /**
      * The link in a share: its URL field, or the first URL in its text or title. The composer
      * (BitStream_Composer_Form::render_composer_form) uses the same rule; for files shared through the
-     * service worker the browser applies it (extractShareUrl() in bitstream-composer.js).
+     * service worker the browser applies it (extractShareUrl() in assets/js/composer/composer-share.js).
      */
     public static function extract_share_url($shared_url, $shared_text, $shared_title) {
         $normalized_url = sanitize_url((string) $shared_url);
@@ -89,7 +89,7 @@ class BitStream_Share_Target
     /**
      * A link found in running text without the punctuation that ends the sentence around it
      * ("see https://example.com/a." → https://example.com/a). Closing brackets the link opened
-     * itself are kept (https://en.wikipedia.org/wiki/Foo_(bar)). bitstream-composer.js
+     * itself are kept (https://en.wikipedia.org/wiki/Foo_(bar)). assets/js/composer/composer-share.js
      * (trimUrlPunctuation) applies the same rule.
      */
     public static function trim_url_punctuation($url) {

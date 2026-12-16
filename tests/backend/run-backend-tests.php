@@ -61,6 +61,7 @@ function bs_src($rel) {
         'includes/class-shortcodes.php' => 'includes/shortcodes/*.php',
         'includes/class-pwa-manager.php' => 'includes/pwa/*.php',
         'includes/class-content-display.php' => 'includes/display/*.php',
+        'assets/js/bitstream-composer.js' => 'assets/js/composer/*.js',
     ];
     $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
     foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
@@ -2038,7 +2039,7 @@ $e5_up = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream
 assert_test("5e: the uploader no longer looks for removed markup", strpos($e5_up, 'bitstream-media-remove') === false && strpos($e5_up, 'bitstream-media-progress-container') === false);
 $e5_js = '';
 foreach (['bitstream-notify.js', 'bitstream-composer.js', 'bitstream-settings.js', 'bitstream-timeline.js'] as $e5_f) {
-    $e5_js .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/' . $e5_f);
+    $e5_js .= bs_src('assets/js/' . $e5_f);
 }
 assert_test("5e: status messages and dialogs are coloured by CSS classes, not inline styles", !preg_match('/style\.color\s*=|style="(?:[^"]*[;\s])?(?:color|margin-right)\s*:[^"]*"/', $e5_js) && strpos($e5_js, 'bitstream-confirm-save-draft') !== false);
 echo "\n";
@@ -2091,9 +2092,9 @@ $i5_pid = (int) ($i5_res['data']['post_id'] ?? 0);
 assert_test("5i: a rebit is scheduled from the composer's schedule fields", !empty($i5_res['data']['is_scheduled']) && get_post_status($i5_pid) === 'future' && strpos((string) get_post_field('post_content', $i5_pid), 'i5 note') !== false, wp_json_encode($i5_res));
 if ($i5_pid) { wp_delete_post($i5_pid, true); }
 $h5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream.js');
-$h5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
+$h5_comp = bs_src('assets/js/bitstream-composer.js');
 $h5_emb = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-embeds.js');
-assert_test("5h: scripts add no globals besides window.BitStream", !preg_match('/^function\s/m', $h5_main) && strpos($h5_emb, 'window.BitStreamEmbeds') === false && preg_match('/let renderRebitLivePreview, updateModalImagePreview, openRebitMetaEditor, closeRebitMetaEditor, updateRebitEditVisibility;/', $h5_comp) === 1);
+assert_test("5h: scripts add no globals besides window.BitStream", !preg_match('/^function\s/m', $h5_main) && strpos($h5_emb, 'window.BitStreamEmbeds') === false && strpos($h5_comp, 'ctx.renderRebitLivePreview = function') !== false && strpos($h5_comp, 'window.renderRebitLivePreview') === false && preg_match('/^\s*window\.BitStream\.ComposerParts\.\w+ = function \(ctx\)/m', $h5_comp) === 1);
 wp_set_current_user(0);
 echo "\n";
 // One of each on a page (AUDIT.md 5j)
@@ -2158,7 +2159,7 @@ $l5_req = BitStream_Share_Target::read_share_request(['shared_url' => 'https://e
 assert_test("5l: the composer reads shared_* first, then the plain names, without decoding again", $l5_req === ['text' => '', 'title' => 'Plain title', 'url' => 'https://example.com/?q=a%26b'], wp_json_encode($l5_req));
 $l5_sc = bs_src('includes/class-shortcodes.php');
 assert_test("5l: no second urldecode of share fields", strpos($l5_sc, 'urldecode(') === false);
-$l5_comp = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-composer.js');
+$l5_comp = bs_src('assets/js/bitstream-composer.js');
 assert_test("5l: the composer's modal status uses BitStream.setStatus", strpos($l5_comp, "modalStatusEl.classList.toggle") === false && strpos($l5_comp, "rebitPopoverStatus.classList.remove") === false);
 echo "\n";
 // Filters and links (AUDIT.md 5m)
