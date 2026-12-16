@@ -416,6 +416,27 @@
                     };
                 }
 
+                // What a save sends as composer_type: a quote is always a bit; otherwise a link makes a rebit.
+                function requestType(state) {
+                    if (state.hasQuote) return 'bit';
+                    return state.hasRebit || form.dataset.composerType === 'rebit' ? 'rebit' : 'bit';
+                }
+
+                // The save request (publish, draft and leave-page auto-save) for the composer's state.
+                function composerRequest(state, type) {
+                    const fd = new FormData(form);
+                    fd.append('action', 'bitstream_submit_composer');
+                    fd.append('nonce', submitNonce);
+                    fd.set('composer_type', type);
+                    if (type === 'bit') {
+                        fd.set('bit_content', state.content);
+                    }
+                    if (state.hasRebit) {
+                        appendRebitFields(fd, state.hasRebit);
+                    }
+                    return fd;
+                }
+
                 // Copy the link-preview (rebit) fields into a save request.
                 function appendRebitFields(fd, url) {
                     fd.set('rebit_url', url);
@@ -2602,24 +2623,14 @@
                             closeRebitMetaEditor(true, true);
                         }
 
-                        const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
-                        if (!content && !hasRebit && !hasMedia && !hasMood && !hasQuote) { setStatus('Nothing to save.', true); return; }
+                        const state = readComposerState();
+                        if (!state.content && !state.hasRebit && !state.hasMedia && !state.hasMood && !state.hasQuote) { setStatus('Nothing to save.', true); return; }
 
                         window.BitStream.setBusy(composerSaveDraftActionBtn, true);
                         setStatus('Saving draft...');
 
-                        const effectiveDraftType = hasQuote ? 'bit' : (hasRebit ? 'rebit' : (form.dataset.composerType === 'rebit' ? 'rebit' : 'bit'));
-                        const fd = new FormData(form);
-                        fd.append('action', 'bitstream_submit_composer');
-                        fd.append('nonce', submitNonce);
-                        fd.set('composer_type', effectiveDraftType);
+                        const fd = composerRequest(state, requestType(state));
                         fd.append('save_as_draft', '1');
-                        if (effectiveDraftType === 'bit') {
-                            fd.set('bit_content', content);
-                        }
-                        if (hasRebit) {
-                            appendRebitFields(fd, hasRebit);
-                        }
 
                         window.BitStream.ajax(null, fd)
                             .then(data => {
@@ -3152,22 +3163,12 @@
                         closeRebitMetaEditor(true, true);
                     }
 
-                    const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
-                    if (!content && !hasRebit && !hasMedia && !hasMood && !hasQuote) return;
+                    const state = readComposerState();
+                    if (!state.content && !state.hasRebit && !state.hasMedia && !state.hasMood && !state.hasQuote) return;
 
-                    const effectiveBeaconType = hasQuote ? 'bit' : (hasRebit ? 'rebit' : (form.dataset.composerType === 'rebit' ? 'rebit' : 'bit'));
-                    const fd = new FormData(form);
-                    fd.append('action', 'bitstream_submit_composer');
-                    fd.append('nonce', submitNonce);
-                    fd.set('composer_type', effectiveBeaconType);
+                    const fd = composerRequest(state, requestType(state));
                     fd.append('save_as_draft', '1');
                     fd.append('is_auto_draft', '1');
-                    if (effectiveBeaconType === 'bit') {
-                        fd.set('bit_content', content);
-                    }
-                    if (hasRebit) {
-                        appendRebitFields(fd, hasRebit);
-                    }
 
                     navigator.sendBeacon(bitstream_ajax.ajax_url, fd);
                     composerFormIsDirty = false;
@@ -3207,11 +3208,12 @@
                         closeRebitMetaEditor(true, true);
                     }
 
-                    const composerType = form.dataset.composerType || 'bit';
-                    const { content, hasMedia, hasRebit, hasMood, hasQuote } = readComposerState();
+                    const state = readComposerState();
+                    const { content, hasMedia, hasRebit, hasMood, hasQuote } = state;
                     const isUpdate = (hEditPostId && parseInt(hEditPostId.value || '0', 10) > 0);
 
-                    let effectiveType = hasQuote ? 'bit' : (hasRebit ? 'rebit' : (composerType === 'rebit' ? 'rebit' : 'bit'));
+                    // A bare URL as the whole text is posted as a rebit of that URL.
+                    let effectiveType = requestType(state);
                     if (!hasMedia && !hasRebit && !hasQuote && content) {
                         try {
                             const u = new URL(content);
@@ -3237,18 +3239,8 @@
                     setStatus(statusMsg);
                     if (submitBtn) submitBtn.disabled = true;
 
-                    const fd = new FormData(form);
-                    fd.append('action', 'bitstream_submit_composer');
-                    fd.append('nonce', submitNonce);
-                    fd.set('composer_type', effectiveType);
-
-                    if (effectiveType === 'bit') {
-                        fd.set('bit_content', content);
-                    }
-
-                    if (hasRebit) {
-                        appendRebitFields(fd, hasRebit);
-                    } else if (effectiveType === 'rebit' && content) {
+                    const fd = composerRequest(state, effectiveType);
+                    if (!hasRebit && effectiveType === 'rebit' && content) {
                         fd.set('rebit_url', content);
                         fd.delete('bit_content');
                     }

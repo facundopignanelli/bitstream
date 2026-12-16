@@ -722,19 +722,17 @@ class BitStream_Ajax_Handlers
 
         $count = count($attachment_ids);
 
+        // Full-size image with a cache buster (refreshed by BitStream_Content_Display::refresh_media_cache_busters()).
+        $image = static function ($attachment_id, $class, $attrs = '') {
+            $url = add_query_arg('t', (int) get_post_modified_time('U', false, $attachment_id), (string) wp_get_attachment_image_url($attachment_id, 'full'));
+            $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+            return sprintf('<img src="%s" alt="%s" class="wp-image-%d%s"%s />', esc_url($url), esc_attr($alt), $attachment_id, $class ? ' ' . $class : '', $attrs);
+        };
+
         if ($count === 1) {
             $attachment_id = $attachment_ids[0];
             if (wp_attachment_is('image', $attachment_id)) {
-                $url = wp_get_attachment_image_url($attachment_id, 'full');
-                $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
-                $buster = get_post_modified_time('U', false, $attachment_id);
-                return sprintf(
-                    '<img src="%s?t=%s" alt="%s" class="wp-image-%d" />',
-                    esc_url($url),
-                    $buster,
-                    esc_attr($alt),
-                    $attachment_id
-                );
+                return $image($attachment_id, '');
             }
 
             if (wp_attachment_is('video', $attachment_id)) {
@@ -759,30 +757,17 @@ class BitStream_Ajax_Handlers
         $html = sprintf('<div class="bitstream-gallery bitstream-gallery-%d" data-attachment-ids="%s">', min(4, $count), esc_attr(implode(',', $attachment_ids)));
         
         foreach ($attachment_ids as $index => $attachment_id) {
-            $is_hidden = $index >= 4;
-            $class = 'bitstream-gallery-item';
-            if ($is_hidden) {
-                $class .= ' bitstream-gallery-item-hidden';
-            }
+            // Past the fourth item: hidden in the grid, still in the lightbox.
+            $class = 'bitstream-gallery-item' . ($index >= 4 ? ' bitstream-gallery-item-hidden' : '');
             
             $item_html = '';
             if (wp_attachment_is('image', $attachment_id)) {
-                $url = wp_get_attachment_image_url($attachment_id, 'full');
-                $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
-                $buster = get_post_modified_time('U', false, $attachment_id);
-                $item_html = sprintf(
-                    '<img src="%s?t=%s" alt="%s" class="wp-image-%d bitstream-gallery-media" data-index="%d" data-mime="image/jpeg" />',
-                    esc_url($url),
-                    $buster,
-                    esc_attr($alt),
-                    $attachment_id,
-                    $index
-                );
+                $item_html = $image($attachment_id, 'bitstream-gallery-media', sprintf(' data-index="%d"', $index));
             } elseif (wp_attachment_is('video', $attachment_id)) {
                 $video_url = wp_get_attachment_url($attachment_id);
                 if ($video_url) {
                     $item_html = sprintf(
-                        '<div class="bitstream-gallery-video-container"><video class="bitstream-video-attachment bitstream-gallery-media" preload="metadata" playsinline controlsList="nodownload noplaybackrate" disablepictureinpicture src="%s" data-index="%d" data-mime="video/mp4"></video><div class="bitstream-gallery-video-play-overlay"><i class="fa-solid fa-play"></i></div></div>',
+                        '<div class="bitstream-gallery-video-container"><video class="bitstream-video-attachment bitstream-gallery-media" preload="metadata" playsinline controlsList="nodownload noplaybackrate" disablepictureinpicture src="%s" data-index="%d"></video><div class="bitstream-gallery-video-play-overlay"><i class="fa-solid fa-play"></i></div></div>',
                         esc_url($video_url),
                         $index
                     );
@@ -795,13 +780,11 @@ class BitStream_Ajax_Handlers
             }
 
             if (!empty($item_html)) {
-                $style = $is_hidden ? 'display: none;' : '';
-                
                 if ($index === 3 && $count > 4) {
                     $overlay_html = sprintf('<div class="bitstream-gallery-overlay"><span>+%d</span></div>', $count - 3);
-                    $html .= sprintf('<div class="%s bitstream-gallery-item-has-overlay" style="%s" data-index="%d">%s%s</div>', esc_attr($class), $style, $index, $item_html, $overlay_html);
+                    $html .= sprintf('<div class="%s bitstream-gallery-item-has-overlay" data-index="%d">%s%s</div>', esc_attr($class), $index, $item_html, $overlay_html);
                 } else {
-                    $html .= sprintf('<div class="%s" style="%s" data-index="%d">%s</div>', esc_attr($class), $style, $index, $item_html);
+                    $html .= sprintf('<div class="%s" data-index="%d">%s</div>', esc_attr($class), $index, $item_html);
                 }
             }
         }
@@ -1109,29 +1092,30 @@ class BitStream_Ajax_Handlers
             return $fallback_url;
         }
 
+        $preview_url = self::first_size_url($attachment_id, ['large', 'medium_large', 'medium', 'thumbnail'])
+            ?: wp_get_attachment_image_url($attachment_id, 'full');
+        return $preview_url ?: $fallback_url;
+    }
+
+    /**
+     * URL of the first of these generated sizes the image has, or ''.
+     *
+     * @param int      $attachment_id
+     * @param string[] $sizes Size names, preferred first.
+     * @return string
+     */
+    private static function first_size_url($attachment_id, array $sizes)
+    {
         $metadata = wp_get_attachment_metadata($attachment_id);
-        $best_size = '';
-        if (!empty($metadata['sizes'])) {
-            $sizes_to_check = ['large', 'medium_large', 'medium', 'thumbnail'];
-            foreach ($sizes_to_check as $size) {
-                if (isset($metadata['sizes'][$size])) {
-                    $best_size = $size;
-                    break;
+        foreach ($sizes as $size) {
+            if (isset($metadata['sizes'][$size])) {
+                $url = wp_get_attachment_image_url($attachment_id, $size);
+                if ($url) {
+                    return $url;
                 }
             }
         }
-
-        if ($best_size) {
-            $preview_url = wp_get_attachment_image_url($attachment_id, $best_size);
-        } else {
-            $preview_url = wp_get_attachment_image_url($attachment_id, 'medium');
-        }
-
-        if (!$preview_url) {
-            $preview_url = wp_get_attachment_image_url($attachment_id, 'full');
-        }
-
-        return $preview_url ?: $fallback_url;
+        return '';
     }
 
     /**
@@ -1159,21 +1143,8 @@ class BitStream_Ajax_Handlers
             return $fallback_url;
         }
 
-        // For HEIC or non-web formats, find the largest generated JPEG sub-size
-        $metadata = wp_get_attachment_metadata($attachment_id);
-        if (!empty($metadata['sizes'])) {
-            $high_res_sizes = ['scaled', '2048x2048', '1536x1536', 'large', 'medium_large', 'medium'];
-            foreach ($high_res_sizes as $size) {
-                if (isset($metadata['sizes'][$size])) {
-                    $url = wp_get_attachment_image_url($attachment_id, $size);
-                    if ($url) {
-                        return $url;
-                    }
-                }
-            }
-        }
-
-        return $fallback_url;
+        // For HEIC or non-web formats, the largest generated JPEG sub-size
+        return self::first_size_url($attachment_id, ['2048x2048', '1536x1536', 'large', 'medium_large', 'medium']) ?: $fallback_url;
     }
 
     /**

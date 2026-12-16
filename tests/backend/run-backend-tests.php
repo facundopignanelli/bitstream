@@ -2163,6 +2163,22 @@ $n5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstre
 assert_test("5n: composer previews open the lightbox through the uploader only", strpos($n5_lb, "e.target.closest('.bitstream-media-preview-item')") === false);
 assert_test("5n: .bit-timestamp and the scheduled-list info are styled once", preg_match_all('/^\.bit-timestamp\s*\{/m', $n5_css) === 1 && preg_match_all('/^\.bitstream-composer-scheduled-info\s*\{/m', $n5_css) === 1);
 echo "\n";
+// Smaller copies (AUDIT.md 5p)
+echo "Testing smaller copies (AUDIT.md 5p)...\n";
+$p5_ids = [];
+for ($p5_i = 0; $p5_i < 5; $p5_i++) {
+    $p5_ids[] = wp_insert_attachment(['post_title' => 'p5-' . $p5_i, 'post_mime_type' => 'image/png', 'post_status' => 'inherit'], 'p5-' . $p5_i . '-' . wp_generate_password(4, false) . '.png');
+}
+$p5_build = new ReflectionMethod('BitStream_Ajax_Handlers', 'build_media_markup');
+$p5_build->setAccessible(true);
+$p5_one = $p5_build->invoke(new BitStream_Ajax_Handlers(), [$p5_ids[0]]);
+$p5_all = $p5_build->invoke(new BitStream_Ajax_Handlers(), $p5_ids);
+foreach ($p5_ids as $p5_id) { wp_delete_attachment($p5_id, true); }
+assert_test("5p: one image tag for single images and galleries (cache buster, wp-image class)", preg_match('/^<img src="[^"]+\.png\?t=\d+" alt="" class="wp-image-' . $p5_ids[0] . '" \/>$/', $p5_one) === 1 && preg_match('/<img src="[^"]+\?t=\d+" alt="" class="wp-image-' . $p5_ids[1] . ' bitstream-gallery-media" data-index="1" \/>/', $p5_all) === 1, $p5_one);
+assert_test("5p: gallery items past the fourth are hidden by class, without inline styles", substr_count($p5_all, 'bitstream-gallery-item-hidden') === 1 && strpos($p5_all, 'style=') === false && strpos($p5_all, 'data-mime') === false && strpos($n5_css, '.bitstream-gallery-item-hidden {') !== false);
+$p5_ref = new ReflectionClass('BitStream_Ajax_Handlers');
+assert_test("5p: one size picker for preview and full-size image URLs", $p5_ref->hasMethod('first_size_url'));
+echo "\n";
 //@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {

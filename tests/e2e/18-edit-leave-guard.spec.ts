@@ -46,4 +46,29 @@ test.describe('Edit leave guard (v4.0.0)', () => {
       await confirm.click();
     }
   });
+
+  // A new bit left unsent is kept as a draft (the request is checked and aborted: nothing is saved).
+  test('leaving with an unsent new bit sends it as an auto-draft', async ({ page }) => {
+    const text = `Leave auto draft ${Date.now()} #autodraft`;
+    let sent: string | null = null;
+    await page.route(/admin-ajax\.php/, async (route) => {
+      const body = route.request().postDataBuffer()?.toString('latin1') || '';
+      if (body.includes('is_auto_draft')) {
+        sent = body;
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await page.goto('/bitstream/', { waitUntil: 'domcontentloaded' });
+    await page.locator('#bitstream-quick-bit-content').click();
+    await page.keyboard.type(text);
+    await page.goto('/bitstream/?left=1', { waitUntil: 'domcontentloaded' });
+
+    await expect.poll(() => sent, { timeout: 5000 }).not.toBeNull();
+    const field = (name: string) => new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`).exec(sent!)?.[1];
+    expect(field('action')).toBe('bitstream_submit_composer');
+    expect(field('composer_type')).toBe('bit');
+    expect(field('save_as_draft')).toBe('1');
+    expect(field('bit_content')).toBe(text);
+  });
 });

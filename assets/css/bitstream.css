@@ -6092,6 +6092,11 @@ iframe[src*="youtube-nocookie.com"] {
     background-color: var(--bitstream-surface-muted);
 }
 
+/* Items past the fourth: only in the lightbox (older bits also carry an inline display: none). */
+.bitstream-gallery-item-hidden {
+    display: none;
+}
+
 .bitstream-gallery-item img,
 .bitstream-gallery-item video {
     width: 100% !important;

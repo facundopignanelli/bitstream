@@ -1179,6 +1179,37 @@ names what it will do"), mobile 2/2.
   sidebar and mobile search screen, which print the same filter blocks with different wrappers
   through `BitStream_Feed_Sidebar`.
 
+## 5p. Sixteenth pass: smaller copies (audit 2026-12-16)
+
+The 5o scan with four-line windows. Line numbers are as of commit `1c8ea98`.
+
+**Done 2026-12-16**: all items below. Backend 440/440, desktop E2E 64/64 (new: "leaving with an
+unsent new bit sends it as an auto-draft"), mobile 2/2.
+
+### Copied blocks
+
+- [x] The composer built its save request three times (Save Draft, the leave-page auto-draft and
+  publishing), each with its own copy of the "quote → bit, link → rebit" rule. *Done:*
+  `requestType(state)` and `composerRequest(state, type)`; publishing adds only its bare-URL rule.
+- [x] `build_media_markup()` built the image tag (full URL, alt, `?t=` cache buster) for single
+  images and again for gallery items. *Done:* one builder (the buster is added with
+  `add_query_arg()`).
+- [x] `get_best_preview_url()` and `get_highest_res_web_url()` each looped over image sizes to find
+  the first the image has. *Done:* `first_size_url()` (the unregistered `scaled` size is dropped).
+
+### Markup
+
+- [x] Gallery items past the fourth were hidden with an inline `display: none` next to a
+  `bitstream-gallery-item-hidden` class that had no CSS, and every image or video carried a
+  `data-mime` of `image/jpeg` or `video/mp4`, which the lightbox works out from the tag anyway.
+  *Done:* the class is styled and the inline style and `data-mime` are gone (bits saved before keep
+  theirs, which still work).
+
+### Kept on purpose
+
+- The media session `play`/`pause`/`ended` listeners and the cropper's pointer/mouse/touch
+  listener pairs: one line per event.
+
 ---
 
 ## Plan
