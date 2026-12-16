@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - They lost everything after an `&` or `#` (and `+` or `%` were garbled), e.g. "Tom & Jerry" arrived as "Tom" and a link with several parameters kept only the first.
   - Text with quotes arrived with extra backslashes (`It\'s`), and line breaks were lost.
   - A link whose address contains encoded characters (such as `%26`) was changed on its way to the composer.
+  - A link inside shared text took the punctuation after it, e.g. "Great read: https://example.com/article." or "(see https://example.com/x)" became a rebit of `…/article.` or `…/x)`, which often leads to a "page not found". Sentence punctuation is left out (brackets that belong to the link, as in Wikipedia addresses, are kept).
 - **iPhone Photos Shared to the App**: HEIC photos shared to the installed app are now converted to JPEG like photos uploaded in the composer.
 - **Push Notifications**: Two visitors subscribing at the same moment can no longer overwrite each other's subscription, notifications for bits with five or more images no longer show the gallery's "+N" counter as text, and deactivating BitStream no longer leaves pending push tasks scheduled.
 

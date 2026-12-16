@@ -556,13 +556,36 @@ class BitStream_PWA_Manager {
 
         $all_content = trim($normalized_url . ' ' . $normalized_text . ' ' . $normalized_title);
         if (preg_match('/https?:\/\/[^\s]+/', $all_content, $matches) && !empty($matches[0])) {
-            $candidate = sanitize_url($matches[0]);
+            $candidate = sanitize_url(self::trim_url_punctuation($matches[0]));
             if (!empty($candidate) && filter_var($candidate, FILTER_VALIDATE_URL)) {
                 return $candidate;
             }
         }
 
         return '';
+    }
+
+    /**
+     * A link found in running text without the punctuation that ends the sentence around it
+     * ("see https://example.com/a." → https://example.com/a). Closing brackets the link opened
+     * itself are kept (https://en.wikipedia.org/wiki/Foo_(bar)). bitstream-composer.js
+     * (trimUrlPunctuation) applies the same rule.
+     */
+    public static function trim_url_punctuation($url) {
+        $url = (string) $url;
+        while ($url !== '') {
+            $last = substr($url, -1);
+            if (strpos('.,;:!?\'"*', $last) !== false) {
+                $url = substr($url, 0, -1);
+            } elseif ($last === ')' && substr_count($url, '(') < substr_count($url, ')')) {
+                $url = substr($url, 0, -1);
+            } elseif ($last === ']' && substr_count($url, '[') < substr_count($url, ']')) {
+                $url = substr($url, 0, -1);
+            } else {
+                break;
+            }
+        }
+        return $url;
     }
 
     /** A share's text without its link (line breaks kept). */
@@ -574,7 +597,10 @@ class BitStream_PWA_Manager {
         }
 
         if (!empty($final_url)) {
-            $normalized_text = str_replace($final_url, '', $normalized_text);
+            // The link and the sentence punctuation right after it (see trim_url_punctuation()),
+            // without leaving "(see )" or "()" behind.
+            $normalized_text = preg_replace('/' . preg_quote($final_url, '/') . '[.,;:!?]*/u', "\x00", $normalized_text, 1);
+            $normalized_text = preg_replace(['/[(\[] *\x00 *[)\]]/u', '/ *\x00(?=[)\]])/u', '/\x00/u'], ['', '', ' '], $normalized_text);
         }
 
         // Tidy the spaces left by the link; keep line breaks (at most one empty line).

@@ -2828,16 +2828,35 @@
                                 if (text && text.startsWith('http')) return text;
                                 const allContent = [url, text, title].filter(Boolean).join(' ');
                                 const match = allContent.match(/https?:\/\/[^\s]+/);
-                                return match ? match[0] : '';
+                                return match ? trimUrlPunctuation(match[0]) : '';
                             };
+                            // Same as BitStream_PWA_Manager::trim_url_punctuation().
+                            function trimUrlPunctuation(link) {
+                                const count = (ch) => link.split(ch).length - 1;
+                                while (link) {
+                                    const last = link.slice(-1);
+                                    if (`.,;:!?'"*`.includes(last)
+                                        || (last === ')' && count('(') < count(')'))
+                                        || (last === ']' && count('[') < count(']'))) {
+                                        link = link.slice(0, -1);
+                                    } else {
+                                        break;
+                                    }
+                                }
+                                return link;
+                            }
 
                             const cleanShareText = (text, finalUrl) => {
                                 if (!text) return '';
                                 let clean = text;
-                                if (finalUrl) {
-                                    clean = clean.replace(finalUrl, '');
+                                const at = finalUrl ? clean.indexOf(finalUrl) : -1;
+                                if (at !== -1) {
+                                    const rest = clean.slice(at + finalUrl.length).replace(/^[.,;:!?]*/, '');
+                                    clean = (clean.slice(0, at) + '\u0000' + rest)
+                                        .replace(/[(\[] *\u0000 *[)\]]/, '').replace(/ *\u0000(?=[)\]])/, '').replace('\u0000', ' ');
                                 }
-                                return clean.replace(/\r/g, '').replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+                                clean = clean.replace(/\r/g, '').replace(/[^\S\n]+/g, ' ');
+                                return clean.replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
                             };
 
                             const finalUrl = extractShareUrl(payload.url, payload.text, payload.title);

@@ -2266,6 +2266,12 @@ update_option('bitstream_hashtags_indexed', '1');
 BitStream_Content_Display::ensure_hashtags_indexed();
 assert_test("Bug hunt: bits indexed with the old hashtag rule are indexed again once", get_option('bitstream_hashtags_indexed') === BitStream_Content_Display::HASHTAG_INDEX_VERSION && count(get_post_meta($bh_tag_bit, '_bitstream_hashtag', false)) === 2);
 wp_delete_post($bh_tag_bit, true);
+$bh_share = static function ($text) { return BitStream_PWA_Manager::share_fields('', '', $text); };
+$bh_s1 = $bh_share('Great read: https://example.com/article.');
+$bh_s2 = $bh_share('(see https://example.com/x)');
+$bh_s3 = $bh_share('Wiki https://en.wikipedia.org/wiki/Foo_(bar) is good');
+assert_test("Bug hunt: a link shared inside a sentence leaves out the punctuation after it", $bh_s1['url'] === 'https://example.com/article' && $bh_s1['text'] === 'Great read:' && $bh_s2['url'] === 'https://example.com/x' && $bh_s2['text'] === '(see)', json_encode([$bh_s1, $bh_s2]));
+assert_test("Bug hunt: brackets that are part of a shared link are kept", $bh_s3['url'] === 'https://en.wikipedia.org/wiki/Foo_(bar)' && $bh_s3['text'] === 'Wiki is good', json_encode($bh_s3));
 //@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);
