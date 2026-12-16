@@ -62,6 +62,7 @@ function bs_src($rel) {
         'includes/class-pwa-manager.php' => 'includes/pwa/*.php',
         'includes/class-content-display.php' => 'includes/display/*.php',
         'assets/js/bitstream-composer.js' => 'assets/js/composer/*.js',
+        'assets/js/bitstream-timeline.js' => 'assets/js/timeline/*.js',
     ];
     $src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . $rel);
     foreach (isset($dirs[$rel]) ? glob(BITSTREAM_PLUGIN_PATH . $dirs[$rel]) : [] as $file) {
@@ -956,7 +957,7 @@ assert_test("Security C3: share debug page, its log file and the public test pag
 
 // One service worker script URL everywhere (two URLs for one scope swap workers mid-navigation).
 $sec_loc = BitStream_Client_Data::get_localized_data();
-$sec_tl_js = file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js');
+$sec_tl_js = bs_src('assets/js/bitstream-timeline.js');
 assert_test("Service worker: scripts get the same worker URL and scope as the head registration", $sec_loc['sw_url'] === BitStream_PWA_Manager::service_worker_url() && strpos($sec_loc['sw_url'], 'v=') !== false && $sec_loc['sw_scope'] === BitStream_PWA_Manager::service_worker_scope());
 assert_test("Service worker: the push button never registers its own worker URL", strpos($sec_tl_js, "?bitstream_sw=main") === false && strpos($sec_tl_js, 'bitstream_ajax.sw_url') !== false);
 
@@ -2033,7 +2034,7 @@ $e5_css = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstre
 preg_match('/\.bitstream-single-wrapper \.bit-card \{[^}]*\}/', $e5_css, $e5_single);
 assert_test("5e: the single-bit card uses the surface and border tokens", !empty($e5_single) && strpos($e5_single[0], 'var(--bitstream-surface)') !== false && !preg_match('/#[0-9a-f]{3,6}\b|\bwhite\b/i', $e5_single[0]), $e5_single[0] ?? '');
 assert_test("5e: no CSS rule uses the old literal red", strpos($e5_css, 'rgba(200, 30, 30') === false && strpos($e5_css, 'rgba(200,30,30') === false);
-$e5_tl = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js');
+$e5_tl = (string) bs_src('assets/js/bitstream-timeline.js');
 assert_test("5e: the dead comment-styling pass is gone", strpos($e5_tl, 'applyCommentStyles') === false && strpos($e5_tl, '#64748b') === false);
 $e5_up = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-uploader.js');
 assert_test("5e: the uploader no longer looks for removed markup", strpos($e5_up, 'bitstream-media-remove') === false && strpos($e5_up, 'bitstream-media-progress-container') === false);
@@ -2066,7 +2067,7 @@ echo "\n";
 // Code nothing reaches (AUDIT.md 5g)
 echo "Testing code nothing reaches (AUDIT.md 5g)...\n";
 $g5_settings = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-settings.js');
-$g5_timeline = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js');
+$g5_timeline = (string) bs_src('assets/js/bitstream-timeline.js');
 assert_test("5g: the one-click preset endpoint and its unused script are gone", !method_exists('BitStream_Rebit_Mappings_Ajax', 'handle_add_rebit_preset') && !has_action('wp_ajax_bitstream_add_rebit_preset') && strpos($g5_settings, 'addPreset') === false && strpos($g5_settings, 'presetsShelf') === false);
 assert_test("5g: the bottom nav script only looks for buttons the page prints", strpos($g5_timeline, 'bs-nav-drafts') === false && strpos($g5_timeline, 'bs-nav-compose') === false);
 echo "\n";
@@ -2205,7 +2206,7 @@ echo "\n";
 // What modules offer each other (AUDIT.md 5q)
 echo "Testing what modules offer each other (AUDIT.md 5q)...\n";
 $q5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'bitstream.php');
-assert_test("5q: BitStream's scripts do not need jQuery", strpos($q5_main, "'jquery'") === false && strpos((string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-timeline.js'), 'jQuery') === false);
+assert_test("5q: BitStream's scripts do not need jQuery", strpos($q5_main, "'jquery'") === false && strpos((string) bs_src('assets/js/bitstream-timeline.js'), 'jQuery') === false);
 $q5_src = '';
 foreach (['editor', 'uploader', 'lightbox', 'cropper', 'appearance'] as $q5_f) { $q5_src .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-' . $q5_f . '.js'); }
 assert_test("5q: no exports nothing calls (Editor text helpers, Media internals, Lightbox open/close, Cropper.close, setColorScheme)", !preg_match('/^\s*(getTextContent|setTextContent|getExistingAttachmentIds|getPreviewElement|renderMultiplePreviews|openWithVideo|close):/m', $q5_src) && strpos($q5_src, 'BitStream.setColorScheme') === false);

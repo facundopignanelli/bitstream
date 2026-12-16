@@ -117,7 +117,14 @@ class BitStream_Plugin
             $composer_parts[] = 'bitstream-composer-' . $part;
         }
         wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $composer_parts), bitstream_asset_version('assets/js/bitstream-composer.js'), true);
-        wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-timeline.js'), true);
+        // The timeline's parts (assets/js/timeline/), run by bitstream-timeline.js when it loads.
+        $timeline_parts = [];
+        foreach (['share', 'media', 'push', 'nav'] as $part) {
+            $file = 'assets/js/timeline/timeline-' . $part . '.js';
+            wp_register_script('bitstream-timeline-' . $part, BITSTREAM_PLUGIN_URL . $file, ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version($file), true);
+            $timeline_parts[] = 'bitstream-timeline-' . $part;
+        }
+        wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $timeline_parts), bitstream_asset_version('assets/js/bitstream-timeline.js'), true);
         wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], bitstream_asset_version('assets/js/bitstream-embeds.js'), true);
         wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-settings.js'), true);
         wp_register_script('bitstream-appearance', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-appearance.js', [], bitstream_asset_version('assets/js/bitstream-appearance.js'), true);

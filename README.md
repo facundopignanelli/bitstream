@@ -269,7 +269,7 @@ A full map of every file, class, hook and test is kept in **[ARCHITECTURE.md](AR
   - [assets/js/bitstream.js](assets/js/bitstream.js) — Lightweight bootstrap router.
   - [assets/js/bitstream-composer.js](assets/js/bitstream-composer.js) — Inline composer core; its parts (edit/quote, moods, emoji picker, link preview, media, lists, sharing, saving) are in [assets/js/composer/](assets/js/composer/).
   - [assets/js/bitstream-editor.js](assets/js/bitstream-editor.js) — Contenteditable micro-editor with hashtag autocomplete.
-  - [assets/js/bitstream-timeline.js](assets/js/bitstream-timeline.js) — Feed scrolling, share popovers, and timestamp toggling.
+  - [assets/js/bitstream-timeline.js](assets/js/bitstream-timeline.js) — Feed scrolling, comments and card buttons; sharing, media, push and the mobile nav are in [assets/js/timeline/](assets/js/timeline/).
   - [assets/js/bitstream-uploader.js](assets/js/bitstream-uploader.js) — Multi-part chunked media uploader.
   - [assets/js/bitstream-lightbox.js](assets/js/bitstream-lightbox.js) — Fullscreen media gallery.
   - [assets/js/bitstream-cropper.js](assets/js/bitstream-cropper.js) — Canvas-based image cropper.
