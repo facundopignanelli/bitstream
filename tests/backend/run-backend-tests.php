@@ -328,6 +328,7 @@ assert_test("RSS feed outputs XML declaration", strpos($feed_output, '<?xml vers
 assert_test("RSS feed outputs rss 2.0 namespace", strpos($feed_output, '<rss version="2.0"') !== false);
 assert_test("RSS feed contains BitStream channel title", strpos($feed_output, '<title>BitStream') !== false);
 assert_test("RSS feed contains atom link", strpos($feed_output, 'atom:link') !== false);
+assert_test("RSS feed declares the site's language", strpos($feed_output, '<language>' . get_bloginfo('language') . '</language>') !== false);
 
 // Query bits-only feed
 $bits_res = wp_remote_get($bs_internal_url . '/bitstream/feed/bits/', $internal_headers);

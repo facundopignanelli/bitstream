@@ -76,7 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Media uploaded by someone else can be shown in a bit but is no longer taken over by it: it is not re-attached to the bit, not deleted with it, and cropping it never deletes the original.
   - Link previews, share images and quote previews now check that you may edit (or read) the bit involved; share images must be real PNG files of at most 8 MB. Looking up an attachment's details from the composer requires permission to view it.
   - The share hand-off used after logging in only reads BitStream's own temporary data, and logged-out shares are rate-limited.
-- **RSS Feeds Published Author Emails**: BitStream's RSS feeds listed each author's account email address (or the site admin's). Items now name the author only. They also use the bit's real title and its correct publish time (it was the site's local time labelled as UTC), and password-protected bits are left out of the feeds.
+- **RSS Feeds Published Author Emails**: BitStream's RSS feeds listed each author's account email address (or the site admin's). Items now name the author only. They also use the bit's real title and its correct publish time (it was the site's local time labelled as UTC), password-protected bits are left out of the feeds, and the feeds declare the site's language instead of always `en-US`.
 - **Password-Protected Bits Were Shown in Full**:
   - The feed, highlighted bits, hashtag pages, "load more" and quotes of them showed a password-protected bit's text and mood. They now show the password form, and quotes say "This bit is password protected."
   - Their comments (and comment form) were shown below the password form; they are now hidden with the rest of the bit.

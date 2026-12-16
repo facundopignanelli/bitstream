@@ -110,7 +110,7 @@ class BitStream_RSS_Feeds {
         <title><?php echo esc_html($feed_title); ?></title>
         <link><?php echo esc_url($site_url); ?></link>
         <description><?php echo esc_html($feed_description); ?></description>
-        <language><?php echo esc_html(get_option('rss_language', 'en-US')); ?></language>
+        <language><?php echo esc_html(get_bloginfo('language')); ?></language>
         <lastBuildDate><?php echo esc_html(mysql2date('D, d M Y H:i:s +0000', get_lastpostmodified('GMT'), false)); ?></lastBuildDate>
         <atom:link href="<?php echo esc_url(home_url('/bitstream/feed' . ($type !== 'all' ? '/' . $type : '') . '/')); ?>" rel="self" type="application/rss+xml" />
         
