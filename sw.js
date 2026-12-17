@@ -142,6 +142,56 @@ self.addEventListener('activate', event => {
 // is one): on a weak connection the app shows the feed instead of a blank screen.
 const NAVIGATION_TIMEOUT_MS = 4000;
 
+// The site's accent for the offline page, read from the feed's <meta name="theme-color"> each
+// time the feed loads and kept in its own small cache. It is not printed into this script: a
+// colour change would then count as a new service worker and reinstall it in every browser.
+// The cache name has no "bitstream-" prefix, so updates and the logout purge keep it (it holds
+// nothing private), and the offline page keeps the colour exactly when the feed copy is gone.
+const THEME_CACHE = 'bs-offline-theme';
+const THEME_KEY = 'theme.json';
+
+function rememberTheme(response) {
+  return response.text().then(html => {
+    const meta = html.match(/<meta[^>]+name=["']theme-color["'][^>]*>/i);
+    const color = meta && meta[0].match(/content=["'](#[0-9a-f]{6}|#[0-9a-f]{3})["']/i);
+    if (!color) return null;
+    return caches.open(THEME_CACHE).then(cache => cache.put(THEME_KEY, new Response(JSON.stringify({ accent: color[1] }), {
+      headers: { 'Content-Type': 'application/json' }
+    })));
+  }).catch(() => {});
+}
+
+// '#fff' or '#111', whichever reads better on the colour (as BitStream_Colors::contrast_color()).
+function contrastText(hex) {
+  let h = hex.slice(1);
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const lum = [0, 2, 4].map(i => {
+    const x = parseInt(h.substr(i, 2), 16) / 255;
+    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  });
+  const l = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2];
+  return (1.05 / (l + 0.05)) >= ((l + 0.05) / 0.0555) ? '#fff' : '#111';
+}
+
+function offlinePage() {
+  return caches.open(THEME_CACHE)
+    .then(cache => cache.match(THEME_KEY))
+    .then(saved => saved ? saved.json() : null)
+    .catch(() => null)
+    .then(theme => {
+      const accent = theme && /^#[0-9a-f]{3,6}$/i.test(theme.accent) ? theme.accent : '#fff';
+      const text = accent === '#fff' ? '#111' : contrastText(accent);
+      return new Response(
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="' + (theme ? accent : '#000') + '"><title>BitStream</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#000;color:#e5e5ea;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center;box-sizing:border-box}h1{font-size:1.4rem;margin:0 0 0.5rem 0;color:#fff}p{color:#98989f;font-size:0.95rem;line-height:1.5;margin:0 0 1.5rem 0}button{background:' + accent + ';color:' + text + ';border:none;padding:12px 28px;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer}</style></head><body><div><h1>Cannot Connect to BitStream</h1><p>Please check your connection and try again.</p><button onclick="window.location.reload()">Retry</button></div></body></html>',
+        {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        }
+      );
+    });
+}
+
 // The page from the network, using the preloaded response when the browser started one.
 function networkNavigation(event) {
   return Promise.resolve(event.preloadResponse)
@@ -177,21 +227,14 @@ self.addEventListener('fetch', event => {
     const network = networkNavigation(event).then(response => {
       if (response && response.status === 200 && response.type === 'basic') {
         const responseToCache = response.clone();
+        const responseForTheme = response.clone();
         event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(FEED_PATH, responseToCache)).catch(() => {}));
+        event.waitUntil(rememberTheme(responseForTheme));
       }
       return response;
     });
     // Keep the worker alive until the network answers, even after the saved copy was shown.
     event.waitUntil(network.catch(() => {}));
-
-    const offlinePage = () => new Response(
-      '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BitStream</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#000;color:#e5e5ea;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center;box-sizing:border-box}h1{font-size:1.4rem;margin:0 0 0.5rem 0;color:#fff}p{color:#98989f;font-size:0.95rem;line-height:1.5;margin:0 0 1.5rem 0}button{background:#fff;color:#111;border:none;padding:12px 28px;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer}</style></head><body><div><h1>Cannot Connect to BitStream</h1><p>Please check your connection and try again.</p><button onclick="window.location.reload()">Retry</button></div></body></html>',
-      {
-        status: 503,
-        statusText: 'Service Unavailable',
-        headers: { 'Content-Type': 'text/html; charset=utf-8' }
-      }
-    );
 
     event.respondWith(
       caches.match(FEED_PATH).then(cachedFeed => {

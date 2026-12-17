@@ -2542,6 +2542,9 @@ assert_test("Glitch: chunk uploads are retried after a lost connection", strpos(
 // The installed app does not wait forever for a slow network.
 $sp_sw = (string) bs_src('sw.js');
 assert_test("Smooth: the service worker uses navigation preload and falls back to the saved feed after a timeout", strpos($sp_sw, 'navigationPreload.enable()') !== false && strpos($sp_sw, 'NAVIGATION_TIMEOUT_MS') !== false && strpos($sp_sw, 'event.preloadResponse') !== false);
+// Site colours must not be printed into the worker script: changing them would reinstall it in every browser.
+$sp_pwa_src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'includes/class-pwa-manager.php');
+assert_test("Smooth: the offline page takes the accent from the feed's theme-color, not from the worker script", strpos($sp_sw, "THEME_CACHE = 'bs-offline-theme'") !== false && strpos($sp_sw, 'rememberTheme(') !== false && strpos($sp_sw, 'BITSTREAM_ACCENT') === false && strpos($sp_pwa_src, 'ACCENT') === false);
 
 wp_delete_user($sp_author);
 wp_delete_user($sp_subscriber);
