@@ -14,6 +14,8 @@
  *                                          returns a function that stops listening.
  * - BitStream.twemojiBase()                base URL of the pinned Twemoji image release.
  * - BitStream.emojiFallback(img)           show the emoji as text if its Twemoji image fails.
+ * - BitStream.applyMediaDeterrents(scope)  no download / picture-in-picture buttons on videos and
+ *                                          no dragging images out, inside scope (default document).
  * - BitStream.escapeHtml(str)              escape text for use in HTML or an attribute value.
  * - BitStream.lockScroll(lock)             lock (true) or release (false) page scrolling; counted,
  *                                          so nested dialogs only release it when the last closes.
@@ -233,6 +235,18 @@
             span.className = 'bitstream-native-emoji';
             span.textContent = alt;
             img.replaceWith(span);
+        });
+    };
+
+    window.BitStream.applyMediaDeterrents = function (scope) {
+        const root = scope || document;
+        root.querySelectorAll('video, audio').forEach(mediaEl => {
+            mediaEl.setAttribute('controlsList', 'nodownload noplaybackrate');
+            mediaEl.setAttribute('disablepictureinpicture', '');
+            mediaEl.disablePictureInPicture = true;
+        });
+        root.querySelectorAll('img').forEach(img => {
+            img.addEventListener('dragstart', (event) => event.preventDefault());
         });
     };
 })();

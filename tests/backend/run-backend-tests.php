@@ -56,6 +56,25 @@ function assert_test($description, $condition, $failure_details = '') {
 /**
  * Source of a file and of the module files split out of it (for checks that read code).
  */
+/**
+ * Register BitStream's styles and scripts again, for the current user (registration depends on
+ * who is logged in: writers get the composer's files).
+ */
+function bs_reregister_assets() {
+    foreach (array_keys(wp_styles()->registered) as $handle) {
+        if (strpos($handle, 'bitstream-css') === 0 || $handle === 'bitstream-embeds') {
+            wp_deregister_style($handle);
+        }
+    }
+    foreach (array_keys(wp_scripts()->registered) as $handle) {
+        if (strpos($handle, 'bitstream-') === 0 && $handle !== 'bitstream-block') {
+            wp_dequeue_script($handle);
+            wp_deregister_script($handle);
+        }
+    }
+    BitStream_Plugin::get_instance()->register_global_assets();
+}
+
 function bs_src($rel) {
     $dirs = [
         'includes/class-shortcodes.php' => 'includes/shortcodes/*.php',
@@ -2217,9 +2236,9 @@ $q5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'bitstream.php');
 assert_test("5q: BitStream's scripts do not need jQuery", strpos($q5_main, "'jquery'") === false && strpos((string) bs_src('assets/js/bitstream-timeline.js'), 'jQuery') === false);
 // The main stylesheet is its parts, in cascade order (and the service worker precaches each one).
 $q5_parts = array_map(static function ($file) { return basename($file, '.css'); }, glob(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream/*.css'));
-if (!wp_style_is('bitstream-css', 'registered')) {
-    BitStream_Plugin::get_instance()->register_global_assets();
-}
+// As a writer, who gets every part (visitors get fewer: see "Speed and smoothness" below).
+wp_set_current_user(1);
+bs_reregister_assets();
 $q5_deps = wp_styles()->registered['bitstream-css']->deps ?? [];
 $q5_expected = array_map(static function ($part) { return 'bitstream-css-' . $part; }, BitStream_Plugin::STYLE_PARTS);
 $q5_sw = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'sw.js');
@@ -2400,6 +2419,134 @@ foreach ($d5_posts as $d5_pid) {
 }
 wp_delete_user($d5_author);
 wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Speed and smoothness (2026-12-17)
+// -----------------------------------------------------------------------------
+echo "Testing speed and smoothness changes...\n";
+$sp_suffix = wp_generate_password(6, false, false);
+$sp_author = wp_insert_user(['user_login' => 'sp_author_' . $sp_suffix, 'user_pass' => wp_generate_password(), 'user_email' => 'sp_author_' . $sp_suffix . '@example.com', 'role' => 'author']);
+$sp_subscriber = wp_insert_user(['user_login' => 'sp_sub_' . $sp_suffix, 'user_pass' => wp_generate_password(), 'user_email' => 'sp_sub_' . $sp_suffix . '@example.com', 'role' => 'subscriber']);
+
+// Who gets which files.
+$sp_script_deps = static function ($handle) {
+    $seen = [];
+    $walk = static function ($h) use (&$walk, &$seen) {
+        $item = wp_scripts()->registered[$h] ?? null;
+        foreach ($item ? $item->deps : [] as $dep) {
+            if (!isset($seen[$dep])) {
+                $seen[$dep] = true;
+                $walk($dep);
+            }
+        }
+    };
+    $walk($handle);
+    return array_keys($seen);
+};
+$sp_writer_parts = array_map(static function ($p) { return 'bitstream-css-' . $p; }, BitStream_Plugin::WRITER_STYLE_PARTS);
+$sp_reader_parts = array_map(static function ($p) { return 'bitstream-css-' . $p; }, array_values(array_diff(BitStream_Plugin::STYLE_PARTS, BitStream_Plugin::WRITER_STYLE_PARTS)));
+
+foreach ([0 => 'visitor', $sp_subscriber => 'subscriber'] as $sp_uid => $sp_who) {
+    wp_set_current_user($sp_uid);
+    bs_reregister_assets();
+    $sp_css = wp_styles()->registered['bitstream-css']->deps ?? [];
+    $sp_js = $sp_script_deps('bitstream-js');
+    assert_test("Speed: a $sp_who gets the reading stylesheets only, in cascade order", array_values(array_intersect($sp_css, $sp_reader_parts)) === $sp_reader_parts && !array_intersect($sp_css, $sp_writer_parts), implode(',', $sp_css));
+    assert_test("Speed: a $sp_who gets no composer or settings scripts", in_array('bitstream-timeline', $sp_js, true) && !in_array('bitstream-composer', $sp_js, true) && !in_array('bitstream-cropper', $sp_js, true) && !in_array('bitstream-settings', $sp_js, true), implode(',', $sp_js));
+}
+wp_set_current_user($sp_author);
+bs_reregister_assets();
+$sp_css = wp_styles()->registered['bitstream-css']->deps ?? [];
+$sp_all = array_map(static function ($p) { return 'bitstream-css-' . $p; }, BitStream_Plugin::STYLE_PARTS);
+assert_test("Speed: a writer gets every stylesheet, in cascade order", array_values(array_intersect($sp_css, $sp_all)) === $sp_all, implode(',', $sp_css));
+assert_test("Speed: the writer and admin scripts load after bitstream-js", in_array('bitstream-js', $sp_script_deps('bitstream-writer'), true) && in_array('bitstream-composer', $sp_script_deps('bitstream-writer'), true) && in_array('bitstream-settings', $sp_script_deps('bitstream-admin'), true));
+
+// The script data and the role scripts are added only where bitstream-js is used.
+$sp_plugin = BitStream_Plugin::get_instance();
+$sp_plugin->enqueue_role_scripts();
+assert_test("Speed: pages without BitStream get no bitstream_ajax data (no nonces built)", !wp_scripts()->get_data('bitstream-js', 'data') && !wp_script_is('bitstream-writer', 'enqueued'));
+$sp_roles = [];
+foreach ([0 => 'visitor', $sp_author => 'author', 1 => 'admin'] as $sp_uid => $sp_who) {
+    wp_set_current_user($sp_uid);
+    bs_reregister_assets();
+    wp_enqueue_script('bitstream-js');
+    $sp_plugin->enqueue_role_scripts();
+    $sp_roles[$sp_who] = [
+        'data' => strpos((string) wp_scripts()->get_data('bitstream-js', 'data'), 'var bitstream_ajax') !== false,
+        'writer' => wp_script_is('bitstream-writer', 'enqueued'),
+        'admin' => wp_script_is('bitstream-admin', 'enqueued'),
+    ];
+}
+assert_test("Speed: bitstream-js gets its data; writer scripts only for writers, settings only for admins", $sp_roles === [
+    'visitor' => ['data' => true, 'writer' => false, 'admin' => false],
+    'author' => ['data' => true, 'writer' => true, 'admin' => false],
+    'admin' => ['data' => true, 'writer' => true, 'admin' => true],
+], wp_json_encode($sp_roles));
+bs_reregister_assets();
+
+// Every script is in one of the lists (the release bundles are built from them).
+$sp_listed = array_merge(BitStream_Plugin::READER_SCRIPTS, BitStream_Plugin::WRITER_SCRIPTS, BitStream_Plugin::ADMIN_SCRIPTS);
+$sp_files = array_map(static function ($f) { return substr($f, strlen(BITSTREAM_PLUGIN_PATH)); }, array_merge(glob(BITSTREAM_PLUGIN_PATH . 'assets/js/*.js'), glob(BITSTREAM_PLUGIN_PATH . 'assets/js/*/*.js')));
+$sp_missing = array_values(array_diff($sp_files, $sp_listed, ['assets/js/bitstream-block.js']));
+assert_test("Speed: every script is in READER_, WRITER_ or ADMIN_SCRIPTS, once", !$sp_missing && count($sp_listed) === count(array_unique($sp_listed)) && !array_diff($sp_listed, $sp_files), implode(',', $sp_missing));
+assert_test("Speed: no minified bundles in a development copy (only the release zip has them)", !BitStream_Plugin::use_bundles());
+
+// Load More continues after the last bit shown.
+wp_set_current_user($sp_author);
+$sp_bits = [];
+foreach (['2001-01-01 10:00:00', '2001-01-01 10:00:00', '2001-01-01 10:00:00', '2000-12-31 10:00:00', '2000-12-30 10:00:00'] as $sp_i => $sp_date) {
+    $sp_bits[] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $sp_author, 'post_content' => 'Cursor bit ' . $sp_i . ' ' . $sp_suffix, 'post_date' => $sp_date]);
+}
+$sp_ids = static function ($html) {
+    preg_match_all('/<article id="bit-(\d+)"/', (string) $html, $m);
+    return array_map('intval', $m[1]);
+};
+// Newest first; bits from the same second by ID (newest first).
+$sp_order = [$sp_bits[2], $sp_bits[1], $sp_bits[0], $sp_bits[3], $sp_bits[4]];
+$sp_p1 = $sp_ids(bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 2, 'per_page' => 2, 'before_id' => $sp_order[0]], 0)['raw'] ?? '');
+$sp_p2 = $sp_ids(bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 3, 'per_page' => 2, 'before_id' => end($sp_p1)], 0)['raw'] ?? '');
+assert_test("Smooth: Load More continues right after the last bit shown, also between bits of the same second", $sp_p1 === [$sp_order[1], $sp_order[2]] && $sp_p2 === [$sp_order[3], $sp_order[4]], wp_json_encode([$sp_p1, $sp_p2, $sp_order]));
+// A bit posted meanwhile does not shift the next page (with page numbers it repeated a bit).
+$sp_new = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $sp_author, 'post_content' => 'Cursor bit new ' . $sp_suffix, 'post_date' => '2001-01-01 10:00:00']);
+$sp_p1b = $sp_ids(bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 2, 'per_page' => 2, 'before_id' => $sp_order[0]], 0)['raw'] ?? '');
+assert_test("Smooth: a bit posted while reading does not repeat one on the next page", $sp_p1b === $sp_p1, wp_json_encode($sp_p1b));
+$sp_pw = $sp_ids(bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 2, 'per_page' => 2, 'before_id' => $sp_order[0], 'filter_search' => 'Cursor bit'], 0)['raw'] ?? '');
+assert_test("Smooth: the cursor works with filters (search)", $sp_pw === [$sp_order[1], $sp_order[2]], wp_json_encode($sp_pw));
+$sp_args = BitStream_Feed_Query::build_args(BitStream_Feed_Query::read_filters([], 'filter_'), 10, 1, 0, 999999999);
+assert_test("Smooth: an unknown before_id falls back to page numbers", !isset($sp_args[BitStream_Feed_Query::BEFORE_VAR]));
+foreach (array_merge($sp_bits, [$sp_new]) as $sp_id) {
+    wp_delete_post($sp_id, true);
+}
+
+// Fresh nonces for long-open pages.
+$sp_refresh = bs_sec_ajax([bitstream_component('session_ajax'), 'handle_refresh_nonces'], [], $sp_author);
+$sp_keys = array_keys($sp_refresh['data'] ?? []);
+assert_test("Glitch: bitstream_refresh_nonces sends the user's nonces, under the bitstream_ajax keys", !empty($sp_refresh['success']) && $sp_keys === array_keys(BitStream_Client_Data::NONCE_ACTIONS) && wp_verify_nonce($sp_refresh['data']['like_nonce'], 'bitstream_like_nonce') && !array_diff($sp_keys, array_keys(BitStream_Client_Data::get_localized_data())), wp_json_encode($sp_refresh));
+assert_test("Glitch: bitstream_refresh_nonces is for logged-in users only", has_action('wp_ajax_bitstream_refresh_nonces') && !has_action('wp_ajax_nopriv_bitstream_refresh_nonces'));
+$sp_ajax_js = (string) bs_src('assets/js/bitstream-ajax.js');
+assert_test("Glitch: BitStream.ajax refreshes expired nonces and repeats the request once", strpos($sp_ajax_js, "'bitstream_refresh_nonces'") !== false && strpos($sp_ajax_js, 'isNonceFailure(response.status, text)') !== false && strpos((string) bs_src('assets/js/bitstream-uploader.js'), 'error.nonceExpired') !== false);
+
+// Unfinished uploads cannot be listed or downloaded.
+$sp_root = trailingslashit(get_temp_dir()) . 'bs-chunks-' . $sp_suffix;
+wp_mkdir_p($sp_root . '/7');
+$sp_protect = new ReflectionMethod('BitStream_Media_Ajax', 'protect_chunk_folders');
+$sp_protect->setAccessible(true);
+$sp_protect->invoke(null, $sp_root, $sp_root . '/7');
+assert_test("Security: the upload chunk folders get an index.php and a deny-all .htaccess", file_exists($sp_root . '/index.php') && file_exists($sp_root . '/7/index.php') && strpos((string) @file_get_contents($sp_root . '/.htaccess'), 'Require all denied') !== false);
+foreach ([$sp_root . '/7/index.php', $sp_root . '/index.php', $sp_root . '/.htaccess'] as $sp_f) { @unlink($sp_f); }
+@rmdir($sp_root . '/7');
+@rmdir($sp_root);
+assert_test("Glitch: chunk uploads are retried after a lost connection", strpos((string) bs_src('assets/js/bitstream-uploader.js'), '{ retries: 4 }') !== false);
+
+// The installed app does not wait forever for a slow network.
+$sp_sw = (string) bs_src('sw.js');
+assert_test("Smooth: the service worker uses navigation preload and falls back to the saved feed after a timeout", strpos($sp_sw, 'navigationPreload.enable()') !== false && strpos($sp_sw, 'NAVIGATION_TIMEOUT_MS') !== false && strpos($sp_sw, 'event.preloadResponse') !== false);
+
+wp_delete_user($sp_author);
+wp_delete_user($sp_subscriber);
+wp_set_current_user(0);
+bs_reregister_assets();
 echo "\n";
 
 // -----------------------------------------------------------------------------

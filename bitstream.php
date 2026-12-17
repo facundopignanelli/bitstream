@@ -66,9 +66,25 @@ class BitStream_Plugin
 {
     /**
      * The main stylesheet's files (assets/css/bitstream/<part>.css), in cascade order.
-     * sw.js precaches the same list.
+     * sw.js precaches the same list; tools/build/assets.mjs bundles it (keep it a one-line list).
      */
-    const STYLE_PARTS = ['base', 'composer', 'modals', 'mobile-nav', 'card-actions', 'settings', 'rebit-mappings', 'settings-common', 'cropper', 'mobile-composer', 'gallery-lightbox', 'share-image', 'moods', 'emoji-picker', 'cards', 'toasts'];
+    const STYLE_PARTS = ['base', 'composer', 'modals', 'mobile-nav', 'card-actions', 'appearance', 'settings', 'rebit-mappings', 'settings-common', 'cropper', 'mobile-composer', 'gallery-lightbox', 'share-image', 'moods', 'card-text', 'emoji-picker', 'cards', 'toasts'];
+
+    /** STYLE_PARTS only people who can write bits need (composer, settings, ReBit mappings). */
+    const WRITER_STYLE_PARTS = ['composer', 'settings', 'rebit-mappings', 'settings-common', 'mobile-composer', 'moods', 'emoji-picker'];
+
+    /**
+     * Scripts, in load order. Everyone gets READER_SCRIPTS (the last one, bitstream.js, is the
+     * `bitstream-js` handle); people who can write bits also get WRITER_SCRIPTS, administrators
+     * ADMIN_SCRIPTS. Handles: see script_handle() (e.g. bitstream-timeline, bitstream-composer-edit).
+     * tools/build/assets.mjs bundles each list (keep them one-line lists).
+     */
+    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
+    const WRITER_SCRIPTS = ['assets/js/bitstream-cropper.js', 'assets/js/bitstream-uploader.js', 'assets/js/bitstream-editor.js', 'assets/js/composer/composer-edit.js', 'assets/js/composer/composer-emoji-picker.js', 'assets/js/composer/composer-moods.js', 'assets/js/composer/composer-link.js', 'assets/js/composer/composer-media.js', 'assets/js/composer/composer-lists.js', 'assets/js/composer/composer-share.js', 'assets/js/composer/composer-submit.js', 'assets/js/bitstream-composer.js'];
+    const ADMIN_SCRIPTS = ['assets/js/settings/settings-icon-picker.js', 'assets/js/settings/settings-mapping-list.js', 'assets/js/bitstream-settings.js', 'assets/js/bitstream-colors-settings.js'];
+
+    /** Minified bundles made by tools/build/assets.mjs (only in the release zip). */
+    const BUILD_DIR = 'assets/build/';
 
     private $components = [];
     private static $instance = null;
@@ -83,6 +99,10 @@ class BitStream_Plugin
         self::$instance = $this;
         add_action('wp_enqueue_scripts', [$this, 'register_global_assets'], 5);
         add_action('admin_enqueue_scripts', [$this, 'register_global_assets'], 5);
+        // bitstream-js is a footer script; the head hooks cover a theme that prints it early.
+        foreach (['wp_print_scripts', 'wp_print_footer_scripts', 'admin_print_scripts', 'admin_print_footer_scripts'] as $hook) {
+            add_action($hook, [$this, 'enqueue_role_scripts'], 1);
+        }
         if (did_action('plugins_loaded')) {
             $this->init();
         } else {
@@ -91,7 +111,12 @@ class BitStream_Plugin
     }
 
     /**
-     * Register global CDN assets
+     * Register BitStream's styles and scripts (enqueue `bitstream-css` and `bitstream-js`).
+     *
+     * Visitors get the reading parts only; writers and administrators also get theirs (see
+     * is_writer() and enqueue_role_scripts()). The release zip contains minified bundles of each
+     * list (assets/build/, made by tools/build/assets.mjs), used unless SCRIPT_DEBUG is on; a
+     * development copy has no bundles and loads the source files.
      */
     public function register_global_assets()
     {
@@ -102,63 +127,115 @@ class BitStream_Plugin
         // Prefixed handle avoids clashing with themes/plugins registering 'font-awesome'. See includes/class-font-awesome.php.
         BitStream_Font_Awesome::register_style();
 
-        // The main stylesheet, with Font Awesome and the social embed card styles. Enqueue it by handle:
-        // `bitstream-css` has no file of its own and loads the files of assets/css/bitstream/ in cascade order.
-        wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], bitstream_asset_version('assets/css/bitstream-embeds.css'));
-        $style_parts = [];
-        foreach (self::STYLE_PARTS as $part) {
-            $file = 'assets/css/bitstream/' . $part . '.css';
-            wp_register_style('bitstream-css-' . $part, BITSTREAM_PLUGIN_URL . $file, [], bitstream_asset_version($file));
-            $style_parts[] = 'bitstream-css-' . $part;
-        }
-        wp_register_style('bitstream-css', false, array_merge(['bitstream-font-awesome', 'bitstream-embeds'], $style_parts), BITSTREAM_VERSION);
+        $writer = self::is_writer();
+        $bundles = self::use_bundles();
 
-        // Register separate modular scripts
-        wp_register_script('bitstream-ajax', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-ajax.js', [], bitstream_asset_version('assets/js/bitstream-ajax.js'), true);
-        wp_register_script('bitstream-helpers', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-helpers.js', [], bitstream_asset_version('assets/js/bitstream-helpers.js'), true);
-        wp_register_script('bitstream-notify', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-notify.js', ['bitstream-helpers'], bitstream_asset_version('assets/js/bitstream-notify.js'), true);
-        wp_register_script('bitstream-lightbox', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-lightbox.js', [], bitstream_asset_version('assets/js/bitstream-lightbox.js'), true);
-        wp_register_script('bitstream-cropper', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-cropper.js', ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version('assets/js/bitstream-cropper.js'), true);
-        wp_register_script('bitstream-uploader', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-uploader.js', ['bitstream-notify'], bitstream_asset_version('assets/js/bitstream-uploader.js'), true);
-        wp_register_script('bitstream-editor', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-editor.js', ['bitstream-helpers'], bitstream_asset_version('assets/js/bitstream-editor.js'), true);
-        // The composer's parts (assets/js/composer/), run in order by BitStream.Composer.init().
-        $composer_parts = [];
-        foreach (['edit', 'emoji-picker', 'moods', 'link', 'media', 'lists', 'share', 'submit'] as $part) {
-            $file = 'assets/js/composer/composer-' . $part . '.js';
-            wp_register_script('bitstream-composer-' . $part, BITSTREAM_PLUGIN_URL . $file, ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version($file), true);
-            $composer_parts[] = 'bitstream-composer-' . $part;
+        // The social embed card styles, and the main stylesheet (with Font Awesome and the embed styles).
+        // Enqueue it by handle: `bitstream-css` loads the files of assets/css/bitstream/ in cascade order.
+        if ($bundles) {
+            self::register_bundle_style('bitstream-embeds', 'bitstream-embeds.min.css', []);
+            self::register_bundle_style('bitstream-css', $writer ? 'bitstream.min.css' : 'bitstream-reader.min.css', ['bitstream-font-awesome', 'bitstream-embeds']);
+        } else {
+            wp_register_style('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/css/bitstream-embeds.css', [], bitstream_asset_version('assets/css/bitstream-embeds.css'));
+            $style_parts = [];
+            foreach (self::STYLE_PARTS as $part) {
+                if (!$writer && in_array($part, self::WRITER_STYLE_PARTS, true)) {
+                    continue;
+                }
+                $file = 'assets/css/bitstream/' . $part . '.css';
+                wp_register_style('bitstream-css-' . $part, BITSTREAM_PLUGIN_URL . $file, [], bitstream_asset_version($file));
+                $style_parts[] = 'bitstream-css-' . $part;
+            }
+            wp_register_style('bitstream-css', false, array_merge(['bitstream-font-awesome', 'bitstream-embeds'], $style_parts), BITSTREAM_VERSION);
         }
-        wp_register_script('bitstream-composer', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-composer.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $composer_parts), bitstream_asset_version('assets/js/bitstream-composer.js'), true);
-        // The timeline's parts (assets/js/timeline/), run by bitstream-timeline.js when it loads.
-        $timeline_parts = [];
-        foreach (['share', 'media', 'push', 'nav'] as $part) {
-            $file = 'assets/js/timeline/timeline-' . $part . '.js';
-            wp_register_script('bitstream-timeline-' . $part, BITSTREAM_PLUGIN_URL . $file, ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version($file), true);
-            $timeline_parts[] = 'bitstream-timeline-' . $part;
-        }
-        wp_register_script('bitstream-timeline', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-timeline.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $timeline_parts), bitstream_asset_version('assets/js/bitstream-timeline.js'), true);
-        wp_register_script('bitstream-embeds', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-embeds.js', [], bitstream_asset_version('assets/js/bitstream-embeds.js'), true);
-        // Methods of BitStream.Settings (assets/js/settings/), merged in by bitstream-settings.js.
-        $settings_parts = [];
-        foreach (['icon-picker', 'mapping-list'] as $part) {
-            $file = 'assets/js/settings/settings-' . $part . '.js';
-            wp_register_script('bitstream-settings-' . $part, BITSTREAM_PLUGIN_URL . $file, ['bitstream-ajax', 'bitstream-notify'], bitstream_asset_version($file), true);
-            $settings_parts[] = 'bitstream-settings-' . $part;
-        }
-        wp_register_script('bitstream-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-settings.js', array_merge(['bitstream-ajax', 'bitstream-notify'], $settings_parts), bitstream_asset_version('assets/js/bitstream-settings.js'), true);
-        wp_register_script('bitstream-appearance', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-appearance.js', [], bitstream_asset_version('assets/js/bitstream-appearance.js'), true);
-        wp_register_script('bitstream-colors-settings', BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-colors-settings.js', [], bitstream_asset_version('assets/js/bitstream-colors-settings.js'), true);
 
-        // Register main bootstrap script with all modules as dependencies
-        wp_register_script(
-            'bitstream-js',
-            BITSTREAM_PLUGIN_URL . 'assets/js/bitstream.js',
-            ['bitstream-twemoji', 'bitstream-embeds', 'bitstream-lightbox', 'bitstream-cropper', 'bitstream-uploader', 'bitstream-editor', 'bitstream-composer', 'bitstream-timeline', 'bitstream-settings', 'bitstream-colors-settings', 'bitstream-appearance'],
-            bitstream_asset_version('assets/js/bitstream.js'),
-            true
-        );
+        // Scripts: `bitstream-js` (bitstream.js, after the other reading scripts), then
+        // `bitstream-writer` and `bitstream-admin` (enqueued with it by enqueue_role_scripts()).
+        if ($bundles) {
+            self::register_bundle_script('bitstream-js', 'bitstream-reader.min.js', ['bitstream-twemoji']);
+            self::register_bundle_script('bitstream-writer', 'bitstream-writer.min.js', ['bitstream-js']);
+            self::register_bundle_script('bitstream-admin', 'bitstream-admin.min.js', ['bitstream-js', 'bitstream-writer']);
+        } else {
+            $last = self::register_script_chain(self::READER_SCRIPTS, ['bitstream-twemoji']);
+            $last = self::register_script_chain(self::WRITER_SCRIPTS, [$last]);
+            wp_register_script('bitstream-writer', false, [$last], BITSTREAM_VERSION, true);
+            $last = self::register_script_chain(self::ADMIN_SCRIPTS, ['bitstream-writer']);
+            wp_register_script('bitstream-admin', false, [$last], BITSTREAM_VERSION, true);
+        }
+    }
 
-        wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Client_Data::get_localized_data());
+    /**
+     * Whether the current user can write bits (and so needs the composer's styles and scripts).
+     * Filter `bitstream_load_writer_assets` to change it.
+     */
+    public static function is_writer()
+    {
+        return (bool) apply_filters('bitstream_load_writer_assets', is_user_logged_in() && current_user_can('edit_posts'));
+    }
+
+    /** Whether to load the minified bundles (present in the release zip, off with SCRIPT_DEBUG). */
+    public static function use_bundles()
+    {
+        $use = !(defined('SCRIPT_DEBUG') && SCRIPT_DEBUG) && file_exists(BITSTREAM_PLUGIN_PATH . self::BUILD_DIR . 'bitstream-reader.min.js');
+        return (bool) apply_filters('bitstream_use_asset_bundles', $use);
+    }
+
+    private static function register_bundle_style($handle, $file, $deps)
+    {
+        wp_register_style($handle, BITSTREAM_PLUGIN_URL . self::BUILD_DIR . $file, $deps, bitstream_asset_version(self::BUILD_DIR . $file));
+    }
+
+    private static function register_bundle_script($handle, $file, $deps)
+    {
+        wp_register_script($handle, BITSTREAM_PLUGIN_URL . self::BUILD_DIR . $file, $deps, bitstream_asset_version(self::BUILD_DIR . $file), true);
+    }
+
+    /**
+     * Handle of a source script: bitstream.js is `bitstream-js`; others are their file name,
+     * prefixed with "bitstream-" when it is not already (composer-edit.js → bitstream-composer-edit).
+     */
+    public static function script_handle($file)
+    {
+        $name = basename($file, '.js');
+        if ($name === 'bitstream') {
+            return 'bitstream-js';
+        }
+        return strpos($name, 'bitstream-') === 0 ? $name : 'bitstream-' . $name;
+    }
+
+    /**
+     * Register source scripts so each loads after the one before it. Returns the last handle.
+     */
+    private static function register_script_chain(array $files, array $deps)
+    {
+        $handle = '';
+        foreach ($files as $file) {
+            $handle = self::script_handle($file);
+            wp_register_script($handle, BITSTREAM_PLUGIN_URL . $file, $deps, bitstream_asset_version($file), true);
+            $deps = [$handle];
+        }
+        return $handle;
+    }
+
+    /**
+     * Just before scripts print, when `bitstream-js` is on the page: give it its data
+     * (`bitstream_ajax`; building it creates nonces and reads settings, which other pages don't
+     * need) and add the writer and administrator scripts for the people who use them.
+     */
+    public function enqueue_role_scripts()
+    {
+        if (!wp_script_is('bitstream-js', 'enqueued')) {
+            return;
+        }
+        if (!wp_scripts()->get_data('bitstream-js', 'data')) {
+            wp_localize_script('bitstream-js', 'bitstream_ajax', BitStream_Client_Data::get_localized_data());
+        }
+        if (self::is_writer()) {
+            wp_enqueue_script('bitstream-writer');
+        }
+        if (current_user_can('manage_options')) {
+            wp_enqueue_script('bitstream-admin');
+        }
     }
 
     /**
@@ -198,7 +275,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-likes.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-moods.php';
         // AJAX endpoints, one class per area.
-        foreach (['composer', 'media', 'feed', 'link-preview', 'rebit-mappings'] as $endpoint) {
+        foreach (['composer', 'media', 'feed', 'link-preview', 'rebit-mappings', 'session'] as $endpoint) {
             require_once BITSTREAM_PLUGIN_PATH . 'includes/ajax/class-' . $endpoint . '-ajax.php';
         }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-shortcodes.php';
@@ -255,6 +332,7 @@ class BitStream_Plugin
         $this->components['feed_ajax'] = new BitStream_Feed_Ajax();
         $this->components['link_preview_ajax'] = new BitStream_Link_Preview_Ajax();
         $this->components['rebit_mappings_ajax'] = new BitStream_Rebit_Mappings_Ajax();
+        $this->components['session_ajax'] = new BitStream_Session_Ajax();
         $this->components['shortcodes'] = new BitStream_Shortcodes();
         $this->components['composer_form'] = new BitStream_Composer_Form();
         $this->components['settings_page'] = new BitStream_Settings_Page();

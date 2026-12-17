@@ -369,24 +369,3 @@
     color: var(--bitstream-accent);
     font-weight: 700;
 }
-
-/* Twemoji inline image sizing */
-img.emoji {
-    height: 1.15em;
-    width: 1.15em;
-    margin: 0 .05em 0 .1em;
-    vertical-align: -0.1em;
-    display: inline-block;
-}
-
-/* Prevent flash of native system emojis before Twemoji parsing runs */
-.bit-card:not([data-emoji-parsed]) .bit-mood-status,
-.bit-card:not([data-emoji-parsed]) .bit-card-pure-mood {
-    opacity: 0 !important;
-}
-
-.bit-card[data-emoji-parsed] .bit-mood-status,
-.bit-card[data-emoji-parsed] .bit-card-pure-mood {
-    opacity: 1 !important;
-    transition: opacity 0.15s ease-in-out;
-}

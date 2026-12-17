@@ -137,7 +137,7 @@
         if (quoteButton) {
             event.preventDefault();
             const postId = quoteButton.dataset.postId;
-            if (postId && typeof window.BitStream.Composer.openQuote === 'function') {
+            if (postId && typeof window.BitStream.Composer?.openQuote === 'function') {
                 window.BitStream.Composer.openQuote(postId);
                 pulseIcon(quoteButton);
                 return;
@@ -166,7 +166,7 @@
         const postId = button.dataset.postId;
         const postType = (button.dataset.postType === 'rebit') ? 'rebit' : 'bit';
 
-        if (postId && typeof window.BitStream.Composer.openEdit === 'function') {
+        if (postId && typeof window.BitStream.Composer?.openEdit === 'function') {
             window.BitStream.Composer.openEdit(postId, postType);
             pulseIcon(button);
             return;
@@ -344,11 +344,27 @@
         });
     }
 
+    // How far below the screen the next page starts loading, so it is there before the reader
+    // reaches the end and the content below the feed (e.g. the theme footer) never jumps on screen.
+    const PRELOAD_MARGIN = '0px 0px 1500px 0px';
+    let scrollObserver = null;
+
+    // Watch the infinite-scroll trigger again: the observer reports at once if it is still near
+    // the screen (it only reports changes, so a short page would otherwise stop loading).
+    function rewatchScrollTrigger(trigger, delay) {
+        if (!scrollObserver || !trigger) return;
+        setTimeout(() => {
+            scrollObserver.unobserve(trigger);
+            scrollObserver.observe(trigger);
+        }, delay || 0);
+    }
+
     function loadNextPage() {
         const feed = document.querySelector('.bitstream-feed');
         if (!feed) return;
         const nextPage = parseInt(feed.dataset.page) + 1;
         const maxPage = parseInt(feed.dataset.maxPage);
+        const perPage = parseInt(feed.dataset.perPage || '10', 10) || 10;
         const loadMoreButton = document.getElementById('bitstream-load-more');
         const scrollTrigger = document.querySelector('.bitstream-scroll-trigger');
 
@@ -358,11 +374,22 @@
         if (loadMoreButton) {
             loadMoreButton.textContent = 'Loading…';
         }
+        if (scrollTrigger) {
+            scrollTrigger.classList.add('is-loading');
+            scrollTrigger.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>';
+            scrollTrigger.setAttribute('aria-busy', 'true');
+        }
+
+        // The page continues after the last bit shown (not at a page number), so a bit posted or
+        // deleted while reading neither repeats nor skips one.
+        const cards = feed.querySelectorAll(':scope > .bit-card[id^="bit-"]');
+        const lastCard = cards.length ? cards[cards.length - 1] : null;
 
         const formData = new FormData();
         formData.append('action', 'bitstream_load_more');
         formData.append('page', nextPage);
-        formData.append('per_page', feed.dataset.perPage || '10');
+        formData.append('before_id', lastCard ? lastCard.id.replace('bit-', '') : '0');
+        formData.append('per_page', String(perPage));
         formData.append('nonce', bitstream_ajax.load_more_nonce);
         formData.append('filter_type', feed.dataset.filterType || 'all');
         formData.append('filter_month', feed.dataset.filterMonth || '');
@@ -371,45 +398,47 @@
         formData.append('filter_emotion', feed.dataset.filterEmotion || '');
         formData.append('highlight_bit', feed.dataset.highlightBit || '0');
 
-        fetch(bitstream_ajax.ajax_url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            body: formData
-        })
-            .then(response => response.text())
+        const finish = (hasMore) => {
+            loading = false;
+            if (scrollTrigger) {
+                scrollTrigger.classList.remove('is-loading');
+                scrollTrigger.textContent = '';
+                scrollTrigger.removeAttribute('aria-busy');
+                if (!hasMore) scrollTrigger.style.display = 'none';
+            }
+            if (loadMoreButton) {
+                loadMoreButton.textContent = 'Load More';
+                if (!hasMore) loadMoreButton.style.display = 'none';
+            }
+        };
+
+        window.BitStream.ajax(null, formData, { responseType: 'text' })
             .then(html => {
                 const temp = document.createElement('div');
                 temp.innerHTML = html;
                 const newCards = temp.querySelectorAll(':scope > .bit-card');
 
                 newCards.forEach(card => {
+                    // Never show a bit twice (e.g. one already added by the composer).
+                    if (card.id && document.getElementById(card.id)) return;
                     feed.appendChild(card);
                 });
 
                 syncLikeButtonState(feed);
 
                 feed.dataset.page = nextPage;
-                loading = false;
-
                 initCommentToggles();
                 parseTimelineCards();
 
-                if (loadMoreButton) {
-                    loadMoreButton.textContent = 'Load More';
-                    if (nextPage >= maxPage) {
-                        loadMoreButton.style.display = 'none';
-                    }
-                }
-
-                if (scrollTrigger && nextPage >= maxPage) {
-                    scrollTrigger.style.display = 'none';
-                }
+                // A short page means there is nothing older left.
+                const hasMore = nextPage < maxPage && newCards.length >= perPage;
+                finish(hasMore);
+                if (hasMore) rewatchScrollTrigger(scrollTrigger);
             })
             .catch(() => {
-                loading = false;
-                if (loadMoreButton) {
-                    loadMoreButton.textContent = 'Load More';
-                }
+                finish(true);
+                // Infinite scroll: try again a little later (the observer will not fire by itself).
+                rewatchScrollTrigger(scrollTrigger, 4000);
             });
     }
 
@@ -423,17 +452,17 @@
 
         // Infinite scroll observer
         if (isInfiniteScroll && scrollTrigger) {
-            const observer = new IntersectionObserver((entries) => {
+            scrollObserver = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
                     if (entry.isIntersecting && !loading) {
                         loadNextPage();
                     }
                 });
             }, {
-                rootMargin: '100px'
+                rootMargin: PRELOAD_MARGIN
             });
 
-            observer.observe(scrollTrigger);
+            scrollObserver.observe(scrollTrigger);
         }
 
         // Load more click
@@ -592,7 +621,7 @@
     window.BitStream.Timeline = {
         init: function () {
             highlightFromQueryParams();
-            window.BitStream.Media.applyMediaDeterrents(document);
+            window.BitStream.applyMediaDeterrents(document);
             initCommentToggles();
             ctx.initMediaSession(document);
             ctx.makeEmbedsResponsive();

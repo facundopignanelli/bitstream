@@ -49,6 +49,23 @@ class BitStream_Media_Ajax
     }
 
     /**
+     * Unfinished uploads sit in the public uploads folder: keep them from being listed (an empty
+     * index.php in each folder above the random upload ids) or served at all where the server
+     * reads .htaccess (Apache, LiteSpeed).
+     */
+    private static function protect_chunk_folders($root, $user_dir)
+    {
+        foreach ([$root, $user_dir] as $dir) {
+            if (!file_exists($dir . '/index.php')) {
+                @file_put_contents($dir . '/index.php', "<?php\n// Silence is golden.\n");
+            }
+        }
+        if (!file_exists($root . '/.htaccess')) {
+            @file_put_contents($root . '/.htaccess', "# BitStream: unfinished uploads are never served.\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
+        }
+    }
+
+    /**
      * Before a new chunked upload: removes this user's unfinished uploads untouched for a day and
      * says whether another may start (at most MAX_PARALLEL_UPLOADS active in the last hour), so
      * abandoned or parallel uploads cannot fill the disk between weekly cleanups.
@@ -172,6 +189,9 @@ class BitStream_Media_Ajax
             }
             if (!wp_mkdir_p($chunk_dir)) {
                 wp_send_json_error('Could not prepare upload folder.');
+            }
+            if ($chunk_index === 0) {
+                self::protect_chunk_folders(trailingslashit($uploads['basedir']) . 'bitstream-chunks', dirname($chunk_dir));
             }
 
             $chunk_path = trailingslashit($chunk_dir) . sprintf('%06d.part', $chunk_index);

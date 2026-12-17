@@ -16,6 +16,7 @@ class BitStream_Feed_Ajax
         add_action('wp_ajax_bitstream_load_more', [$this, 'handle_load_more']);
         add_action('wp_ajax_nopriv_bitstream_load_more', [$this, 'handle_load_more']);
         add_action('wp_ajax_bitstream_get_quote_preview', [$this, 'handle_get_quote_preview']);
+        add_filter('posts_where', ['BitStream_Feed_Query', 'filter_where_before'], 10, 2);
     }
 
     /**
@@ -35,7 +36,8 @@ class BitStream_Feed_Ajax
 
         $filters = BitStream_Feed_Query::read_filters($_POST, 'filter_');
         $highlight_id = isset($_POST['highlight_bit']) ? intval($_POST['highlight_bit']) : 0;
-        $query_args = BitStream_Feed_Query::build_args($filters, $per_page, $page, $highlight_id);
+        $before_id = isset($_POST['before_id']) ? absint($_POST['before_id']) : 0;
+        $query_args = BitStream_Feed_Query::build_args($filters, $per_page, $page, $highlight_id, $before_id);
 
         $q = new WP_Query($query_args);
 

@@ -1395,6 +1395,37 @@ commit `6499731`.
 
 ---
 
+## 6. Speed, smoothness and glitches (audit 2026-12-17)
+
+Measured on the dev site as a logged-out visitor: the server rendered the feed in ~34 ms with 26
+queries (fine), but every BitStream page loaded 29 scripts and 17 stylesheets (~660 KB unminified),
+mobile layout shift was 0.37 ("poor" is > 0.25), and long-open pages broke after their nonces
+expired. All fixed 2026-12-17; backend tests "Speed and smoothness", E2E `23-speed-and-smoothness`.
+
+- [x] **Visitors downloaded the writer's tools** (composer, cropper, uploader, editor, settings:
+  ~300 KB JS, ~125 KB CSS). *Fixed:* reading / writer / admin lists in `bitstream.php`; visitors'
+  BitStream files went from 661 KB to 264 KB (source), 117 KB minified.
+- [x] **No minified build.** *Fixed:* `tools/build/assets.mjs` bundles each list into the release
+  zip only (a development copy keeps loading the sources, so bundles can never be stale).
+- [x] **Work on every page of the site**: `bitstream_ajax` (10 nonces, settings) was built on every
+  front-end and admin page; with no `[bitstream]` page, `get_feed_page_url()` read every page and
+  post on every request (the "not found" result was never saved). *Fixed:* data only where
+  `bitstream-js` loads; one LIKE query; the fallback address is cached too.
+- [x] **Infinite scroll pushed the footer down on screen** (mobile CLS 0.37): loading started 100 px
+  before the end. *Fixed:* 1 500 px ahead, spinner, re-check after each page, retry after errors.
+  Mobile CLS now 0, desktop 0.03 (was 0.07).
+- [x] **Load More repeated or skipped bits** when one was posted or deleted while reading (page
+  numbers), and never removed duplicates. *Fixed:* continues after the last bit shown
+  (`before_id`, ties by ID); duplicates skipped.
+- [x] **Expired nonces in long-open pages / the installed app**: everything failed with "-1".
+  *Fixed:* `bitstream_refresh_nonces` + one automatic retry; refresh when returning after 6 hours.
+- [x] **One lost chunk failed a large upload.** *Fixed:* up to 4 retries with backoff.
+- [x] **Upload chunks in a public folder** with no index / deny rules. *Fixed.*
+- [x] **Installed app: no network timeout** (blank screen on weak connections), no navigation
+  preload. *Fixed:* saved feed after 4 s; preload enabled.
+- [ ] Hosting (not the plugin): the dev site serves HTTP/1.1 without `Cache-Control` on static
+  files. Enable HTTP/2 and long-lived caching of versioned assets in nginx.
+
 ## Plan
 
 **Phase 1 — security** *(done 2026-12-15)*: C1–C4 and all High items above, with 28 new backend

@@ -16,6 +16,9 @@ class BitStream_Feed_Query
 {
     const TYPES = ['all', 'bits', 'rebits', 'emotions'];
 
+    /** WP_Query argument set by build_args() for a Load More page: ['date' => post_date, 'id' => ID]. */
+    const BEFORE_VAR = 'bitstream_before';
+
     /**
      * Read and sanitise the filters from a request array.
      *
@@ -50,17 +53,26 @@ class BitStream_Feed_Query
      * @param int   $per_page
      * @param int   $paged
      * @param int   $highlight_id Show only this bit (a shared link to one bit).
+     * @param int   $before_id    Load More: the last bit shown. The page starts right after it
+     *                            (instead of at $paged), so bits posted or deleted meanwhile
+     *                            neither repeat nor skip a bit.
      */
-    public static function build_args(array $filters, $per_page, $paged, $highlight_id = 0)
+    public static function build_args(array $filters, $per_page, $paged, $highlight_id = 0, $before_id = 0)
     {
         $args = [
             'post_type' => 'bit',
             'post_status' => 'publish',
             'posts_per_page' => (int) $per_page,
             'paged' => max(1, (int) $paged),
-            'orderby' => 'date',
-            'order' => 'DESC',
+            // ID breaks ties between bits posted in the same second, so every page agrees on the order.
+            'orderby' => ['date' => 'DESC', 'ID' => 'DESC'],
         ];
+
+        $before = $before_id > 0 ? get_post((int) $before_id) : null;
+        if ($before && $before->post_type === 'bit') {
+            $args['paged'] = 1;
+            $args[self::BEFORE_VAR] = ['date' => $before->post_date, 'id' => (int) $before->ID];
+        }
 
         if ($highlight_id > 0) {
             $args['p'] = (int) $highlight_id;
@@ -113,5 +125,24 @@ class BitStream_Feed_Query
         }
 
         return $args;
+    }
+
+    /**
+     * `posts_where` filter: limit a query with BEFORE_VAR to bits older than that bit (same order
+     * as build_args(): date, then ID).
+     */
+    public static function filter_where_before($where, $query)
+    {
+        $before = $query->get(self::BEFORE_VAR);
+        if (!is_array($before) || empty($before['date']) || empty($before['id'])) {
+            return $where;
+        }
+        global $wpdb;
+        return $where . $wpdb->prepare(
+            " AND ({$wpdb->posts}.post_date < %s OR ({$wpdb->posts}.post_date = %s AND {$wpdb->posts}.ID < %d))",
+            $before['date'],
+            $before['date'],
+            (int) $before['id']
+        );
     }
 }

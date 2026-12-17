@@ -249,7 +249,9 @@
         previewEl.appendChild(grid);
     }
 
-    function sendAjaxFormData(formData, onProgress) {
+    // One POST with upload progress. Rejects with err.retryable set when the request may be
+    // sent again (lost connection, server busy or failing) and err.nonceExpired for "-1".
+    function sendAjaxFormDataOnce(formData, onProgress) {
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open('POST', bitstream_ajax.ajax_url, true);
@@ -259,31 +261,63 @@
                 xhr.upload.addEventListener('progress', onProgress);
             }
 
+            const fail = (message, flags) => reject(Object.assign(new Error(message || 'Upload failed.'), flags || {}));
+
             xhr.onreadystatechange = () => {
-                if (xhr.readyState !== 4) {
-                    return;
+                if (xhr.readyState !== 4 || xhr.status === 0) {
+                    return; // status 0: network error, reported by onerror
                 }
 
+                if (window.BitStream.isNonceFailure(xhr.status, xhr.responseText)) {
+                    fail('Upload failed.', { nonceExpired: true });
+                    return;
+                }
                 if (xhr.status < 200 || xhr.status >= 300) {
-                    reject(new Error('Upload failed.'));
+                    fail('Upload failed.', { retryable: xhr.status >= 500 || xhr.status === 408 || xhr.status === 429 });
                     return;
                 }
 
                 try {
                     const response = JSON.parse(xhr.responseText || '{}');
                     if (!response.success) {
-                        reject(new Error(response.data || 'Upload failed.'));
+                        fail(response.data || 'Upload failed.');
                         return;
                     }
                     resolve(response.data || {});
                 } catch (error) {
-                    reject(new Error('Upload failed.'));
+                    fail('Upload failed.');
                 }
             };
 
-            xhr.onerror = () => reject(new Error('Upload failed.'));
-            xhr.send(formData);
+            xhr.onerror = () => fail('Upload failed. Check your connection.', { retryable: true });
+            xhr.send(window.BitStream.freshenNonces(formData));
         });
+    }
+
+    /**
+     * POST to admin-ajax.php. An expired nonce is refreshed and the request sent once more.
+     * options.retries: how many more times to send it after a lost connection or a server error
+     * (only for requests that are safe to repeat, like one chunk of a large upload), waiting
+     * 1 s, 2 s, 4 s… in between.
+     */
+    async function sendAjaxFormData(formData, onProgress, options) {
+        const retries = (options && options.retries) || 0;
+        let nonceRefreshed = false;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                return await sendAjaxFormDataOnce(formData, onProgress);
+            } catch (error) {
+                if (error.nonceExpired && !nonceRefreshed && await window.BitStream.refreshNonces()) {
+                    nonceRefreshed = true;
+                    attempt--;
+                    continue;
+                }
+                if (!error.retryable || attempt >= retries) {
+                    throw error;
+                }
+                await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
+            }
+        }
     }
 
     function createUploadId() {
@@ -344,7 +378,7 @@
                 const chunkPercent = event.loaded / event.total;
                 const overallPercent = Math.max(1, Math.min(99, Math.round(((index + chunkPercent) / totalChunks) * 100)));
                 updateProgress(overallPercent, (mimeType.startsWith('video/') ? 'Uploading video... ' : 'Uploading... ') + overallPercent + '%');
-            });
+            }, { retries: 4 }); // a chunk is saved by its number, so sending it again is safe
 
             if (response && !response.partial) {
                 if (typeof updateProgress === 'function') {
@@ -355,18 +389,6 @@
         }
 
         throw new Error('Upload did not finish.');
-    }
-
-    function applyMediaDeterrents(scope) {
-        const root = scope || document;
-        root.querySelectorAll('video, audio').forEach(mediaEl => {
-            mediaEl.setAttribute('controlsList', 'nodownload noplaybackrate');
-            mediaEl.setAttribute('disablepictureinpicture', '');
-            mediaEl.disablePictureInPicture = true;
-        });
-        root.querySelectorAll('img').forEach(img => {
-            img.addEventListener('dragstart', (event) => event.preventDefault());
-        });
     }
 
     // A rebit has one image; a bit adds the new files to the ones already attached (up to bitstream_ajax.max_media).
@@ -595,7 +617,6 @@
         getExistingAttachments: getExistingAttachments,
         updateAttachmentsList: updateAttachmentsList,
         uploadMultipleFiles: uploadMultipleFiles,
-        applyMediaDeterrents: applyMediaDeterrents,
         openMediaLibrary: openMediaLibrary,
     };
 })();

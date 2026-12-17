@@ -413,6 +413,19 @@
     margin-top: 20px;
 }
 
+/* Shown while the next page loads (normally off screen: loading starts well before the end). */
+.bitstream-scroll-trigger.is-loading {
+    height: auto;
+    padding: 1rem 0 1.5rem;
+    text-align: center;
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-scroll-trigger.is-loading i,
+.bitstream-scroll-trigger.is-loading svg.svg-inline--fa {
+    font-size: 1.25rem;
+}
+
 /* Enhanced comment animation */
 .bit-comments {
     max-height: 0;

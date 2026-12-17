@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Documentation & Tooling
 - **Credits & Third-Party Services**: README section crediting every bundled library and Twemoji's graphics, and disclosing every external service BitStream contacts (link previews, social embed sources, media hosts, jsDelivr, browser push services) with when it is used, what data is sent, and terms/privacy links.
-- **Vendor Sync & Release Tooling** (developers): `tools/vendor/vendor.json` pins every bundled library; `node tools/vendor/sync.mjs` rebuilds `assets/vendor/` from npm and `--outdated` reports available updates; `tools/build-zip.sh` builds the distributable zip using `.distignore` and enforces the WordPress.org 10 MB limit.
+- **Vendor Sync & Release Tooling** (developers): `tools/vendor/vendor.json` pins every bundled library; `node tools/vendor/sync.mjs` rebuilds `assets/vendor/` from npm and `--outdated` reports available updates; `tools/build-zip.sh` builds the distributable zip using `.distignore`, adds minified asset bundles (`tools/build/assets.mjs`, esbuild) and enforces the WordPress.org 10 MB limit.
 - **Modular Code** (developers): the large files are split by concern. PHP: the AJAX handlers become one class per area in `includes/ajax/` plus domain classes (media, likes, moods, share images); the shortcodes, content display and PWA classes gain `includes/shortcodes/`, `includes/display/` and `includes/pwa/`. JavaScript: the composer, timeline and settings scripts load their parts from `assets/js/composer/`, `assets/js/timeline/` and `assets/js/settings/`. CSS: `assets/css/bitstream.css` is replaced by one file per component in `assets/css/bitstream/`; keep enqueuing (or dequeuing) the `bitstream-css` handle, which now loads them in order. `ARCHITECTURE.md` maps every file.
 
 ### Changed
@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BitStream Only Loads on BitStream Pages**: Its styles, scripts and app tags are no longer added to every page of the site — only to bit pages, the bit archive, pages with a BitStream shortcode and `/bitstream/` addresses (a shortcode placed elsewhere, e.g. in a widget, still loads them). It also no longer overwrites the site's global `$`. Developers can widen the detection with the `bitstream_is_bitstream_request` filter.
 - **No jQuery Needed**: BitStream's scripts no longer depend on jQuery, so its pages no longer load it unless the theme or another plugin does.
 - **Smaller Pages for Visitors**: The list of every hashtag used on the site is no longer sent to visitors on every page (only writers need it, for autocomplete).
+- **Faster Feed for Readers**: Visitors and subscribers no longer download the composer, image cropper, uploader and settings (about two thirds of BitStream's code); writers get the composer, administrators the settings. The installable plugin also ships minified bundles — one stylesheet and one script for readers — instead of about 45 separate files (developers: the source files load when `SCRIPT_DEBUG` is on; filters `bitstream_load_writer_assets` and `bitstream_use_asset_bundles`; the composer and settings scripts are the `bitstream-writer` and `bitstream-admin` handles).
+- **Less Work on Other Pages**: Pages without BitStream no longer create its security tokens or read its settings, and on sites where no page holds the `[bitstream]` feed, every page view no longer reads every page and post looking for it.
 - **Smaller Plugin Package**: README screenshots moved out of the plugin into `.wordpress-org/`, shrinking the installable plugin from ~23 MB to under 1 MB.
 
 #### Posting & Managing Bits
@@ -69,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 #### Security & Privacy
+- **Unfinished Uploads Could Be Listed**: Parts of large uploads still in progress are kept in the uploads folder; on servers that list folder contents they could be found and downloaded. The folder now has an empty index and a deny-all `.htaccess`.
 - **Security Hardening**:
   - Files shared to the installed app (Web Share Target) are checked against WordPress's allowed upload types again, only images and videos are kept, and share requests started by other websites are refused.
   - Push notification subscriptions are only accepted for the browsers' push services (Chrome/Edge, Firefox, Safari, Windows); requests are rate-limited, existing subscribers are never pushed out when the list is full, and notifications are sent with WordPress's safe HTTP API. Developers can extend the accepted services with the `bitstream_push_service_hosts` filter. Sites behind a reverse proxy or CDN can pass the visitor's real IP to these limits with the `bitstream_client_ip` filter.
@@ -87,6 +90,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Offline Cache**: The app's offline cache only keeps BitStream's own files and WordPress core files, one copy of each and a bounded number, is renewed on every plugin update, and is deleted after logging out, so a logged-in feed is not left on a shared device. The app no longer removes other plugins' service workers, and *Settings → Advanced → Force update* only removes BitStream's caches and service worker instead of every one on the site.
 
 #### Installed App & Sharing
+- **Long-Open Pages Stopped Working**: After a page or the installed app had been open for about a day, likes, Load More, posting and uploads failed because WordPress's security tokens had expired. BitStream now gets fresh ones and repeats the action, and refreshes them when you come back to a page open for hours.
+- **Blank Screen on a Weak Connection**: The installed app waited for the network for as long as it took before showing anything. Opening it now shows the last saved feed after 4 seconds on a slow connection (as it already did offline) and starts loading the page while the app starts up.
 - **Installable App Not Working for Visitors**: The service worker failed to register on BitStream pages ("The script resource is behind a redirect"), so the app could not be installed or work offline for visitors who had not registered it before. Its address was HTML-encoded inside a script, which broke the URL and triggered a redirect.
 - **Pages Hanging After Posting**: After posting in the installed app, the timeline sometimes never finished loading while the service worker was active. The page and the push-notification button registered the service worker under two different addresses, so each replaced the other mid-navigation. Both now use the same address.
 - **Shared Text and Links**: Text and links shared to the installed app now arrive as they were sent:
@@ -99,6 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Push Notifications**: Two visitors subscribing at the same moment can no longer overwrite each other's subscription, notifications for bits with five or more images no longer show the gallery's "+N" counter as text, and deactivating BitStream no longer leaves pending push tasks scheduled.
 
 #### Composer & Editing
+- **Large Uploads Failing on a Brief Connection Drop**: A large video is sent in 5 MB parts; one part lost to a network hiccup failed the whole upload. Each part is now retried up to four times.
 - **Leaving While Editing Unpublished a Bit**: Leaving or closing the page while editing a published or scheduled bit auto-saved the unfinished text and turned the bit back into a draft. Only drafts are auto-saved now; for other bits the browser asks before leaving.
 - **Text After a "<" Disappeared**: Everything between a `<` and the next `>` in a bit (e.g. "x<y … I <3 it") was silently dropped on saving, and tags typed in the text were turned into formatting. Bit text is now kept exactly as typed.
 - **Posting a Quote With a Link Failed**: Quoting a bit while also attaching a link that has a preview image stopped with a server error and left a half-saved post.
@@ -115,6 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Link Preview Images With Relative Paths**: Pages that give their preview image as a relative path (e.g. `img.png` on `/blog/post`) got a broken image.
 
 #### Feed, Links & Filters
+- **Infinite Scroll Jumps and Repeats**: The next bits started loading only at the very end of the feed, so the footer appeared and was then pushed down the screen; they now load well before the end, with a spinner if you get there first. A bit posted or deleted while scrolling no longer makes the next page repeat or skip a bit, the same bit is never shown twice, and loading resumes after a lost connection.
 - **Feeds Not at /bitstream/**: When the `[bitstream]` feed was on another page, links to quoted bits, hashtags, comments, the single bit's *Back* link and notification clicks opened `/bitstream/` instead of the feed.
 - **Slow Page After Every Save**: Publishing a bit, uploading media or saving any post made BitStream forget where its feed page is, so the next page view read every page and post on the site to find it again. Only saving a page or post does that now.
 - **Deleting the Bit You Were Viewing**: Deleting a bit from its own page, or right after posting it (when the feed shows only that bit), reloaded the same address and showed "not found" or "No Bits found for this filter". It now returns to the feed.

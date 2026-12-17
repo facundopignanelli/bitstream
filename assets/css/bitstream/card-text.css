@@ -1,0 +1,50 @@
+/* ==========================================================================
+   CARD TEXT & IMAGES — Twemoji sizing, the mood line's fade-in once emoji are parsed, wrapping of
+   long text and image copy protection. Loaded for everyone (moods.css and emoji-picker.css are
+   only for writers).
+   ========================================================================== */
+
+/* Twemoji inline image sizing */
+img.emoji {
+    height: 1.15em;
+    width: 1.15em;
+    margin: 0 .05em 0 .1em;
+    vertical-align: -0.1em;
+    display: inline-block;
+}
+
+/* Prevent flash of native system emojis before Twemoji parsing runs */
+.bit-card:not([data-emoji-parsed]) .bit-mood-status,
+.bit-card:not([data-emoji-parsed]) .bit-card-pure-mood {
+    opacity: 0 !important;
+}
+
+.bit-card[data-emoji-parsed] .bit-mood-status,
+.bit-card[data-emoji-parsed] .bit-card-pure-mood {
+    opacity: 1 !important;
+    transition: opacity 0.15s ease-in-out;
+}
+
+/* Fix text overflow for very long bits, ensuring card and highlight boundary wraps correctly */
+.bit-card-content,
+.bit-card-pure-mood,
+.bitstream-quoted-preview {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Prevent downloading/copying of images */
+.bitstream-lightbox img,
+.bitstream-lightbox-media,
+.bit-card-content img:not(.emoji),
+.bit-rebit-preview img:not(.emoji),
+.bitstream-quoted-preview img:not(.emoji),
+.bitstream-gallery-item img,
+.bitstream-media-preview-item img {
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    -khtml-user-select: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+    user-select: none !important;
+}

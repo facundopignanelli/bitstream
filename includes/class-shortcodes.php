@@ -26,30 +26,32 @@ class BitStream_Shortcodes
             $cached_url = get_option('bitstream_feed_page_url', '');
 
             if (empty($cached_url)) {
-                $candidates = get_posts([
-                    'post_type' => ['page', 'post'],
-                    'post_status' => 'publish',
-                    'posts_per_page' => -1,
-                    'fields' => 'ids',
-                    'no_found_rows' => true,
-                ]);
+                // Only posts whose text mentions the shortcode are read, in one query.
+                global $wpdb;
+                $candidates = $wpdb->get_results(
+                    "SELECT ID, post_content FROM {$wpdb->posts}
+                     WHERE post_type IN ('page', 'post') AND post_status = 'publish'
+                       AND post_content LIKE '%[bitstream%'
+                     ORDER BY post_date DESC"
+                ) ?: [];
 
-                foreach ($candidates as $candidate_id) {
-                    $content = get_post_field('post_content', $candidate_id);
+                foreach ($candidates as $candidate) {
+                    $content = (string) $candidate->post_content;
                     if ($content && has_shortcode($content, 'bitstream')) {
                         if (strpos($content, 'mode="preview"') !== false || strpos($content, "mode='preview'") !== false) {
                             continue;
                         }
-                        $cached_url = get_permalink($candidate_id);
+                        $cached_url = get_permalink((int) $candidate->ID);
                         break;
                     }
                 }
 
                 if (empty($cached_url)) {
                     $cached_url = home_url('/bitstream/');
-                } else {
-                    update_option('bitstream_feed_page_url', $cached_url);
                 }
+                // Saved found or not, so the search runs again only after a page or post changes
+                // (clear_feed_page_url_cache()).
+                update_option('bitstream_feed_page_url', $cached_url);
             }
         }
 

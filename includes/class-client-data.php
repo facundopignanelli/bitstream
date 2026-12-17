@@ -15,17 +15,36 @@ class BitStream_Client_Data
     /**
      * Get common AJAX data for localization
      */
+    /**
+     * The nonces the scripts use, keyed as in `bitstream_ajax` (also sent fresh by the
+     * bitstream_refresh_nonces action when a long-open page's nonces have expired).
+     */
+    public static function nonces()
+    {
+        $nonces = [];
+        foreach (self::NONCE_ACTIONS as $key => $action) {
+            $nonces[$key] = wp_create_nonce($action);
+        }
+        return $nonces;
+    }
+
+    /** `bitstream_ajax` key => nonce action. */
+    const NONCE_ACTIONS = [
+        'like_nonce'             => 'bitstream_like_nonce',
+        'load_more_nonce'        => 'bitstream_load_more_nonce',
+        'og_fetch_nonce'         => 'bitstream_og_fetch_nonce',
+        'media_upload_nonce'     => 'bitstream_media_upload_nonce',
+        'media_crop_nonce'       => 'bitstream_media_crop_nonce',
+        'delete_post_nonce'      => 'bitstream_delete_post_nonce',
+        'composer_submit_nonce'  => 'bitstream_composer_submit_nonce',
+        'save_share_image_nonce' => 'bitstream_save_share_image_nonce',
+        'rebit_mappings_nonce'   => 'bitstream_rebit_mappings_nonce',
+    ];
+
     public static function get_localized_data()
     {
-        return [
+        return self::nonces() + [
             'ajax_url'           => admin_url('admin-ajax.php'),
-            'like_nonce'         => wp_create_nonce('bitstream_like_nonce'),
-            'load_more_nonce'    => wp_create_nonce('bitstream_load_more_nonce'),
-            'og_fetch_nonce'     => wp_create_nonce('bitstream_og_fetch_nonce'),
-            'media_upload_nonce' => wp_create_nonce('bitstream_media_upload_nonce'),
-            'media_crop_nonce'   => wp_create_nonce('bitstream_media_crop_nonce'),
-            'delete_post_nonce'  => wp_create_nonce('bitstream_delete_post_nonce'),
-            'composer_submit_nonce'=> wp_create_nonce('bitstream_composer_submit_nonce'),
             'feed_url'           => BitStream_Shortcodes::get_feed_page_url(),
             'composer_url'       => BitStream_Shortcodes::get_feed_page_url(),
             'plugin_url'         => BITSTREAM_PLUGIN_URL,
@@ -42,8 +61,6 @@ class BitStream_Client_Data
                 'html_to_image' => bitstream_vendor_url('html-to-image', 'html-to-image.js'),
             ],
             'font_awesome'       => BitStream_Font_Awesome::client_data(),
-            'save_share_image_nonce' => wp_create_nonce('bitstream_save_share_image_nonce'),
-            'rebit_mappings_nonce' => wp_create_nonce('bitstream_rebit_mappings_nonce'),
             'preset_moods'       => BitStream_Moods::PRESET_MOODS,
             'custom_moods'       => is_user_logged_in() ? (get_user_meta(get_current_user_id(), '_bitstream_custom_moods', true) ?: []) : [],
             // Only the composer's autocomplete uses it: visitors get none, writers the 500 most used.

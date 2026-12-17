@@ -7,12 +7,13 @@ document.addEventListener('DOMContentLoaded', function () {
         window.BitStream.notify('Content shared to BitStream!', { type: 'success' });
     }
 
-    // Initialize modules (all of them are dependencies of this script).
-    window.BitStream.Lightbox.init();
-    window.BitStream.Cropper.init();
-    window.BitStream.Composer.init();
-    window.BitStream.Timeline.init();
-    window.BitStream.Settings.init();
+    // Initialize modules. The composer, cropper and settings scripts only load for people who can
+    // use them (BitStream_Plugin::writer_script_handles()), so they are optional here.
+    ['Lightbox', 'Cropper', 'Composer', 'Timeline', 'Settings'].forEach(function (name) {
+        if (window.BitStream[name] && typeof window.BitStream[name].init === 'function') {
+            window.BitStream[name].init();
+        }
+    });
 });
 
 // UI helpers, shared through BitStream.UI (kept out of the global scope).

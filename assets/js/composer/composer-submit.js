@@ -38,7 +38,7 @@
             fd.append('save_as_draft', '1');
             fd.append('is_auto_draft', '1');
 
-            navigator.sendBeacon(bitstream_ajax.ajax_url, fd);
+            navigator.sendBeacon(bitstream_ajax.ajax_url, window.BitStream.freshenNonces(fd));
             ctx.composerFormIsDirty = false;
         });
 

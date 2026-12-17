@@ -86,6 +86,20 @@ Notes:
 - Browser tests run one at a time against the same site, so don't use the site while they run.
 - Screenshots of failures go to `test-results/` (or `BITSTREAM_E2E_OUTPUT_DIR`).
 
+## Scripts, styles and the release zip
+
+- BitStream's files are listed, in load order, in `bitstream.php`: `STYLE_PARTS` (with
+  `WRITER_STYLE_PARTS`, which visitors don't get) and `READER_SCRIPTS`, `WRITER_SCRIPTS`,
+  `ADMIN_SCRIPTS`. Add a new script or stylesheet to the right list, or the backend tests and the
+  release build fail.
+- Visitors get only the reading parts; keep anything they see (feed cards, the share popover,
+  the More sheet…) out of the writer files.
+- `npm run build:zip` makes the release zip. It adds minified bundles of those lists
+  (`tools/build/assets.mjs`, needs `npm install`) to the zip only; your working copy always loads
+  the source files, so there is nothing to rebuild while you work. To try the bundles on a test
+  site, run `node tools/build/assets.mjs` and delete `assets/build/` afterwards (it is
+  git-ignored); `SCRIPT_DEBUG` turns them off.
+
 ## Writing tests
 
 - **PHP behaviour** (AJAX handlers, permissions, rendering, data): add assertions to

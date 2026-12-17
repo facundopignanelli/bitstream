@@ -77,6 +77,7 @@ const ASSETS_TO_CACHE = [
   PLUGIN_PATH + 'assets/css/bitstream/modals.css',
   PLUGIN_PATH + 'assets/css/bitstream/mobile-nav.css',
   PLUGIN_PATH + 'assets/css/bitstream/card-actions.css',
+  PLUGIN_PATH + 'assets/css/bitstream/appearance.css',
   PLUGIN_PATH + 'assets/css/bitstream/settings.css',
   PLUGIN_PATH + 'assets/css/bitstream/rebit-mappings.css',
   PLUGIN_PATH + 'assets/css/bitstream/settings-common.css',
@@ -85,6 +86,7 @@ const ASSETS_TO_CACHE = [
   PLUGIN_PATH + 'assets/css/bitstream/gallery-lightbox.css',
   PLUGIN_PATH + 'assets/css/bitstream/share-image.css',
   PLUGIN_PATH + 'assets/css/bitstream/moods.css',
+  PLUGIN_PATH + 'assets/css/bitstream/card-text.css',
   PLUGIN_PATH + 'assets/css/bitstream/emoji-picker.css',
   PLUGIN_PATH + 'assets/css/bitstream/cards.css',
   PLUGIN_PATH + 'assets/css/bitstream/toasts.css',
@@ -129,9 +131,23 @@ self.addEventListener('activate', event => {
           }
         })
       );
-    }).then(() => self.clients.claim())
+    })
+      // Navigation preload: the page request starts while the worker is still starting up.
+      .then(() => self.registration.navigationPreload ? self.registration.navigationPreload.enable().catch(() => {}) : null)
+      .then(() => self.clients.claim())
   );
 });
+
+// How long opening the feed waits for the network before showing the saved copy (when there
+// is one): on a weak connection the app shows the feed instead of a blank screen.
+const NAVIGATION_TIMEOUT_MS = 4000;
+
+// The page from the network, using the preloaded response when the browser started one.
+function networkNavigation(event) {
+  return Promise.resolve(event.preloadResponse)
+    .catch(() => null)
+    .then(preloaded => preloaded || fetch(event.request));
+}
 
 self.addEventListener('fetch', event => {
   // Log share target requests for debugging
@@ -155,38 +171,53 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Network-first for BitStream page navigations to avoid serving stale HTML with expired nonces
+  // Network-first for the feed (fresh HTML and nonces), falling back to the saved copy when
+  // offline or when the network is too slow.
   if (event.request.mode === 'navigate' && isFeedPage(event.request.url)) {
+    const network = networkNavigation(event).then(response => {
+      if (response && response.status === 200 && response.type === 'basic') {
+        const responseToCache = response.clone();
+        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(FEED_PATH, responseToCache)).catch(() => {}));
+      }
+      return response;
+    });
+    // Keep the worker alive until the network answers, even after the saved copy was shown.
+    event.waitUntil(network.catch(() => {}));
+
+    const offlinePage = () => new Response(
+      '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BitStream</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#000;color:#e5e5ea;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center;box-sizing:border-box}h1{font-size:1.4rem;margin:0 0 0.5rem 0;color:#fff}p{color:#98989f;font-size:0.95rem;line-height:1.5;margin:0 0 1.5rem 0}button{background:#fff;color:#111;border:none;padding:12px 28px;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer}</style></head><body><div><h1>Cannot Connect to BitStream</h1><p>Please check your connection and try again.</p><button onclick="window.location.reload()">Retry</button></div></body></html>',
+      {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/html; charset=utf-8' }
+      }
+    );
+
     event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put(FEED_PATH, responseToCache);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(FEED_PATH).then(cachedFeed => {
-            if (cachedFeed) {
-              return cachedFeed;
-            }
-            return new Response(
-              '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BitStream</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#0d1117;color:#e2e8f0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center;box-sizing:border-box}h1{font-size:1.4rem;margin:0 0 0.5rem 0;color:#fff}p{color:#94a3b8;font-size:0.95rem;line-height:1.5;margin:0 0 1.5rem 0}button{background:#044389;color:#fff;border:none;padding:12px 28px;border-radius:12px;font-size:1rem;font-weight:600;cursor:pointer}</style></head><body><div><h1>Cannot Connect to BitStream</h1><p>Please check your connection or wait a moment for DNS propagation.</p><button onclick="window.location.reload()">Retry</button></div></body></html>',
-              {
-                status: 503,
-                statusText: 'Service Unavailable',
-                headers: { 'Content-Type': 'text/html; charset=utf-8' }
-              }
-            );
-          });
-        })
+      caches.match(FEED_PATH).then(cachedFeed => {
+        if (!cachedFeed) {
+          return network.catch(offlinePage);
+        }
+        // Only the plain feed (e.g. opening the app) may show the saved copy early: a link to a
+        // bit, a filter or the page after posting (?highlight_bit=) must wait for the real page.
+        const params = [...new URL(event.request.url).searchParams.keys()];
+        if (params.some(key => key !== 'pwa')) {
+          return network.catch(() => cachedFeed);
+        }
+        let timer;
+        const slow = new Promise(resolve => { timer = setTimeout(() => resolve(cachedFeed), NAVIGATION_TIMEOUT_MS); });
+        return Promise.race([network.catch(() => cachedFeed), slow]).finally(() => clearTimeout(timer));
+      })
     );
     return;
   }
-  
+
+  // Other pages in scope: let the network answer, through the preloaded response if any.
+  if (event.request.mode === 'navigate' && event.preloadResponse) {
+    event.respondWith(networkNavigation(event));
+    return;
+  }
+
   // Static assets: only same-origin BitStream plugin files and WordPress core (wp-includes)
   // CSS/JS/fonts are cached (stale-while-revalidate). Other plugins' and themes' files and
   // cross-origin requests are left to the browser's HTTP cache.

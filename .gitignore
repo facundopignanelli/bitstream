@@ -29,3 +29,5 @@ tests/.auth/
 
 
 /dist/
+# Minified bundles: made into the release zip only (tools/build/assets.mjs).
+/assets/build/

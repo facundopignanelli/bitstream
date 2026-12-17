@@ -1,0 +1,64 @@
+/* ==========================================================================
+   APPEARANCE CHOICE — the visitor's Auto / Light / Dark buttons in the desktop sidebar and the
+   mobile More sheet (bitstream-appearance.js). Loaded for everyone, unlike settings.css.
+   ========================================================================== */
+
+/* More sheet → Appearance: visitor light/dark choice (bitstream-appearance.js) */
+.bs-appearance-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--bitstream-surface-muted);
+}
+
+.bs-appearance-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    margin: 0;
+    padding: 0.5rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--bitstream-text-secondary);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bs-appearance-option[aria-pressed="true"] {
+    background: var(--bitstream-surface);
+    color: var(--bitstream-accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.bs-appearance-option:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.bs-appearance-option:focus-visible {
+    outline: 2px solid var(--bitstream-accent);
+    outline-offset: 1px;
+}
+
+.bitstream-appearance-panel-title {
+    margin: 0 0 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--bitstream-text-muted);
+}
+
+.bitstream-appearance-panel .bs-appearance-option {
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 52px;
+    font-size: 0.78rem;
+}

@@ -9,8 +9,8 @@ test.describe('BitStream Dev Stack Connectivity & Auth Smoke Test', () => {
     // Verify main page title
     await expect(page).toHaveTitle(/BitStream/i);
 
-    // Verify BitStream stylesheet is loaded
-    const stylesheet = page.locator('link[href*="assets/css/bitstream/base.css"]');
+    // Verify BitStream stylesheet is loaded (the source files, or the release zip's minified bundle)
+    const stylesheet = page.locator('link[href*="assets/css/bitstream/base.css"], link[href*="assets/build/bitstream.min.css"]');
     await expect(stylesheet).toBeAttached();
 
     // Verify window.BitStream namespace is initialized

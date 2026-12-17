@@ -16,6 +16,7 @@
     "build:zip": "bash tools/build-zip.sh"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.0",
+    "esbuild": "0.28.2"
   }
 }
