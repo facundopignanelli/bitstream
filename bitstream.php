@@ -272,6 +272,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-media.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-bit-media.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-share-images.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-uninstaller.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-likes.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-moods.php';
         // AJAX endpoints, one class per area.
@@ -613,21 +614,11 @@ function bitstream_plugin_activate()
 }
 
 /**
- * Remove every scheduled event BitStream creates (deactivation and reset).
- */
-function bitstream_unschedule_events()
-{
-    wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
-    wp_unschedule_hook('bitstream_send_push_notifications_job');
-    BitStream_Embeds::unschedule_events();
-}
-
-/**
  * Plugin deactivation callback  
  */
 function bitstream_plugin_deactivate()
 {
-    bitstream_unschedule_events();
+    BitStream_Uninstaller::unschedule_events();
 
     // Flush rewrite rules on deactivation
     flush_rewrite_rules();

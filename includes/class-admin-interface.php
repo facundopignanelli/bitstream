@@ -346,22 +346,12 @@ class BitStream_Admin_Interface
             }
         }
 
-        // 3. Share images, BitStream's post meta, per-user data (moods, counts) and every setting.
-        BitStream_Share_Images::clear_all_share_images();
+        // 3. BitStream's upload markers on media that is kept (another post uses it).
         foreach (['_bitstream_uploaded_via_composer', '_bitstream_upload_created_at', '_bitstream_attachment_id', '_bitstream_attachment_ids'] as $meta_key) {
             $wpdb->delete($wpdb->postmeta, ['meta_key' => $meta_key], ['%s']);
         }
-        $wpdb->query("DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE '\\_bitstream\\_%'");
 
-        // 4. Delete BitStream options and cached data.
-        $option_names = $wpdb->get_col(
-            "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'bitstream\\_%' OR option_name LIKE '\\_transient\\_bitstream\\_%' OR option_name LIKE '\\_transient\\_timeout\\_bitstream\\_%'"
-        );
-        foreach ($option_names as $option) {
-            delete_option($option);
-        }
-
-        // 5. Delete BitStream artwork directory
+        // 4. Delete BitStream artwork directory
         $upload_dir = wp_upload_dir();
         $artwork_dir = $upload_dir['basedir'] . '/bitstream-artwork';
 
@@ -375,13 +365,15 @@ class BitStream_Admin_Interface
             @rmdir($artwork_dir);
         }
 
-        // 6. Clear scheduled events (the weekly cleanup is scheduled again on the next page load).
-        bitstream_unschedule_events();
+        // 5. What deleting the plugin removes: settings, caches (share images, unfinished uploads),
+        //    per-user data (moods, counts) and scheduled events (the weekly cleanup returns on the next page load).
+        BitStream_Uninstaller::remove_site_data();
+        BitStream_Uninstaller::remove_user_data();
 
-        // 7. Re-import default ReBit mappings (virgin install state)
+        // 6. Re-import default ReBit mappings (virgin install state)
         BitStream_ReBit_Mappings::import_default_mappings();
 
-        // 8. Flush rewrite rules
+        // 7. Flush rewrite rules
         flush_rewrite_rules();
     }
 

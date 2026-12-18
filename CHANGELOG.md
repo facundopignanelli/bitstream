@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Blog Posts & Articles**: Links to blog posts become an article card (cover, site name and icon, title, excerpt, author, date, reading time) labelled "shared a blog post" or "shared an article". Works with posts from your own site (kept up to date), other WordPress sites and WordPress.com (via their REST API), Medium (via RSS), Blogger, Ghost, Substack and news sites (via the page's article metadata).
 - **Rebit a Bit**: Sharing a bit from your own site shows it like a quote, always up to date, under a "shared a bit" or "shared a rebit" line with the BitStream logo. Each site now publishes a read-only API for published bits (`/wp-json/bitstream/v1/bits/{id}`) with a discovery link on bit pages, so bits shared from *other* BitStream sites become full cards too.
 
+#### Uninstall
+- **Clean Uninstall**: Deleting BitStream from *Plugins* now removes its settings (including push subscriptions and keys, ReBit mappings and colours), cached data, share images, unfinished uploads, each user's custom moods and its scheduled tasks — on every site of a multisite network. Your bits and their media are kept, so reinstalling BitStream shows them again; to remove them too, use *Settings → Advanced → Reset* before deleting the plugin. Deactivating BitStream still keeps everything.
+
 #### Documentation & Tooling
 - **Credits & Third-Party Services**: README section crediting every bundled library and Twemoji's graphics, and disclosing every external service BitStream contacts (link previews, social embed sources, media hosts, jsDelivr, browser push services) with when it is used, what data is sent, and terms/privacy links.
 - **Vendor Sync & Release Tooling** (developers): `tools/vendor/vendor.json` pins every bundled library; `node tools/vendor/sync.mjs` rebuilds `assets/vendor/` from npm and `--outdated` reports available updates; `tools/build-zip.sh` builds the distributable zip using `.distignore`, adds minified asset bundles (`tools/build/assets.mjs`, esbuild) and enforces the WordPress.org 10 MB limit.
@@ -64,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Settings & Notifications
 - **Settings Forms Save Before the Page Loads**: Saving in the front-end Settings (feed intro, RSS, notifications, Advanced tools) now goes through WordPress's `admin-post.php`, then returns to the same tab with a confirmation; reloading the page no longer repeats the action.
 - **Notifications Show the Right Bit**: Push notifications now carry the bit they are about (encrypted, as the Web Push standard requires), so two bits posted in quick succession produce two different notifications instead of the latest bit twice.
-- **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, BitStream's settings, cached share images and scheduled tasks, and keeps media uploaded through BitStream that other posts or pages still use.
+- **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, BitStream's settings, cached share images, unfinished uploads and scheduled tasks, and keeps media uploaded through BitStream that other posts or pages still use.
 - **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
 - **Debug Logs**: Push key errors are written to BitStream's debug log correctly; the unused WP Admin debug logs page was removed (logs are in Settings → Advanced).
 

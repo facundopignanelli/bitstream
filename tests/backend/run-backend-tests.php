@@ -1950,7 +1950,7 @@ if ($e5_pwa) {
 
 // Scheduled events: one list, cleared together.
 wp_schedule_single_event(time() + 3600, 'bitstream_send_push_notifications_job', [12345]);
-bitstream_unschedule_events();
+BitStream_Uninstaller::unschedule_events();
 $e5_unscheduled = !wp_next_scheduled('bitstream_send_push_notifications_job', [12345]) && !wp_next_scheduled('bitstream_weekly_media_cleanup_event');
 bitstream_component('admin_interface') && bitstream_component('admin_interface')->ensure_weekly_media_cleanup_scheduled();
 assert_test("5c: deactivation clears every BitStream event, including push jobs", $e5_unscheduled);
@@ -2550,6 +2550,86 @@ wp_delete_user($sp_author);
 wp_delete_user($sp_subscriber);
 wp_set_current_user(0);
 bs_reregister_assets();
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Uninstall: deleting the plugin removes its settings, caches and temporary files, keeps bits.
+// Runs the real uninstall.php, so the site's own BitStream data is saved first and put back after.
+// -----------------------------------------------------------------------------
+echo "Uninstall\n";
+global $wpdb;
+$un_suffix = wp_generate_password(6, false);
+$un_uploads = wp_upload_dir();
+$un_base = trailingslashit($un_uploads['basedir']);
+
+// Save what uninstall removes: options and transients, user meta, share-image meta, the cron list,
+// the rewrite rules, and the real cache folders (moved aside).
+$un_saved_options = $wpdb->get_results("SELECT option_name, option_value, autoload FROM {$wpdb->options} WHERE option_name LIKE 'bitstream\\_%' OR option_name LIKE '\\_transient\\_bitstream\\_%' OR option_name LIKE '\\_transient\\_timeout\\_bitstream\\_%' OR option_name IN ('cron', 'rewrite_rules')", ARRAY_A);
+$un_saved_usermeta = $wpdb->get_results("SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta} WHERE meta_key LIKE '\\_bitstream\\_%'", ARRAY_A);
+$un_saved_postmeta = $wpdb->get_results("SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE meta_key IN ('_bitstream_share_image_url', '_bitstream_share_image_path')", ARRAY_A);
+$un_moved = [];
+foreach (BitStream_Uninstaller::CACHE_FOLDERS as $un_folder) {
+    if (is_dir($un_base . $un_folder)) {
+        $un_moved[$un_folder] = $un_base . $un_folder . '-kept-' . $un_suffix;
+        rename($un_base . $un_folder, $un_moved[$un_folder]);
+    }
+}
+
+// Probe data.
+$un_user = wp_insert_user(['user_login' => 'bs_uninstall_' . $un_suffix, 'user_pass' => wp_generate_password(), 'role' => 'author']);
+update_user_meta($un_user, '_bitstream_custom_moods', [['emoji' => '🙂', 'emotion' => 'probe']]);
+update_user_meta($un_user, 'bitstreamer_probe', 'keep');
+$un_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $un_user, 'post_content' => 'Uninstall probe ' . $un_suffix]);
+update_post_meta($un_bit, '_bitstream_mood_emotion', 'probe');
+update_post_meta($un_bit, '_bitstream_share_image_url', 'https://example.org/probe.png');
+update_option('bitstream_uninstall_probe', 'x');
+update_option('bitstreamer_uninstall_probe', 'keep'); // not BitStream's: the "_" in the prefix is literal
+set_transient('bitstream_uninstall_probe', 'x', HOUR_IN_SECONDS);
+wp_schedule_single_event(time() + 3600, 'bitstream_send_push_notifications_job', [$un_bit]);
+wp_mkdir_p($un_base . 'bitstream-chunks/' . $un_user . '/probe');
+file_put_contents($un_base . 'bitstream-chunks/' . $un_user . '/probe/0.part', 'x');
+file_put_contents($un_base . 'bitstream-chunks/.htaccess', 'Require all denied');
+wp_mkdir_p($un_base . 'bitstream-shares');
+file_put_contents($un_base . 'bitstream-shares/probe.png', 'x');
+wp_mkdir_p($un_base . 'bitstream-uninstall-neighbour-' . $un_suffix);
+
+if (!defined('WP_UNINSTALL_PLUGIN')) {
+    define('WP_UNINSTALL_PLUGIN', 'bitstream/bitstream.php');
+}
+include BITSTREAM_PLUGIN_PATH . 'uninstall.php';
+wp_cache_flush();
+
+assert_test("Uninstall: BitStream's options and transients are removed", get_option('bitstream_uninstall_probe') === false && get_transient('bitstream_uninstall_probe') === false && get_option('bitstream_rebit_mappings') === false && get_option('rewrite_rules') === false);
+assert_test("Uninstall: other plugins' options and user meta are kept", get_option('bitstreamer_uninstall_probe') === 'keep' && get_user_meta($un_user, 'bitstreamer_probe', true) === 'keep');
+assert_test("Uninstall: per-user data (moods) is removed", get_user_meta($un_user, '_bitstream_custom_moods', true) === '');
+assert_test("Uninstall: scheduled events are removed", !wp_next_scheduled('bitstream_send_push_notifications_job', [$un_bit]) && !wp_next_scheduled('bitstream_weekly_media_cleanup_event') && !wp_next_scheduled(BitStream_Embeds::SWEEP_HOOK));
+assert_test("Uninstall: unfinished uploads and cached share images are deleted, with their folders", !file_exists($un_base . 'bitstream-chunks') && !file_exists($un_base . 'bitstream-shares') && get_post_meta($un_bit, '_bitstream_share_image_url', true) === '');
+assert_test("Uninstall: other folders in uploads are left alone", is_dir($un_base . 'bitstream-uninstall-neighbour-' . $un_suffix));
+assert_test("Uninstall: bits and their data are kept", get_post_status($un_bit) === 'publish' && get_post_meta($un_bit, '_bitstream_mood_emotion', true) === 'probe');
+$un_src = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'uninstall.php');
+assert_test("Uninstall: uninstall.php only runs when WordPress deletes the plugin", strpos($un_src, "if (!defined('WP_UNINSTALL_PLUGIN'))") !== false);
+assert_test("Uninstall: uninstall.php ships in the release zip", !preg_match('#^/?uninstall\.php$#m', (string) @file_get_contents(BITSTREAM_PLUGIN_PATH . '.distignore')));
+
+// Put everything back.
+@rmdir($un_base . 'bitstream-uninstall-neighbour-' . $un_suffix);
+delete_option('bitstreamer_uninstall_probe');
+wp_delete_post($un_bit, true);
+wp_delete_user($un_user);
+foreach ($un_saved_options as $un_row) {
+    $wpdb->replace($wpdb->options, $un_row);
+}
+foreach ($un_saved_usermeta as $un_row) {
+    $wpdb->insert($wpdb->usermeta, $un_row);
+}
+foreach ($un_saved_postmeta as $un_row) {
+    $wpdb->insert($wpdb->postmeta, $un_row);
+}
+foreach ($un_moved as $un_folder => $un_path) {
+    if (!file_exists($un_base . $un_folder)) {
+        rename($un_path, $un_base . $un_folder);
+    }
+}
+wp_cache_flush();
 echo "\n";
 
 // -----------------------------------------------------------------------------
