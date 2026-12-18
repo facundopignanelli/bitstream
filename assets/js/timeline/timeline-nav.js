@@ -168,8 +168,7 @@
                                         currentFeed.removeAttribute('data-highlight-bit');
 
                                         ctx.syncLikeButtonState(currentFeed);
-                                        ctx.initCommentToggles();
-                     ctx.parseTimelineCards();
+                                        ctx.parseTimelineCards(currentFeed);
                                     }
 
                                     const newLoadMore = doc.getElementById('bitstream-load-more');

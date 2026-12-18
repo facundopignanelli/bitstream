@@ -93,7 +93,7 @@ class BitStream_ActivityPub
     }
 
     /**
-     * The bit's hashtags (BitStream keeps them as _bitstream_hashtag, not as WordPress tags), so
+     * The bit's hashtags (BitStream keeps them in its hidden taxonomy, not as WordPress tags), so
      * fediverse servers list the bit under them. Each links to the hashtag's BitStream feed.
      */
     public function hashtags($tags, $post)
@@ -103,7 +103,7 @@ class BitStream_ActivityPub
         }
         $tags = is_array($tags) ? $tags : [];
         $known = array_map('strtolower', array_column($tags, 'name'));
-        foreach (array_unique((array) get_post_meta($post->ID, '_bitstream_hashtag')) as $tag) {
+        foreach (BitStream_Hashtags::post_tags($post->ID) as $tag) {
             $name = '#' . $tag;
             if (in_array(strtolower($name), $known, true)) {
                 continue;

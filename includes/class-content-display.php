@@ -24,40 +24,23 @@ class BitStream_Content_Display
      */
     public function refresh_media_cache_busters($content)
     {
-        if (empty($content) || !strpos($content, 'wp-image-')) {
+        if (empty($content) || strpos($content, 'wp-image-') === false) {
             return $content;
         }
 
-        // Robust attribute-order independent regex for <img> tags with wp-image-ID class
-        return preg_replace_callback('/<img\s+([^>]+)>/i', function($matches) {
+        // Attribute-order independent: any <img> with a wp-image-ID class and a src.
+        return preg_replace_callback('/<img\s+([^>]+)>/i', static function ($matches) {
             $attrs_str = $matches[1];
-            $attachment_id = 0;
-            
-            // Extract attachment ID from class
-            if (!preg_replace_callback('/class=["\'][^"\']*wp-image-([0-9]+)[^"\']*["\']/i', function($m) use (&$attachment_id) {
-                $attachment_id = intval($m[1]);
-                return $m[0];
-            }, $attrs_str)) {
-                // If no wp-image-ID class found, return original tag
-                if (!$attachment_id) return $matches[0];
+            if (!preg_match('/class=["\'][^"\']*wp-image-([1-9][0-9]*)/i', $attrs_str, $class_match)
+                || !preg_match('/src=["\']([^"\']+)["\']/i', $attrs_str, $src_match)) {
+                return $matches[0];
             }
 
-            if (!$attachment_id) return $matches[0];
-
-            // Extract SRC
-            $src = '';
-            preg_match('/src=["\']([^"\']+)["\']/i', $attrs_str, $src_matches);
-            if (empty($src_matches[1])) return $matches[0];
-            
-            $src = $src_matches[1];
-            $url_base = explode('?t=', $src)[0];
-            $latest_buster = get_post_modified_time('U', false, $attachment_id);
-            
-            // Replace the src attribute with the fresh buster
+            $url_base = explode('?t=', $src_match[1])[0];
+            $latest_buster = get_post_modified_time('U', false, (int) $class_match[1]);
             $new_src_attr = 'src="' . $url_base . '?t=' . $latest_buster . '"';
-            $new_attrs_str = preg_replace('/src=["\']([^"\']+)["\']/i', $new_src_attr, $attrs_str);
-            
-            return '<img ' . $new_attrs_str . '>';
+
+            return '<img ' . str_replace($src_match[0], $new_src_attr, $attrs_str) . '>';
         }, $content);
     }
 
@@ -321,6 +304,28 @@ class BitStream_Content_Display
     }
 
     /**
+     * Loads in bulk what render_card() reads for each of these bits: their comments and the bits
+     * they quote (posts and meta), so a page of cards does not query once per card.
+     *
+     * @param WP_Post[]|int[] $posts Bits about to be rendered.
+     */
+    public static function prime_cards(array $posts)
+    {
+        $ids = array_map(static function ($post) {
+            return $post instanceof WP_Post ? (int) $post->ID : (int) $post;
+        }, $posts);
+
+        $quoted_ids = array_filter(array_map([BitStream_Bit::class, 'quote_id'], $ids));
+        if ($quoted_ids) {
+            _prime_post_caches(array_unique($quoted_ids), false, true);
+        }
+
+        BitStream_Comments::prime_cards(array_filter($ids, static function ($id) {
+            return !post_password_required($id);
+        }));
+    }
+
+    /**
      * Render a bit card
      *
      * @param int  $post_id
@@ -336,8 +341,13 @@ class BitStream_Content_Display
             'is_preview'     => false,
         ]);
 
+        // A locked bit only shows the password form: its text is never built.
+        $is_locked = post_password_required($post_id);
+
         // Avoid infinite loop by skipping content filter when rendering in single bit context
-        if ($skip_content_filter) {
+        if ($is_locked) {
+            $content = '';
+        } elseif ($skip_content_filter) {
             $content = get_post_field('post_content', $post_id);
             $content = wpautop($content); // Basic paragraph formatting
         }
@@ -406,13 +416,9 @@ class BitStream_Content_Display
         $likes = (int)get_post_meta($post_id, '_bitstream_likes', true);
         $comments = get_comments_number($post_id);
         $quoted_id = $card['quoted_id'];
-        $card['content'] = $content;
-        $card['rebit_markup'] = self::render_rebit_section($post_id);
-        $card['quoted_markup'] = $quoted_id > 0 ? self::render_nested_quoted_card($quoted_id) : '';
 
         // Password-protected bit the visitor has not unlocked: only the password form is shown
-        // (no text, media, link card, quote or mood).
-        $is_locked = post_password_required($post_id);
+        // (no text, media, link card, quote or mood), so those are not built at all.
         if ($is_locked) {
             $card['content'] = get_the_password_form($post_id);
             $card['raw_content'] = 'protected';
@@ -421,6 +427,10 @@ class BitStream_Content_Display
             $card['mood_emoji'] = '';
             $card['mood_emotion'] = '';
             $card['is_pure_mood'] = false;
+        } else {
+            $card['content'] = $content;
+            $card['rebit_markup'] = self::render_rebit_section($post_id);
+            $card['quoted_markup'] = $quoted_id > 0 ? self::render_nested_quoted_card($quoted_id) : '';
         }
 
         ob_start(); ?>
@@ -504,7 +514,7 @@ class BitStream_Content_Display
         <?php if (!$is_locked): ?>
         <div id="comments-<?php echo esc_attr($post_id); ?>" class="bit-comments<?php echo $options['comments_open'] ? ' open' : ''; ?>">
             <ol class="comment-list">
-                <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Comments', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], get_comments(BitStream_Comments::comment_query_args($post_id))); ?>
+                <?php wp_list_comments(['style' => 'ol', 'callback' => ['BitStream_Comments', 'comment_callback'], 'avatar_size' => 48, 'short_ping' => true, 'max_depth' => 3], BitStream_Comments::card_comments($post_id)); ?>
             </ol>
             <?php if (comments_open($post_id)):
                 BitStream_Comments::claim_comment_form($post_id); ?>

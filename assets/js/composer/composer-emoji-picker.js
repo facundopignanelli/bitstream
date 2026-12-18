@@ -116,14 +116,19 @@
                 const processRawData = (raw) => {
                     const categories = {};
                     const map = {};
+                    const byChar = {}; // emoji (without U+FE0F) → first entry, for the Recent tab
+                    const all = [];
                     raw.sort((a, b) => a.sort_order - b.sort_order);
                     for (const entry of raw) {
                         if (entry.category === 'Component') continue;
                         if (!categories[entry.category]) categories[entry.category] = [];
                         categories[entry.category].push(entry);
+                        all.push(entry);
+                        const key = unifiedToChar(entry.unified).replace(/\uFE0F/g, '');
+                        if (!(key in byChar)) byChar[key] = entry;
                         map[entry.unified] = entry;
                     }
-                    _emojiData = { categories, map, all: raw.filter(e => e.category !== 'Component') };
+                    _emojiData = { categories, map, byChar, all };
                     return _emojiData;
                 };
 
@@ -234,7 +239,7 @@
                     gridEl.className = 'bs-emoji-grid';
                     gridEl.hidden = true;
 
-                    entries.forEach(entry => gridEl.appendChild(makeEmojiButton(entry)));
+                    gridEl.append(...entries.map(makeEmojiButton));
 
                     return gridEl;
                 }
@@ -273,16 +278,14 @@
                             return;
                         }
                         const entries = recent.flatMap(char => {
-                            const cleanChar = char.replace(/\uFE0F/g, '');
-                            const entry = Object.values(_emojiData.map).find(e => unifiedToChar(e.unified).replace(/\uFE0F/g, '') === cleanChar);
+                            const entry = _emojiData.byChar[char.replace(/\uFE0F/g, '')];
                             return entry ? [entry] : [];
                         });
                         const recentGrid = createGridElement(entries);
                         bodyContainer.appendChild(recentGrid);
                         categoryGrids.recent = recentGrid;
 
-                        const visibleCount = recentGrid.querySelectorAll('.bs-emoji-btn:not([style*="display: none"])').length;
-                        if (visibleCount === 0) {
+                        if (entries.length === 0) {
                             setState('empty');
                         } else {
                             recentGrid.hidden = false;
@@ -303,8 +306,7 @@
                     }
 
                     const activeGrid = categoryGrids[category];
-                    const visibleCount = activeGrid.querySelectorAll('.bs-emoji-btn:not([style*="display: none"])').length;
-                    if (visibleCount === 0) {
+                    if (!activeGrid.childElementCount) {
                         setState('empty');
                     } else {
                         activeGrid.hidden = false;
@@ -327,11 +329,9 @@
                         return e.short_names.some(n => n.includes(qUnderscore)) || name.includes(q);
                     });
 
-                    searchGrid.innerHTML = '';
-                    results.forEach(entry => searchGrid.appendChild(makeEmojiButton(entry)));
+                    searchGrid.replaceChildren(...results.map(makeEmojiButton));
 
-                    const visibleCount = searchGrid.querySelectorAll('.bs-emoji-btn:not([style*="display: none"])').length;
-                    if (visibleCount === 0) {
+                    if (results.length === 0) {
                         setState('empty');
                     } else {
                         searchGrid.hidden = false;

@@ -87,6 +87,7 @@ class BitStream_Uninstaller
     {
         wp_clear_scheduled_hook('bitstream_weekly_media_cleanup_event');
         wp_unschedule_hook('bitstream_send_push_notifications_job');
+        wp_unschedule_hook('bitstream_hashtag_index'); // BitStream_Hashtags::INDEX_HOOK (not loaded here)
         BitStream_Embeds::unschedule_events();
     }
 

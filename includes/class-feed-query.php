@@ -99,8 +99,12 @@ class BitStream_Feed_Query
         if ($filters['hashtag'] !== '') {
             // Matches the indexed hashtags (exact tag), like the sidebar counts; a content LIKE
             // also matched longer tags (#cat → #category) and URL fragments.
-            BitStream_Hashtags::ensure_hashtags_indexed();
-            $meta_query[] = ['key' => '_bitstream_hashtag', 'value' => $filters['hashtag'], 'compare' => '='];
+            $hashtag_clause = BitStream_Hashtags::query_clause($filters['hashtag']);
+            if (isset($hashtag_clause['tax_query'])) {
+                $args['tax_query'] = [$hashtag_clause['tax_query']];
+            } else {
+                $meta_query[] = $hashtag_clause['meta_query'];
+            }
         }
 
         if (!empty($meta_query)) {

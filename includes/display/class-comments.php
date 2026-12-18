@@ -20,6 +20,13 @@ class BitStream_Comments
      */
     private static $comment_form_post_id = 0;
 
+    /**
+     * Comments of the cards about to be rendered, by bit ID (see prime_cards()).
+     *
+     * @var array<int, WP_Comment[]>
+     */
+    private static $card_comments = [];
+
     public function __construct()
     {
         add_action('wp_footer', [__CLASS__, 'print_comment_form']);
@@ -91,6 +98,45 @@ class BitStream_Comments
             }
         }
         return $args;
+    }
+
+    /**
+     * Fetches the comments of several cards in one query (instead of one query per card).
+     *
+     * @param int[] $post_ids Bits about to be rendered.
+     */
+    public static function prime_cards(array $post_ids)
+    {
+        $post_ids = array_values(array_unique(array_filter(array_map('intval', $post_ids))));
+        if (!$post_ids) {
+            return;
+        }
+        $args = self::comment_query_args(0);
+        unset($args['post_id']);
+        $args['post__in'] = $post_ids;
+
+        foreach ($post_ids as $post_id) {
+            self::$card_comments[$post_id] = [];
+        }
+        foreach (get_comments($args) as $comment) {
+            self::$card_comments[(int) $comment->comment_post_ID][] = $comment;
+        }
+    }
+
+    /**
+     * The comments shown on a card (comment_query_args()), from prime_cards() when it fetched them.
+     *
+     * @return WP_Comment[]
+     */
+    public static function card_comments($post_id)
+    {
+        $post_id = (int) $post_id;
+        if (isset(self::$card_comments[$post_id])) {
+            $comments = self::$card_comments[$post_id];
+            unset(self::$card_comments[$post_id]); // Used once: a later render reads them again.
+            return $comments;
+        }
+        return get_comments(self::comment_query_args($post_id));
     }
 
     /**

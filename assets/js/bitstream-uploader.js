@@ -449,7 +449,8 @@
     }
 
     async function uploadMultipleFiles(files, targetInputId, targetPreviewId, options = {}) {
-        const setStatusFn = options.setStatus || console.log;
+        // Without a status line, progress is silent and only errors reach the console.
+        const setStatusFn = options.setStatus || ((message, isError) => { if (isError) console.error('BitStream:', message); });
         setStatusFn('Preparing media upload...', false);
 
         if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !bitstream_ajax.media_upload_nonce) {

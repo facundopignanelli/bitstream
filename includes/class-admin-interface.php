@@ -212,21 +212,29 @@ class BitStream_Admin_Interface
         $now = time();
         $grace_seconds = 30 * MINUTE_IN_SECONDS;
 
-        foreach ($attachment_ids as $attachment_id) {
-            $attachment_id = intval($attachment_id);
-            if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
-                continue;
+        // Uploads younger than the grace period are kept (the author may still be writing the bit).
+        $candidates = [];
+        foreach (array_chunk($attachment_ids, 200) as $chunk) {
+            _prime_post_caches($chunk, false, true);
+            foreach ($chunk as $attachment_id) {
+                if (get_post_type($attachment_id) !== 'attachment') {
+                    continue;
+                }
+                $results['scanned']++;
+                $created_at = intval(get_post_meta($attachment_id, '_bitstream_upload_created_at', true));
+                if ($created_at > 0 && ($now - $created_at) < $grace_seconds) {
+                    $results['protected']++;
+                    continue;
+                }
+                $candidates[] = $attachment_id;
             }
+        }
 
-            $results['scanned']++;
+        // Which are still used, checked for all of them at once.
+        $used = array_flip(BitStream_Media::used_attachment_ids($candidates));
 
-            $created_at = intval(get_post_meta($attachment_id, '_bitstream_upload_created_at', true));
-            if ($created_at > 0 && ($now - $created_at) < $grace_seconds) {
-                $results['protected']++;
-                continue;
-            }
-
-            if (BitStream_Media::is_attachment_used($attachment_id)) {
+        foreach ($candidates as $attachment_id) {
+            if (isset($used[$attachment_id])) {
                 $results['protected']++;
                 continue;
             }
@@ -339,11 +347,19 @@ class BitStream_Admin_Interface
             wp_delete_post((int) $post_id, true);
         }
 
-        // 2. Delete that media unless something other than a bit uses it.
+        // 2. Delete that media unless something other than a bit uses it (checked all at once).
+        $media_ids = array_values(array_filter($media_ids, 'get_post'));
+        $used = array_flip(BitStream_Media::used_attachment_ids($media_ids));
         foreach ($media_ids as $attachment_id) {
-            if (get_post($attachment_id) && !BitStream_Media::is_attachment_used($attachment_id)) {
+            if (!isset($used[$attachment_id])) {
                 wp_delete_attachment($attachment_id, true);
             }
+        }
+
+        // Hashtags of the deleted bits.
+        $hashtag_terms = get_terms(['taxonomy' => BitStream_Hashtags::TAXONOMY, 'hide_empty' => false, 'fields' => 'ids']);
+        foreach (is_array($hashtag_terms) ? $hashtag_terms : [] as $term_id) {
+            wp_delete_term((int) $term_id, BitStream_Hashtags::TAXONOMY);
         }
 
         // 3. BitStream's upload markers on media that is kept (another post uses it).

@@ -83,7 +83,8 @@ This index serves as the primary map for understanding the backend and frontend 
     * `get_best_preview_url($attachment_id, $fallback_url)`: Resolves highest-quality browser-safe preview image URL for media attachments. `get_highest_res_web_url()` gives the full-size web image (HEIC: largest JPEG size); both pick sizes with `first_size_url($attachment_id, $sizes)`.
     * `build_media_markup($attachment_ids)` (static): The media stored in a bit's content: one image (one image-tag builder with the `?t=` cache buster) or video, or a gallery whose items past the fourth carry `.bitstream-gallery-item-hidden` (styled in CSS; no inline styles or `data-mime`).
     * `filename_with_extension($filename, $mime)` (static): Adds the extension of an allowed MIME type (`.mp4` for unknown videos); shared by the uploader and the PWA share target.
-    * `is_attachment_used($attachment_id, $exclude_post_ids)` (static): Whether an attachment is still referenced (as a parent, in BitStream meta or inline in post content); media cleanup and crops only delete unused files. Posts of `usage_ignored_post_types()` do not count.
+    * `is_attachment_used($attachment_id, $exclude_post_ids)` (static): Whether an attachment is still referenced (as a parent, in a meta value or inline in post content: its exact `wp-image-ID` class or its file URL); media cleanup and crops only delete unused files. Posts of `usage_ignored_post_types()` do not count. Calls `used_attachment_ids()`.
+    * `used_attachment_ids($attachment_ids, $exclude_post_ids)` (static): The same check for many attachments at once (weekly cleanup, Reset, deleting a bit): parents primed 200 at a time, one meta query per 500, post content read once in pages of 200 (narrowed with `LIKE` on the exact IDs/URLs for up to 20 attachments, otherwise on `wp-image-` and the uploads URL).
     * `usage_ignored_post_types()` (static): Post types that hold copies of posts (the ActivityPub plugin's `ap_outbox`, `ap_inbox`, `ap_tombstone`, `ap_post`, `ap_actor`); filter `bitstream_media_usage_ignored_post_types`.
 
 ### [includes/class-bit-media.php](includes/class-bit-media.php)
@@ -123,7 +124,7 @@ This index serves as the primary map for understanding the backend and frontend 
 
 ### [includes/class-activitypub.php](includes/class-activitypub.php)
 * **Description**: Bits in the fediverse through the ActivityPub plugin (when it is active and `bit` is one of its post types). BitStream does not federate by itself; without the plugin none of these hooks runs.
-* **Component Interactions**: Removes `BitStream_Single_Bit::single_bit_content` and `BitStream_Content_Display::display_quoted_content` from `the_content` while ActivityPub builds a bit's content, and puts them back after; uses `BitStream_Bit` (quote, rebit URL) and the `_bitstream_hashtag` index.
+* **Component Interactions**: Removes `BitStream_Single_Bit::single_bit_content` and `BitStream_Content_Display::display_quoted_content` from `the_content` while ActivityPub builds a bit's content, and puts them back after; uses `BitStream_Bit` (quote, rebit URL) and `BitStream_Hashtags::post_tags()`.
 * **Classes & Functions**:
   * `BitStream_ActivityPub`
     * `content_template($template, $post)`: `[ap_content]` for bits (no "Bit #…" title, hashtags already in the text).
@@ -361,9 +362,9 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `register_cron_schedules($schedules)`: Registers a custom weekly cron interval.
     * `redirect_new_bit_creation()`: Intercepts standard post editors to forward authors to frontend composers.
     * `add_admin_menus()` / `remove_default_add_new()`: Manages custom admin sidebar layouts.
-    * `run_bitstream_media_cleanup($perform_delete)`: Runs sweeps to delete unattached media items uploaded during draft edits.
+    * `run_bitstream_media_cleanup($perform_delete)`: Runs sweeps to delete unattached media items uploaded during draft edits (attachments read 200 at a time; uploads younger than 30 minutes kept; usage checked for all at once with `BitStream_Media::used_attachment_ids()`).
     * `bitstream_media_ids($bit_statuses = 'any')` (private): The one definition of BitStream's media: uploaded through the composer (`_bitstream_upload_created_at`), attached to a bit, or in the legacy `uploads/bitstream-artwork/` folder (old sites). Used by the cleanup and by Reset.
-    * `perform_bitstream_reset()`: Settings → Advanced → Reset. Deletes every bit in any status (Trash included), then BitStream's media unless `is_attachment_used()` (another post still uses it), BitStream's upload markers on media that is kept, the legacy artwork folder, then everything deleting the plugin removes (`BitStream_Uninstaller::remove_site_data()` and `remove_user_data()`: settings, caches, unfinished uploads, user meta, scheduled events), and re-imports the default ReBit mappings.
+    * `perform_bitstream_reset()`: Settings → Advanced → Reset. Deletes every bit in any status (Trash included), then BitStream's media unless `used_attachment_ids()` finds another post still using it, the hashtag terms, BitStream's upload markers on media that is kept, the legacy artwork folder, then everything deleting the plugin removes (`BitStream_Uninstaller::remove_site_data()` and `remove_user_data()`: settings, caches, unfinished uploads, user meta, scheduled events), and re-imports the default ReBit mappings.
     * `rebit_mappings_page()`: Includes [includes/admin-rebit-mappings-interface.php](includes/admin-rebit-mappings-interface.php) (changes are saved through the mappings AJAX handlers).
 * **Registered Hooks**:
   * Action: `admin_menu` -> `add_admin_menus`
@@ -431,12 +432,12 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `update_push_subscriptions(callable $mutate)` (static): read-modify-write of `bitstream_push_subscriptions` under a MySQL named lock; used by subscribe/unsubscribe and the send job's pruning.
     * `handle_save_push_subscription()`: Registers/removes subscriptions (validated, rate-limited, at most `MAX_PUSH_SUBSCRIPTIONS`, never evicting existing ones).
     * `on_post_status_transition($new_status, $old_status, $post)`: Fires a cron dispatch event on bit publication (not for password-protected bits; `send_push_notifications_cron()` re-checks status and password when it runs).
-    * `send_push_notifications_cron($post_id)`: Background worker dispatching notifications with `wp_safe_remote_post` (no redirects); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
+    * `send_push_notifications_cron($post_id, $offset)`: Background worker sending one batch of `PUSH_BATCH_SIZE` (500) subscriptions from `$offset`, `PUSH_PARALLEL` (50) at a time through `send_push_requests()` (private: `WpOrg\Requests\Requests::request_multiple` with what `wp_safe_remote_post` guarantees — `http_request_args` / `pre_http_request` filters, `wp_http_validate_url()`, no redirects, the site's proxy and SSL settings; one by one before WordPress 6.2), then schedules the next batch (its offset reduced by the expired subscriptions just removed); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
     * `handle_get_latest_notification()`: Public endpoint the service worker calls on `push`: returns title/body/url/image for `?post_id=` (published, not password-protected) or else the latest such bit.
 * **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_save_push_subscription`, `wp_ajax_nopriv_bitstream_save_push_subscription`, `wp_ajax_bitstream_get_latest_notification`, `wp_ajax_nopriv_bitstream_get_latest_notification`
   * Action: `transition_post_status` -> `on_post_status_transition`
-  * Action: `bitstream_send_push_notifications_job` -> `send_push_notifications_cron`
+  * Action: `bitstream_send_push_notifications_job` -> `send_push_notifications_cron` (args: post ID, offset)
 
 ### [includes/class-rebit-mappings.php](includes/class-rebit-mappings.php)
 * **Description**: Central configuration lookup registry mapping shared bookmark domains.
@@ -467,7 +468,8 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 * **Classes & Functions**:
   * `BitStream_Content_Display`:
     * `refresh_media_cache_busters($content)`: Updates cache busters on embedded images.
-    * `render_card($post_id, $skip_content_filter, $options)`: Primary generator of timeline card HTML (option `comments_open`: the comments section starts open, used on a bit's own page). Password-protected bits (`post_password_required()`) render only `get_the_password_form()`: no text, mood, rebit or quote. Comments come from `comment_query_args($post_id)` (private static): approved ones plus the current visitor's own comments awaiting moderation (`include_unapproved`, user ID or the unapproved-author cookie email).
+    * `render_card($post_id, $skip_content_filter, $options)`: Primary generator of timeline card HTML (option `comments_open`: the comments section starts open, used on a bit's own page). Password-protected bits (`post_password_required()`) render only `get_the_password_form()`: no text, mood, rebit or quote. Comments come from `BitStream_Comments::card_comments($post_id)`: approved ones plus the current visitor's own comments awaiting moderation (`include_unapproved`, user ID or the unapproved-author cookie email). A locked card builds no text, link card or quote at all.
+    * `prime_cards($posts)` (static): Called by every feed loop (`render_feed`, its preview mode, `handle_load_more`) before rendering a page of cards: loads the quoted bits (posts and meta) in one query and the cards' comments in one query (`BitStream_Comments::prime_cards()`), instead of one per card.
     * `card_parts($post_id)`, `card_meta_html($post_id, $card, $with_tooltip)`, `card_body_html($card)` (private static): Card data, author/date line and body shared by `render_card()` and `render_nested_quoted_card()`.
     * `render_nested_quoted_card($post_id, $depth)`: Renders recursively quoted posts (up to depth of 1) with specific display constraints; a protected bit shows "This bit is password protected.".
     * `render_rebit_section($post_id)`: Renders the stored embed card through `BitStream_Embed_Renderer`; otherwise the OpenGraph link card (and, for pre-4.0 rebits a provider can handle, schedules a background conversion).
@@ -480,14 +482,21 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * Action: `save_post_bit` -> `save_rebit_og_data`
 
 ### [includes/display/class-hashtags.php](includes/display/class-hashtags.php)
-* **Description**: Hashtags: the rule (`HASHTAG_NAME`, `HASHTAG_PATTERN`, mirrored in `bitstream-editor.js`), links in bit text, the `_bitstream_hashtag` index and the counts.
+* **Description**: Hashtags: the rule (`HASHTAG_NAME`, `HASHTAG_PATTERN`, mirrored in `bitstream-editor.js`), links in bit text, the hidden `bitstream_hashtag` taxonomy (`TAXONOMY`) the feed filters on, and the counts.
 * **Classes & Functions**:
   * `BitStream_Hashtags` (component `hashtags`)
-    * `linkify_hashtags($content)`: Scans contents to hyperlink terms; each link is `BitStream_Feed_Sidebar::url(['hashtag' => …])` with the feed's current filters (`$_GET` `bitstream_*`, or `filter_*` during Load more). `HASHTAG_PATTERN` / `HASHTAG_NAME`: the one hashtag rule (the micro-editor's JS regex matches it); `index_hashtags($post_id, $content)` (private static) writes `_bitstream_hashtag` for both saving a bit and indexing old ones.
-    * `get_hashtag_counts()`: Hashtag counts for the sidebar and composer autocomplete (published, unprotected bits; mood counts are `BitStream_Moods::get_emotion_counts()`). `ensure_hashtags_indexed()`: `_bitstream_hashtag` index of existing bits, rebuilt once whenever `HASHTAG_INDEX_VERSION` changes (option `bitstream_hashtags_indexed`; clears the `bitstream_hashtag_counts` transient); `HASHTAG_NAME` allows an accented first letter; the feed and "load more" filter hashtags on that meta (exact tag), and add `has_password => false` to hashtag/mood filters.
-    * `flush_hashtag_cache($post_id)`: Clears widgets transient records on modifications.
-    * `save_post_hashtags($post_id, $post)` / `index_hashtags()` / `index_existing_hashtags()`: Keep the index in step with each bit.
+    * `linkify_hashtags($content)`: Scans contents to hyperlink terms (text without a `#` returns at once); each link is `BitStream_Feed_Sidebar::url(['hashtag' => …])` with the feed's current filters (`$_GET` `bitstream_*`, or `filter_*` during Load more).
+    * `register_taxonomy()` (`init`): `bitstream_hashtag` on `bit`: not public, no UI, REST, rewrite or query var.
+    * `index_hashtags($post_id, $content)` (private static) / `term_id($tag)` (private static): A bit's tags as its terms; one term per slug (`sanitize_title()`: lower case, no accents), so `#Café`, `#cafe` and `#CAFE` are one tag named as first written. While an upgrade is still indexing it also keeps the old `_bitstream_hashtag` meta current.
+    * `terms_ready()`: True once `bitstream_hashtags_indexed` ≥ `TERMS_SINCE` (3). Until then (a site upgrading from the meta index) `post_tags()`, `query_clause()` and `get_hashtag_counts()` read the old `_bitstream_hashtag` meta.
+    * `post_tags($post_id)`: A bit's tag names (used by the ActivityPub integration). `query_clause($tag)`: the feed's `tax_query` clause (by slug), or the meta clause while indexing.
+    * `maybe_schedule_index()` (`init`, priority 20) / `index_batch()` (`INDEX_HOOK` = `bitstream_hashtag_index`): When `bitstream_hashtags_indexed` is not `HASHTAG_INDEX_VERSION`, bits are indexed in the background, `BATCH` (200) per job, resuming after `bitstream_hashtags_index_cursor`; the last batch deletes the old meta, saves the version and clears the counts. A site without bits is marked ready at once.
+    * `get_hashtag_counts()`: Hashtag counts for the sidebar and composer autocomplete (published, unprotected bits; transient `bitstream_hashtag_counts`, one hour; mood counts are `BitStream_Moods::get_emotion_counts()`).
+    * `flush_hashtag_cache($post_id)`: Clears the hashtag and mood count transients.
+    * `save_post_hashtags($post_id, $post)`: Indexes a bit when it is saved.
 * **Registered Hooks**:
+  * Action: `init` -> `register_taxonomy`, `maybe_schedule_index` (20)
+  * Action: `bitstream_hashtag_index` -> `index_batch`
   * Filter: `the_content` -> `linkify_hashtags` (priority 20)
   * Action: `save_post_bit` -> `save_post_hashtags`, `flush_hashtag_cache`
   * Action: `trashed_post` / `deleted_post` -> `flush_hashtag_cache`
@@ -498,6 +507,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * `BitStream_Comments` (component `comments`)
     * `comment_callback($comment, $args, $depth)`: Custom walker callback for modern, semantic comment layout rendering on frontend posts.
     * `comment_query_args($post_id)` (static): Approved comments plus the current visitor's own comments awaiting moderation (`include_unapproved`).
+    * `prime_cards($post_ids)` / `card_comments($post_id)` (static): One `get_comments()` (`post__in`) for a page of cards, grouped by bit; `card_comments()` hands a card its prefetched comments once (then queries as before).
     * `claim_comment_form($post_id)` (static): Called by `render_card()`; the first card with open comments hosts the form at first.
     * `print_comment_form()` (`wp_footer`): the page's single comment form, hidden in `#bitstream-comment-form-home`, for the first card that takes comments. Cards only have an empty `.bit-comment-form[data-post-id]` slot (none for locked bits, which also hide comments and the comment button); the timeline moves `#respond` into the opened slot.
 * **Registered Hooks**:

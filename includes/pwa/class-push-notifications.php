@@ -15,6 +15,12 @@ class BitStream_Push_Notifications
     /** Most push subscriptions stored; new devices are refused (never evicting others) beyond it. */
     const MAX_PUSH_SUBSCRIPTIONS = 5000;
 
+    /** Subscribers contacted per background job; the next job continues with the rest. */
+    const PUSH_BATCH_SIZE = 500;
+
+    /** Push requests sent at the same time within a job. */
+    const PUSH_PARALLEL = 50;
+
     public function __construct()
     {
         add_action('wp_ajax_bitstream_save_push_subscription', [$this, 'handle_save_push_subscription']);
@@ -22,7 +28,7 @@ class BitStream_Push_Notifications
         add_action('wp_ajax_bitstream_get_latest_notification', [$this, 'handle_get_latest_notification']);
         add_action('wp_ajax_nopriv_bitstream_get_latest_notification', [$this, 'handle_get_latest_notification']);
         add_action('transition_post_status', [$this, 'on_post_status_transition'], 10, 3);
-        add_action('bitstream_send_push_notifications_job', [$this, 'send_push_notifications_cron']);
+        add_action('bitstream_send_push_notifications_job', [$this, 'send_push_notifications_cron'], 10, 2);
     }
 
     /**
@@ -432,11 +438,18 @@ class BitStream_Push_Notifications
     }
 
     /**
-     * WP Cron job to send push notifications
+     * WP Cron job to send push notifications: one batch of PUSH_BATCH_SIZE subscribers, sent
+     * PUSH_PARALLEL at a time; a following job sends the next batch, so a long list never runs
+     * into the PHP time limit. (Settings → test push runs the first batch at once.)
+     *
+     * @param int $post_id The bit (0 = a test push from Settings when there are no bits yet).
+     * @param int $offset  Position in the subscription list where this batch starts.
      */
-    public function send_push_notifications_cron($post_id) {
+    public function send_push_notifications_cron($post_id, $offset = 0) {
+        $post_id = (int) $post_id;
+        $offset = max(0, (int) $offset);
+
         // Re-checked at send time: the bit may have been deleted, unpublished or protected since.
-        // (0 = a test push from Settings when there are no bits yet.)
         if ($post_id && !BitStream_Bit::is_public($post_id)) {
             return;
         }
@@ -449,81 +462,84 @@ class BitStream_Push_Notifications
         // Drop subscriptions that are not on a known push service (e.g. stored before
         // endpoints were validated): they are never contacted.
         $valid = array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $subscriptions)));
-        if (count($valid) !== count($subscriptions)) {
+        if ($offset === 0 && count($valid) !== count($subscriptions)) {
             self::update_push_subscriptions(static function ($current) {
                 return array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $current)));
             });
         }
-        $subscriptions = $valid;
-        if (empty($subscriptions)) {
+        $total = count($valid);
+        $batch = array_slice($valid, $offset, self::PUSH_BATCH_SIZE);
+        if (empty($batch)) {
             return;
         }
-        
+
         $keys = self::get_vapid_keys();
         if (!$keys || empty($keys['public_key']) || empty($keys['private_key'])) {
             return;
         }
-        
+
         $private_key = $keys['private_key'];
         $public_key = $keys['public_key'];
-        
         $subject = self::push_subject();
-        
-        $failed_endpoints = [];
         $jwt_cache = [];
-        
-        foreach ($subscriptions as $sub) {
-            if (empty($sub['endpoint'])) {
-                continue;
-            }
-            
+        $requests = [];
+
+        foreach ($batch as $sub) {
             $endpoint = $sub['endpoint'];
             $parsed = wp_parse_url($endpoint);
             if (empty($parsed['host']) || empty($parsed['scheme'])) {
                 continue;
             }
-            
+
             $origin = $parsed['scheme'] . '://' . $parsed['host'];
-            
             if (!isset($jwt_cache[$origin])) {
-                $claims = [
+                $jwt_cache[$origin] = self::sign_jwt($private_key, [
                     'aud' => $origin,
                     'exp' => time() + 12 * 3600,
-                    'sub' => $subject
-                ];
-                $jwt_cache[$origin] = self::sign_jwt($private_key, $claims);
+                    'sub' => $subject,
+                ]);
             }
-            
-            $jwt = $jwt_cache[$origin];
-            if (!$jwt) {
+            if (!$jwt_cache[$origin]) {
                 continue;
             }
-            
+
             // Encrypted payload with the bit's ID; empty (payload-free push) if the
             // subscription has no keys or this server cannot encrypt.
             $body = '';
             if ($post_id && !empty($sub['keys']['p256dh']) && !empty($sub['keys']['auth'])) {
-                $body = (string) BitStream_Push_Crypto::encrypt(wp_json_encode(['post_id' => (int) $post_id]), $sub['keys']['p256dh'], $sub['keys']['auth']);
+                $body = (string) BitStream_Push_Crypto::encrypt(wp_json_encode(['post_id' => $post_id]), $sub['keys']['p256dh'], $sub['keys']['auth']);
             }
 
-            $response = self::send_push_request($endpoint, $jwt, $public_key, $body);
-            
-            if (is_wp_error($response)) {
-                continue;
-            }
-            
-            $code = wp_remote_retrieve_response_code($response);
-            if ($code === 410 || $code === 404) {
-                $failed_endpoints[] = $endpoint;
+            $requests[$endpoint] = self::push_request_args($jwt_cache[$origin], $public_key, $body);
+        }
+
+        $failed_endpoints = [];
+        foreach (array_chunk($requests, self::PUSH_PARALLEL, true) as $group) {
+            foreach (self::send_push_requests($group) as $endpoint => $response) {
+                if (is_wp_error($response)) {
+                    continue;
+                }
+                $code = wp_remote_retrieve_response_code($response);
+                if ($code === 410 || $code === 404) {
+                    $failed_endpoints[] = $endpoint;
+                }
             }
         }
-        
+
+        $removed = 0;
         if (!empty($failed_endpoints)) {
-            self::update_push_subscriptions(static function ($current) use ($failed_endpoints) {
+            $saved = self::update_push_subscriptions(static function ($current) use ($failed_endpoints) {
                 return array_values(array_filter($current, static function ($sub) use ($failed_endpoints) {
                     return isset($sub['endpoint']) && !in_array($sub['endpoint'], $failed_endpoints, true);
                 }));
             });
+            $removed = $saved ? count($failed_endpoints) : 0;
+        }
+
+        // The rest of the list: the removed (expired) subscriptions were all in this batch, so the
+        // next batch starts that many places earlier.
+        if ($offset + count($batch) < $total) {
+            wp_schedule_single_event(time(), 'bitstream_send_push_notifications_job', [$post_id, $offset + count($batch) - $removed]);
         }
     }
 
@@ -555,9 +571,9 @@ class BitStream_Push_Notifications
     }
 
     /**
-     * Send HTTP POST to push service
+     * wp_remote_post() arguments of one push message.
      */
-    private static function send_push_request($endpoint, $jwt, $public_key, $body = '') {
+    private static function push_request_args($jwt, $public_key, $body = '') {
         $headers = [
             'TTL' => '86400',
             'Urgency' => 'high',
@@ -567,17 +583,97 @@ class BitStream_Push_Notifications
             $headers['Content-Encoding'] = 'aes128gcm';
             $headers['Content-Type'] = 'application/octet-stream';
         }
-        
-        $args = [
+
+        return [
+            'method' => 'POST',
             'headers' => $headers,
             'body' => $body,
             'timeout' => 5,
             'redirection' => 0,
             'httpversion' => '1.1',
             'blocking' => true,
+            'reject_unsafe_urls' => true,
         ];
-        
-        // wp_safe_remote_post() refuses private/reserved addresses.
-        return wp_safe_remote_post($endpoint, $args);
+    }
+
+    /**
+     * Sends several push messages at the same time, with what wp_safe_remote_post() guarantees
+     * for each: the `http_request_args` and `pre_http_request` filters, no private or reserved
+     * addresses (wp_http_validate_url()), no redirects, the site's proxy and SSL settings.
+     * WordPress before 6.2 (no WpOrg\Requests) sends them one after another.
+     *
+     * @param array<string, array> $requests URL => push_request_args().
+     * @return array<string, array|WP_Error> URL => response (as wp_remote_post() returns it).
+     */
+    private static function send_push_requests(array $requests) {
+        $responses = [];
+        if (!class_exists('\WpOrg\Requests\Requests')) {
+            foreach ($requests as $url => $args) {
+                $responses[$url] = wp_safe_remote_post($url, $args);
+            }
+            return $responses;
+        }
+
+        $multi = [];
+        foreach ($requests as $url => $args) {
+            $args = apply_filters('http_request_args', $args, $url);
+            $pre = apply_filters('pre_http_request', false, $args, $url);
+            if ($pre !== false) {
+                $responses[$url] = $pre;
+                continue;
+            }
+            if (!wp_http_validate_url($url)) {
+                $responses[$url] = new WP_Error('http_request_failed', __('A valid URL was not provided.'));
+                continue;
+            }
+
+            $options = [
+                'timeout' => $args['timeout'],
+                'connect_timeout' => $args['timeout'],
+                'follow_redirects' => false,
+                'protocol_version' => 1.1,
+                'useragent' => apply_filters('http_headers_useragent', 'WordPress/' . get_bloginfo('version') . '; ' . get_bloginfo('url'), $url),
+                'verify' => apply_filters('https_ssl_verify', ABSPATH . WPINC . '/certificates/ca-bundle.crt', $url),
+            ];
+            $proxy = new WP_HTTP_Proxy();
+            if ($proxy->is_enabled() && $proxy->send_through_proxy($url)) {
+                $options['proxy'] = new \WpOrg\Requests\Proxy\Http($proxy->host() . ':' . $proxy->port());
+                if ($proxy->use_authentication()) {
+                    $options['proxy']->use_authentication = true;
+                    $options['proxy']->user = $proxy->username();
+                    $options['proxy']->pass = $proxy->password();
+                }
+            }
+            $multi[$url] = [
+                'url' => $url,
+                'headers' => $args['headers'],
+                'data' => $args['body'],
+                'type' => \WpOrg\Requests\Requests::POST,
+                'options' => $options,
+            ];
+        }
+
+        if ($multi) {
+            try {
+                $results = \WpOrg\Requests\Requests::request_multiple($multi);
+            } catch (\Exception $e) {
+                $results = array_fill_keys(array_keys($multi), $e);
+            }
+            foreach ($results as $url => $result) {
+                if ($result instanceof \WpOrg\Requests\Response) {
+                    $responses[$url] = [
+                        'headers' => $result->headers,
+                        'body' => $result->body,
+                        'response' => ['code' => (int) $result->status_code, 'message' => get_status_header_desc($result->status_code)],
+                        'cookies' => [],
+                        'filename' => null,
+                    ];
+                } else {
+                    $responses[$url] = new WP_Error('http_request_failed', $result instanceof \Exception ? $result->getMessage() : 'Push request failed.');
+                }
+            }
+        }
+
+        return $responses;
     }
 }

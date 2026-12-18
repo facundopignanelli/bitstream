@@ -130,21 +130,17 @@ class BitStream_Bit_Media
 
         $excluded_reference_posts = array_values(array_unique(array_filter(array_map('intval', array_merge([$post_id], $attachment_ids)))));
 
-        foreach ($attachment_ids as $attachment_id) {
-            if ($attachment_id <= 0 || get_post_type($attachment_id) !== 'attachment') {
-                continue;
-            }
+        // Only media that belongs to this bit is deleted with it, never media it borrowed.
+        $own = array_values(array_filter($attachment_ids, static function ($attachment_id) use ($post_id) {
+            return $attachment_id > 0 && get_post_type($attachment_id) === 'attachment'
+                && (int) get_post_field('post_parent', $attachment_id) === (int) $post_id;
+        }));
+        $used = array_flip(BitStream_Media::used_attachment_ids($own, $excluded_reference_posts));
 
-            // Only media that belongs to this bit is deleted with it, never media it borrowed.
-            if ((int) get_post_field('post_parent', $attachment_id) !== (int) $post_id) {
-                continue;
+        foreach ($own as $attachment_id) {
+            if (!isset($used[$attachment_id])) {
+                wp_delete_attachment($attachment_id, true);
             }
-
-            if (BitStream_Media::is_attachment_used($attachment_id, array_merge([$post_id], $excluded_reference_posts))) {
-                continue;
-            }
-
-            wp_delete_attachment($attachment_id, true);
         }
     }
 

@@ -103,19 +103,13 @@
     }
 
     function syncLikeButtonState(scope = document) {
-        scope.querySelectorAll('.bit-like').forEach(button => {
-            const postId = button.dataset.postId;
-            if (!postId) {
-                return;
-            }
-
-            // Logged-in users: the server renders the liked state, which follows them across devices.
-            // Visitors: pages may be cached, so their own likes are remembered in this browser.
-            if (window.bitstream_ajax && bitstream_ajax.is_logged_in) {
-                return;
-            }
-            const storageKey = 'bitstream-liked-' + postId;
-            button.classList.toggle('liked', !!localStorage.getItem(storageKey));
+        // Logged-in users: the server renders the liked state, which follows them across devices.
+        // Visitors: pages may be cached, so their own likes are remembered in this browser.
+        if (window.bitstream_ajax && bitstream_ajax.is_logged_in) {
+            return;
+        }
+        scope.querySelectorAll('.bit-like[data-post-id]').forEach(button => {
+            button.classList.toggle('liked', !!localStorage.getItem('bitstream-liked-' + button.dataset.postId));
         });
     }
 
@@ -295,36 +289,23 @@
         if (parentField) parentField.value = '0';
     }
 
+    // One delegated listener, so cards added later (Load More, Home refresh) need no binding.
     function initCommentToggles() {
-        document.querySelectorAll('.bit-comment-toggle').forEach(button => {
-            if (button.dataset.initialized === 'true') return;
-            button.dataset.initialized = 'true';
-            button.addEventListener('click', (e) => {
-                e.preventDefault();
-                const targetId = button.dataset.target;
-                const section = document.getElementById(targetId);
-                if (section) {
-                    const bitCard = section.closest('.bit-card');
-                    if (bitCard) {
-                        if (!section.classList.contains('open')) {
-                            bitCard.classList.add('comments-open');
-                        }
-                    }
+        document.addEventListener('click', (e) => {
+            const button = e.target.closest('.bit-comment-toggle');
+            if (!button) return;
+            e.preventDefault();
+            const section = document.getElementById(button.dataset.target);
+            if (!section) return;
 
-                    section.classList.toggle('open');
-                    if (section.classList.contains('open')) {
-                        attachCommentForm(section);
-                    }
-
-                    if (bitCard) {
-                        if (!section.classList.contains('open')) {
-                            setTimeout(() => {
-                                bitCard.classList.remove('comments-open');
-                            }, 450);
-                        }
-                    }
-                }
-            });
+            const bitCard = section.closest('.bit-card');
+            const isOpen = section.classList.toggle('open');
+            if (isOpen) {
+                if (bitCard) bitCard.classList.add('comments-open');
+                attachCommentForm(section);
+            } else if (bitCard) {
+                setTimeout(() => bitCard.classList.remove('comments-open'), 450);
+            }
         });
     }
 
@@ -427,8 +408,7 @@
                 syncLikeButtonState(feed);
 
                 feed.dataset.page = nextPage;
-                initCommentToggles();
-                parseTimelineCards();
+                parseTimelineCards(feed);
 
                 // A short page means there is nothing older left.
                 const hasMore = nextPage < maxPage && newCards.length >= perPage;
@@ -613,7 +593,7 @@
 
     // The rest of the timeline (assets/js/timeline/): each part gets the shared helpers on `ctx`
     // and adds the functions init() calls.
-    const ctx = { bsFindIcon, bsSetIcon, showDiscardConfirmation, syncLikeButtonState, parseTimelineCards, initCommentToggles };
+    const ctx = { bsFindIcon, bsSetIcon, showDiscardConfirmation, syncLikeButtonState, parseTimelineCards };
     ['share', 'media', 'push', 'nav'].forEach((part) => window.BitStream.TimelineParts[part](ctx));
 
     // Export namespace

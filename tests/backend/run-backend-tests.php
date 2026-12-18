@@ -39,6 +39,12 @@ register_shutdown_function(static function () use (&$bs_test_created_users) {
     }
 });
 
+// Finish indexing hashtags first, as the background job would on a live site.
+for ($bs_runs = 0; !BitStream_Hashtags::terms_ready() && $bs_runs < 500; $bs_runs++) {
+    wp_clear_scheduled_hook(BitStream_Hashtags::INDEX_HOOK);
+    BitStream_Hashtags::index_batch();
+}
+
 function assert_test($description, $condition, $failure_details = '') {
     global $passed, $failed;
     if ($condition) {
@@ -278,6 +284,39 @@ if ($attachment_id > 0) {
     // Exclude the parent post (e.g. during deletion check)
     $is_used_excluded = BitStream_Media::is_attachment_used($attachment_id, [$post_with_attach]);
     assert_test("Attachment excluded parent returns false", $is_used_excluded === false);
+
+    // Many attachments at once (weekly cleanup, Reset): same rules, read in a few queries.
+    $usage_ids = [];
+    for ($i = 0; $i < 25; $i++) {
+        $usage_ids[] = wp_insert_attachment(['post_title' => 'Usage ' . $i, 'post_mime_type' => 'image/png', 'guid' => content_url('uploads/usage-' . $i . '.png')], 'bitstream-usage-' . $i . '-' . wp_generate_password(6, false) . '.png');
+    }
+    $usage_ids[] = 999999999; // not an attachment: counts as used, never deleted
+    $usage_content = wp_insert_post(['post_type' => 'post', 'post_status' => 'draft', 'post_author' => 1, 'post_content' => '<img class="wp-image-' . $usage_ids[0] . '" src="x"> ' . wp_get_attachment_url($usage_ids[1]) . '?t=5']);
+    $usage_meta = wp_insert_post(['post_type' => 'post', 'post_status' => 'draft', 'post_author' => 1, 'post_content' => 'meta only']);
+    update_post_meta($usage_meta, '_thumbnail_id', $usage_ids[2]);
+    $usage_child = wp_insert_post(['post_type' => 'bit', 'post_status' => 'trash', 'post_author' => 1, 'post_content' => 'parent in the Trash']);
+    wp_update_post(['ID' => $usage_ids[3], 'post_parent' => $usage_child]);
+    // "wp-image-<id>0" is another attachment, not this one.
+    $usage_prefix = wp_insert_post(['post_type' => 'post', 'post_status' => 'draft', 'post_author' => 1, 'post_content' => '<img class="wp-image-' . $usage_ids[4] . '0">']);
+    $usage_outbox = post_type_exists('ap_outbox') ? wp_insert_post(['post_type' => 'ap_outbox', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'wp-image-' . $usage_ids[5]]) : 0;
+
+    $usage_queries = $wpdb->num_queries;
+    $usage_found = BitStream_Media::used_attachment_ids($usage_ids);
+    $usage_queries = $wpdb->num_queries - $usage_queries;
+    sort($usage_found);
+    $usage_expected = [$usage_ids[0], $usage_ids[1], $usage_ids[2], $usage_ids[3], 999999999];
+    sort($usage_expected);
+    assert_test("Usage check in bulk: content class, file URL, meta value and Trash parent count; others and copies (ActivityPub outbox) do not", $usage_found === $usage_expected, wp_json_encode(array_values(array_diff($usage_found, $usage_expected))) . ' / ' . wp_json_encode(array_values(array_diff($usage_expected, $usage_found))));
+    assert_test("Usage check in bulk: a 'wp-image-' class only counts for the exact ID", !in_array($usage_ids[4], $usage_found, true) && BitStream_Media::is_attachment_used($usage_ids[4]) === false);
+    assert_test("Usage check in bulk: the same answers one by one", BitStream_Media::is_attachment_used($usage_ids[1]) && BitStream_Media::is_attachment_used($usage_ids[2]) && !BitStream_Media::is_attachment_used($usage_ids[10]) && BitStream_Media::is_attachment_used($usage_ids[0], [$usage_content]) === false);
+    assert_test("Usage check in bulk: a handful of queries for 26 attachments", $usage_queries <= 12, "{$usage_queries} queries");
+
+    foreach (array_filter([$usage_content, $usage_meta, $usage_child, $usage_prefix, $usage_outbox]) as $usage_post) {
+        wp_delete_post($usage_post, true);
+    }
+    foreach (array_slice($usage_ids, 0, 25) as $usage_id) {
+        wp_delete_attachment($usage_id, true);
+    }
 
     // Clean up
     wp_delete_post($post_with_attach, true);
@@ -971,6 +1010,43 @@ bitstream_component('push_notifications')->send_push_notifications_cron(0);
 $sec_after_subs = get_option('bitstream_push_subscriptions', []);
 assert_test("Security C2: sending never contacts a stored non-push endpoint", !in_array('http://127.0.0.1:8080/internal', $sec_http_log, true), implode(', ', $sec_http_log));
 assert_test("Security C2: stored invalid subscriptions are dropped, valid ones kept", count($sec_after_subs) === 1 && $sec_after_subs[0]['endpoint'] === 'https://fcm.googleapis.com/fcm/send/test-device');
+
+// Long lists go out in batches (one background job each), expired subscriptions (410) are removed.
+$push_subs = [];
+for ($i = 0; $i < 1200; $i++) {
+    $push_subs[] = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/batch-' . $i, 'keys' => $sec_keys];
+}
+update_option('bitstream_push_subscriptions', $push_subs, false);
+$push_sent = [];
+$push_stub = static function ($pre, $args, $url) use (&$push_sent) {
+    if (strpos($url, '/fcm/send/batch-') === false) {
+        return $pre;
+    }
+    $push_sent[] = $url;
+    $n = (int) substr($url, strrpos($url, '-') + 1);
+    return ['headers' => [], 'body' => '', 'response' => ['code' => $n % 10 === 0 ? 410 : 201, 'message' => ''], 'cookies' => [], 'filename' => null];
+};
+remove_filter('pre_http_request', $sec_http_block, 10); // answers 200 to everything
+add_filter('pre_http_request', $push_stub, 1, 3);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [0, 450]);
+$push_component = bitstream_component('push_notifications');
+$push_component->send_push_notifications_cron(0);
+$push_first = count($push_sent);
+$push_next = wp_next_scheduled('bitstream_send_push_notifications_job', [0, 450]);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [0, 450]);
+$push_component->send_push_notifications_cron(0, 450);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [0, 900]);
+$push_component->send_push_notifications_cron(0, 900);
+remove_filter('pre_http_request', $push_stub, 1);
+$push_left = get_option('bitstream_push_subscriptions', []);
+assert_test("Push: a long list is sent in batches, the next one in its own background job", $push_first === BitStream_Push_Notifications::PUSH_BATCH_SIZE && $push_next !== false, "first batch {$push_first}");
+assert_test("Push: every subscriber gets exactly one message across the batches", count($push_sent) === 1200 && count(array_unique($push_sent)) === 1200, count($push_sent) . ' sent, ' . count(array_unique($push_sent)) . ' distinct');
+assert_test("Push: expired subscriptions are removed, the others kept", count($push_left) === 1080 && !in_array('https://fcm.googleapis.com/fcm/send/batch-10', wp_list_pluck($push_left, 'endpoint'), true));
+$push_send = new ReflectionMethod('BitStream_Push_Notifications', 'send_push_requests');
+$push_send->setAccessible(true);
+$push_private = $push_send->invoke(null, ['https://127.0.0.1/push' => ['method' => 'POST', 'headers' => [], 'body' => '', 'timeout' => 2]]);
+assert_test("Push: messages are never sent to private or reserved addresses", is_wp_error($push_private['https://127.0.0.1/push'] ?? null));
+add_filter('pre_http_request', $sec_http_block, 10, 3);
 $sec_prev_subs === null ? delete_option('bitstream_push_subscriptions') : update_option('bitstream_push_subscriptions', $sec_prev_subs, false);
 
 // C3 — debug pages removed.
@@ -1759,7 +1835,7 @@ assert_test("Cleanup: the text to edit leaves out whole media galleries (no '+2'
 $d5_filters = BitStream_Feed_Query::read_filters(['bitstream_type' => 'evil', 'bitstream_month' => '2024-1', 'bitstream_hashtag' => '#bad tag', 'bitstream_search' => '  hi  ', 'bitstream_emotion' => 'happy'], 'bitstream_');
 assert_test("Cleanup: feed filters are sanitised the same way for the page and load more", $d5_filters === ['type' => 'all', 'emotion' => 'happy', 'month' => '', 'search' => 'hi', 'hashtag' => ''], wp_json_encode($d5_filters));
 $d5_args = BitStream_Feed_Query::build_args(['type' => 'rebits', 'emotion' => '', 'month' => '2024-03', 'search' => '', 'hashtag' => 'tag'], 10, 2);
-assert_test("Cleanup: the feed query combines type, hashtag and month and hides locked bits for hashtags", ($d5_args['meta_query']['relation'] ?? '') === 'AND' && count($d5_args['meta_query']) === 3 && $d5_args['date_query'][0]['monthnum'] === 3 && $d5_args['has_password'] === false && $d5_args['paged'] === 2, wp_json_encode($d5_args));
+assert_test("Cleanup: the feed query combines type, hashtag and month and hides locked bits for hashtags", count($d5_args['meta_query']) === 1 && ($d5_args['tax_query'][0]['taxonomy'] ?? '') === BitStream_Hashtags::TAXONOMY && $d5_args['tax_query'][0]['terms'] === 'tag' && $d5_args['date_query'][0]['monthnum'] === 3 && $d5_args['has_password'] === false && $d5_args['paged'] === 2, wp_json_encode($d5_args));
 
 $d5_sidebar = new BitStream_Feed_Sidebar(['type' => 'bits', 'month' => '', 'search' => 'Tom & Jerry #1', 'hashtag' => '', 'emotion' => ''], 'https://example.com/bitstream/');
 parse_str((string) wp_parse_url($d5_sidebar->url(), PHP_URL_QUERY), $d5_q);
@@ -1933,8 +2009,8 @@ assert_test("5c: the server keeps at most the media limit", count($e5_read_ids) 
 
 // Hashtags: one pattern, one indexer.
 $e5_tag_bit = $e5_bit(['post_content' => 'Hello #Same' . $e5_suffix . ' and #same' . $e5_suffix . ' and #other' . $e5_suffix]);
-$e5_tags = get_post_meta($e5_tag_bit, '_bitstream_hashtag');
-assert_test("5c: saving a bit indexes its hashtags once each", in_array('other' . $e5_suffix, array_map('strtolower', $e5_tags), true) && count($e5_tags) >= 2, wp_json_encode($e5_tags));
+$e5_tags = BitStream_Hashtags::post_tags($e5_tag_bit);
+assert_test("5c: saving a bit indexes its hashtags once each (#Same and #same are one tag)", in_array('other' . $e5_suffix, array_map('strtolower', $e5_tags), true) && count($e5_tags) === 2, wp_json_encode($e5_tags));
 
 // Shares: one builder for the composer link.
 $e5_pwa = bitstream_component('share_target');
@@ -1949,9 +2025,10 @@ if ($e5_pwa) {
 }
 
 // Scheduled events: one list, cleared together.
-wp_schedule_single_event(time() + 3600, 'bitstream_send_push_notifications_job', [12345]);
+wp_schedule_single_event(time() + 3600, 'bitstream_send_push_notifications_job', [12345, 500]);
+wp_schedule_single_event(time() + 3600, BitStream_Hashtags::INDEX_HOOK);
 BitStream_Uninstaller::unschedule_events();
-$e5_unscheduled = !wp_next_scheduled('bitstream_send_push_notifications_job', [12345]) && !wp_next_scheduled('bitstream_weekly_media_cleanup_event');
+$e5_unscheduled = !wp_next_scheduled('bitstream_send_push_notifications_job', [12345, 500]) && !wp_next_scheduled('bitstream_weekly_media_cleanup_event') && !wp_next_scheduled(BitStream_Hashtags::INDEX_HOOK);
 bitstream_component('admin_interface') && bitstream_component('admin_interface')->ensure_weekly_media_cleanup_scheduled();
 assert_test("5c: deactivation clears every BitStream event, including push jobs", $e5_unscheduled);
 
@@ -2317,14 +2394,10 @@ $bh_tag_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 
 $GLOBALS['post'] = get_post($bh_tag_bit);
 $bh_linked = $bh_display->linkify_hashtags('Domingo de #ñoquis y #Éxito, no #×tag');
 $GLOBALS['post'] = null;
-$bh_tags = get_post_meta($bh_tag_bit, '_bitstream_hashtag', false);
+$bh_tags = BitStream_Hashtags::post_tags($bh_tag_bit);
 sort($bh_tags);
 assert_test("Bug hunt: hashtags may start with an accented letter (linked and indexed)", substr_count($bh_linked, 'bitstream-hashtag-link') === 2 && $bh_tags === ['Éxito', 'ñoquis'], json_encode([$bh_linked, $bh_tags]));
 assert_test("Bug hunt: the feed filters by a hashtag that starts with an accented letter", BitStream_Feed_Query::read_filters(['bitstream_hashtag' => 'ñoquis'], 'bitstream_')['hashtag'] === 'ñoquis');
-delete_post_meta($bh_tag_bit, '_bitstream_hashtag');
-update_option('bitstream_hashtags_indexed', '1');
-BitStream_Hashtags::ensure_hashtags_indexed();
-assert_test("Bug hunt: bits indexed with the old hashtag rule are indexed again once", get_option('bitstream_hashtags_indexed') === BitStream_Hashtags::HASHTAG_INDEX_VERSION && count(get_post_meta($bh_tag_bit, '_bitstream_hashtag', false)) === 2);
 wp_delete_post($bh_tag_bit, true);
 $bh_share = static function ($text) { return BitStream_Share_Target::share_fields('', '', $text); };
 $bh_s1 = $bh_share('Great read: https://example.com/article.');
@@ -2615,6 +2688,111 @@ foreach ([$ap_bit, $ap_quoted, $ap_locked] as $ap_id) {
     wp_delete_post($ap_id, true);
 }
 wp_delete_user($ap_author);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Hashtag taxonomy: tags are terms of a hidden taxonomy; a site upgrading from the old
+// `_bitstream_hashtag` meta keeps filtering on it until the background indexing is done.
+// -----------------------------------------------------------------------------
+echo "Hashtag taxonomy\n";
+$ht_sfx = strtolower(wp_generate_password(6, false, false));
+$ht_tax = get_taxonomy(BitStream_Hashtags::TAXONOMY);
+assert_test("Hashtags: a hidden taxonomy of bits (no admin screens, URLs or REST)", $ht_tax && !$ht_tax->public && !$ht_tax->show_ui && !$ht_tax->show_in_rest && $ht_tax->rewrite === false && in_array('bit', $ht_tax->object_type, true));
+$ht_a = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'one #mig' . $ht_sfx]);
+$ht_b = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'two #Mig' . $ht_sfx . ' #café' . $ht_sfx]);
+$ht_c = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'three #cafe' . $ht_sfx]);
+$ht_terms = static function ($id) {
+    return wp_get_object_terms($id, BitStream_Hashtags::TAXONOMY, ['fields' => 'ids']);
+};
+assert_test("Hashtags: #Mig and #mig, #café and #cafe are one tag each", count($ht_terms($ht_a)) === 1 && count($ht_terms($ht_b)) === 2 && in_array($ht_terms($ht_a)[0], $ht_terms($ht_b), true) && in_array($ht_terms($ht_c)[0] ?? -1, $ht_terms($ht_b), true), wp_json_encode([$ht_terms($ht_a), $ht_terms($ht_b), $ht_terms($ht_c)]));
+$ht_filter = static function ($tag) {
+    $lm = bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 1, 'per_page' => 50, 'filter_hashtag' => $tag], 0);
+    preg_match_all('/id="bit-(\d+)"/', $lm['raw'] ?? '', $m);
+    $ids = array_map('intval', $m[1]);
+    sort($ids);
+    return $ids;
+};
+assert_test("Hashtags: the feed filter finds every spelling of a tag", $ht_filter('MIG' . $ht_sfx) === [$ht_a, $ht_b] && $ht_filter('cafe' . $ht_sfx) === [$ht_b, $ht_c], wp_json_encode([$ht_filter('MIG' . $ht_sfx), $ht_filter('cafe' . $ht_sfx)]));
+delete_transient('bitstream_hashtag_counts');
+$ht_counts = BitStream_Hashtags::get_hashtag_counts();
+assert_test("Hashtags: sidebar counts per tag, named as first written", ($ht_counts['mig' . $ht_sfx] ?? 0) === 2 && ($ht_counts['café' . $ht_sfx] ?? 0) === 2, wp_json_encode(array_intersect_key($ht_counts, array_flip(['mig' . $ht_sfx, 'café' . $ht_sfx]))));
+
+// Upgrade from the meta index: until indexing is done the meta is used, then removed.
+foreach ([$ht_a, $ht_b, $ht_c] as $ht_id) {
+    wp_set_object_terms($ht_id, [], BitStream_Hashtags::TAXONOMY);
+}
+add_post_meta($ht_a, '_bitstream_hashtag', 'mig' . $ht_sfx);
+add_post_meta($ht_b, '_bitstream_hashtag', 'Mig' . $ht_sfx);
+update_option('bitstream_hashtags_indexed', '2');
+wp_clear_scheduled_hook(BitStream_Hashtags::INDEX_HOOK);
+BitStream_Hashtags::maybe_schedule_index();
+$ht_scheduled = wp_next_scheduled(BitStream_Hashtags::INDEX_HOOK) !== false;
+$ht_during = $ht_filter('mig' . $ht_sfx);
+$ht_new = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'four #mig' . $ht_sfx]);
+$ht_during_new = $ht_filter('mig' . $ht_sfx);
+assert_test("Hashtags upgrade: indexing runs in the background, not during a page view", $ht_scheduled && !BitStream_Hashtags::terms_ready());
+assert_test("Hashtags upgrade: meanwhile the old index is used, and bits saved meanwhile are in it", $ht_during === [$ht_a, $ht_b] && $ht_during_new === [$ht_a, $ht_b, $ht_new], wp_json_encode([$ht_during, $ht_during_new]));
+$ht_runs = 0;
+while (get_option('bitstream_hashtags_indexed') !== BitStream_Hashtags::HASHTAG_INDEX_VERSION && $ht_runs < 200) {
+    wp_clear_scheduled_hook(BitStream_Hashtags::INDEX_HOOK);
+    BitStream_Hashtags::index_batch();
+    $ht_runs++;
+}
+wp_clear_scheduled_hook(BitStream_Hashtags::INDEX_HOOK);
+$ht_left = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_bitstream_hashtag'");
+assert_test("Hashtags upgrade: once indexed, tags come from the taxonomy and the old meta is gone", BitStream_Hashtags::terms_ready() && $ht_left === 0 && $ht_filter('mig' . $ht_sfx) === [$ht_a, $ht_b, $ht_new] && $ht_filter('café' . $ht_sfx) === [$ht_b, $ht_c], "runs {$ht_runs}, meta left {$ht_left}");
+foreach ([$ht_a, $ht_b, $ht_c, $ht_new] as $ht_id) {
+    wp_delete_post($ht_id, true);
+}
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Feed performance: a page of cards loads its comments and quoted bits in bulk, with the same
+// output as rendering each card on its own.
+// -----------------------------------------------------------------------------
+echo "Feed performance\n";
+$fp_suffix = wp_generate_password(6, false);
+$fp_quoted = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'FP quoted ' . $fp_suffix]);
+$fp_a = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'FP a', 'comment_status' => 'open']);
+$fp_b = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'FP b', 'comment_status' => 'open']);
+$fp_locked = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'FP locked', 'post_password' => 'pw']);
+update_post_meta($fp_b, '_bitstream_quoted_bit', $fp_quoted);
+$fp_c1 = wp_insert_comment(['comment_post_ID' => $fp_a, 'comment_content' => 'FPONE' . $fp_suffix, 'comment_approved' => 1, 'comment_author' => 'x', 'comment_date_gmt' => '2020-01-01 00:00:00']);
+wp_insert_comment(['comment_post_ID' => $fp_a, 'comment_content' => 'FPTWO' . $fp_suffix, 'comment_approved' => 1, 'comment_author' => 'x', 'comment_parent' => $fp_c1, 'comment_date_gmt' => '2020-01-02 00:00:00']);
+wp_insert_comment(['comment_post_ID' => $fp_b, 'comment_content' => 'FPPENDING' . $fp_suffix, 'comment_approved' => 0, 'comment_author' => 'x']);
+wp_insert_comment(['comment_post_ID' => $fp_locked, 'comment_content' => 'FPSECRET' . $fp_suffix, 'comment_approved' => 1, 'comment_author' => 'x']);
+wp_set_current_user(0);
+$fp_ids = [$fp_a, $fp_b, $fp_locked];
+$fp_single = array_map([BitStream_Content_Display::class, 'render_card'], $fp_ids);
+wp_cache_flush();
+_prime_post_caches($fp_ids, false, true); // what the feed's WP_Query has already loaded
+$fp_posts = array_map('get_post', $fp_ids);
+$fp_queries = $wpdb->num_queries;
+BitStream_Content_Display::prime_cards($fp_posts);
+$fp_prime_queries = $wpdb->num_queries - $fp_queries;
+$fp_queries = $wpdb->num_queries;
+$fp_comments = [BitStream_Comments::card_comments($fp_a), BitStream_Comments::card_comments($fp_b)];
+$fp_card_queries = $wpdb->num_queries - $fp_queries;
+BitStream_Content_Display::prime_cards($fp_ids);
+$fp_batched = array_map([BitStream_Content_Display::class, 'render_card'], $fp_ids);
+$fp_strip_time = static function ($html) {
+    return preg_replace('#<span class="bit-timestamp-relative">[^<]*</span>#', '', $html);
+};
+assert_test("Feed performance: cards render the same with their comments loaded in bulk", array_map($fp_strip_time, $fp_single) === array_map($fp_strip_time, $fp_batched));
+assert_test("Feed performance: bulk-loaded comments are the card's own, approved ones, newest first", wp_list_pluck($fp_comments[0], 'comment_content') === ['FPTWO' . $fp_suffix, 'FPONE' . $fp_suffix] && $fp_comments[1] === [], wp_json_encode(wp_list_pluck($fp_comments[0], 'comment_content')));
+assert_test("Feed performance: no query per card once comments and quoted bits are loaded", $fp_card_queries === 0 && $fp_prime_queries <= 4, "prime: {$fp_prime_queries}, cards: {$fp_card_queries}");
+assert_test("Feed performance: a locked bit's comments and quote are not shown", strpos($fp_batched[2], 'FPSECRET') === false && strpos($fp_batched[2], 'post-password-form') !== false);
+assert_test("Feed performance: comments are read again after their bulk copy was used", count(BitStream_Comments::card_comments($fp_a)) === 2);
+$fp_hashtags = bitstream_component('hashtags');
+$GLOBALS['post'] = get_post($fp_a);
+assert_test("Feed performance: text without '#' passes through the hashtag filter unchanged", $fp_hashtags->linkify_hashtags('<p>No tags here</p>') === '<p>No tags here</p>');
+$GLOBALS['post'] = null;
+$fp_img = '<img alt="x" src="https://e.example/a.jpg?t=1" class="alignnone wp-image-' . $fp_quoted . '">';
+$fp_busted = bitstream_component('content_display') ? bitstream_component('content_display')->refresh_media_cache_busters($fp_img) : '';
+assert_test("Feed performance: image cache busters follow the attachment's last change", $fp_busted === '<img alt="x" src="https://e.example/a.jpg?t=' . get_post_modified_time('U', false, $fp_quoted) . '" class="alignnone wp-image-' . $fp_quoted . '">', $fp_busted);
+foreach ([$fp_a, $fp_b, $fp_locked, $fp_quoted] as $fp_id) {
+    wp_delete_post($fp_id, true);
+}
 echo "\n";
 
 // -----------------------------------------------------------------------------

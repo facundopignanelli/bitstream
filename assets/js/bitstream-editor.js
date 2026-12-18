@@ -7,6 +7,9 @@
     'use strict';
 
     const escapeHTML = (str) => window.BitStream.escapeHtml(str);
+    // Text-node escaping, as the browser serializes it (innerHTML): formatHTML()'s result can then
+    // be compared with the editor's innerHTML to skip rebuilding an unchanged text box.
+    const escapeText = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     // Extract plain text representation from contenteditable element
     function getTextContent(editor) {
@@ -154,18 +157,18 @@
         lastIndex = 0;
         filteredTokens.forEach(tok => {
             if (tok.start > lastIndex) {
-                result += escapeHTML(val.slice(lastIndex, tok.start));
+                result += escapeText(val.slice(lastIndex, tok.start));
             }
             if (tok.type === 'hashtag') {
-                result += '<span class="bs-editor-hashtag">' + escapeHTML(tok.text) + '</span>';
+                result += '<span class="bs-editor-hashtag">' + escapeText(tok.text) + '</span>';
             } else if (tok.type === 'url') {
-                result += '<span class="bs-editor-url">' + escapeHTML(tok.text) + '</span>';
+                result += '<span class="bs-editor-url">' + escapeText(tok.text) + '</span>';
             }
             lastIndex = tok.end;
         });
 
         if (lastIndex < val.length) {
-            result += escapeHTML(val.slice(lastIndex));
+            result += escapeText(val.slice(lastIndex));
         }
 
         return result;
@@ -180,12 +183,12 @@
     }
 
     // Synchronize editor text content to paired hidden form input field
-    function syncHiddenInput(editor) {
+    function syncHiddenInput(editor, text) {
         const id = editor.id;
         if (!id) return;
         const hiddenInput = document.getElementById(id + '-value');
         if (hiddenInput) {
-            hiddenInput.value = getTextContent(editor);
+            hiddenInput.value = typeof text === 'string' ? text : getTextContent(editor);
             hiddenInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
     }
@@ -446,12 +449,17 @@
             if (isComposing) return;
 
             const text = getTextContent(editor);
-            const caretPos = getCaretOffset(editor);
+            const html = formatHTML(text);
 
-            editor.innerHTML = formatHTML(text);
-            setCaretOffset(editor, caretPos);
+            // Most keystrokes change no highlight: the DOM is then left alone (no rebuild, and the
+            // caret stays where the browser put it).
+            if (editor.innerHTML !== html) {
+                const caretPos = getCaretOffset(editor);
+                editor.innerHTML = html;
+                setCaretOffset(editor, caretPos);
+            }
 
-            syncHiddenInput(editor);
+            syncHiddenInput(editor, text);
             checkAutocomplete(editor);
 
             if (window.BitStream.isMobileLayout()) {

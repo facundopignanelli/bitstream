@@ -324,11 +324,19 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
 - [ ] Duplicated and dead code: moved to section 5b.
 - [ ] Project rules not followed in older code: 177 hex colours in PHP, 46 in `bitstream.css`
   (e.g. `#dc3545`), 168 inline `style=` in PHP, 10 inline `<script>` blocks.
-- [ ] Debug noise: 47 `error_log`, 80 `console.log`.
-- [ ] Hashtags stored as post meta and filtered with `LIKE '%#tag%'`; should be a taxonomy. First
-  page load after install re-indexes every bit in one front-end request.
-- [ ] Scale: `is_attachment_used` full-table `LIKE` per attachment; weekly cleanup loads every
-  attachment (`posts_per_page => -1`); synchronous push sending.
+- [x] Debug noise: 47 `error_log`, 80 `console.log`. *Fixed 2026-12-18:* `error_log` only inside
+  `BitStream_Error_Logger` (`WP_DEBUG` / `WP_DEBUG_LOG`), no `console.log` left; `console.warn`/`error`
+  remain on real failures only.
+- [x] Hashtags stored as post meta and filtered with `LIKE '%#tag%'`; should be a taxonomy. First
+  page load after install re-indexes every bit in one front-end request. *Fixed 2026-12-18:* hidden
+  `bitstream_hashtag` taxonomy (one term per tag, matched by slug); existing bits are indexed by a
+  background job, 200 at a time, while the feed keeps reading the old meta, which is then removed.
+- [x] Scale: `is_attachment_used` full-table `LIKE` per attachment; weekly cleanup loads every
+  attachment (`posts_per_page => -1`); synchronous push sending. *Fixed 2026-12-18:*
+  `BitStream_Media::used_attachment_ids()` checks many attachments with one content scan and one meta
+  query per 500 (dev site, 274 attachments: 709 queries / 7.4 s → 10 / 0.1 s, same result); the
+  cleanup loads attachments 200 at a time; push goes out in background batches of 500, 50 requests
+  at a time.
 - [ ] Minor DOM-XSS hardening: mood names via `innerHTML` (`bitstream-composer.js`) → `textContent`.
 - [ ] `bit` post type uses the `post` capability type; give it its own capabilities.
 

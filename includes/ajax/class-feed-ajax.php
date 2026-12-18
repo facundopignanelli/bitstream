@@ -42,6 +42,7 @@ class BitStream_Feed_Ajax
         $q = new WP_Query($query_args);
 
         if ($q->have_posts()) {
+            BitStream_Content_Display::prime_cards($q->posts);
             while ($q->have_posts()) {
                 $q->the_post();
                 echo BitStream_Content_Display::render_card(get_the_ID());

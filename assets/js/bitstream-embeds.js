@@ -188,11 +188,16 @@
         scheduleClamp();
     }
     if ('MutationObserver' in window) {
+        // Only insertions that bring embed text (cards from Load More, previews) need a check.
         new MutationObserver(function (mutations) {
             for (var i = 0; i < mutations.length; i++) {
-                if (mutations[i].addedNodes.length) {
-                    scheduleClamp();
-                    return;
+                var added = mutations[i].addedNodes;
+                for (var j = 0; j < added.length; j++) {
+                    var node = added[j];
+                    if (node.nodeType === 1 && (node.matches('.bs-embed-text') || node.querySelector('.bs-embed-text'))) {
+                        scheduleClamp();
+                        return;
+                    }
                 }
             }
         }).observe(document.documentElement, { childList: true, subtree: true });

@@ -227,8 +227,8 @@ class BitStream_Shortcodes
             "SELECT YEAR(post_date) AS y, MONTH(post_date) AS m, COUNT(ID) AS c
              FROM {$posts_table}
              WHERE post_type = 'bit' AND post_status = 'publish'
-             GROUP BY YEAR(post_date), MONTH(post_date)
-             ORDER BY post_date DESC
+             GROUP BY y, m
+             ORDER BY y DESC, m DESC
              LIMIT 18"
         ) ?: [];
 
@@ -397,6 +397,7 @@ class BitStream_Shortcodes
         }
 
         if ($q->have_posts()) {
+            BitStream_Content_Display::prime_cards($q->posts);
             echo '<div class="' . $feed_classes . '" data-page="' . $current_page . '" data-max-page="' . $max . '" data-per-page="' . esc_attr($posts_per_page) . '" data-infinite-scroll="' . ($infinite_scroll ? 'true' : 'false') . '" data-filter-type="' . esc_attr($selected_type) . '" data-filter-month="' . esc_attr($selected_month) . '" data-filter-search="' . esc_attr($selected_search) . '" data-filter-hashtag="' . esc_attr($selected_hashtag) . '" data-filter-emotion="' . esc_attr($selected_emotion) . '" data-highlight-bit="' . esc_attr($highlight_id) . '">';
             while ($q->have_posts()) {
                 $q->the_post();
@@ -502,6 +503,7 @@ class BitStream_Shortcodes
         echo '<div class="bitstream-preview-grid" data-preview-auto-fill="' . ($has_exact_limit ? 'false' : 'true') . '" data-preview-page="1" data-preview-max-page="' . esc_attr($q->max_num_pages) . '" data-preview-loaded-count="' . esc_attr($q->post_count) . '" data-preview-max-posts="' . esc_attr($cap_limit) . '">';
 
         if ($q->have_posts()) {
+            BitStream_Content_Display::prime_cards($q->posts);
             while ($q->have_posts()) {
                 $q->the_post();
                 echo BitStream_Content_Display::render_card(get_the_ID(), false, ['comment_action' => 'link', 'is_preview' => true]);

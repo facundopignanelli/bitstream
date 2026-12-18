@@ -426,85 +426,167 @@ class BitStream_Media
      */
     public static function is_attachment_used($attachment_id, $exclude_post_ids = [])
     {
-        global $wpdb;
-
         $attachment_id = intval($attachment_id);
         if ($attachment_id <= 0) {
             return false;
         }
+        return in_array($attachment_id, self::used_attachment_ids([$attachment_id], (array) $exclude_post_ids), true);
+    }
 
-        $attachment = get_post($attachment_id);
-        if (!$attachment || $attachment->post_type !== 'attachment') {
-            return true; // Return true as a safeguard if post is not valid attachment
+    /**
+     * Which of these attachments are still used, checked together (the weekly cleanup and Reset
+     * check every BitStream attachment at once). An attachment is used when:
+     *  1. its parent post exists and is not an auto-draft (a bit in the Trash can still be restored);
+     *  2. a post's meta value is its ID;
+     *  3. a post's content has its `wp-image-ID` class or its file URL.
+     * Posts in $exclude_post_ids, auto-drafts and copies of posts (usage_ignored_post_types())
+     * do not count. An ID that is not an attachment counts as used, so it is never deleted.
+     *
+     * @param int[] $attachment_ids
+     * @param int[] $exclude_post_ids
+     * @return int[] The used ones.
+     */
+    public static function used_attachment_ids(array $attachment_ids, array $exclude_post_ids = [])
+    {
+        global $wpdb;
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', $attachment_ids), static function ($id) {
+            return $id > 0;
+        })));
+        if (!$ids) {
+            return [];
         }
+        $exclude = array_values(array_unique(array_filter(array_map('intval', $exclude_post_ids))));
 
-        $exclude_post_ids = is_array($exclude_post_ids) ? $exclude_post_ids : [];
-        $exclude_post_ids = array_values(array_unique(array_filter(array_map('intval', $exclude_post_ids))));
-        if (empty($exclude_post_ids)) {
-            $exclude_post_ids = [0];
-        }
+        $used = [];
+        $urls = []; // attachment URL => attachment ID
+        foreach (array_chunk($ids, 200) as $chunk) {
+            _prime_post_caches($chunk, false, true);
+            $parents = [];
+            foreach ($chunk as $id) {
+                $parent = (int) get_post_field('post_parent', $id);
+                if ($parent > 0) {
+                    $parents[] = $parent;
+                }
+            }
+            if ($parents) {
+                _prime_post_caches(array_unique($parents), false, false);
+            }
 
-        // 1. Check parent post relation
-        $parent_id = intval($attachment->post_parent);
-        if ($parent_id > 0 && !in_array($parent_id, $exclude_post_ids, true)) {
-            $parent = get_post($parent_id);
-            // A bit in the Trash can still be restored, so its media stays until the Trash is emptied.
-            if ($parent && $parent->post_status !== 'auto-draft') {
-                return true;
+            foreach ($chunk as $id) {
+                $attachment = get_post($id);
+                if (!$attachment || $attachment->post_type !== 'attachment') {
+                    $used[$id] = true;
+                    continue;
+                }
+                // 1. Parent post.
+                $parent_id = (int) $attachment->post_parent;
+                if ($parent_id > 0 && !in_array($parent_id, $exclude, true)) {
+                    $parent = get_post($parent_id);
+                    if ($parent && $parent->post_status !== 'auto-draft') {
+                        $used[$id] = true;
+                        continue;
+                    }
+                }
+                $url = wp_get_attachment_url($id);
+                if ($url) {
+                    $urls[$url] = $id;
+                }
             }
         }
 
-        // Copies of posts (see usage_ignored_post_types()) do not count in the checks below.
+        // Conditions shared by the meta and content checks.
         $ignored_types = self::usage_ignored_post_types();
-        $not_ignored = static function ($column) use ($wpdb, $ignored_types) {
-            return $ignored_types
-                ? $wpdb->prepare(" AND {$column} NOT IN (" . implode(',', array_fill(0, count($ignored_types), '%s')) . ')', $ignored_types)
-                : '';
+        $post_filter = static function ($alias) use ($wpdb, $exclude, $ignored_types) {
+            $sql = '';
+            if ($exclude) {
+                $sql .= $wpdb->prepare(" AND {$alias}ID NOT IN (" . implode(',', array_fill(0, count($exclude), '%d')) . ')', $exclude);
+            }
+            if ($ignored_types) {
+                $sql .= $wpdb->prepare(" AND {$alias}post_type NOT IN (" . implode(',', array_fill(0, count($ignored_types), '%s')) . ')', $ignored_types);
+            }
+            return $sql;
         };
 
-        // 2. Check metadata references (e.g. attached via composer postmeta like _bitstream_attachment_ids, etc.)
-        $excluded_placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
-        $meta_query = $wpdb->prepare(
-            "SELECT pm.post_id
-             FROM {$wpdb->postmeta} pm
-             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-             WHERE pm.meta_value = %s
-               AND pm.post_id NOT IN ({$excluded_placeholders})
-               AND p.post_status <> 'auto-draft'",
-            array_merge([strval($attachment_id)], $exclude_post_ids)
-        ) . $not_ignored('p.post_type') . ' LIMIT 1';
-        $meta_ref = $wpdb->get_var($meta_query);
-        if (!empty($meta_ref)) {
-            return true;
+        // 2. Meta values (one query per 500 attachments, instead of a full meta scan each).
+        $remaining = array_values(array_diff($ids, array_keys($used)));
+        foreach (array_chunk($remaining, 500) as $chunk) {
+            $found = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE pm.meta_value IN (" . implode(',', array_fill(0, count($chunk), '%s')) . ")
+                   AND p.post_status <> 'auto-draft'",
+                array_map('strval', $chunk)
+            ) . $post_filter('p.'));
+            foreach ($found as $value) {
+                $used[(int) $value] = true;
+            }
         }
 
-        // 3. Check inline references inside post_content (combined into one query)
-        $clauses = [];
-        $args = [];
-
-        $placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
-        $args = array_merge($args, $exclude_post_ids);
-
-        $class_like = '%wp-image-' . $attachment_id . '%';
-        $clauses[] = "post_content LIKE %s";
-        $args[] = $class_like;
-
-        $attachment_url = wp_get_attachment_url($attachment_id);
-        if ($attachment_url) {
-            $url_like = '%' . $wpdb->esc_like($attachment_url) . '%';
-            $clauses[] = "post_content LIKE %s";
-            $args[] = $url_like;
+        // 3. Post content, read once for all attachments (in pages, by ID). The database only
+        //    narrows the posts down; the exact match (wp-image-12 is not wp-image-123) is made here.
+        $remaining = array_values(array_diff($ids, array_keys($used)));
+        if (!$remaining) {
+            return array_map('intval', array_keys($used));
         }
+        $remaining_set = array_fill_keys($remaining, true);
+        $remaining_urls = array_filter($urls, static function ($id) use ($remaining_set) {
+            return isset($remaining_set[$id]);
+        });
 
-        $clauses_str = implode(' OR ', $clauses);
-        
-        $query = "SELECT ID FROM {$wpdb->posts} 
-                  WHERE ID NOT IN ({$placeholders}) 
-                    AND post_status NOT IN ('auto-draft','inherit') 
-                    AND ({$clauses_str}) ";
+        $likes = [];
+        if (count($remaining) <= 20) {
+            // A few attachments (deleting a bit, a crop): look for exactly these.
+            foreach ($remaining as $id) {
+                $likes[] = '%wp-image-' . $id . '%';
+            }
+            foreach (array_keys($remaining_urls) as $url) {
+                $likes[] = '%' . $wpdb->esc_like($url) . '%';
+            }
+        } else {
+            $likes[] = '%wp-image-%';
+            $uploads = wp_upload_dir(null, false);
+            $base = !empty($uploads['baseurl']) ? trailingslashit($uploads['baseurl']) : '';
+            if ($base !== '') {
+                $likes[] = '%' . $wpdb->esc_like($base) . '%';
+            }
+            foreach (array_keys($remaining_urls) as $url) {
+                if ($base === '' || strpos($url, $base) !== 0) { // media served from elsewhere
+                    $likes[] = '%' . $wpdb->esc_like($url) . '%';
+                }
+            }
+        }
+        $content_filter = $wpdb->prepare(
+            '(' . implode(' OR ', array_fill(0, count($likes), 'post_content LIKE %s')) . ')',
+            $likes
+        );
 
-        $content_ref = $wpdb->get_var($wpdb->prepare($query, $args) . $not_ignored('post_type') . ' LIMIT 1');
+        $last_id = 0;
+        do {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT ID, post_content FROM {$wpdb->posts}
+                 WHERE ID > %d AND post_status NOT IN ('auto-draft','inherit') AND ",
+                $last_id
+            ) . $content_filter . $post_filter('') . ' ORDER BY ID ASC LIMIT 200');
 
-        return !empty($content_ref);
+            foreach ($rows as $row) {
+                $last_id = (int) $row->ID;
+                $content = (string) $row->post_content;
+                if (preg_match_all('/wp-image-([0-9]+)(?![0-9])/', $content, $m)) {
+                    foreach ($m[1] as $found_id) {
+                        if (isset($remaining_set[(int) $found_id])) {
+                            $used[(int) $found_id] = true;
+                        }
+                    }
+                }
+                foreach ($remaining_urls as $url => $id) {
+                    if (!isset($used[$id]) && strpos($content, $url) !== false) {
+                        $used[$id] = true;
+                    }
+                }
+            }
+        } while (count($rows) === 200 && count($used) < count($ids));
+
+        return array_map('intval', array_keys($used));
     }
 }

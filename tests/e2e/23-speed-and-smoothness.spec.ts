@@ -40,6 +40,37 @@ test.describe('Visitors (logged out)', () => {
     await expect.poll(() => feed.locator(':scope > .bit-card').count()).toBeGreaterThan(first);
     const ids = await feed.locator(':scope > .bit-card').evaluateAll((cards) => cards.map((c) => c.id));
     expect(new Set(ids).size).toBe(ids.length);
+
+    // Cards added by infinite scroll open their comments too (one listener for every card).
+    const loaded = feed.locator(':scope > .bit-card').nth(first).locator('.bit-comment-toggle');
+    test.skip(await loaded.count() === 0, 'the loaded card has no comments button');
+    await loaded.click();
+    await expect(feed.locator(':scope > .bit-card').nth(first).locator('.bit-comments')).toHaveClass(/\bopen\b/);
+    await loaded.click();
+    await expect(feed.locator(':scope > .bit-card').nth(first).locator('.bit-comments')).not.toHaveClass(/\bopen\b/);
+  });
+});
+
+test.describe('Emoji picker (logged in)', () => {
+  test('search lists matches and a picked emoji shows in Recent', async ({ page }) => {
+    await page.goto('/bitstream/', { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => localStorage.removeItem('bitstream_recent_emoji'));
+    const trigger = page.locator('.bs-insert-emoji-btn').filter({ visible: true }).first();
+    await trigger.click();
+    const picker = page.locator('.bs-emoji-picker').filter({ visible: true }).first();
+    await expect(picker.locator('.bs-emoji-grid:not([hidden]) .bs-emoji-btn').first()).toBeVisible({ timeout: 10_000 });
+
+    await picker.locator('.bs-emoji-picker-search').fill('pizza');
+    const match = picker.locator('.bs-emoji-grid:not([hidden]) .bs-emoji-btn[data-unified="1F355"]');
+    await expect(match).toBeVisible();
+    await match.click();
+    await expect(picker).toBeHidden();
+
+    await trigger.click();
+    // With a recent emoji the picker opens on Recent, holding just that one.
+    await expect(picker.locator('.bs-emoji-tab[data-category="recent"]')).toHaveClass(/is-active/);
+    await expect(picker.locator('.bs-emoji-grid:not([hidden]) .bs-emoji-btn')).toHaveCount(1);
+    await expect(picker.locator('.bs-emoji-grid:not([hidden]) .bs-emoji-btn[data-unified="1F355"]')).toBeVisible();
   });
 });
 
