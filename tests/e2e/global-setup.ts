@@ -14,8 +14,11 @@ async function globalSetup(config: FullConfig) {
   if (fs.existsSync(adminAuthFile)) {
     try {
       const data = JSON.parse(fs.readFileSync(adminAuthFile, 'utf8'));
-      const hasLoginCookie = data.cookies && data.cookies.some((c: any) => c.name.startsWith('wordpress_logged_in_'));
-      if (hasLoginCookie) {
+      // The cookie value is "user|expiration|token|hmac": WordPress ends the session at that time
+      // (48 hours after logging in), even though the browser keeps the cookie. Keep an hour to spare.
+      const loginCookie = (data.cookies || []).find((c: any) => c.name.startsWith('wordpress_logged_in_'));
+      const expiresAt = loginCookie ? Number(decodeURIComponent(loginCookie.value).split('|')[1]) : 0;
+      if (expiresAt * 1000 > Date.now() + 60 * 60 * 1000) {
         console.log('[global-setup] Reusing existing valid admin session in tests/.auth/admin.json');
         return;
       }

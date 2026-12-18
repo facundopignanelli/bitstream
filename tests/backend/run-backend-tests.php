@@ -2553,6 +2553,71 @@ bs_reregister_assets();
 echo "\n";
 
 // -----------------------------------------------------------------------------
+// ActivityPub plugin: bits reach the fediverse as their text, links and hashtags.
+// The filters are called directly; with the plugin active, its own transformer is checked too.
+// -----------------------------------------------------------------------------
+echo "ActivityPub\n";
+$ap = bitstream_component('activitypub');
+$ap_suffix = wp_generate_password(6, false);
+$ap_author = wp_insert_user(['user_login' => 'bs_ap_' . $ap_suffix, 'user_pass' => wp_generate_password(), 'role' => 'author']);
+$ap_quoted = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $ap_author, 'post_content' => 'Quoted ' . $ap_suffix]);
+$ap_locked = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $ap_author, 'post_password' => 'pw', 'post_content' => 'Locked ' . $ap_suffix]);
+$ap_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $ap_author, 'post_content' => 'Fediverse ' . $ap_suffix . ' #apcheck #Second']);
+update_post_meta($ap_bit, '_bitstream_quoted_bit', $ap_quoted);
+update_post_meta($ap_bit, 'bitstream_rebit_url', 'https://example.org/shared?a=1&b=2');
+$ap_bit_post = get_post($ap_bit);
+
+assert_test("ActivityPub: the integration is loaded", $ap instanceof BitStream_ActivityPub);
+assert_test("ActivityPub: a bit is sent without its automatic title", $ap->content_template('[ap_title]X', $ap_bit_post) === '[ap_content]' && $ap->content_template('[ap_title]X', (object) []) === '[ap_title]X');
+
+$ap_single = [bitstream_component('single_bit'), 'single_bit_content'];
+add_filter('the_content', $ap_single);
+$ap->before_content($ap_bit_post);
+$ap_off = has_filter('the_content', $ap_single) === false && has_filter('the_content', [bitstream_component('content_display'), 'display_quoted_content']) === false;
+$ap_out = $ap->after_content('<p>Fediverse</p>', $ap_bit_post);
+$ap_back = has_filter('the_content', $ap_single) !== false && has_filter('the_content', [bitstream_component('content_display'), 'display_quoted_content']) !== false;
+remove_filter('the_content', $ap_single);
+assert_test("ActivityPub: the bit page card and quote card are left out while a bit is sent, and put back after", $ap_off && $ap_back);
+assert_test("ActivityPub: a quote is sent as an RE: link to the quoted bit", strpos($ap_out, 'RE: <a href="' . esc_url(get_permalink($ap_quoted)) . '"') !== false, $ap_out);
+assert_test("ActivityPub: a rebit's shared link is sent, once", substr_count($ap_out, 'href="' . esc_url('https://example.org/shared?a=1&b=2') . '"') === 1 && substr_count($ap->after_content($ap_out, $ap_bit_post), 'example.org/shared') === 2, $ap_out);
+update_post_meta($ap_bit, '_bitstream_quoted_bit', $ap_locked);
+assert_test("ActivityPub: a password-protected quoted bit is not linked", strpos($ap->after_content('<p>x</p>', $ap_bit_post), 'RE:') === false);
+$ap_page = wp_insert_post(['post_type' => 'post', 'post_status' => 'draft', 'post_author' => $ap_author, 'post_content' => 'A post']);
+assert_test("ActivityPub: other posts are untouched", $ap->after_content('<p>x</p>', get_post($ap_page)) === '<p>x</p>' && $ap->content_template('[ap_title]X', get_post($ap_page)) === '[ap_title]X' && $ap->hashtags(['t'], get_post($ap_page)) === ['t']);
+wp_delete_post($ap_page, true);
+
+// The ActivityPub outbox copies each federated bit's HTML: that copy must not keep its media.
+$ap_media = wp_insert_attachment(['post_title' => 'AP media ' . $ap_suffix, 'post_mime_type' => 'image/png', 'guid' => content_url('uploads/ap-' . $ap_suffix . '.png')]);
+$ap_copy = wp_insert_post(['post_type' => 'ap_outbox', 'post_status' => 'publish', 'post_content' => '<img class="wp-image-' . $ap_media . '">']);
+$ap_media_free = BitStream_Media::is_attachment_used($ap_media) === false;
+$ap_note = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $ap_author, 'post_content' => '<img class="wp-image-' . $ap_media . '">']);
+$ap_media_used = BitStream_Media::is_attachment_used($ap_media) === true;
+assert_test("ActivityPub: media only found in the ActivityPub outbox is not counted as used, in a bit it is", $ap_media_free && $ap_media_used && in_array('ap_outbox', BitStream_Media::usage_ignored_post_types(), true));
+foreach ([$ap_copy, $ap_note, $ap_media] as $ap_id) {
+    wp_delete_post($ap_id, true);
+}
+
+$ap_tags = $ap->hashtags([['type' => 'Hashtag', 'name' => '#second', 'href' => 'https://example.org/t']], $ap_bit_post);
+$ap_names = array_column($ap_tags, 'name');
+assert_test("ActivityPub: a bit's hashtags are sent as Hashtag tags linking to their BitStream feed, without duplicates", in_array('#apcheck', $ap_names, true) && count(array_filter($ap_names, static function ($n) { return strtolower($n) === '#second'; })) === 1 && strpos((string) ($ap_tags[1]['href'] ?? ''), 'bitstream_hashtag=apcheck') !== false, wp_json_encode($ap_tags));
+
+if (class_exists('\Activitypub\Transformer\Factory')) {
+    update_post_meta($ap_bit, '_bitstream_quoted_bit', $ap_quoted);
+    $ap_transformer = \Activitypub\Transformer\Factory::get_transformer(get_post($ap_bit));
+    $ap_object = is_wp_error($ap_transformer) ? [] : $ap_transformer->to_object()->to_array();
+    $ap_content = (string) ($ap_object['content'] ?? '');
+    assert_test("ActivityPub (plugin active): a bit becomes a Note with its text, links and hashtags, without BitStream's page or title", ($ap_object['type'] ?? '') === 'Note' && strpos($ap_content, 'Fediverse ' . $ap_suffix) !== false && strpos($ap_content, 'RE: ') !== false && strpos($ap_content, 'bitstream-back-link') === false && strpos($ap_content, 'Bit #') === false && in_array('#apcheck', array_column((array) ($ap_object['tag'] ?? []), 'name'), true), $ap_content);
+} else {
+    echo "  [SKIP] ActivityPub plugin not active\n";
+}
+
+foreach ([$ap_bit, $ap_quoted, $ap_locked] as $ap_id) {
+    wp_delete_post($ap_id, true);
+}
+wp_delete_user($ap_author);
+echo "\n";
+
+// -----------------------------------------------------------------------------
 // Uninstall: deleting the plugin removes its settings, caches and temporary files, keeps bits.
 // Runs the real uninstall.php, so the site's own BitStream data is saved first and put back after.
 // -----------------------------------------------------------------------------

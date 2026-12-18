@@ -34,6 +34,7 @@ A Modern, High-Performance Microblogging Platform for WordPress.
   - [Fullscreen Lightbox & Smart Media Grids](#-fullscreen-lightbox--smart-media-grids)
   - [Branded Canvas Social Share Cards](#-branded-canvas-social-share-cards)
   - [Mobile Experience & Progressive Web App](#-mobile-experience--progressive-web-app)
+  - [Fediverse (with the ActivityPub plugin)](#-fediverse-with-the-activitypub-plugin)
 - [Shortcodes & Embed Widgets](#-shortcodes--embed-widgets)
 - [Front-End Administration & Settings](#-front-end-administration--settings)
 - [Technical Architecture & Testing](#-technical-architecture--testing)
@@ -210,6 +211,10 @@ Activate the plugin and flush rewrite rules (`wp rewrite flush` or via Settings 
 - **PWA Web Share Target**: Share photos, videos, links, or text directly from other mobile apps (Gallery, Safari, Chrome, YouTube) into BitStream via your device's native share sheet.
 - **Web Push Notifications**: Server-side VAPID key generation with a 3-stage permission workflow (`default`, `granted`, `denied`).
 
+### 🌐 Fediverse (with the ActivityPub plugin)
+
+With the [ActivityPub plugin](https://wordpress.org/plugins/activitypub/) installed and **bit** ticked under *Settings → ActivityPub → Post Types*, people on Mastodon and other fediverse apps can follow your bits, and their replies arrive as comments. BitStream sends each bit as a short post: its text and media, a rebit's shared link, a link to the bit it quotes, and its hashtags — without the page around it or its "Bit #…" title. BitStream itself contacts no fediverse server; the ActivityPub plugin does.
+
 ---
 
 ## 🧩 Shortcodes & Embed Widgets
@@ -309,6 +314,7 @@ Nightly branding changes the installed app's name, icon and theme colour, the pu
 | `bitstream_article_post_types` | Post types of this site shown as article cards when rebitted. |
 | `bitstream_bit_api_data` | Data returned by the public bit API (`/wp-json/bitstream/v1/bits/{id}`). |
 | `bitstream_theme_palette` | Theme colours offered as accent colours. |
+| `bitstream_media_usage_ignored_post_types` | Post types whose content does not keep media "in use" for the media cleanup (copies such as the ActivityPub outbox). |
 | `bitstream_before_share_upload` (action) | Runs before files shared to the app are uploaded. |
 
 ---

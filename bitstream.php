@@ -273,6 +273,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-bit-media.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-share-images.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-uninstaller.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-activitypub.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-likes.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-moods.php';
         // AJAX endpoints, one class per area.
@@ -354,6 +355,7 @@ class BitStream_Plugin
         $this->components['single_bit'] = new BitStream_Single_Bit();
         $this->components['embeds'] = new BitStream_Embeds();
         $this->components['bit_api'] = new BitStream_Bit_API();
+        $this->components['activitypub'] = new BitStream_ActivityPub();
 
     // ReBit mappings is a utility class, no need to instantiate
     }

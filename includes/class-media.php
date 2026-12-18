@@ -404,6 +404,20 @@ class BitStream_Media
     }
 
     /**
+     * Post types that hold copies of other posts, not content of their own: a bit's media found
+     * only there is not "used" (the ActivityPub plugin's outbox keeps the HTML of every
+     * federated bit, which would otherwise keep its media forever). Filter:
+     * `bitstream_media_usage_ignored_post_types`.
+     *
+     * @return string[]
+     */
+    public static function usage_ignored_post_types()
+    {
+        $types = apply_filters('bitstream_media_usage_ignored_post_types', ['ap_outbox', 'ap_inbox', 'ap_tombstone', 'ap_post', 'ap_actor']);
+        return array_values(array_filter(array_map('strval', (array) $types)));
+    }
+
+    /**
      * Check if an attachment is still referenced by any post on the site.
      *
      * @param int   $attachment_id The attachment ID to check.
@@ -440,6 +454,14 @@ class BitStream_Media
             }
         }
 
+        // Copies of posts (see usage_ignored_post_types()) do not count in the checks below.
+        $ignored_types = self::usage_ignored_post_types();
+        $not_ignored = static function ($column) use ($wpdb, $ignored_types) {
+            return $ignored_types
+                ? $wpdb->prepare(" AND {$column} NOT IN (" . implode(',', array_fill(0, count($ignored_types), '%s')) . ')', $ignored_types)
+                : '';
+        };
+
         // 2. Check metadata references (e.g. attached via composer postmeta like _bitstream_attachment_ids, etc.)
         $excluded_placeholders = implode(',', array_fill(0, count($exclude_post_ids), '%d'));
         $meta_query = $wpdb->prepare(
@@ -448,10 +470,9 @@ class BitStream_Media
              INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
              WHERE pm.meta_value = %s
                AND pm.post_id NOT IN ({$excluded_placeholders})
-               AND p.post_status <> 'auto-draft'
-             LIMIT 1",
+               AND p.post_status <> 'auto-draft'",
             array_merge([strval($attachment_id)], $exclude_post_ids)
-        );
+        ) . $not_ignored('p.post_type') . ' LIMIT 1';
         $meta_ref = $wpdb->get_var($meta_query);
         if (!empty($meta_ref)) {
             return true;
@@ -480,10 +501,9 @@ class BitStream_Media
         $query = "SELECT ID FROM {$wpdb->posts} 
                   WHERE ID NOT IN ({$placeholders}) 
                     AND post_status NOT IN ('auto-draft','inherit') 
-                    AND ({$clauses_str}) 
-                  LIMIT 1";
+                    AND ({$clauses_str}) ";
 
-        $content_ref = $wpdb->get_var($wpdb->prepare($query, $args));
+        $content_ref = $wpdb->get_var($wpdb->prepare($query, $args) . $not_ignored('post_type') . ' LIMIT 1');
 
         return !empty($content_ref);
     }
