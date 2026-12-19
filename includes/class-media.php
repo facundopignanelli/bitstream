@@ -57,8 +57,10 @@ class BitStream_Media
      */
     public static function allowed_media_mimes()
     {
+        // SVG is left out even where the site allows it: it can carry scripts, and the composer
+        // only takes photos and videos.
         return array_filter(get_allowed_mime_types(), static function ($mime) {
-            return strpos($mime, 'image/') === 0 || strpos($mime, 'video/') === 0;
+            return (strpos($mime, 'image/') === 0 || strpos($mime, 'video/') === 0) && $mime !== 'image/svg+xml';
         });
     }
 
@@ -119,7 +121,7 @@ class BitStream_Media
         if ($mime_type === '' && function_exists('mime_content_type')) {
             $mime_type = (string) mime_content_type($file_path);
         }
-        if (strpos($mime_type, 'image/') !== 0 && strpos($mime_type, 'video/') !== 0) {
+        if ((strpos($mime_type, 'image/') !== 0 && strpos($mime_type, 'video/') !== 0) || $mime_type === 'image/svg+xml') {
             @unlink($file_path);
             throw new Exception('Unsupported file format. Only images and videos are allowed.');
         }

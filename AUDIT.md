@@ -1438,6 +1438,85 @@ expired. All fixed 2026-12-17; backend tests "Speed and smoothness", E2E `23-spe
 - [ ] Hosting (not the plugin): the dev site serves HTTP/1.1 without `Cache-Control` on static
   files. Enable HTTP/2 and long-lived caching of versioned assets in nginx.
 
+## 7. Security audit: unauthorised access (2026-12-19)
+
+Method: every entry point again (AJAX incl. `nopriv`, REST, share target, `admin-post`, service
+worker, cron), output escaping, SQL, file writes/deletes, outbound HTTP, the JS sinks (`innerHTML`),
+and the dev site from outside (what the web server serves from the plugin folder). Nothing in the
+plugin code gives a logged-out visitor access; the serious hole was in the dev setup.
+
+### Critical — dev site (contained 2026-12-19)
+
+- [x] **The saved admin login was downloadable.** The dev site serves the whole repo as the plugin
+  folder, so `https://<dev site>/wp-content/plugins/bitstream/tests/.auth/admin.json` (Playwright's
+  saved session, file mode 644) returned the `test_admin` **administrator** cookies to anyone: full
+  admin, and from there code execution. *Contained:* the session was destroyed server-side, the file
+  removed; `tests/e2e/global-setup.ts` now saves it as 600 in a 700 folder (403 over HTTP). The
+  nginx logs kept (14 rotations) show no request for it except this audit's.
+- [x] **Other dev files were served** from the plugin folder: `.git/` (config, index, logs,
+  packed-refs → the source and history), `docker-compose.dev.yml` (DB passwords, proxy layout),
+  `dev-env/proxy.py`, `node_modules/`, `AUDIT.md` (this list of weaknesses). `tests/.env` is only
+  safe because it happens to be mode 600. Fix in nginx for the dev vhost, e.g.
+  `location ~ ^/wp-content/plugins/bitstream/(\.git|tests|tools|dev-env|node_modules|docker-compose|AUDIT\.md|CONTRIBUTING\.md|AGENTS\.md|ARCHITECTURE\.md) { return 404; }`
+  plus a general `location ~ /\.(?!well-known) { deny all; }`. (The release zip is clean.)
+  *Fixed 2026-12-19 in the nightly vhost (`return 404` for dotfiles and those paths; backup
+  `/root/nightly.chaozz.ar.bak-20261219`).*
+
+### Medium
+
+- [x] **Anyone can fill the push list** (`bitstream_save_push_subscription`, `nopriv`, no nonce by
+  design): 20/hour per IP, but up to 5 000 entries, after which real readers get "Subscription limit
+  reached". Fake endpoints on an allowed host (e.g. `fcm.googleapis.com/fcm/send/<junk>`) can answer
+  400/403 (not checked against each service), which are never pruned (only 404/410 are), so they stay forever and every publish sends
+  them a request. Fix: also drop a subscription after N consecutive 400/403 answers (or a 400
+  saying the token is invalid); count the rate limit per IPv6 /64 (next item).
+- [x] **Rate limits count each IPv6 address separately** (`BitStream_Rate_Limit::client_id()`); any
+  IPv6 client has a /64 (2^64 addresses), so the push, share-hand-off and anonymous-like limits do
+  not hold. Key IPv6 by its /64 prefix.
+- [x] **No clickjacking protection from the plugin.** Feed pages hold logged-in actions (delete a
+  bit, publish, Settings → *Reset everything*). WordPress only sends `X-Frame-Options` for wp-admin
+  and the login page, and its auth cookies have no `SameSite`, so a site without that header at the
+  server (the dev site has it from nginx) can be framed. Call `send_frame_options_header()` on
+  BitStream requests for logged-in users.
+- [x] **Editing a private bit in the composer publishes it** (`resolve_save_status()`): any status
+  other than draft/publish/scheduled is saved as `publish` with the current date. Keep `private`
+  (and refuse `pending`/`trash`) when editing.
+
+### Low / hardening
+
+- [x] `BitStream_Share_Images::clear_share_image_cache()` unlinks whatever path its post meta holds
+  (also built from the URL meta with `str_replace`, so `../` works). The keys are protected (`_`), so
+  only code can set them today; check the real path is inside `uploads/bitstream-shares/` first.
+- [x] If a site adds SVG to its upload types, the composer accepts `image/svg+xml`
+  (`BitStream_Media::allowed_media_mimes()`), which is script-capable when opened directly. Leave
+  SVG out: the composer only needs photos and videos.
+- [x] `bitstream_rebit_url` (REST meta) has no `sanitize_callback` and its `auth_callback` ignores
+  the post. Core's post-level `edit_post` check and `esc_url` on output keep it safe; add
+  `esc_url_raw` and `current_user_can('edit_post', $object_id)` anyway.
+- [x] Logged-in users (any role, e.g. Subscribers if registration is open) can find which
+  password-protected bits contain a word through search (same as core: only logged-out searches
+  exclude them). Exclude protected bits from searches by users who cannot edit them.
+- [x] The service worker keeps the logged-in feed (draft list, nonces) until an explicit logout; a
+  session that simply expires leaves it, and on a shared device the next person can see it briefly on
+  a slow connection. Purge it when the page loads logged out with a cached logged-in copy.
+- [x] Anonymous likes accept requests with no `Sec-Fetch-Site`/`Origin`/`Referer` (scripts), bounded
+  only by the per-IP limit above.
+- [x] Hashtag autocomplete puts `m.tag` in `data-tag` without escaping (`bitstream-editor.js`); safe
+  only because tags match `HASHTAG_NAME`. Escape it.
+
+*All fixed 2026-12-19, with backend tests "Audit7" (13). Backend 562/562, desktop E2E 72/72, mobile 2/2.*
+
+### Checked and fine
+
+- Every state-changing AJAX action checks a nonce and a capability, and object-level permission
+  (`edit_post` / `delete_post` / attachment claim rules) where it acts on one post.
+- All SQL with input is prepared; search terms are `esc_like`'d.
+- Outbound HTTP (OG, embeds, crop import via `download_url`, push) is SSRF-safe; uploads are limited
+  to image/video types checked by WordPress; chunk folders are per user and sanitized.
+- Bit text, comments, cards, RSS and embed HTML are escaped or `wp_kses`'d; no reflected
+  parameters are printed unescaped; settings need `manage_options` + nonce and redirect safely.
+- The public REST route and notification endpoint only return published, unprotected bits.
+
 ## Plan
 
 **Phase 1 — security** *(done 2026-12-15)*: C1–C4 and all High items above, with 28 new backend

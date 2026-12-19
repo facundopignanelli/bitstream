@@ -4,9 +4,12 @@ import * as path from 'path';
 
 async function globalSetup(config: FullConfig) {
   const authDir = path.join(__dirname, '../.auth');
+  // The plugin folder is served by the web server on the dev site: the saved admin session must
+  // only be readable by its owner, or anyone could download it and log in as the test admin.
   if (!fs.existsSync(authDir)) {
-    fs.mkdirSync(authDir, { recursive: true });
+    fs.mkdirSync(authDir, { recursive: true, mode: 0o700 });
   }
+  fs.chmodSync(authDir, 0o700);
 
   const adminAuthFile = path.join(authDir, 'admin.json');
 
@@ -60,6 +63,7 @@ async function globalSetup(config: FullConfig) {
 
   console.log('[global-setup] Login successful! Saving admin auth state...');
   await context.storageState({ path: adminAuthFile });
+  fs.chmodSync(adminAuthFile, 0o600);
   await browser.close();
 }
 

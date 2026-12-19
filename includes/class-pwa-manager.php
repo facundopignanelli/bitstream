@@ -17,6 +17,7 @@ class BitStream_PWA_Manager {
         add_action('wp_logout', [__CLASS__, 'flag_cache_purge']);
         add_action('login_footer', [__CLASS__, 'print_cache_purge_script']);
         add_action('wp_footer', [__CLASS__, 'print_cache_purge_script']);
+        add_action('template_redirect', [__CLASS__, 'mark_cache_owner']);
         add_action('init', [$this, 'add_service_worker_rewrite']);
         add_action('init', [$this, 'add_shortcut_rewrite']);
         add_action('template_redirect', [$this, 'serve_service_worker']);
@@ -176,11 +177,40 @@ class BitStream_PWA_Manager {
     }
 
     /**
-     * Prints the cache purge script when the logout flag is set (or on the "logged out" login screen).
+     * Name of the cookie saying this browser was shown BitStream pages while logged in (so its
+     * service worker may hold a logged-in feed).
+     */
+    const CACHE_OWNER_COOKIE = 'bitstream_sw_owner';
+
+    /**
+     * Marks a browser that is shown a logged-in BitStream page. When a later page is logged out
+     * without a logout (the session expired, or another person opens the app on a shared device),
+     * the marker makes that page delete the saved feed, as a logout does.
+     */
+    public static function mark_cache_owner() {
+        if (!is_user_logged_in() || !empty($_COOKIE[self::CACHE_OWNER_COOKIE]) || headers_sent()
+            || !BitStream_Shortcodes::is_bitstream_request()) {
+            return;
+        }
+        setcookie(self::CACHE_OWNER_COOKIE, '1', [
+            'expires'  => time() + YEAR_IN_SECONDS,
+            'path'     => COOKIEPATH ? COOKIEPATH : '/',
+            'domain'   => COOKIE_DOMAIN,
+            'secure'   => is_ssl(),
+            'httponly' => false,
+            'samesite' => 'Lax',
+        ]);
+        $_COOKIE[self::CACHE_OWNER_COOKIE] = '1';
+    }
+
+    /**
+     * Prints the cache purge script when the logout flag is set, on the "logged out" login screen,
+     * and on logged-out pages of a browser that was shown logged-in pages (mark_cache_owner()).
      */
     public static function print_cache_purge_script() {
         $logged_out_screen = did_action('login_footer') && isset($_GET['loggedout']);
-        if (empty($_COOKIE[self::CACHE_PURGE_COOKIE]) && !$logged_out_screen) {
+        $orphaned_cache = !is_user_logged_in() && !empty($_COOKIE[self::CACHE_OWNER_COOKIE]);
+        if (empty($_COOKIE[self::CACHE_PURGE_COOKIE]) && !$logged_out_screen && !$orphaned_cache) {
             return;
         }
         if (is_user_logged_in() && !$logged_out_screen) {
@@ -191,6 +221,7 @@ class BitStream_PWA_Manager {
         echo '<script>(function(){'
             . 'if(window.caches&&caches.keys){caches.keys().then(function(k){k.forEach(function(n){if(n.indexOf("bitstream-")===0){caches.delete(n);}});});}'
             . 'document.cookie=' . wp_json_encode(self::CACHE_PURGE_COOKIE . '=; path=' . $cookie_path . '; max-age=0; SameSite=Lax') . ';'
+            . 'document.cookie=' . wp_json_encode(self::CACHE_OWNER_COOKIE . '=; path=' . $cookie_path . '; max-age=0; SameSite=Lax') . ';'
             . '})();</script>';
     }
 

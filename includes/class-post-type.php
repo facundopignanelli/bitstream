@@ -46,8 +46,8 @@ class BitStream_Post_Type
     /**
      * Builds the WHERE clause of a Bit search. Every term must match (like core search) in the
      * title, excerpt, content or one of the ReBit/mood meta fields, each term on its own, so
-     * "word1 word2" may match across fields. Terms starting with "-" are excluded. As in core,
-     * password-protected bits are left out for logged-out visitors.
+     * "word1 word2" may match across fields. Terms starting with "-" are excluded.
+     * Password-protected bits are only found by people who can edit them.
      */
     public function search_posts($search, $query)
     {
@@ -111,8 +111,15 @@ class BitStream_Post_Type
         }
 
         $search = ' AND (' . implode(' AND ', $clauses) . ')';
+        // Password-protected bits are left out (core leaves them out for logged-out visitors only):
+        // their matching would tell anyone which locked bit contains a word. Users who can edit
+        // them still find them, and everyone finds their own.
+        $type = get_post_type_object('bit');
+        $edit_others = ($type && !empty($type->cap->edit_others_posts)) ? $type->cap->edit_others_posts : 'edit_others_posts';
         if (!is_user_logged_in()) {
             $search .= " AND ({$wpdb->posts}.post_password = '')";
+        } elseif (!current_user_can($edit_others)) {
+            $search .= $wpdb->prepare(" AND ({$wpdb->posts}.post_password = '' OR {$wpdb->posts}.post_author = %d)", get_current_user_id());
         }
 
         return $search . ' ';

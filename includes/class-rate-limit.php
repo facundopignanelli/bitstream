@@ -58,6 +58,28 @@ class BitStream_Rate_Limit
          * @param string $ip REMOTE_ADDR.
          */
         $ip = (string) apply_filters('bitstream_client_ip', $ip);
-        return 'ip:' . $ip;
+        return 'ip:' . self::network_of($ip);
+    }
+
+    /**
+     * The address a client is counted by: an IPv4 address as it is, an IPv6 address by its /64
+     * network, since every IPv6 client is given a whole /64 and could use a new address for
+     * each request.
+     *
+     * @param string $ip
+     * @return string
+     */
+    public static function network_of($ip)
+    {
+        $ip = trim((string) $ip);
+        if (strpos($ip, ':') === false || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return $ip;
+        }
+        $packed = inet_pton($ip);
+        // IPv4-mapped (::ffff:a.b.c.d) is an IPv4 client.
+        if (substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            return inet_ntop(substr($packed, 12));
+        }
+        return inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
     }
 }

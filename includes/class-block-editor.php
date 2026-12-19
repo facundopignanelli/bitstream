@@ -46,7 +46,11 @@ class BitStream_Block_Editor {
             'show_in_rest'  => true,
             'single'        => true,
             'type'          => 'string',
-            'auth_callback' => function() { return current_user_can('edit_posts'); }
+            'sanitize_callback' => 'esc_url_raw',
+            // Only for the bit being edited (core checks the post too; this keeps it true on its own).
+            'auth_callback' => static function ($allowed, $meta_key, $object_id) {
+                return $object_id ? current_user_can('edit_post', (int) $object_id) : current_user_can('edit_posts');
+            },
         ]);
         register_block_type('bitstream/rebit-url', ['editor_script' => 'bitstream-block', 'api_version' => 3]);
     }

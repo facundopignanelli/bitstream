@@ -55,7 +55,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `enable_comments($data, $postarr)`: Hook to open comments by default on newly created posts.
     * `is_bit_search_query($query)`: Helper to identify active search actions on the 'bit' custom post type.
     * `resolve_child_pages($query_vars)`: `request` filter. The `bit` rewrite (slug `bitstream`) claims every `bitstream/<slug>` address; when no bit has that slug and a page exists at the requested path (e.g. `/bitstream/settings/`), the query is turned into `pagename` so the page is served instead of a 404.
-    * `search_posts($search, $query)`: Replaces the search clause of Bit searches: each term (or `-term` exclusion) must match title, excerpt, content or one of `SEARCH_META_KEYS` (OG title/description, ReBit URL, mood) via an `EXISTS` subquery (content is also matched against the HTML-escaped term, since bit text is stored escaped: "R&D" finds `R&amp;D`); keeps core's password exclusion for logged-out visitors.
+    * `search_posts($search, $query)`: Replaces the search clause of Bit searches: each term (or `-term` exclusion) must match title, excerpt, content or one of `SEARCH_META_KEYS` (OG title/description, ReBit URL, mood) via an `EXISTS` subquery (content is also matched against the HTML-escaped term, since bit text is stored escaped: "R&D" finds `R&amp;D`); leaves out password-protected bits except for users who can edit others' bits (and each author's own), so search cannot reveal a locked bit's words.
 * **Registered Hooks**:
   * Action: `init` -> `register_post_type`
   * Action: `save_post` -> `auto_generate_title`
@@ -79,7 +79,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `get_valid_attachment_id($id, $context_post_id)` / `parse_attachment_ids($raw, $context_post_id)` (static): Attachment IDs the user may show in a bit (readable, or already attached to the bit being edited).
     * `can_claim_attachment($id, $post_id)` (static): Whether the user may take ownership of an attachment (re-parent it, let deleting the bit delete it): editable by the user, or already attached to that bit.
     * `create_attachment($file_path, ...)` (static): The one way BitStream turns a file into an attachment (type check against `allowed_media_mimes()`, HEIC → JPEG, metadata, `mark_as_bitstream_media()`); used by uploads, the share target, crops and rebit-image imports. `attachment_payload($id)` (static) is the one attachment JSON (`id, url, full_web_url, preview_url, width, height, mime`).
-    * `max_upload_bytes()` (static): `max(wp_max_upload_size(), 256 MB)`, filterable with `bitstream_max_upload_size`. `allowed_media_mimes()` (static): WordPress's allowed types limited to `image/*` and `video/*`. `media_types_by_extension()` (static): extension → MIME for those plus `EXTRA_VIDEO_MIMES`, sent to the browser. `WEB_IMAGE_EXTENSIONS`: types shown as they are (others, such as HEIC, through a JPEG size).
+    * `max_upload_bytes()` (static): `max(wp_max_upload_size(), 256 MB)`, filterable with `bitstream_max_upload_size`. `allowed_media_mimes()` (static): WordPress's allowed types limited to `image/*` and `video/*`, never SVG (`create_attachment()` refuses it too). `media_types_by_extension()` (static): extension → MIME for those plus `EXTRA_VIDEO_MIMES`, sent to the browser. `WEB_IMAGE_EXTENSIONS`: types shown as they are (others, such as HEIC, through a JPEG size).
     * `get_best_preview_url($attachment_id, $fallback_url)`: Resolves highest-quality browser-safe preview image URL for media attachments. `get_highest_res_web_url()` gives the full-size web image (HEIC: largest JPEG size); both pick sizes with `first_size_url($attachment_id, $sizes)`.
     * `build_media_markup($attachment_ids)` (static): The media stored in a bit's content: one image (one image-tag builder with the `?t=` cache buster) or video, or a gallery whose items past the fourth carry `.bitstream-gallery-item-hidden` (styled in CSS; no inline styles or `data-mime`).
     * `filename_with_extension($filename, $mime)` (static): Adds the extension of an allowed MIME type (`.mp4` for unknown videos); shared by the uploader and the PWA share target.
@@ -104,7 +104,7 @@ This index serves as the primary map for understanding the backend and frontend 
   * `BitStream_Share_Images`
     * `clear_all_share_images()` (static): Deletes cached share-image PNGs and their meta (Settings → Advanced, Reset).
     * `handle_save_share_image()`: Receives client-side canvas-drawn cards (users who can edit the bit; decoded data must be a real PNG ≤ `MAX_SHARE_IMAGE_BYTES`, 8 MB), stores them in `/uploads/bitstream-shares/`, and links them via post meta.
-    * `clear_share_image_cache($post_id)` / `clear_share_image_cache_for_quoters($post_id)` (static): Delete a bit's cached share image (and those of bits quoting it); run when a bit is saved, updated or permanently deleted.
+    * `clear_share_image_cache($post_id)` / `clear_share_image_cache_for_quoters($post_id)` (static): Delete a bit's cached share image (and those of bits quoting it); run when a bit is saved, updated or permanently deleted. Only a `bit-ID-TIME.png` inside `uploads/bitstream-shares/` is ever unlinked (`is_share_image_file()`), whatever the meta holds.
 * **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_save_share_image`
   * Action: `post_updated` -> `handle_post_updated`
@@ -174,7 +174,7 @@ This index serves as the primary map for understanding the backend and frontend 
     * `handle_get_post_edit_data()`: Edit data for a bit the user can edit (`build_edit_data()`): used by Edit, Quote-editing and by opening a draft or scheduled bit from the Drafts/Scheduled lists.
     * `bit_user_can_or_stop($post_id, $cap)` (private): The bit if the user has `$cap` (`edit_post`/`delete_post`) on it, otherwise an AJAX error ("Post not found." / "Insufficient permissions.", 403). Used by save (editing), delete and load-for-edit.
     * `build_edit_data($post)` (private): One payload for all composer loads: text (`BitStream_Bit::text()`), status, attachments, schedule, mood, rebit URL/OG values/`rebit_attachment_id`, and `quote_post_id` + `quote_preview_html`.
-    * `read_attachment_ids($edit_post_id)` (at most `MAX_MEDIA`), `resolve_save_status($schedule, $as_draft, $editing_post)`, `save_bit_post(...)`, `save_quoted_bit($post_id, $quote_post_id, $clear_if_none)` (private): The save steps shared by the bit and rebit branches of `handle_submit_composer()`.
+    * `read_attachment_ids($edit_post_id)` (at most `MAX_MEDIA`), `resolve_save_status($schedule, $as_draft, $editing_post)`, `save_bit_post(...)`, `save_quoted_bit($post_id, $quote_post_id, $clear_if_none)` (private): The save steps shared by the bit and rebit branches of `handle_submit_composer()`. `resolve_save_status()` keeps a private bit private; bits in the Trash are refused.
     * `build_schedule_args()`: Post status and dates from the composer's schedule fields (`bit_schedule_utc` preferred).
 * **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_submit_composer`, `wp_ajax_bitstream_get_post_edit_data`, `wp_ajax_bitstream_delete_post`
@@ -242,10 +242,12 @@ This index serves as the primary map for understanding the backend and frontend 
     * `get_feed_page_url($args = [])` (static): The page with `[bitstream]` (the one feed/composer URL; all "open the composer" and "highlight a bit" links use it), cached in `bitstream_feed_page_url` until a page or post changes (`clear_feed_page_url_cache()`). The search is one query over published pages and posts whose text contains `[bitstream`; when none has the feed, the `/bitstream/` address is cached too.
     * `render_feed_preview()`: The `[bitstream mode="preview"]` grid.
     * `hide_mobile_admin_bar($show)`: Hides standard administrative bars on mobile timeline layouts.
+    * `send_frame_options_header()` (static): Sends `X-Frame-Options: SAMEORIGIN` (core `send_frame_options_header()`) on BitStream pages for logged-in users, against clickjacking.
 * **Registered Hooks**:
   * Action: `wp_enqueue_scripts` -> `enqueue_shortcode_assets`
   * Filter: `show_admin_bar` -> `hide_mobile_admin_bar`
   * Action: `clean_post_cache` -> `clear_feed_page_url_cache`
+  * Action: `template_redirect` -> `send_frame_options_header`
 
 ### [includes/shortcodes/class-composer-form.php](includes/shortcodes/class-composer-form.php)
 * **Description**: The composer markup printed by the feed, its Drafts and Scheduled lists, and the cached draft/scheduled counts on their buttons.
@@ -337,7 +339,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 ### [includes/class-rate-limit.php](includes/class-rate-limit.php)
 * **Description**: Per-client counter for public endpoints that store data, so they cannot flood the database.
 * **Classes & Functions**:
-  * `BitStream_Rate_Limit::hit($bucket, $limit, $window)`: Counts one request from the current client (user ID, or the remote address hashed with `wp_salt('nonce')`) in a `bitstream_rl_*` transient; returns false once `$limit` is exceeded within a fixed `$window` (started by the first request, not extended by later ones). The visitor IP can be replaced with the `bitstream_client_ip` filter (reverse proxies/CDNs). Used by push subscriptions (`push_subscription`, 20/hour), logged-out share hand-offs (`share`, 20/hour) and logged-out likes (`like`, 60/hour).
+  * `BitStream_Rate_Limit::hit($bucket, $limit, $window)`: Counts one request from the current client (user ID, or the remote address hashed with `wp_salt('nonce')`) in a `bitstream_rl_*` transient; returns false once `$limit` is exceeded within a fixed `$window` (started by the first request, not extended by later ones). The visitor IP can be replaced with the `bitstream_client_ip` filter (reverse proxies/CDNs); IPv6 clients are counted per /64 (`network_of()`). Used by push subscriptions (`push_subscription`, 20/hour), logged-out share hand-offs (`share`, 20/hour) and logged-out likes (`like`, 60/hour).
 
 ### [includes/class-feed-query.php](includes/class-feed-query.php)
 * **Description**: The feed's filters and query, shared by the first page (`render_feed()`) and "load more" (`handle_load_more()`).
@@ -379,7 +381,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 * **Description**: Gutenberg integrations. Registers meta fields and editor hooks.
 * **Classes & Functions**:
   * `BitStream_Block_Editor`:
-    * `register_meta_and_block()`: Exposes `bitstream_rebit_url` meta parameters to REST channels.
+    * `register_meta_and_block()`: Exposes `bitstream_rebit_url` meta to REST (sanitized with `esc_url_raw`; writable only with `edit_post` on that bit).
     * `hide_locked_rest_meta($response, $post, $request)` (`rest_prepare_bit`): blanks `bitstream_rebit_url` for password-protected bits unless the request may edit them (`context=edit`).
     * `enqueue_block_editor_assets()`: Registers and enqueues the block editor script (the `bitstream/rebit-url` block). New bits always open in the composer (`redirect_new_bit_creation`), so there is no new-post flow here.
 * **Registered Hooks**:
@@ -395,7 +397,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
     * `release_channel()`: `'nightly'`, `'beta'` or `''` (stable), opt-in only via the `BITSTREAM_NIGHTLY` / `BITSTREAM_BETA` constants in `wp-config.php` (never derived from the host name).
     * `branding()` (static): The one place that picks the release channel's name, app name, logos (192/512/SVG) and theme colour; used by the head tags, manifest, notifications, service worker (`BITSTREAM_BRAND_NAME` / `BITSTREAM_BRAND_LOGO`), the embed label logo and the share-image watermark.
     * `pwa_assets()`: On BitStream pages (`BitStream_Shortcodes::is_bitstream_request()`), prints manifest URLs, apple touch icons, theme colors, and registers the service worker. Only BitStream's own legacy registrations (script `?bitstream_sw=` outside its scope) are unregistered.
-    * `flag_cache_purge()` / `print_cache_purge_script()`: On `wp_logout`, sets the `bitstream_sw_purge` cookie; the next page (or the "logged out" login screen) deletes the `bitstream-*` Cache Storage entries and clears the cookie.
+    * `flag_cache_purge()` / `print_cache_purge_script()`: On `wp_logout`, sets the `bitstream_sw_purge` cookie; the next page (or the "logged out" login screen) deletes the `bitstream-*` Cache Storage entries and clears the cookie. `mark_cache_owner()` sets `bitstream_sw_owner` on logged-in BitStream pages; a later logged-out page with that cookie (expired login, shared device) purges the same way.
     * `service_worker_version()`: Plugin version + `sw.js` mtime; used in the worker URL and served as `BITSTREAM_CACHE_VERSION` (the cache name).
     * `service_worker_url()` / `service_worker_scope()`: The single service worker script URL (`?bitstream_sw=main&v=<version>.<mtime>`) and scope. Every registration (head script, push button in `assets/js/timeline/timeline-push.js` via `bitstream_ajax.sw_url`) must use this URL — a second URL for the same scope swaps workers mid-navigation.
     * `serve_service_worker()` / `serve_manifest()`: Renders files on query matches.
@@ -404,6 +406,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * Action: `wp_head` -> `pwa_assets`
   * Action: `wp_logout` -> `flag_cache_purge`
   * Action: `login_footer` / `wp_footer` -> `print_cache_purge_script`
+  * Action: `template_redirect` -> `mark_cache_owner`
   * Action: `init` -> `add_service_worker_rewrite`
   * Action: `init` -> `add_shortcut_rewrite`
   * Action: `template_redirect` -> `serve_service_worker`
@@ -414,7 +417,7 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
 * **Description**: The Web Share Target and the app shortcuts (`/bitstream/new-bit/`, `/new-rebit/`).
 * **Classes & Functions**:
   * `BitStream_Share_Target` (component `share_target`)
-    * `is_trusted_share_request()`: Share-target POSTs must come from the OS share sheet (`Sec-Fetch-Site: none`) or this site (`same-origin`); without Fetch Metadata, by Origin/Referer host.
+    * `is_trusted_share_request()`: Share-target POSTs must come from the OS share sheet (`Sec-Fetch-Site: none`) or this site (`same-origin`); without Fetch Metadata, by Origin/Referer host. With none of these headers it is accepted for shares (old share sheets) but not for logged-out likes (`is_trusted_share_request(false)`).
     * `handle_shortcut_requests()`: Intercepts shortcut paths to load the composer.
     * `handle_media_share()` / `handle_single_file_upload()`: Processes Web Share Target upload items (cross-site POSTs refused; files go through `BitStream_Media::create_attachment()`; logged-out hand-offs rate-limited and stored in `bitstream_shared_*` transients with the extracted link and cleaned text).
     * `share_composer_url($url, $title, $text, $media_ids, $default_tab)` (private): The composer link for a share (POST share target and the `new-rebit` shortcut). `read_share_request($_POST|$_GET, $prefix)` (static): the share's text/title/url (`{$prefix}text` first), sanitized and capped (5000/500/2000 characters) and never decoded twice, for the share target (logged in or out), the `new-rebit` shortcut and the composer (`shared_*`). `share_fields($url, $title, $text)` (static): the share as the composer takes it (also used by `render_composer_form()`). `extract_share_url()` / `clean_share_text()` (static): the share's link (trailing sentence punctuation and unbalanced brackets dropped by `trim_url_punctuation($url)`) and the text without it or the punctuation after it, line breaks kept (also used by the composer; the browser copy in `assets/js/composer/composer-share.js` handles files shared through the service worker).
@@ -428,11 +431,11 @@ Turns a shared URL into a normalized **card** stored on the rebit and rendered w
   * `BitStream_Push_Notifications` (component `push_notifications`; `MAX_PUSH_SUBSCRIPTIONS` = 5000)
     * `generate_vapid_keys()` / `get_vapid_keys()`: Encryption key utilities.
     * `push_subject()` (static): The VAPID subject: the Settings value, or `mailto:` + the admin email (sending and Settings → Notifications).
-    * `push_service_hosts()` (filter `bitstream_push_service_hosts`) / `sanitize_push_subscription($data)`: Subscriptions must be HTTPS endpoints on a browser push service (FCM, Mozilla, Apple, WNS); only `endpoint` + `keys` are stored.
+    * `push_service_hosts()` (filter `bitstream_push_service_hosts`) / `sanitize_push_subscription($data)`: Subscriptions must be HTTPS endpoints on a browser push service (FCM, Mozilla, Apple, WNS); only `endpoint` + `keys` are stored (`sanitize_stored_subscription()` also keeps the job's `failures` count).
     * `update_push_subscriptions(callable $mutate)` (static): read-modify-write of `bitstream_push_subscriptions` under a MySQL named lock; used by subscribe/unsubscribe and the send job's pruning.
     * `handle_save_push_subscription()`: Registers/removes subscriptions (validated, rate-limited, at most `MAX_PUSH_SUBSCRIPTIONS`, never evicting existing ones).
     * `on_post_status_transition($new_status, $old_status, $post)`: Fires a cron dispatch event on bit publication (not for password-protected bits; `send_push_notifications_cron()` re-checks status and password when it runs).
-    * `send_push_notifications_cron($post_id, $offset)`: Background worker sending one batch of `PUSH_BATCH_SIZE` (500) subscriptions from `$offset`, `PUSH_PARALLEL` (50) at a time through `send_push_requests()` (private: `WpOrg\Requests\Requests::request_multiple` with what `wp_safe_remote_post` guarantees — `http_request_args` / `pre_http_request` filters, `wp_http_validate_url()`, no redirects, the site's proxy and SSL settings; one by one before WordPress 6.2), then schedules the next batch (its offset reduced by the expired subscriptions just removed); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
+    * `send_push_notifications_cron($post_id, $offset)`: Background worker sending one batch of `PUSH_BATCH_SIZE` (500) subscriptions from `$offset`, `PUSH_PARALLEL` (50) at a time through `send_push_requests()` (private: `WpOrg\Requests\Requests::request_multiple` with what `wp_safe_remote_post` guarantees — `http_request_args` / `pre_http_request` filters, `wp_http_validate_url()`, no redirects, the site's proxy and SSL settings; one by one before WordPress 6.2), removes subscriptions answered 404/410 at once and those answered 400/403 `PUSH_MAX_FAILURES` (3) times in a row (a 2xx clears the count), then schedules the next batch (its offset reduced by the subscriptions just removed); stored subscriptions that fail validation are dropped. Each request carries `{"post_id":…}` encrypted with `BitStream_Push_Crypto` (empty body when not possible).
     * `handle_get_latest_notification()`: Public endpoint the service worker calls on `push`: returns title/body/url/image for `?post_id=` (published, not password-protected) or else the latest such bit.
 * **Registered Hooks**:
   * AJAX: `wp_ajax_bitstream_save_push_subscription`, `wp_ajax_nopriv_bitstream_save_push_subscription`, `wp_ajax_bitstream_get_latest_notification`, `wp_ajax_nopriv_bitstream_get_latest_notification`

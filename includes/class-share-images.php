@@ -130,6 +130,19 @@ class BitStream_Share_Images
     }
 
     /**
+     * Whether $path is a cached share image (uploads/bitstream-shares/bit-ID-TIME.png): the only
+     * files clear_share_image_cache() may delete, whatever the post meta says.
+     */
+    public static function is_share_image_file($path)
+    {
+        $real = realpath((string) $path);
+        $dir = realpath(trailingslashit(wp_upload_dir()['basedir']) . 'bitstream-shares');
+        return $real !== false && $dir !== false && is_file($real)
+            && strpos($real, trailingslashit($dir)) === 0
+            && preg_match('/^bit-\d+-\d+\.png$/', basename($real)) === 1;
+    }
+
+    /**
      * Delete a cached share image file and its post meta.
      */
     public static function clear_share_image_cache($post_id)
@@ -150,7 +163,7 @@ class BitStream_Share_Images
             }
         }
 
-        if ($path && file_exists($path)) {
+        if ($path && self::is_share_image_file($path)) {
             @unlink($path);
         }
         delete_post_meta($post_id, '_bitstream_share_image_url');

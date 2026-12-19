@@ -302,7 +302,7 @@
         }
 
         popupEl.innerHTML = tagMatches.map((m, idx) => `
-            <div class="bs-editor-autocomplete-item${idx === selectedIndex ? ' is-active' : ''}" data-tag="${m.tag}">
+            <div class="bs-editor-autocomplete-item${idx === selectedIndex ? ' is-active' : ''}" data-tag="${escapeHTML(m.tag)}">
                 <span class="bs-tag-name">#${escapeHTML(m.tag)}</span>
                 <span class="bs-tag-count">${m.count}</span>
             </div>

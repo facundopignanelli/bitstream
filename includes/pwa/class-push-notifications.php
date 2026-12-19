@@ -21,6 +21,13 @@ class BitStream_Push_Notifications
     /** Push requests sent at the same time within a job. */
     const PUSH_PARALLEL = 50;
 
+    /**
+     * Rejected sends (400/403) in a row after which a subscription is removed. Push services
+     * answer 404/410 for expired subscriptions (removed at once), but 400/403 for endpoints that
+     * never existed or keys that no longer match, which would otherwise stay in the list forever.
+     */
+    const PUSH_MAX_FAILURES = 3;
+
     public function __construct()
     {
         add_action('wp_ajax_bitstream_save_push_subscription', [$this, 'handle_save_push_subscription']);
@@ -261,6 +268,20 @@ class BitStream_Push_Notifications
     }
 
     /**
+     * A stored subscription, validated like a new one, keeping its count of rejected sends.
+     *
+     * @param mixed $data
+     * @return array|null
+     */
+    public static function sanitize_stored_subscription($data) {
+        $subscription = self::sanitize_push_subscription($data);
+        if ($subscription && !empty($data['failures'])) {
+            $subscription['failures'] = max(0, min(self::PUSH_MAX_FAILURES, (int) $data['failures']));
+        }
+        return $subscription;
+    }
+
+    /**
      * AJAX handler to save or remove push subscription
      */
     public function handle_save_push_subscription() {
@@ -461,10 +482,10 @@ class BitStream_Push_Notifications
 
         // Drop subscriptions that are not on a known push service (e.g. stored before
         // endpoints were validated): they are never contacted.
-        $valid = array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $subscriptions)));
+        $valid = array_values(array_filter(array_map([__CLASS__, 'sanitize_stored_subscription'], $subscriptions)));
         if ($offset === 0 && count($valid) !== count($subscriptions)) {
             self::update_push_subscriptions(static function ($current) {
-                return array_values(array_filter(array_map([__CLASS__, 'sanitize_push_subscription'], $current)));
+                return array_values(array_filter(array_map([__CLASS__, 'sanitize_stored_subscription'], $current)));
             });
         }
         $total = count($valid);
@@ -513,27 +534,58 @@ class BitStream_Push_Notifications
             $requests[$endpoint] = self::push_request_args($jwt_cache[$origin], $public_key, $body);
         }
 
-        $failed_endpoints = [];
+        // Endpoint => 'gone' (404/410), 'rejected' (400/403) or 'ok' (2xx).
+        $outcomes = [];
         foreach (array_chunk($requests, self::PUSH_PARALLEL, true) as $group) {
             foreach (self::send_push_requests($group) as $endpoint => $response) {
                 if (is_wp_error($response)) {
                     continue;
                 }
-                $code = wp_remote_retrieve_response_code($response);
+                $code = (int) wp_remote_retrieve_response_code($response);
                 if ($code === 410 || $code === 404) {
-                    $failed_endpoints[] = $endpoint;
+                    $outcomes[$endpoint] = 'gone';
+                } elseif ($code === 400 || $code === 403) {
+                    $outcomes[$endpoint] = 'rejected';
+                } elseif ($code >= 200 && $code < 300) {
+                    $outcomes[$endpoint] = 'ok';
                 }
             }
         }
 
         $removed = 0;
-        if (!empty($failed_endpoints)) {
-            $saved = self::update_push_subscriptions(static function ($current) use ($failed_endpoints) {
-                return array_values(array_filter($current, static function ($sub) use ($failed_endpoints) {
-                    return isset($sub['endpoint']) && !in_array($sub['endpoint'], $failed_endpoints, true);
-                }));
+        $changes = array_filter($outcomes, static function ($outcome) {
+            return $outcome !== 'ok';
+        });
+        foreach ($batch as $sub) {
+            // A delivered push clears earlier rejections.
+            if (($outcomes[$sub['endpoint']] ?? '') === 'ok' && !empty($sub['failures'])) {
+                $changes[$sub['endpoint']] = 'ok';
+            }
+        }
+        if (!empty($changes)) {
+            $dropped = 0;
+            $saved = self::update_push_subscriptions(static function ($current) use ($changes, &$dropped) {
+                $next = [];
+                foreach ($current as $sub) {
+                    $outcome = isset($sub['endpoint']) ? ($changes[$sub['endpoint']] ?? '') : '';
+                    if ($outcome === 'gone') {
+                        $dropped++;
+                        continue;
+                    }
+                    if ($outcome === 'rejected') {
+                        $sub['failures'] = (int) ($sub['failures'] ?? 0) + 1;
+                        if ($sub['failures'] >= self::PUSH_MAX_FAILURES) {
+                            $dropped++;
+                            continue;
+                        }
+                    } elseif ($outcome === 'ok') {
+                        unset($sub['failures']);
+                    }
+                    $next[] = $sub;
+                }
+                return $next;
             });
-            $removed = $saved ? count($failed_endpoints) : 0;
+            $removed = $saved ? $dropped : 0;
         }
 
         // The rest of the list: the removed (expired) subscriptions were all in this batch, so the

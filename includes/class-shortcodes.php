@@ -69,6 +69,19 @@ class BitStream_Shortcodes
         add_action('wp_enqueue_scripts', [$this, 'enqueue_shortcode_assets']);
         add_filter('show_admin_bar', [__CLASS__, 'hide_mobile_admin_bar']);
         add_action('clean_post_cache', [__CLASS__, 'clear_feed_page_url_cache'], 10, 2);
+        add_action('template_redirect', [__CLASS__, 'send_frame_options_header']);
+    }
+
+    /**
+     * BitStream pages hold signed-in actions (publish, delete, Settings → Reset everything), so
+     * other sites must not show them in a frame (clickjacking). WordPress only sends this header
+     * for wp-admin and the login page.
+     */
+    public static function send_frame_options_header()
+    {
+        if (is_user_logged_in() && !headers_sent() && self::is_bitstream_request()) {
+            send_frame_options_header();
+        }
     }
 
     /**

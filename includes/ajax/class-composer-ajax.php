@@ -46,6 +46,11 @@ class BitStream_Composer_Ajax
             if ($edit_post_id > 0) {
                 $editing_post = $this->bit_user_can_or_stop($edit_post_id, 'edit_post');
 
+                // A bit in the Trash is restored from WP Admin, not by saving over it.
+                if ($editing_post->post_status === 'trash') {
+                    wp_send_json_error('This bit is in the Trash.');
+                }
+
                 // The page's auto-save on leave only ever updates drafts: it must never turn a
                 // published or scheduled bit back into a draft or save half-finished edits to it.
                 if ($is_auto_draft && $editing_post->post_status !== 'draft') {
@@ -248,7 +253,8 @@ class BitStream_Composer_Ajax
 
     /**
      * Final status and date of a saved bit: drafts stay drafts (keeping their date when edited),
-     * and editing a published bit keeps it published at its original date unless it is rescheduled.
+     * editing a published bit keeps it published at its original date unless it is rescheduled,
+     * and a private bit (made private in WP Admin) stays private: the composer never makes it public.
      */
     private function resolve_save_status(array $schedule, $as_draft, $editing_post)
     {
@@ -259,6 +265,11 @@ class BitStream_Composer_Ajax
                 $schedule['post_date'] = $editing_post->post_date;
                 $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
             }
+        } elseif ($editing_post && $editing_post->post_status === 'private') {
+            $schedule['post_status'] = 'private';
+            $schedule['is_scheduled'] = false;
+            $schedule['post_date'] = $editing_post->post_date;
+            $schedule['post_date_gmt'] = $editing_post->post_date_gmt;
         } elseif ($editing_post && $editing_post->post_status === 'publish' && !$schedule['is_scheduled']) {
             $schedule['post_status'] = 'publish';
             $schedule['post_date'] = $editing_post->post_date;

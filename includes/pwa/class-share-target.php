@@ -137,8 +137,12 @@ class BitStream_Share_Target
      * Modern browsers send Sec-Fetch-Site: "none" for share-sheet launches and "same-origin"
      * for the service worker's forwarded request. Older browsers without Fetch Metadata are
      * checked by Origin/Referer host.
+     *
+     * @param bool $allow_unknown Accept a request with none of these headers (an old browser's
+     *                            share sheet). False for requests a page script makes (likes):
+     *                            browsers always send one of them, scripts outside a browser do not.
      */
-    public static function is_trusted_share_request() {
+    public static function is_trusted_share_request($allow_unknown = true) {
         $fetch_site = isset($_SERVER['HTTP_SEC_FETCH_SITE']) ? strtolower(sanitize_text_field(wp_unslash($_SERVER['HTTP_SEC_FETCH_SITE']))) : '';
         if ($fetch_site !== '') {
             return in_array($fetch_site, ['none', 'same-origin'], true);
@@ -151,7 +155,7 @@ class BitStream_Share_Target
             $source = esc_url_raw(wp_unslash($_SERVER['HTTP_REFERER']));
         }
         if ($source === '' || $source === 'null') {
-            return true;
+            return $allow_unknown;
         }
         return BitStream_Embeds::is_this_site($source);
     }

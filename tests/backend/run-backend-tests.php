@@ -2796,6 +2796,140 @@ foreach ([$fp_a, $fp_b, $fp_locked, $fp_quoted] as $fp_id) {
 echo "\n";
 
 // -----------------------------------------------------------------------------
+// Security audit 2026-12-19 (AUDIT.md section 7)
+// -----------------------------------------------------------------------------
+echo "Security audit (unauthorised access):\n";
+$s7_suffix = strtolower(wp_generate_password(6, false, false));
+$s7_author = wp_insert_user(['user_login' => 'bs_s7a_' . $s7_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 's7a' . $s7_suffix . '@example.com', 'role' => 'author']);
+$s7_reader = wp_insert_user(['user_login' => 'bs_s7r_' . $s7_suffix, 'user_pass' => wp_generate_password(20), 'user_email' => 's7r' . $s7_suffix . '@example.com', 'role' => 'subscriber']);
+$s7_posts = [];
+
+// Rate limits count an IPv6 client by its /64.
+assert_test(
+    "Audit7: rate limits count IPv6 clients per /64 and IPv4 per address",
+    BitStream_Rate_Limit::network_of('2001:db8:1:2:aaaa::1') === BitStream_Rate_Limit::network_of('2001:db8:1:2:bbbb:cccc:dddd:9')
+        && BitStream_Rate_Limit::network_of('2001:db8:1:3::1') !== BitStream_Rate_Limit::network_of('2001:db8:1:2::1')
+        && BitStream_Rate_Limit::network_of('203.0.113.7') === '203.0.113.7'
+        && BitStream_Rate_Limit::network_of('::ffff:203.0.113.7') === '203.0.113.7'
+);
+
+// Push: subscriptions rejected (400/403) several times in a row are removed.
+$s7_saved_subs = get_option('bitstream_push_subscriptions', null);
+$s7_key = 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM';
+$s7_sub = static function ($id, $extra = []) use ($s7_key) {
+    return ['endpoint' => 'https://fcm.googleapis.com/fcm/send/s7-' . $id, 'keys' => ['p256dh' => $s7_key, 'auth' => 'tBHItJI5svbpez7KI4CCXg']] + $extra;
+};
+update_option('bitstream_push_subscriptions', [$s7_sub('junk'), $s7_sub('gone'), $s7_sub('real', ['failures' => 2])], false);
+$s7_push_http = static function ($pre, $args, $url) {
+    $code = strpos($url, 's7-junk') !== false ? 400 : (strpos($url, 's7-gone') !== false ? 410 : 201);
+    return ['headers' => [], 'body' => '', 'response' => ['code' => $code, 'message' => ''], 'cookies' => [], 'filename' => null];
+};
+add_filter('pre_http_request', $s7_push_http, 5, 3);
+$s7_endpoints = static function () {
+    return array_map(static function ($s) {
+        return substr($s['endpoint'], strrpos($s['endpoint'], '-') + 1) . ':' . (int) ($s['failures'] ?? 0);
+    }, (array) get_option('bitstream_push_subscriptions', []));
+};
+bitstream_component('push_notifications')->send_push_notifications_cron(0);
+$s7_after_one = $s7_endpoints();
+bitstream_component('push_notifications')->send_push_notifications_cron(0);
+bitstream_component('push_notifications')->send_push_notifications_cron(0);
+$s7_after_three = $s7_endpoints();
+remove_filter('pre_http_request', $s7_push_http, 5);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job');
+$s7_saved_subs === null ? delete_option('bitstream_push_subscriptions') : update_option('bitstream_push_subscriptions', $s7_saved_subs, false);
+assert_test("Audit7: an expired push subscription goes at once, a rejected one is counted, a delivered one is cleared", $s7_after_one === ['junk:1', 'real:0'], wp_json_encode($s7_after_one));
+assert_test("Audit7: a push subscription rejected " . BitStream_Push_Notifications::PUSH_MAX_FAILURES . " times in a row is removed", $s7_after_three === ['real:0'], wp_json_encode($s7_after_three));
+assert_test("Audit7: visitors cannot set a subscription's failure count", !isset(BitStream_Push_Notifications::sanitize_push_subscription($s7_sub('x', ['failures' => -50]))['failures']));
+
+// Editing a private bit in the composer keeps it private; a trashed bit is not saved over.
+$s7_private = wp_insert_post(['post_type' => 'bit', 'post_status' => 'private', 'post_author' => $s7_author, 'post_content' => 'Private s7', 'post_date' => '2024-01-02 03:04:05']);
+$s7_trashed = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $s7_author, 'post_content' => 'Trashed s7']);
+wp_trash_post($s7_trashed);
+$s7_posts = [$s7_private, $s7_trashed];
+wp_set_current_user($s7_author);
+$s7_nonce = wp_create_nonce('bitstream_composer_submit_nonce');
+$s7_res = bs_sec_ajax([bitstream_component('composer_ajax'), 'handle_submit_composer'], ['nonce' => $s7_nonce, 'composer_type' => 'bit', 'bit_content' => 'Private s7 edited', 'edit_post_id' => $s7_private], $s7_author);
+clean_post_cache($s7_private);
+assert_test("Audit7: editing a private bit in the composer keeps it private and its date", !empty($s7_res['success']) && get_post_status($s7_private) === 'private' && get_post_field('post_date', $s7_private) === '2024-01-02 03:04:05' && strpos(get_post_field('post_content', $s7_private), 'edited') !== false, wp_json_encode($s7_res));
+$s7_res = bs_sec_ajax([bitstream_component('composer_ajax'), 'handle_submit_composer'], ['nonce' => $s7_nonce, 'composer_type' => 'bit', 'bit_content' => 'Back from trash', 'edit_post_id' => $s7_trashed], $s7_author);
+clean_post_cache($s7_trashed);
+assert_test("Audit7: the composer does not save over a bit in the Trash", empty($s7_res['success']) && get_post_status($s7_trashed) === 'trash', wp_json_encode($s7_res));
+
+// Share images: only files in uploads/bitstream-shares named like a share image are deleted.
+$s7_up = wp_upload_dir();
+$s7_victim = trailingslashit($s7_up['basedir']) . 's7-victim-' . $s7_suffix . '.txt';
+file_put_contents($s7_victim, 'keep');
+wp_mkdir_p(trailingslashit($s7_up['basedir']) . 'bitstream-shares');
+$s7_share = trailingslashit($s7_up['basedir']) . 'bitstream-shares/bit-' . $s7_private . '-1.png';
+file_put_contents($s7_share, 'png');
+update_post_meta($s7_private, '_bitstream_share_image_path', trailingslashit($s7_up['basedir']) . 'bitstream-shares/../s7-victim-' . $s7_suffix . '.txt');
+BitStream_Share_Images::clear_share_image_cache($s7_private);
+$s7_victim_kept = file_exists($s7_victim);
+update_post_meta($s7_private, '_bitstream_share_image_path', $s7_share);
+BitStream_Share_Images::clear_share_image_cache($s7_private);
+assert_test("Audit7: clearing a share image never deletes a file outside bitstream-shares", $s7_victim_kept && !file_exists($s7_share));
+@unlink($s7_victim);
+
+// SVG is never a composer media type, even where the site allows it.
+$s7_svg = static function ($mimes) {
+    $mimes['svg'] = 'image/svg+xml';
+    return $mimes;
+};
+add_filter('upload_mimes', $s7_svg);
+$s7_types = BitStream_Media::allowed_media_mimes();
+remove_filter('upload_mimes', $s7_svg);
+assert_test("Audit7: SVG is not accepted by the composer even where the site allows it", !in_array('image/svg+xml', $s7_types, true) && in_array('image/jpeg', $s7_types, true));
+
+// The REST link meta is a URL, and only writable on bits the user can edit.
+$s7_meta = get_registered_meta_keys('post', 'bit')['bitstream_rebit_url'] ?? [];
+wp_set_current_user($s7_author);
+$s7_other = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'Not mine']);
+$s7_posts[] = $s7_other;
+$s7_can_own = !empty($s7_meta['auth_callback']) && call_user_func($s7_meta['auth_callback'], false, 'bitstream_rebit_url', $s7_private, $s7_author);
+$s7_can_other = !empty($s7_meta['auth_callback']) && call_user_func($s7_meta['auth_callback'], false, 'bitstream_rebit_url', $s7_other, $s7_author);
+assert_test("Audit7: the REST link meta is sanitized as a URL and only editable on one's own bits", sanitize_meta('bitstream_rebit_url', 'javascript:alert(1)', 'post', 'bit') === '' && $s7_can_own && !$s7_can_other);
+
+// Search does not reveal which locked bit holds a word, except to people who can edit it.
+$s7_word = 'sevenlocked' . $s7_suffix;
+$s7_locked = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $s7_author, 'post_content' => 'Secret ' . $s7_word, 'post_password' => 'pw']);
+$s7_posts[] = $s7_locked;
+$s7_search = static function ($user) use ($s7_word) {
+    wp_set_current_user($user);
+    $q = new WP_Query(['post_type' => 'bit', 's' => $s7_word, 'fields' => 'ids', 'post_status' => 'publish']);
+    return $q->posts;
+};
+assert_test("Audit7: logged-in readers do not find locked bits by their words; their author and editors do", $s7_search($s7_reader) === [] && $s7_search(0) === [] && $s7_search($s7_author) === [$s7_locked] && $s7_search(1) === [$s7_locked]);
+
+// Anonymous likes need a browser's origin headers.
+$s7_server = $_SERVER;
+unset($_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_ORIGIN'], $_SERVER['HTTP_REFERER']);
+$s7_share_ok = BitStream_Share_Target::is_trusted_share_request();
+$s7_like_res = bs_sec_ajax([bitstream_component('likes'), 'handle_like'], ['post_id' => $s7_other], 0);
+$_SERVER = $s7_server;
+assert_test("Audit7: anonymous likes without Sec-Fetch-Site/Origin/Referer are refused (old share sheets still accepted)", $s7_share_ok && empty($s7_like_res['success']));
+
+// Logged-in BitStream pages cannot be framed by other sites; the saved feed is purged when logged out.
+$s7_sc = bs_src('includes/class-shortcodes.php');
+assert_test("Audit7: logged-in BitStream pages send X-Frame-Options", strpos($s7_sc, "add_action('template_redirect', [__CLASS__, 'send_frame_options_header'])") !== false && strpos($s7_sc, 'send_frame_options_header();') !== false);
+wp_set_current_user(0);
+$_COOKIE[BitStream_PWA_Manager::CACHE_OWNER_COOKIE] = '1';
+ob_start();
+BitStream_PWA_Manager::print_cache_purge_script();
+$s7_purge = ob_get_clean();
+unset($_COOKIE[BitStream_PWA_Manager::CACHE_OWNER_COOKIE]);
+ob_start();
+BitStream_PWA_Manager::print_cache_purge_script();
+$s7_no_purge = ob_get_clean();
+assert_test("Audit7: a logged-out page in a browser that saw a logged-in feed deletes the saved feed", strpos($s7_purge, 'caches.delete') !== false && $s7_no_purge === '');
+
+foreach ($s7_posts as $s7_id) {
+    wp_delete_post($s7_id, true);
+}
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
 // Uninstall: deleting the plugin removes its settings, caches and temporary files, keeps bits.
 // Runs the real uninstall.php, so the site's own BitStream data is saved first and put back after.
 // -----------------------------------------------------------------------------
