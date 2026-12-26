@@ -1,4 +1,5 @@
 import { test, expect, Page, Locator } from '@playwright/test';
+import { deleteScheduledBit, scheduleBit } from './helpers';
 import { overlayLeaks, misplacedFixedLayers } from './layout-probes';
 
 // Layers on top of the page — the theme's own menu and every BitStream screen, sheet, dialog and popover —
@@ -163,21 +164,34 @@ test.describe('Mobile: dialogs over the bottom nav', () => {
 test.describe('Desktop: dialogs over the theme and the admin bar', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  for (const name of ['drafts', 'scheduled-list'] as const) {
-    test(`${name} dialog: covers the admin bar and the theme header, page still, Escape closes`, async ({ page }) => {
-      await page.goto('/bitstream/', { waitUntil: 'load' });
-      const trigger = page.locator(`[data-composer-modal-trigger="${name}"]`).filter({ visible: true }).first();
-      test.skip(await trigger.count() === 0, `no ${name} button`);
-      const y = await scrollFeed(page, 300);
-      await trigger.click();
-      const dialog = page.locator(`.bitstream-composer-modal-${name}`);
-      await expect(dialog).toBeVisible();
-      await page.waitForTimeout(300);
-      await expectNoLeaks(page, `${name} dialog`);
-      await expectPageStill(page, `${name} dialog`);
-      await escapeAndCheck(page, dialog, y, `${name} dialog`);
-    });
+  async function checkListDialog(page: Page, name: 'drafts' | 'scheduled-list') {
+    await page.goto('/bitstream/', { waitUntil: 'load' });
+    const trigger = page.locator(`[data-composer-modal-trigger="${name}"]`).filter({ visible: true }).first();
+    if (name === 'drafts') test.skip(await trigger.count() === 0, 'no drafts on this site');
+    const y = await scrollFeed(page, 300);
+    await trigger.click();
+    const dialog = page.locator(`.bitstream-composer-modal-${name}`);
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(300);
+    await expectNoLeaks(page, `${name} dialog`);
+    await expectPageStill(page, `${name} dialog`);
+    await escapeAndCheck(page, dialog, y, `${name} dialog`);
   }
+
+  test('drafts dialog: covers the admin bar and the theme header, page still, Escape closes', async ({ page }) => {
+    await checkListDialog(page, 'drafts');
+  });
+
+  test('scheduled-list dialog: covers the admin bar and the theme header, page still, Escape closes', async ({ page }) => {
+    // The button only shows when there are scheduled bits.
+    const text = `Scheduled dialog check ${Date.now()}`;
+    await scheduleBit(page, text);
+    try {
+      await checkListDialog(page, 'scheduled-list');
+    } finally {
+      await deleteScheduledBit(page, text);
+    }
+  });
 
   test('delete confirmation: Escape closes only the confirmation, not the page under it', async ({ page }) => {
     await page.goto('/bitstream/', { waitUntil: 'load' });
