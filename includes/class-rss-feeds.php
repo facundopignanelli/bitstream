@@ -72,7 +72,7 @@ class BitStream_RSS_Feeds {
         
         // Show on BitStream URL paths
         if (isset($_SERVER['REQUEST_URI']) && 
-            strpos($_SERVER['REQUEST_URI'], '/bitstream/') !== false) {
+            strpos(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), '/bitstream/') !== false) {
             $show_rss = true;
         }
         

@@ -25,11 +25,9 @@ class BitStream_Link_Preview_Ajax
         try {
             check_ajax_referer('bitstream_og_fetch_nonce', 'nonce');
 
-            BitStream_Error_Logger::debug('BitStream OG Fetch: request received');
 
             // Check permissions
             if (!current_user_can('edit_posts')) {
-                BitStream_Error_Logger::debug('BitStream OG Fetch: insufficient permissions');
                 wp_send_json_error('Insufficient permissions.');
             }
 
@@ -41,7 +39,6 @@ class BitStream_Link_Preview_Ajax
             }
 
             if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
-                BitStream_Error_Logger::debug('BitStream OG Fetch: invalid URL supplied');
                 wp_send_json_error('Invalid URL.');
             }
 
@@ -118,9 +115,14 @@ class BitStream_Link_Preview_Ajax
             if ($card) {
                 $summary = BitStream_Embeds::summary($card);
                 $local_id = (int) ($card['local_id'] ?? 0);
-                $rendered_html = BitStream_Embed_Renderer::label($card, $url) . ($local_id > 0
-                    ? BitStream_Content_Display::quoted_box($local_id, BitStream_Content_Display::render_nested_quoted_card($local_id, 1), 'bs-embed-local')
-                    : BitStream_Embed_Renderer::card($card));
+                ob_start();
+                BitStream_Embed_Renderer::print_label($card, $url);
+                if ($local_id > 0) {
+                    BitStream_Content_Display::print_quoted_box($local_id, 1, 'bs-embed-local');
+                } else {
+                    BitStream_Embed_Renderer::print_card($card);
+                }
+                $rendered_html = ob_get_clean();
                 wp_send_json_success([
                     'rendered_html' => $rendered_html,
                     'is_embeddable' => true,
@@ -130,7 +132,7 @@ class BitStream_Link_Preview_Ajax
                 ]);
             }
 
-            $link = BitStream_Link_Data::resolve($url, BitStream_Composer_Ajax::read_link_fields(0));
+            $link = BitStream_Link_Data::resolve($url, BitStream_Composer_Ajax::read_link_fields($_POST, 0));
             $og_title = $link['title'];
             $og_desc = $link['description'];
             $og_image = $link['image'];

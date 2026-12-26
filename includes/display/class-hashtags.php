@@ -67,12 +67,8 @@ class BitStream_Hashtags
             return $content;
         }
 
-        // Hashtag links keep the feed's current filters, like the sidebar's (the first page reads
-        // them from the URL, "load more" from its filter_* fields).
-        $filters = wp_doing_ajax()
-            ? BitStream_Feed_Query::read_filters($_POST, 'filter_')
-            : BitStream_Feed_Query::read_filters($_GET, 'bitstream_');
-        $links = new BitStream_Feed_Sidebar($filters, BitStream_Shortcodes::get_feed_page_url());
+        // Hashtag links keep the feed's current filters, like the sidebar's.
+        $links = new BitStream_Feed_Sidebar(BitStream_Feed_Query::current_filters(), BitStream_Shortcodes::get_feed_page_url());
 
         // Split content by HTML tags so we only process text nodes
         $parts = preg_split('/(<[^>]*>)/i', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -242,8 +238,8 @@ class BitStream_Hashtags
         if (get_option('bitstream_hashtags_indexed') === self::HASHTAG_INDEX_VERSION || wp_next_scheduled(self::INDEX_HOOK)) {
             return;
         }
-        global $wpdb;
-        if (!$wpdb->get_var("SELECT 1 FROM {$wpdb->posts} WHERE post_type = 'bit' LIMIT 1")) {
+        $statuses = array_values(get_post_stati());
+        if (!get_posts(['post_type' => 'bit', 'post_status' => $statuses, 'posts_per_page' => 1, 'fields' => 'ids'])) {
             update_option('bitstream_hashtags_indexed', self::HASHTAG_INDEX_VERSION);
             return;
         }
@@ -257,26 +253,33 @@ class BitStream_Hashtags
      */
     public static function index_batch()
     {
-        global $wpdb;
         $cursor = (int) get_option('bitstream_hashtags_index_cursor', 0);
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = 'bit' AND post_status <> 'auto-draft' AND ID > %d ORDER BY ID ASC LIMIT %d",
-            $cursor,
-            self::BATCH
-        ));
-        foreach ($rows as $row) {
-            self::index_hashtags((int) $row->ID, $row->post_content);
-            $cursor = (int) $row->ID;
+        $ids = array_filter(get_posts([
+            'post_type'      => 'bit',
+            'post_status'    => array_values(array_diff(get_post_stati(), ['auto-draft'])),
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'orderby'        => 'ID',
+            'order'          => 'ASC',
+            'no_found_rows'  => true,
+        ]), static function ($id) use ($cursor) {
+            return $id > $cursor;
+        });
+        $ids = array_slice($ids, 0, self::BATCH);
+        _prime_post_caches($ids, false, false);
+        foreach ($ids as $id) {
+            self::index_hashtags((int) $id, get_post_field('post_content', $id));
+            $cursor = (int) $id;
         }
 
-        if (count($rows) === self::BATCH) {
+        if (count($ids) === self::BATCH) {
             update_option('bitstream_hashtags_index_cursor', $cursor, false);
             wp_schedule_single_event(time(), self::INDEX_HOOK);
             return;
         }
 
         delete_option('bitstream_hashtags_index_cursor');
-        $wpdb->delete($wpdb->postmeta, ['meta_key' => '_bitstream_hashtag'], ['%s']);
+        delete_post_meta_by_key('_bitstream_hashtag');
         update_option('bitstream_hashtags_indexed', self::HASHTAG_INDEX_VERSION);
         delete_transient('bitstream_hashtag_counts');
     }

@@ -15,6 +15,7 @@ class BitStream_PWA_Manager {
     public function __construct() {
         add_action('wp_head', [$this, 'pwa_assets']);
         add_action('wp_logout', [__CLASS__, 'flag_cache_purge']);
+        add_filter('wp_login_errors', [__CLASS__, 'note_logged_out_screen']);
         add_action('login_footer', [__CLASS__, 'print_cache_purge_script']);
         add_action('wp_footer', [__CLASS__, 'print_cache_purge_script']);
         add_action('template_redirect', [__CLASS__, 'mark_cache_owner']);
@@ -203,17 +204,27 @@ class BitStream_PWA_Manager {
         $_COOKIE[self::CACHE_OWNER_COOKIE] = '1';
     }
 
+    /** @var bool Whether the login page is showing WordPress's "You are now logged out" message. */
+    private static $logged_out_screen = false;
+
+    /**
+     * Remember that the login page is the "logged out" one (a filter on its messages).
+     */
+    public static function note_logged_out_screen($errors) {
+        self::$logged_out_screen = is_wp_error($errors) && in_array('loggedout', $errors->get_error_codes(), true);
+        return $errors;
+    }
+
     /**
      * Prints the cache purge script when the logout flag is set, on the "logged out" login screen,
      * and on logged-out pages of a browser that was shown logged-in pages (mark_cache_owner()).
      */
     public static function print_cache_purge_script() {
-        $logged_out_screen = did_action('login_footer') && isset($_GET['loggedout']);
         $orphaned_cache = !is_user_logged_in() && !empty($_COOKIE[self::CACHE_OWNER_COOKIE]);
-        if (empty($_COOKIE[self::CACHE_PURGE_COOKIE]) && !$logged_out_screen && !$orphaned_cache) {
+        if (empty($_COOKIE[self::CACHE_PURGE_COOKIE]) && !self::$logged_out_screen && !$orphaned_cache) {
             return;
         }
-        if (is_user_logged_in() && !$logged_out_screen) {
+        if (is_user_logged_in() && !self::$logged_out_screen) {
             // Logged back in before a BitStream page loaded: the cache belongs to this user again.
             return;
         }
@@ -274,12 +285,12 @@ class BitStream_PWA_Manager {
             update_option('bitstream_flushed_version', BITSTREAM_VERSION);
             
             // Clean up old version-specific options from the database
-            global $wpdb;
-            $wpdb->query(
-                "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'bitstream_sw_rewrite_flushed_%' OR option_name LIKE 'bitstream_rewrite_flushed_%' OR option_name = 'bitstream_permalinks_flushed'"
-            );
+            foreach (array_keys(wp_load_alloptions()) as $option) {
+                if ($option === 'bitstream_permalinks_flushed' || preg_match('/^bitstream_(sw_)?rewrite_flushed_/', $option)) {
+                    delete_option($option);
+                }
+            }
 
-            BitStream_Error_Logger::debug('BitStream: PWA rewrite rules flushed dynamically for v' . BITSTREAM_VERSION);
         }
     }
 
@@ -316,14 +327,11 @@ class BitStream_PWA_Manager {
     public function serve_service_worker() {
         $sw_type = get_query_var('bitstream_sw');
 
-        BitStream_Error_Logger::debug('BitStream: serve_service_worker called');
         
         if (!$sw_type) {
-            BitStream_Error_Logger::debug('BitStream: no service worker type found');
             return;
         }
 
-        BitStream_Error_Logger::debug('BitStream: serving service worker response');
         
         // Set proper headers for Service Worker with no caching and CORS
         status_header(200);
@@ -343,7 +351,6 @@ class BitStream_PWA_Manager {
         }
         
         if ($file_path && file_exists($file_path)) {
-            BitStream_Error_Logger::debug('BitStream: service worker file found');
             
             // Fetch VAPID public key
             $keys = BitStream_Push_Notifications::get_vapid_keys();
@@ -361,8 +368,8 @@ class BitStream_PWA_Manager {
             echo "const BITSTREAM_BRAND_NAME = " . wp_json_encode($brand['name']) . ";\n";
             echo "const BITSTREAM_BRAND_LOGO = " . wp_json_encode($brand['logo_192']) . ";\n\n";
             
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- the plugin's own sw.js
-            readfile($file_path);
+            // The worker itself is a plugin file, loaded with the constants above in place.
+            echo 'importScripts(' . wp_json_encode(add_query_arg('v', self::service_worker_version(), BITSTREAM_PLUGIN_URL . 'sw.js')) . ");\n";
             exit;
         } else {
             BitStream_Error_Logger::log('service worker file not found', 'warning');

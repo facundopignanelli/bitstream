@@ -46,6 +46,23 @@ class BitStream_Feed_Query
         ];
     }
 
+    /** @var array|null Filters of the feed being printed (see use_filters()). */
+    private static $current = null;
+
+    /**
+     * Set the filters of the feed that is about to be printed: hashtag links in its cards keep them.
+     */
+    public static function use_filters(array $filters)
+    {
+        self::$current = $filters;
+    }
+
+    /** Filters of the feed being printed; none outside a feed. */
+    public static function current_filters()
+    {
+        return self::$current ?? self::read_filters([], '');
+    }
+
     /**
      * WP_Query arguments for one page of the timeline.
      *

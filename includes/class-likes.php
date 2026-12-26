@@ -142,7 +142,7 @@ class BitStream_Likes
      */
     private static function get_like_voter_id()
     {
-        $voter = isset($_COOKIE[self::LIKE_VOTER_COOKIE]) ? (string) wp_unslash($_COOKIE[self::LIKE_VOTER_COOKIE]) : '';
+        $voter = isset($_COOKIE[self::LIKE_VOTER_COOKIE]) ? sanitize_key(wp_unslash($_COOKIE[self::LIKE_VOTER_COOKIE])) : '';
         if (preg_match('/^[a-f0-9]{32}$/', $voter)) {
             return $voter;
         }

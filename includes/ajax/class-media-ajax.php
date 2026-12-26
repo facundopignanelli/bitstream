@@ -114,12 +114,12 @@ class BitStream_Media_Ajax
             }
 
             if (!empty($_FILES['media']['error'])) {
-                wp_send_json_error($this->get_upload_error_message($_FILES['media']['error']));
+                wp_send_json_error($this->get_upload_error_message((int) $_FILES['media']['error']));
             }
 
             // Ensure filename has a valid extension matching its MIME type if missing
             if (!empty($_FILES['media']['name'])) {
-                $_FILES['media']['name'] = BitStream_Media::filename_with_extension($_FILES['media']['name'], $_FILES['media']['type'] ?? '');
+                $_FILES['media']['name'] = BitStream_Media::filename_with_extension(sanitize_file_name($_FILES['media']['name']), sanitize_mime_type($_FILES['media']['type'] ?? ''));
             }
 
             require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -160,13 +160,12 @@ class BitStream_Media_Ajax
                 wp_send_json_error('Insufficient permissions.');
             }
 
-            $chunk_file = !empty($_FILES['chunk']) ? $_FILES['chunk'] : (!empty($_FILES['chunk_data']) ? $_FILES['chunk_data'] : null);
-            if (!$chunk_file) {
+            if (empty($_FILES['chunk'])) {
                 wp_send_json_error('No upload chunk received.');
             }
 
-            if (!empty($chunk_file['error'])) {
-                wp_send_json_error($this->get_upload_error_message($chunk_file['error']));
+            if (!empty($_FILES['chunk']['error'])) {
+                wp_send_json_error($this->get_upload_error_message((int) $_FILES['chunk']['error']));
             }
 
             $upload_id = sanitize_key(wp_unslash($_POST['upload_id'] ?? ''));
@@ -194,7 +193,12 @@ class BitStream_Media_Ajax
                 self::protect_chunk_folders(trailingslashit($uploads['basedir']) . 'bitstream-chunks', dirname($chunk_dir));
             }
 
-            if (!BitStream_Files::save_uploaded_part($chunk_file, $chunk_dir, sprintf('%06d.part', $chunk_index))) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+            $to_chunk_dir = BitStream_Files::folder_filter($chunk_dir);
+            add_filter('upload_dir', $to_chunk_dir, PHP_INT_MAX);
+            $saved = wp_handle_upload($_FILES['chunk'], BitStream_Files::part_overrides(sprintf('%06d.part', $chunk_index)));
+            remove_filter('upload_dir', $to_chunk_dir, PHP_INT_MAX);
+            if (!empty($saved['error']) || empty($saved['file'])) {
                 wp_send_json_error('Could not save upload chunk.');
             }
 
@@ -222,7 +226,6 @@ class BitStream_Media_Ajax
                 }
             }
 
-            require_once ABSPATH . 'wp-admin/includes/file.php';
             require_once ABSPATH . 'wp-admin/includes/media.php';
             require_once ABSPATH . 'wp-admin/includes/image.php';
 
@@ -365,7 +368,7 @@ class BitStream_Media_Ajax
                 wp_send_json_error('Insufficient permissions.');
             }
 
-            $attachment_id = BitStream_Media::get_valid_attachment_id($_POST['attachment_id'] ?? 0);
+            $attachment_id = BitStream_Media::get_valid_attachment_id(isset($_POST['attachment_id']) ? (int) $_POST['attachment_id'] : 0);
             if ($attachment_id <= 0 || !wp_attachment_is_image($attachment_id)) {
                 wp_send_json_error('Invalid image attachment.');
             }

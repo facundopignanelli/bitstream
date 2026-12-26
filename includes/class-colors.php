@@ -60,20 +60,6 @@ class BitStream_Colors
         add_action('wp_head', [__CLASS__, 'print_visitor_scheme_script'], 0);
     }
 
-    /**
-     * Saves the Colours form. Called by BitStream_Settings_Actions, which checks the capability
-     * and nonce and redirects back to the tab.
-     */
-    public static function save_settings_from_post()
-    {
-        self::save_from_request(
-            wp_unslash($_POST['bitstream_accent_source'] ?? ''),
-            wp_unslash($_POST['bitstream_accent_color'] ?? ''),
-            wp_unslash($_POST['bitstream_color_scheme'] ?? 'theme')
-        );
-        update_option(self::OPTION_VISITOR_TOGGLE, isset($_POST['bitstream_visitor_scheme_toggle']) ? '1' : '0', true);
-    }
-
     public static function register_style()
     {
         if (wp_style_is(self::STYLE_HANDLE, 'registered')) {
@@ -245,20 +231,20 @@ class BitStream_Colors
     }
 
     /**
-     * Auto / Light / Dark switch for visitors (More sheet on mobile, right sidebar on desktop).
-     * Empty when the admin has turned visitor choice off. Behaviour: assets/js/bitstream-appearance.js.
+     * Print the Auto / Light / Dark switch for visitors (More sheet on mobile, right sidebar on desktop).
+     * Prints nothing when the admin has turned visitor choice off. Behaviour: assets/js/bitstream-appearance.js.
      */
-    public static function visitor_toggle_html($label_id)
+    public static function print_visitor_toggle($label_id)
     {
         if (!self::visitors_can_choose()) {
-            return '';
+            return;
         }
-        $html = '<div class="bs-appearance-toggle" role="group" aria-labelledby="' . esc_attr($label_id) . '">';
+        echo '<div class="bs-appearance-toggle" role="group" aria-labelledby="' . esc_attr($label_id) . '">';
         foreach (['auto' => ['Auto', 'fa-solid fa-circle-half-stroke'], 'light' => ['Light', 'fa-solid fa-sun'], 'dark' => ['Dark', 'fa-solid fa-moon']] as $scheme => $info) {
-            $html .= '<button type="button" class="bs-appearance-option" data-bitstream-scheme="' . esc_attr($scheme) . '" aria-pressed="' . ($scheme === 'auto' ? 'true' : 'false') . '">'
+            echo '<button type="button" class="bs-appearance-option" data-bitstream-scheme="' . esc_attr($scheme) . '" aria-pressed="' . ($scheme === 'auto' ? 'true' : 'false') . '">'
                 . '<i class="' . esc_attr($info[1]) . '" aria-hidden="true"></i><span>' . esc_html($info[0]) . '</span></button>';
         }
-        return $html . '</div>';
+        echo '</div>';
     }
 
     public static function get_scheme()

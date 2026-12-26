@@ -58,7 +58,7 @@ class BitStream_Bit_API
         if (is_singular('bit')) {
             return (int) get_queried_object_id();
         }
-        $id = isset($_GET['highlight_bit']) ? absint(wp_unslash($_GET['highlight_bit'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $id = isset($_GET['highlight_bit']) ? absint(wp_unslash($_GET['highlight_bit'])) : 0;
         return $id > 0 && self::is_public_bit($id) ? $id : 0;
     }
 

@@ -105,11 +105,14 @@ test.describe('Mood Reaction Popover & Inline Edit Mode (v3.4.0)', () => {
     await page.locator('#bitstream-mood-creator-confirm').click();
 
     await expect.poll(() => saved.length).toBeGreaterThan(0);
-    const edits = JSON.parse(new URLSearchParams(saved[0]).get('edits') || decodeMultipart(saved[0], 'edits') || 'null');
-    expect(edits).not.toBeNull();
-    const [oldKey] = Object.keys(edits);
-    expect(oldKey.endsWith('|' + oldLabel)).toBe(true);
-    expect(edits[oldKey].emotion).toBe(oldLabel + ' renamed');
+    const oldMood = decodeMultipart(saved[0], 'old_mood') || '';
+    const newMood = decodeMultipart(saved[0], 'new_mood') || '';
+    expect(oldMood.endsWith('|' + oldLabel)).toBe(true);
+    expect(newMood.endsWith('|' + oldLabel + ' renamed')).toBe(true);
+    // The whole list goes with its count, so the server can tell when it is incomplete.
+    const sent = saved[0].split('name="moods[]"').length - 1;
+    expect(sent).toBeGreaterThan(0);
+    expect(decodeMultipart(saved[0], 'mood_count')).toBe(String(sent));
   });
 });
 

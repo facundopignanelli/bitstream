@@ -49,7 +49,7 @@ class BitStream_Share_Images
                 wp_send_json_error('Insufficient permissions.', 403);
             }
 
-            $data_url = isset($_POST['image_data']) ? (string) wp_unslash($_POST['image_data']) : '';
+            $data_url = isset($_POST['image_data']) ? sanitize_text_field(wp_unslash($_POST['image_data'])) : '';
             if ($data_url === '' || strpos($data_url, 'data:image/png;base64,') !== 0) {
                 wp_send_json_error('Invalid image data.');
             }
@@ -175,12 +175,14 @@ class BitStream_Share_Images
      */
     public static function clear_share_image_cache_for_quoters($quoted_post_id)
     {
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-        $ids = $wpdb->get_col($wpdb->prepare(
-            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_bitstream_quoted_bit' AND meta_value = %d",
-            $quoted_post_id
-        ));
+        $ids = get_posts([
+            'post_type'      => 'bit',
+            'post_status'    => array_values(get_post_stati()),
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'no_found_rows'  => true,
+            'meta_query'     => [['key' => '_bitstream_quoted_bit', 'value' => (int) $quoted_post_id]],
+        ]);
         foreach ($ids as $id) {
             self::clear_share_image_cache(intval($id));
         }
@@ -193,8 +195,6 @@ class BitStream_Share_Images
      */
     public static function clear_all_share_images()
     {
-        global $wpdb;
-
         $upload_dir = wp_upload_dir();
         $save_dir = trailingslashit($upload_dir['basedir']) . 'bitstream-shares';
         $count = 0;
@@ -211,9 +211,8 @@ class BitStream_Share_Images
             }
         }
 
-        if ($wpdb instanceof \wpdb) {
-            $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ('_bitstream_share_image_url', '_bitstream_share_image_path')");
-        }
+        delete_post_meta_by_key('_bitstream_share_image_url');
+        delete_post_meta_by_key('_bitstream_share_image_path');
 
         return $count;
     }

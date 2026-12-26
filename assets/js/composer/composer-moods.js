@@ -96,12 +96,18 @@
             return getAllMoods(); // already defined above
         }
 
-        // edits: { "oldEmoji|oldEmotion": {emoji, emotion} } — the server also updates the
-        // author's earlier bits that used a renamed mood.
-        function saveMoodsToServer(moodsArray, edits) {
+        // renamed: { from, to } — the server also updates the author's earlier bits that used it.
+        function saveMoodsToServer(moodsArray, renamed) {
             if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !ctx.submitNonce) return;
-            const fields = { nonce: ctx.submitNonce, moods: JSON.stringify(moodsArray) };
-            if (edits) fields.edits = JSON.stringify(edits);
+            const moodValue = (mood) => mood.emoji + '|' + mood.emotion;
+            const fields = new FormData();
+            fields.append('nonce', ctx.submitNonce);
+            fields.append('mood_count', moodsArray.length);
+            if (renamed) {
+                fields.append('old_mood', moodValue(renamed.from));
+                fields.append('new_mood', moodValue(renamed.to));
+            }
+            moodsArray.forEach(mood => fields.append('moods[]', moodValue(mood)));
             window.BitStream.ajax('bitstream_save_custom_moods', fields).catch(err => console.error('BitStream: Error saving moods:', err));
         }
 
@@ -517,14 +523,14 @@
             if (moodEditingIndex !== null) {
                 // Editing an existing mood in-place
                 const all = getAllMoodsLive();
-                let edits = null;
+                let renamed = null;
                 if (moodEditingIndex >= 0 && moodEditingIndex < all.length) {
                     const oldMood = all[moodEditingIndex];
                     // Update customMoods (which now holds all moods after any prior reorder/delete)
                     ctx.customMoods = all;
                     ctx.customMoods[moodEditingIndex] = { emoji, emotion };
                     if (oldMood.emoji !== emoji || oldMood.emotion !== emotion) {
-                        edits = { [oldMood.emoji + '|' + oldMood.emotion]: { emoji, emotion } };
+                        renamed = { from: oldMood, to: { emoji, emotion } };
                     }
 
                     // Update selection if this mood was selected
@@ -533,7 +539,7 @@
                     }
                 }
                 moodEditingIndex = null;
-                saveMoodsToServer(ctx.customMoods, edits);
+                saveMoodsToServer(ctx.customMoods, renamed);
                 // Return to reaction bar, stay in edit mode
                 showMoodView('reactions');
                 renderMoodReactions();

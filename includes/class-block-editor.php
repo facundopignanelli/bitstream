@@ -67,21 +67,10 @@ class BitStream_Block_Editor {
             true
         );
         
-        // Get post ID for editor context
-        $current_post_id = 0;
-        if (is_admin() && isset($_GET['post'])) {
-            $current_post_id = abs((int) wp_unslash($_GET['post']));
-        } elseif (is_admin() && isset($_POST['post_ID'])) {
-            $current_post_id = abs((int) wp_unslash($_POST['post_ID']));
-        }
-
-        // Determine post type to ensure we only load on 'bit' editor screens
-        $post_type = '';
-        if ($current_post_id) {
-            $post_type = get_post_type($current_post_id);
-        } elseif (isset($_GET['post_type'])) {
-            $post_type = sanitize_text_field(wp_unslash($_GET['post_type']));
-        }
+        // Only on the editor screen of a bit.
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        $post_type = $screen ? $screen->post_type : '';
+        $current_post_id = (int) get_the_ID();
 
         if ($post_type !== 'bit') {
             return;

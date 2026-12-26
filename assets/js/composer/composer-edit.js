@@ -52,7 +52,32 @@
             ctx.showComposer();
         }
 
+        // While a bit loads into the composer, its text box and submit button are locked: typing would be
+        // overwritten, and saving would replace the bit with whatever is in the box. endLoading() returns
+        // false when another load (or leaving edit mode) has taken over; without a token it always unlocks.
+        function setLocked(locked) {
+            if (ctx.textarea) {
+                ctx.textarea.setAttribute('contenteditable', locked ? 'false' : 'plaintext-only');
+                ctx.textarea.toggleAttribute('aria-busy', locked);
+            }
+            if (ctx.submitBtn) ctx.submitBtn.disabled = locked;
+        }
+
+        function startLoading() {
+            ctx.loading = {};
+            setLocked(true);
+            return ctx.loading;
+        }
+
+        function endLoading(token) {
+            if (token && ctx.loading !== token) return false;
+            if (ctx.loading) setLocked(false);
+            ctx.loading = null;
+            return true;
+        }
+
         function exitEditMode() {
+            endLoading();
             if (ctx.hEditPostId) ctx.hEditPostId.value = '0';
             delete ctx.form.dataset.editPostStatus;
             if (ctx.editBanner) ctx.editBanner.hidden = true;
@@ -210,6 +235,7 @@
 
         function loadEditPostData(postId, postType = 'bit') {
             enterEditMode(postId, postType);
+            const loading = startLoading();
             ctx.setStatus('Loading post data…');
 
             const fd = new FormData();
@@ -220,9 +246,7 @@
             window.BitStream.ajax(null, fd)
                 .then(res => {
                     if (!res.success || !res.data) throw new Error(res.data || 'Could not load post data.');
-                    if (ctx.hEditPostId && ctx.hEditPostId.value !== String(postId)) {
-                        return;
-                    }
+                    if (!endLoading(loading)) return;
                     const data = res.data;
                     ctx.form.dataset.editPostStatus = data.post_status || '';
 
@@ -251,6 +275,8 @@
                     ctx.syncPreviewArea();
                 })
                 .catch(err => {
+                    // Not in edit mode without the bit's content: saving would overwrite it.
+                    if (ctx.loading === loading) exitEditMode();
                     ctx.setStatus(err.message || 'Error loading post.', true);
                 });
         }
@@ -549,6 +575,8 @@
 
         // Shared with the other composer parts.
         Object.assign(ctx, {
+            startLoading,
+            endLoading,
             exitEditMode,
             readComposerState,
             requestType,

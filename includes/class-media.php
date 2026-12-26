@@ -497,31 +497,22 @@ class BitStream_Media
             }
         }
 
-        // Conditions shared by the meta and content checks.
-        $ignored_types = self::usage_ignored_post_types();
-        $post_filter = static function ($alias) use ($wpdb, $exclude, $ignored_types) {
-            $sql = '';
-            if ($exclude) {
-                $sql .= $wpdb->prepare(" AND {$alias}ID NOT IN (" . implode(',', array_fill(0, count($exclude), '%d')) . ')', $exclude);
-            }
-            if ($ignored_types) {
-                $sql .= $wpdb->prepare(" AND {$alias}post_type NOT IN (" . implode(',', array_fill(0, count($ignored_types), '%s')) . ')', $ignored_types);
-            }
-            return $sql;
-        };
+        // Posts that do not count, in the meta and content checks (never empty: "NOT IN ()" is not SQL).
+        $exclude = $exclude ?: [0];
+        $ignored_types = self::usage_ignored_post_types() ?: ['auto-draft'];
 
         // 2. Meta values (one query per 500 attachments, instead of a full meta scan each).
         $remaining = array_values(array_diff($ids, array_keys($used)));
         foreach (array_chunk($remaining, 500) as $chunk) {
-            // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- $post_filter() returns prepared SQL
             $found = $wpdb->get_col($wpdb->prepare(
                 "SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm
                  INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
                  WHERE pm.meta_value IN (" . implode(',', array_fill(0, count($chunk), '%s')) . ")
-                   AND p.post_status <> 'auto-draft'",
-                array_map('strval', $chunk)
-            ) . $post_filter('p.'));
-            // phpcs:enable
+                   AND p.post_status <> 'auto-draft'
+                   AND p.ID NOT IN (" . implode(',', array_fill(0, count($exclude), '%d')) . ")
+                   AND p.post_type NOT IN (" . implode(',', array_fill(0, count($ignored_types), '%s')) . ")",
+                array_merge(array_map('strval', $chunk), $exclude, $ignored_types)
+            ));
             foreach ($found as $value) {
                 $used[(int) $value] = true;
             }
@@ -560,20 +551,17 @@ class BitStream_Media
                 }
             }
         }
-        $content_filter = $wpdb->prepare(
-            '(' . implode(' OR ', array_fill(0, count($likes), 'post_content LIKE %s')) . ')',
-            $likes
-        );
-
         $last_id = 0;
         do {
-            // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- $post_filter() and $content_filter are prepared SQL
             $rows = $wpdb->get_results($wpdb->prepare(
                 "SELECT ID, post_content FROM {$wpdb->posts}
-                 WHERE ID > %d AND post_status NOT IN ('auto-draft','inherit') AND ",
-                $last_id
-            ) . $content_filter . $post_filter('') . ' ORDER BY ID ASC LIMIT 200');
-            // phpcs:enable
+                 WHERE ID > %d AND post_status NOT IN ('auto-draft','inherit')
+                   AND (" . implode(' OR ', array_fill(0, count($likes), 'post_content LIKE %s')) . ")
+                   AND ID NOT IN (" . implode(',', array_fill(0, count($exclude), '%d')) . ")
+                   AND post_type NOT IN (" . implode(',', array_fill(0, count($ignored_types), '%s')) . ")
+                 ORDER BY ID ASC LIMIT 200",
+                array_merge([$last_id], $likes, $exclude, $ignored_types)
+            ));
 
             foreach ($rows as $row) {
                 $last_id = (int) $row->ID;

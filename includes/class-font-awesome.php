@@ -146,7 +146,7 @@ class BitStream_Font_Awesome
     public static function register_style()
     {
         if (self::use_site()) {
-            wp_register_style(self::STYLE_HANDLE, false, [], null);
+            wp_register_style(self::STYLE_HANDLE, false, [], BITSTREAM_VERSION);
             return;
         }
         wp_register_style(

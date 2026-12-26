@@ -18,17 +18,29 @@ class BitStream_Settings_Page
     }
 
     /**
-     * Render the BitStream Settings tabbed interface
+     * The [bitstream_settings] shortcode.
      */
     public function render_settings($atts)
     {
+        ob_start();
+        $this->print_settings();
+        return ob_get_clean();
+    }
+
+    /**
+     * Print the Settings tabs
+     */
+    public function print_settings()
+    {
         bitstream_component('shortcodes')->ensure_assets_enqueued();
         if (!is_user_logged_in()) {
-            return '<p>Please log in to access settings.</p>';
+            echo '<p>Please log in to access settings.</p>';
+            return;
         }
 
         if (!current_user_can('manage_options')) {
-            return '<p>You do not have permission to access settings.</p>';
+            echo '<p>You do not have permission to access settings.</p>';
+            return;
         }
 
         $requested_tab = isset($_GET['settings_tab']) ? sanitize_key(wp_unslash($_GET['settings_tab'])) : 'personalisation';
@@ -41,7 +53,6 @@ class BitStream_Settings_Page
         $is_push = ($initial_tab === 'push');
         $is_advanced = ($initial_tab === 'advanced');
 
-        ob_start();
         ?>
         <section class="bitstream-settings">
             <div class="bitstream-settings-tabs" role="tablist" aria-label="BitStream Settings">
@@ -105,7 +116,6 @@ class BitStream_Settings_Page
             endif; ?>
         </section>
         <?php
-        return ob_get_clean();
     }
 
     /**

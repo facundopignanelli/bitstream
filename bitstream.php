@@ -278,6 +278,7 @@ class BitStream_Plugin
     {
         // Core functionality classes
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-files.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-redirect.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rate-limit.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-bit.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-link-data.php';
@@ -317,6 +318,7 @@ class BitStream_Plugin
             require_once BITSTREAM_PLUGIN_PATH . 'includes/display/class-' . $display_part . '.php';
         }
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rebit-mappings.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rebit-mappings-page.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-font-awesome.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-colors.php';
 
@@ -447,14 +449,18 @@ class BitStream_Plugin
      */
     public static function is_bitstream_upload($attachment_id = 0)
     {
-        if (wp_doing_ajax() && isset($_REQUEST['action'])) {
-            $action = sanitize_key(wp_unslash($_REQUEST['action']));
-            if (strpos($action, 'bitstream_') === 0) {
+        foreach ((array) ($GLOBALS['wp_current_filter'] ?? []) as $hook) {
+            if (strpos((string) $hook, 'wp_ajax_bitstream_') === 0) {
                 return true;
             }
         }
 
-        if (!empty($_REQUEST['bitstream_upload']) || did_action('bitstream_before_share_upload')) {
+        // Set on media-modal uploads from a BitStream page; the nonce is the one WordPress sends with them.
+        if (!empty($_REQUEST['bitstream_upload']) && wp_verify_nonce(sanitize_key(wp_unslash($_REQUEST['_wpnonce'] ?? '')), 'media-form')) {
+            return true;
+        }
+
+        if (did_action('bitstream_before_share_upload')) {
             return true;
         }
 

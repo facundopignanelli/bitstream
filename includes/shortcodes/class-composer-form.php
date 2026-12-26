@@ -19,12 +19,12 @@ class BitStream_Composer_Form
     }
 
     /**
-     * Render the Composer sidebar box
+     * Print the composer (nothing for people who cannot write bits)
      */
-    public static function render_composer_form()
+    public static function print_composer_form()
     {
         if (!is_user_logged_in() || !current_user_can('edit_posts')) {
-            return '';
+            return;
         }
 
         wp_enqueue_media();
@@ -43,7 +43,7 @@ class BitStream_Composer_Form
         }
 
         if (!empty($_GET['shared_key'])) {
-            $shared_key = preg_replace('/[^A-Za-z0-9_]/', '', (string) wp_unslash($_GET['shared_key']));
+            $shared_key = preg_replace('/[^A-Za-z0-9_]/', '', sanitize_text_field(wp_unslash($_GET['shared_key'])));
             // Only share hand-offs created by BitStream_PWA_Manager, never arbitrary transients.
             $shared_data = strpos($shared_key, 'bitstream_shared_') === 0 ? get_transient($shared_key) : false;
             if (is_array($shared_data)) {
@@ -110,7 +110,6 @@ class BitStream_Composer_Form
 
         $should_open_composer = !empty($shared_url) || !empty($bit_attachment_id_prefill) || (isset($_GET['composer_tab']) && in_array($_GET['composer_tab'], ['bit', 'rebit'], true)) || isset($_GET['focus_composer']) || isset($_GET['show_rebit']);
 
-        ob_start();
         ?>
         <section class="bitstream-composer" data-submit-nonce="<?php echo esc_attr($submit_nonce); ?>"<?php echo $should_open_composer ? '' : ' hidden'; ?>>
             <div class="bitstream-composer-modal-backdrop" data-composer-modal-close="composer"></div>
@@ -537,17 +536,13 @@ class BitStream_Composer_Form
                                 aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                         </header>
                         <div class="bitstream-composer-modal-body">
-                            <?php
-                            $settings_page = bitstream_component('settings_page');
-                            echo $settings_page ? $settings_page->render_settings([]) : do_shortcode('[bitstream_settings]'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-                            ?>
+                            <?php bitstream_component('settings_page')->print_settings(); ?>
                         </div>
                     </div>
                 </div>
             <?php endif; ?>
         </section>
         <?php
-        return ob_get_clean();
     }
 
     /**
@@ -732,13 +727,14 @@ class BitStream_Composer_Form
         if ($cached !== '') {
             return (int) $cached;
         }
-        /** @var \wpdb $wpdb */
-        global $wpdb;
-        $count = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'bit' AND post_status = %s AND post_author = %d",
-            $status,
-            $author_id
-        ));
+        $query = new WP_Query([
+            'post_type'      => 'bit',
+            'post_status'    => $status,
+            'author'         => $author_id,
+            'posts_per_page' => 1,
+            'fields'         => 'ids',
+        ]);
+        $count = (int) $query->found_posts;
         update_user_meta($author_id, $keys[$status], $count);
         return $count;
     }

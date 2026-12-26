@@ -190,8 +190,7 @@ class BitStream_Share_Target
         $action = get_query_var('bitstream_action');
         
         // Check for POST share request (media files)
-        if ($action === 'new-bit' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-            BitStream_Error_Logger::debug('BitStream: detected POST share request to new-bit');
+        if ($action === 'new-bit' && sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
             $this->handle_media_share();
             return;
         }
@@ -201,36 +200,29 @@ class BitStream_Share_Target
             if (!is_user_logged_in()) {
                 // Back to this shortcut after logging in. REQUEST_URI already holds the site's
                 // folder (example.com/blog/…), so it is not passed through home_url().
-                wp_redirect(wp_login_url(set_url_scheme('http://' . wp_unslash($_SERVER['HTTP_HOST'] ?? '') . wp_unslash($_SERVER['REQUEST_URI'] ?? '/'))));
+                BitStream_Redirect::to_login(set_url_scheme('http://' . sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'] ?? '')) . esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'] ?? '/'))));
                 exit;
             }
             
             // Check if user can edit posts
             if (!current_user_can('edit_posts')) {
-                wp_redirect(BitStream_Shortcodes::get_feed_page_url(['error' => 'permission_denied']));
+                wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url(['error' => 'permission_denied']));
                 exit;
             }
             
             // Redirect to appropriate admin page
             switch ($action) {
                 case 'new-bit':
-                    $query_args = ['composer_tab' => 'bit'];
-                    if (isset($_GET['share_target'])) {
-                        $query_args['share_target'] = sanitize_text_field(wp_unslash($_GET['share_target']));
-                    }
-                    if (isset($_GET['shared_id'])) {
-                        $query_args['shared_id'] = sanitize_text_field(wp_unslash($_GET['shared_id']));
-                    }
-                    wp_redirect(BitStream_Shortcodes::get_feed_page_url($query_args));
+                    wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url(['composer_tab' => 'bit']));
                     break;
                 case 'new-rebit':
                     // Shared from the share sheet (GET), or the "New ReBit" shortcut.
                     $shared = self::read_share_request($_GET);
-                    wp_redirect($this->share_composer_url($shared['url'], $shared['title'], $shared['text'], [], 'rebit'));
+                    wp_safe_redirect($this->share_composer_url($shared['url'], $shared['title'], $shared['text'], [], 'rebit'));
                     break;
                 default:
                     // Default to BitStream feed
-                    wp_redirect(BitStream_Shortcodes::get_feed_page_url());
+                    wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url());
                     break;
             }
             exit;
@@ -238,53 +230,43 @@ class BitStream_Share_Target
     }
 
     private function handle_media_share() {
-        BitStream_Error_Logger::debug('BitStream: handle_media_share called');
-
         if (!self::is_trusted_share_request()) {
             wp_die(esc_html__('This share request did not come from your device\'s share menu.', 'bitstream'), '', ['response' => 403]);
         }
 
+        $shared = self::read_share_request($_POST);
+
         // Check if user is logged in
         if (!is_user_logged_in()) {
-            BitStream_Error_Logger::debug('BitStream: user not logged in, storing transient handoff for share payload');
-
             // Each logged-out share stores a transient: limit how many one client can create.
             if (!BitStream_Rate_Limit::hit('share', 20, HOUR_IN_SECONDS)) {
                 wp_die(esc_html__('Too many shares. Please try again later.', 'bitstream'), '', ['response' => 429]);
             }
 
-            $shared = self::read_share_request($_POST);
             $pending_share = self::share_fields($shared['url'], $shared['title'], $shared['text']) + ['timestamp' => time()];
             $final_url = $pending_share['url'];
 
             $transient_key = 'bitstream_shared_' . wp_generate_password(16, false);
             set_transient($transient_key, $pending_share, 15 * MINUTE_IN_SECONDS);
 
-            $login_url = wp_login_url(BitStream_Shortcodes::get_feed_page_url([
+            BitStream_Redirect::to_login(BitStream_Shortcodes::get_feed_page_url([
                 'composer_tab' => $final_url !== '' ? 'rebit' : 'bit',
                 'shared_key' => $transient_key,
             ]));
-
-            BitStream_Error_Logger::debug('BitStream: redirecting to login with transient token');
-            wp_redirect($login_url);
             exit;
         }
 
-        BitStream_Error_Logger::debug('BitStream: user is logged in, processing media share');
-        
         // Check permissions
         if (!current_user_can('upload_files') || !current_user_can('edit_posts')) {
-            BitStream_Error_Logger::debug('BitStream: user lacks permissions for media share');
             wp_die('You do not have permission to upload media or create posts.');
         }
 
-        BitStream_Error_Logger::debug('BitStream: user permission check passed for media share');
         
         // Check if server dropped POST payload due to post_max_size limit
         $content_length = isset($_SERVER['CONTENT_LENGTH']) ? (int)$_SERVER['CONTENT_LENGTH'] : 0;
         if ($content_length > 0 && empty($_POST) && empty($_FILES)) {
             BitStream_Error_Logger::log('POST content length was ' . $content_length . ' bytes but $_POST and $_FILES are empty. Request exceeded post_max_size.', 'warning');
-            wp_redirect(BitStream_Shortcodes::get_feed_page_url([
+            wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url([
                 'composer_tab' => 'bit',
                 'share_error' => 'post_max_size',
             ]));
@@ -294,91 +276,90 @@ class BitStream_Share_Target
         // Handle file uploads
         $attachment_ids = [];
         $upload_has_size_error = false;
-        ['text' => $shared_text, 'title' => $shared_title, 'url' => $shared_url] = self::read_share_request($_POST);
+        ['text' => $shared_text, 'title' => $shared_title, 'url' => $shared_url] = $shared;
 
-        BitStream_Error_Logger::debug('BitStream: share payload parsed');
         
         // Process uploaded files
-        $incoming_files = !empty($_FILES['media']) ? $_FILES['media'] : (!empty($_FILES['files']) ? $_FILES['files'] : (!empty($_FILES['file']) ? $_FILES['file'] : (!empty($_FILES) ? reset($_FILES) : null)));
-        if (!empty($incoming_files)) {
-            BitStream_Error_Logger::debug('BitStream: processing uploaded media files');
+        $files = self::uploaded_files();
+        if ($files) {
             require_once(ABSPATH . 'wp-admin/includes/file.php');
             require_once(ABSPATH . 'wp-admin/includes/media.php');
             require_once(ABSPATH . 'wp-admin/includes/image.php');
-            
+
             // Increase timeout for large files
             @set_time_limit(300);
-            
-            // Handle multiple files (media is an array)
-            $files = $incoming_files;
-            
-            // Check if it's a single file or multiple files
-            if (is_array($files['name'])) {
-                // Multiple files
-                $file_count = count($files['name']);
-                BitStream_Error_Logger::debug('BitStream: multiple files detected for media share');
-                for ($i = 0; $i < $file_count; $i++) {
-                    if ($files['error'][$i] === UPLOAD_ERR_OK) {
-                        // Create a single file array for this file
-                        $file = [
-                            'name' => $files['name'][$i],
-                            'type' => $files['type'][$i],
-                            'tmp_name' => $files['tmp_name'][$i],
-                            'error' => $files['error'][$i],
-                            'size' => $files['size'][$i]
-                        ];
-                        
-                        $attachment_id = $this->handle_single_file_upload($file, $shared_title);
-                        if ($attachment_id) {
-                            $attachment_ids[] = $attachment_id;
-                        }
-                    } else {
-                        if ($files['error'][$i] === UPLOAD_ERR_INI_SIZE || $files['error'][$i] === UPLOAD_ERR_FORM_SIZE) {
-                            $upload_has_size_error = true;
-                        }
-                        BitStream_Error_Logger::log('one shared file had upload error: ' . $files['error'][$i], 'warning');
-                    }
-                }
-            } else {
-                // Single file
-                BitStream_Error_Logger::debug('BitStream: single file detected for media share');
-                if ($files['error'] === UPLOAD_ERR_OK) {
-                    $attachment_id = $this->handle_single_file_upload($files, $shared_title);
+
+            foreach ($files as $file) {
+                if ($file['error'] === UPLOAD_ERR_OK) {
+                    $attachment_id = $this->handle_single_file_upload($file, $shared_title);
                     if ($attachment_id) {
                         $attachment_ids[] = $attachment_id;
                     }
                 } else {
-                    if ($files['error'] === UPLOAD_ERR_INI_SIZE || $files['error'] === UPLOAD_ERR_FORM_SIZE) {
+                    if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
                         $upload_has_size_error = true;
                     }
-                    BitStream_Error_Logger::log('shared file upload error encountered: ' . $files['error'], 'warning');
+                    BitStream_Error_Logger::log('one shared file had upload error: ' . $file['error'], 'warning');
                 }
             }
-        } else {
-            BitStream_Error_Logger::debug('BitStream: no media files included in share payload');
         }
 
-        BitStream_Error_Logger::debug('BitStream: media upload processing complete');
-        
         // Nothing usable arrived: open an empty composer (with the size warning if files were too big).
         if (empty($attachment_ids) && trim($shared_text . $shared_url . $shared_title) === '') {
             $params = ['composer_tab' => 'bit'];
             if ($upload_has_size_error) {
                 $params['share_error'] = 'post_max_size';
             }
-            wp_redirect(BitStream_Shortcodes::get_feed_page_url($params));
+            wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url($params));
             exit;
         }
 
-        wp_redirect($this->share_composer_url($shared_url, $shared_title, $shared_text, $attachment_ids));
+        wp_safe_redirect($this->share_composer_url($shared_url, $shared_title, $shared_text, $attachment_ids));
         exit;
+    }
+
+    /**
+     * The shared files, one entry per file: from the manifest's "media" field, or the names other
+     * share menus use. Names and types are cleaned here; wp_handle_upload() then checks that each
+     * one is a real upload of an allowed type.
+     *
+     * @return array[]
+     */
+    private static function uploaded_files() {
+        $field = '';
+        foreach (array_merge(['media', 'files', 'file'], array_map('strval', array_keys($_FILES))) as $name) {
+            if (!empty($_FILES[$name]['name'])) {
+                $field = $name;
+                break;
+            }
+        }
+        if ($field === '') {
+            return [];
+        }
+
+        $names = map_deep((array) ($_FILES[$field]['name'] ?? []), 'sanitize_file_name');
+        $types = map_deep((array) ($_FILES[$field]['type'] ?? []), 'sanitize_mime_type');
+        $errors = map_deep((array) ($_FILES[$field]['error'] ?? []), 'intval');
+        $sizes = map_deep((array) ($_FILES[$field]['size'] ?? []), 'intval');
+        $paths = map_deep((array) ($_FILES[$field]['tmp_name'] ?? []), 'sanitize_text_field'); // checked by wp_handle_upload()
+
+        $files = [];
+        foreach ($names as $i => $name) {
+            $files[] = [
+                'name' => $name,
+                'type' => $types[$i] ?? '',
+                'tmp_name' => (string) ($paths[$i] ?? ''),
+                'error' => $errors[$i] ?? UPLOAD_ERR_NO_FILE,
+                'size' => $sizes[$i] ?? 0,
+            ];
+        }
+        return $files;
     }
 
     /**
      * Handle a single file upload and return attachment ID
      */
     private function handle_single_file_upload($file, $title = '') {
-        BitStream_Error_Logger::debug('BitStream: processing shared file upload');
         
         // Ensure file has a valid extension matching its MIME type if missing
         $orig_filename = isset($file['name']) ? (string) $file['name'] : '';

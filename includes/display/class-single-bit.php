@@ -78,7 +78,7 @@ class BitStream_Single_Bit
             ob_start(); ?>
             <div class="bitstream-single-wrapper">
                 <a href="<?php echo esc_url(BitStream_Shortcodes::get_feed_page_url()); ?>" class="bitstream-back-link">← Back to BitStream</a>
-                 <?php echo BitStream_Content_Display::render_card($post->ID, true, ['comments_open' => true]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in render_card() ?>
+                 <?php BitStream_Content_Display::print_card($post->ID, true, ['comments_open' => true]); ?>
             </div>
             <?php
             $output = ob_get_clean();

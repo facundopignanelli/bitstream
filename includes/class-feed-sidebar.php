@@ -4,7 +4,7 @@
  *
  * The timeline's filter controls (type links, search form, date archive, hashtags, moods).
  * The feed prints them in more than one place (desktop sidebars, mobile tabs, mobile search
- * screen); each block is rendered here once.
+ * screen); each block is printed here, in one place.
  *
  * @package BitStream
  */
@@ -50,12 +50,9 @@ class BitStream_Feed_Sidebar
      */
     public function type_links()
     {
-        $html = '';
         foreach (['all' => 'All', 'bits' => 'Bits', 'rebits' => 'Rebits', 'emotions' => 'Emotions'] as $type => $label) {
-            $active = $this->filters['type'] === $type ? 'is-active' : '';
-            $html .= '<a class="bitstream-filter-link ' . $active . '" href="' . esc_url($this->url(['type' => $type])) . '">' . esc_html($label) . '</a>';
+            echo '<a class="bitstream-filter-link ' . ($this->filters['type'] === $type ? 'is-active' : '') . '" href="' . esc_url($this->url(['type' => $type])) . '">' . esc_html($label) . '</a>';
         }
-        return $html;
     }
 
     /**
@@ -63,33 +60,31 @@ class BitStream_Feed_Sidebar
      */
     public function search_form()
     {
-        $html = '<form class="bitstream-filter-search" method="get" action="' . esc_url($this->base_url) . '">';
+        echo '<form class="bitstream-filter-search" method="get" action="' . esc_url($this->base_url) . '">';
         if ($this->filters['type'] !== 'all') {
-            $html .= '<input type="hidden" name="bitstream_type" value="' . esc_attr($this->filters['type']) . '">';
+            echo '<input type="hidden" name="bitstream_type" value="' . esc_attr($this->filters['type']) . '">';
         }
         if ($this->filters['month'] !== '') {
-            $html .= '<input type="hidden" name="bitstream_month" value="' . esc_attr($this->filters['month']) . '">';
+            echo '<input type="hidden" name="bitstream_month" value="' . esc_attr($this->filters['month']) . '">';
         }
         if ($this->filters['emotion'] !== '') {
-            $html .= '<input type="hidden" name="bitstream_emotion" value="' . esc_attr($this->filters['emotion']) . '">';
+            echo '<input type="hidden" name="bitstream_emotion" value="' . esc_attr($this->filters['emotion']) . '">';
         }
-        $html .= '<input type="search" name="bitstream_search" value="' . esc_attr($this->filters['search']) . '" placeholder="Search posts...">';
-        $html .= '<button type="submit">Search</button>';
-        $html .= '</form>';
-        return $html;
+        echo '<input type="search" name="bitstream_search" value="' . esc_attr($this->filters['search']) . '" placeholder="Search posts...">';
+        echo '<button type="submit">Search</button>';
+        echo '</form>';
     }
 
     /**
      * "All dates" plus one collapsible list of months per year.
      *
-     * @param array  $rows      Rows with y, m, c (year, month, count).
-     * @param string $open_attr Attribute for the year that starts open ('open', or
-     *                          'data-default-open="1"' where the script decides).
+     * @param array $rows Rows with y, m, c (year, month, count).
+     * @param bool  $open Whether one year starts open (otherwise the script opens it on wide screens).
      */
-    public function archive_list(array $rows, $open_attr = 'data-default-open="1"')
+    public function archive_list(array $rows, $open = false)
     {
         $month_filter = $this->filters['month'];
-        $html = '<a class="bitstream-filter-link ' . ($month_filter === '' ? 'is-active' : '') . '" href="' . esc_url($this->url(['month' => ''])) . '">All dates</a>';
+        echo '<a class="bitstream-filter-link ' . ($month_filter === '' ? 'is-active' : '') . '" href="' . esc_url($this->url(['month' => ''])) . '">All dates</a>';
 
         $by_year = [];
         foreach ($rows as $row) {
@@ -105,23 +100,26 @@ class BitStream_Feed_Sidebar
         $index = 0;
         foreach ($by_year as $year => $year_data) {
             $is_open = ($selected_year === strval($year)) || ($selected_year === '' && $index === 0);
-            $html .= '<details class="bitstream-archive-year"' . ($is_open ? ' ' . $open_attr : '') . '>';
-            $html .= '<summary class="bitstream-archive-year-summary">';
-            $html .= '<span class="bitstream-archive-year-label">' . esc_html(strval($year)) . '</span>';
-            $html .= '<span class="bitstream-archive-year-count">(' . intval($year_data['total']) . ')</span>';
-            $html .= '</summary><div class="bitstream-archive-months">';
+            echo '<details class="bitstream-archive-year"';
+            if ($is_open) {
+                echo $open ? ' open' : ' data-default-open="1"';
+            }
+            echo '>';
+            echo '<summary class="bitstream-archive-year-summary">';
+            echo '<span class="bitstream-archive-year-label">' . esc_html(strval($year)) . '</span>';
+            echo '<span class="bitstream-archive-year-count">(' . intval($year_data['total']) . ')</span>';
+            echo '</summary><div class="bitstream-archive-months">';
             foreach ($year_data['months'] as $month_data) {
                 $value = sprintf('%04d-%02d', $year, $month_data['m']);
                 $active = $month_filter === $value ? ' is-active' : '';
                 $label = date_i18n('F', mktime(0, 0, 0, $month_data['m'], 1, $year));
-                $html .= '<a class="bitstream-filter-link' . $active . '" href="' . esc_url($this->url(['month' => $value])) . '">';
-                $html .= '<strong class="bitstream-archive-label">' . esc_html($label) . '</strong> <span class="bitstream-archive-count">(' . intval($month_data['c']) . ')</span>';
-                $html .= '</a>';
+                echo '<a class="bitstream-filter-link' . esc_attr($active) . '" href="' . esc_url($this->url(['month' => $value])) . '">';
+                echo '<strong class="bitstream-archive-label">' . esc_html($label) . '</strong> <span class="bitstream-archive-count">(' . intval($month_data['c']) . ')</span>';
+                echo '</a>';
             }
-            $html .= '</div></details>';
+            echo '</div></details>';
             $index++;
         }
-        return $html;
     }
 
     /**
@@ -132,16 +130,14 @@ class BitStream_Feed_Sidebar
     public function hashtag_links(array $counts)
     {
         $selected = mb_strtolower($this->filters['hashtag'], 'UTF-8');
-        $html = '';
         foreach ($counts as $tag => $count) {
             $tag = (string) $tag;
             $active = $selected === mb_strtolower($tag, 'UTF-8') ? ' is-active' : '';
-            $html .= '<a class="bitstream-filter-link bitstream-hashtag-sidebar-link' . $active . '" href="' . esc_url($this->url(['hashtag' => $tag])) . '">';
-            $html .= '<span class="bitstream-hashtag-sidebar-tag">#' . esc_html($tag) . '</span>';
-            $html .= '<span class="bitstream-archive-count">(' . intval($count) . ')</span>';
-            $html .= '</a>';
+            echo '<a class="bitstream-filter-link bitstream-hashtag-sidebar-link' . esc_attr($active) . '" href="' . esc_url($this->url(['hashtag' => $tag])) . '">';
+            echo '<span class="bitstream-hashtag-sidebar-tag">#' . esc_html($tag) . '</span>';
+            echo '<span class="bitstream-archive-count">(' . intval($count) . ')</span>';
+            echo '</a>';
         }
-        return $html;
     }
 
     /**
@@ -152,14 +148,12 @@ class BitStream_Feed_Sidebar
     public function emotion_links(array $counts)
     {
         $selected = mb_strtolower($this->filters['emotion'], 'UTF-8');
-        $html = '';
         foreach ($counts as $key => $data) {
             $active = $selected === (string) $key ? ' is-active' : '';
-            $html .= '<a class="bitstream-filter-link bitstream-emotion-sidebar-link' . $active . '" href="' . esc_url($this->url(['emotion' => $data['emotion']])) . '">';
-            $html .= '<span class="bitstream-emotion-sidebar-tag">' . esc_html(trim($data['emoji'] . ' ' . $data['emotion'])) . '</span>';
-            $html .= '<span class="bitstream-archive-count">(' . intval($data['count']) . ')</span>';
-            $html .= '</a>';
+            echo '<a class="bitstream-filter-link bitstream-emotion-sidebar-link' . esc_attr($active) . '" href="' . esc_url($this->url(['emotion' => $data['emotion']])) . '">';
+            echo '<span class="bitstream-emotion-sidebar-tag">' . esc_html(trim($data['emoji'] . ' ' . $data['emotion'])) . '</span>';
+            echo '<span class="bitstream-archive-count">(' . intval($data['count']) . ')</span>';
+            echo '</a>';
         }
-        return $html;
     }
 }

@@ -16,7 +16,8 @@ bitstream_php() {
     local rel="$1"; shift
     if [ -n "${BITSTREAM_WP_CONTAINER:-}" ]; then
         local dir="${BITSTREAM_WP_PLUGIN_DIR:-/var/www/html/wp-content/plugins/bitstream}"
-        docker exec -e WP_LOAD_PATH -e BITSTREAM_TEST_INTERNAL_URL -e BITSTREAM_TEST_PRIVATE_HOSTS \
+        # As the web server's user: files and folders the tests make must stay writable for the site.
+        docker exec -u "${BITSTREAM_WP_USER:-www-data}" -e WP_LOAD_PATH -e BITSTREAM_TEST_INTERNAL_URL -e BITSTREAM_TEST_PRIVATE_HOSTS \
             "$BITSTREAM_WP_CONTAINER" php "$@" "$dir/$rel"
     else
         php "$@" "$BITSTREAM_ROOT/$rel"

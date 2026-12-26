@@ -73,15 +73,19 @@ class BitStream_Composer_Ajax
             $mood_emoji = sanitize_text_field(wp_unslash($_POST['bit_mood_emoji'] ?? ''));
             $mood_emotion = sanitize_text_field(wp_unslash($_POST['bit_mood_emotion'] ?? ''));
 
+            // Plain text, kept exactly as typed ("x<y", "I <3 it"): escaped first, so wp_kses finds
+            // no HTML to strip and only removes invisible control characters.
+            $text = wp_kses(htmlspecialchars((string) wp_unslash($_POST['bit_content'] ?? ''), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), []);
+
             if ($composer_type === 'bit') {
-                $content = $this->read_bit_text();
+                $content = $text;
                 
-                $attachment_ids = $this->read_attachment_ids($edit_post_id);
+                $attachment_ids = $this->read_attachment_ids($_POST, $edit_post_id);
                 
                 $rebit_url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
 
                 $quote_post_id = intval($_POST['quote_post_id'] ?? 0);
-                $schedule = $this->build_schedule_args();
+                $schedule = $this->build_schedule_args($_POST);
 
                 $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
@@ -102,7 +106,7 @@ class BitStream_Composer_Ajax
 
                 // A link attached to the bit (shown as a link or embed card under it).
                 if (!empty($rebit_url) && filter_var($rebit_url, FILTER_VALIDATE_URL)) {
-                    BitStream_Link_Data::save($post_id, $rebit_url, self::read_link_fields($post_id));
+                    BitStream_Link_Data::save($post_id, $rebit_url, self::read_link_fields($_POST, $post_id));
                 } else {
                     BitStream_Link_Data::clear($post_id);
                 }
@@ -118,21 +122,19 @@ class BitStream_Composer_Ajax
                 wp_send_json_error('A valid URL is required for Rebit.');
             }
 
-            $commentary = $this->read_bit_text();
+                        $attachment_ids = $this->read_attachment_ids($_POST, $edit_post_id);
 
-            $attachment_ids = $this->read_attachment_ids($edit_post_id);
-
-            $schedule = $this->build_schedule_args();
+            $schedule = $this->build_schedule_args($_POST);
 
             $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
             $this->ensure_can_publish($schedule['post_status']);
 
-            $post_content = $this->assemble_post_content($commentary, $attachment_ids);
+            $post_content = $this->assemble_post_content($text, $attachment_ids);
 
             $post_id = $this->save_bit_post($schedule, $post_content, $is_update ? $edit_post_id : 0, $author_id, 'Rebit');
 
-            BitStream_Link_Data::save($post_id, $url, self::read_link_fields($post_id));
+            BitStream_Link_Data::save($post_id, $url, self::read_link_fields($_POST, $post_id));
 
             $this->save_quoted_bit($post_id, intval($_POST['quote_post_id'] ?? 0), $is_bit_to_rebit_conversion);
 
@@ -147,10 +149,12 @@ class BitStream_Composer_Ajax
     /**
      * Build post status and date args from the composer's schedule fields (bit_schedule_*, the
      * same for bits and rebits).
+     *
+     * @param array $input $_POST, after the nonce check.
      */
-    private function build_schedule_args()
+    private function build_schedule_args(array $input)
     {
-        $schedule_enabled = ($_POST['bit_schedule_enabled'] ?? '') === '1';
+        $schedule_enabled = sanitize_key(wp_unslash($input['bit_schedule_enabled'] ?? '')) === '1';
 
         if (!$schedule_enabled) {
             return [
@@ -161,7 +165,7 @@ class BitStream_Composer_Ajax
             ];
         }
 
-        $datetime_raw = sanitize_text_field(wp_unslash($_POST['bit_schedule_datetime'] ?? ''));
+        $datetime_raw = sanitize_text_field(wp_unslash($input['bit_schedule_datetime'] ?? ''));
         if (empty($datetime_raw)) {
             throw new Exception('Please choose a date and time to schedule this post.');
         }
@@ -169,7 +173,7 @@ class BitStream_Composer_Ajax
         $timezone = wp_timezone();
         // The composer also sends the exact moment in UTC (from the writer's own clock); the
         // local value is read in the site's timezone only when that is missing.
-        $utc_raw = sanitize_text_field(wp_unslash($_POST['bit_schedule_utc'] ?? ''));
+        $utc_raw = sanitize_text_field(wp_unslash($input['bit_schedule_utc'] ?? ''));
         if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?Z$/', $utc_raw)) {
             $dt = new DateTime($utc_raw);
             $dt->setTimezone($timezone);
@@ -213,37 +217,31 @@ class BitStream_Composer_Ajax
     }
 
     /**
-     * The composer's text. It is plain text, so it is escaped rather than filtered:
-     * a "<" typed in a bit ("x<y", "I <3 it") is kept, and typed tags stay text.
-     */
-    private function read_bit_text()
-    {
-        $text = (string) wp_unslash($_POST['bit_content'] ?? '');
-        return htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    }
-
-    /**
      * The link card fields edited in the composer, for BitStream_Link_Data::save().
+     *
+     * @param array $input $_POST, after the nonce check.
      */
-    public static function read_link_fields($post_id)
+    public static function read_link_fields(array $input, $post_id)
     {
         return [
-            'title' => sanitize_text_field(wp_unslash($_POST['rebit_og_title'] ?? '')),
-            'description' => sanitize_textarea_field(wp_unslash($_POST['rebit_og_desc'] ?? '')),
-            'image' => esc_url_raw(wp_unslash($_POST['rebit_og_image'] ?? '')),
-            'image_removed' => !empty($_POST['rebit_og_image_removed']) && strval($_POST['rebit_og_image_removed']) === '1',
-            'attachment_id' => BitStream_Media::get_valid_attachment_id($_POST['rebit_attachment_id'] ?? 0, $post_id),
+            'title' => sanitize_text_field(wp_unslash($input['rebit_og_title'] ?? '')),
+            'description' => sanitize_textarea_field(wp_unslash($input['rebit_og_desc'] ?? '')),
+            'image' => esc_url_raw(wp_unslash($input['rebit_og_image'] ?? '')),
+            'image_removed' => sanitize_key(wp_unslash($input['rebit_og_image_removed'] ?? '')) === '1',
+            'attachment_id' => BitStream_Media::get_valid_attachment_id(isset($input['rebit_attachment_id']) ? (int) $input['rebit_attachment_id'] : 0, $post_id),
         ];
     }
 
     /**
      * Attachment IDs sent by the composer (a list, or a single ID from older clients).
+     *
+     * @param array $input $_POST, after the nonce check.
      */
-    private function read_attachment_ids($edit_post_id)
+    private function read_attachment_ids(array $input, $edit_post_id)
     {
-        $attachment_ids = BitStream_Media::parse_attachment_ids(sanitize_text_field(wp_unslash($_POST['bit_attachment_ids'] ?? '')), $edit_post_id);
+        $attachment_ids = BitStream_Media::parse_attachment_ids(sanitize_text_field(wp_unslash($input['bit_attachment_ids'] ?? '')), $edit_post_id);
         if (empty($attachment_ids)) {
-            $single_id = BitStream_Media::get_valid_attachment_id($_POST['bit_attachment_id'] ?? 0, $edit_post_id);
+            $single_id = BitStream_Media::get_valid_attachment_id(isset($input['bit_attachment_id']) ? (int) $input['bit_attachment_id'] : 0, $edit_post_id);
             if ($single_id > 0) {
                 $attachment_ids[] = $single_id;
             }

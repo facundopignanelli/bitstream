@@ -35,6 +35,7 @@ class BitStream_Feed_Ajax
         $per_page = isset($_POST['per_page']) ? max(1, min(100, intval($_POST['per_page']))) : 10;
 
         $filters = BitStream_Feed_Query::read_filters($_POST, 'filter_');
+        BitStream_Feed_Query::use_filters($filters);
         $highlight_id = isset($_POST['highlight_bit']) ? intval($_POST['highlight_bit']) : 0;
         $before_id = isset($_POST['before_id']) ? absint($_POST['before_id']) : 0;
         $query_args = BitStream_Feed_Query::build_args($filters, $per_page, $page, $highlight_id, $before_id);
@@ -45,7 +46,7 @@ class BitStream_Feed_Ajax
             BitStream_Content_Display::prime_cards($q->posts);
             while ($q->have_posts()) {
                 $q->the_post();
-                echo BitStream_Content_Display::render_card(get_the_ID()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in render_card()
+                BitStream_Content_Display::print_card(get_the_ID());
             }
         }
 

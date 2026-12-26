@@ -16,47 +16,45 @@ class BitStream_Files
     public static function remove_empty_folder($dir)
     {
         if (is_dir($dir) && !is_link($dir)) {
-            // WP_Filesystem can need FTP credentials, which background and AJAX requests cannot ask for.
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
-            @rmdir($dir);
+            // The direct method, not WP_Filesystem(): that can need FTP credentials, which background
+            // and AJAX requests cannot ask for. BitStream made these folders itself, with PHP.
+            require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+            require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+            (new WP_Filesystem_Direct(null))->rmdir($dir);
         }
     }
 
     /**
-     * Save one part of a chunked upload, exactly at $dir/$name (sending a part again replaces it).
-     *
-     * @param array  $file One entry of $_FILES.
-     * @param string $dir  Existing folder.
-     * @param string $name File name.
-     * @return bool
+     * `upload_dir` filter that puts an upload in $dir instead of this month's uploads folder.
+     * Add and remove it around one wp_handle_upload() call.
      */
-    public static function save_uploaded_part(array $file, $dir, $name)
+    public static function folder_filter($dir)
     {
-        require_once ABSPATH . 'wp-admin/includes/file.php';
-
-        $to_dir = static function ($uploads) use ($dir) {
+        return static function ($uploads) use ($dir) {
             $uploads['path'] = $dir;
             return $uploads;
         };
-        $file['name'] = $name;
+    }
 
-        add_filter('upload_dir', $to_dir, PHP_INT_MAX);
-        // A part is not a complete file, so its type can only be checked once they are joined.
-        $saved = wp_handle_upload($file, [
+    /**
+     * wp_handle_upload() overrides for one part of a chunked upload, saved as exactly $name
+     * (sending a part again replaces it). A part is not a complete file, so its type can only be
+     * checked once they are joined.
+     */
+    public static function part_overrides($name)
+    {
+        return [
             'test_form' => false,
             'test_type' => false,
             'unique_filename_callback' => static function () use ($name) {
                 return $name;
             },
-        ]);
-        remove_filter('upload_dir', $to_dir, PHP_INT_MAX);
-
-        return empty($saved['error']) && !empty($saved['file']);
+        ];
     }
 
     /**
-     * Join files into one, in order. They are streamed: a video can be larger than PHP's memory,
-     * and WP_Filesystem only reads and writes whole files.
+     * Join files into one, in order. One part is in memory at a time, never the whole file: a
+     * video can be larger than PHP's memory.
      *
      * @param string[] $parts Paths, in order.
      * @param string   $dest  Path of the file to write.
@@ -64,25 +62,15 @@ class BitStream_Files
      */
     public static function join(array $parts, $dest)
     {
-        // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-        $out = fopen($dest, 'wb');
-        if (!$out) {
+        if (file_put_contents($dest, '') === false) {
             return false;
         }
-        $ok = true;
         foreach ($parts as $part) {
-            $in = fopen($part, 'rb');
-            if (!$in) {
-                $ok = false;
-                break;
-            }
-            $ok = stream_copy_to_stream($in, $out) !== false;
-            fclose($in);
-            if (!$ok) {
-                break;
+            $data = is_file($part) ? file_get_contents($part) : false;
+            if ($data === false || file_put_contents($dest, $data, FILE_APPEND) !== strlen($data)) {
+                return false;
             }
         }
-        return fclose($out) && $ok;
-        // phpcs:enable
+        return true;
     }
 }

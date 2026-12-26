@@ -13,11 +13,10 @@ if (!defined('ABSPATH')) {
 class BitStream_Feed_Widgets
 {
     /**
-     * Render the About Box
+     * Print the About box
      */
-    public static function render_about_box()
+    public static function print_about_box()
     {
-        ob_start();
         ?>
         <div class="bitstream-about-box">
             <p class="bitstream-about-version">
@@ -30,7 +29,6 @@ class BitStream_Feed_Widgets
             </p>
         </div>
         <?php
-        return ob_get_clean();
     }
 
     /**
@@ -57,32 +55,34 @@ class BitStream_Feed_Widgets
         ];
     }
 
-    public static function render_public_rss_links($link_class = 'bitstream-filter-link')
+    /** Print the public RSS links. */
+    public static function print_public_rss_links($link_class = 'bitstream-filter-link')
     {
-        $links = self::get_public_rss_links();
-        $html = '';
-        foreach ($links as $link) {
-            $html .= '<a class="' . esc_attr(trim($link_class . ' bitstream-quick-action-link')) . '" href="' . esc_url($link['url']) . '">';
-            $html .= '<i class="' . esc_attr($link['icon']) . '" aria-hidden="true"></i>';
-            $html .= '<span>' . esc_html($link['label']) . '</span>';
-            $html .= '</a>';
+        foreach (self::get_public_rss_links() as $link) {
+            echo '<a class="' . esc_attr(trim($link_class . ' bitstream-quick-action-link')) . '" href="' . esc_url($link['url']) . '">';
+            echo '<i class="' . esc_attr($link['icon']) . '" aria-hidden="true"></i>';
+            echo '<span>' . esc_html($link['label']) . '</span>';
+            echo '</a>';
         }
-        return $html;
     }
 
-    public static function render_public_push_subscription_button($class = 'bitstream-filter-link')
+    /** The site's public push key, or '' when notifications are off or not set up. */
+    public static function push_public_key()
     {
         if (get_option('bitstream_enable_push_notifications', '1') !== '1') {
             return '';
         }
-
         $keys = BitStream_Push_Notifications::get_vapid_keys();
-        $vapid_public = isset($keys['public_key']) ? $keys['public_key'] : '';
-        if (empty($vapid_public)) {
-            return '';
-        }
+        return (string) ($keys['public_key'] ?? '');
+    }
 
-        ob_start();
+    /** Print the "Get Notifications" button (nothing when push_public_key() is empty). */
+    public static function print_push_subscription_button($class = 'bitstream-filter-link')
+    {
+        $vapid_public = self::push_public_key();
+        if ($vapid_public === '') {
+            return;
+        }
         ?>
         <div class="bitstream-push-widget-container" style="display: none;">
             <a href="#" role="button" data-vapid-public="<?php echo esc_attr($vapid_public); ?>"
@@ -92,7 +92,6 @@ class BitStream_Feed_Widgets
             </a>
         </div>
         <?php
-        return ob_get_clean();
     }
 
     /**

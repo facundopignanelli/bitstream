@@ -570,39 +570,48 @@ class BitStream_Embeds
         return $out;
     }
 
+    /** Rich post text: paragraphs, line breaks and links only. */
+    const TEXT_HTML = [
+        'p'      => [],
+        'br'     => [],
+        'a'      => ['href' => true],
+        'span'   => ['class' => true],
+        'strong' => [],
+        'em'     => [],
+    ];
+
+    /** TEXT_HTML with the link attributes kses_text_html() adds, for printing. */
+    const TEXT_OUTPUT_HTML = ['a' => ['href' => true, 'target' => true, 'rel' => true]] + self::TEXT_HTML;
+
+    /** Official embed markup (Instagram/Threads blockquotes) without scripts or handlers. */
+    const WIDGET_HTML = [
+        'blockquote' => ['class' => true, 'style' => true, 'data-instgrm-captioned' => true, 'data-instgrm-permalink' => true, 'data-instgrm-version' => true, 'data-text-post-permalink' => true, 'data-text-post-version' => true, 'id' => true, 'cite' => true, 'data-video-id' => true],
+        'div'        => ['class' => true, 'style' => true],
+        'section'    => [],
+        'a'          => ['href' => true, 'style' => true, 'target' => true, 'rel' => true, 'title' => true],
+        'p'          => ['style' => true, 'class' => true],
+        'span'       => ['style' => true, 'class' => true],
+        'svg'        => ['width' => true, 'height' => true, 'viewbox' => true, 'version' => true, 'xmlns' => true, 'xmlns:xlink' => true, 'fill' => true],
+        'g'          => ['stroke' => true, 'stroke-width' => true, 'fill' => true, 'fill-rule' => true, 'transform' => true],
+        'path'       => ['d' => true, 'fill' => true],
+    ];
+
     /**
-     * Rich post text: paragraphs, line breaks and links only.
+     * Clean rich post text (TEXT_HTML).
      */
     public static function kses_text_html($html)
     {
-        $html = wp_kses($html, [
-            'p'      => [],
-            'br'     => [],
-            'a'      => ['href' => true],
-            'span'   => ['class' => true],
-            'strong' => [],
-            'em'     => [],
-        ]);
+        $html = wp_kses($html, self::TEXT_HTML);
         // Every link opens in a new tab without leaking the referrer.
         return preg_replace('/<a\s+href=/i', '<a target="_blank" rel="noopener noreferrer nofollow" href=', $html);
     }
 
     /**
-     * Official embed markup (Instagram/Threads blockquotes) without scripts or handlers.
+     * Clean official embed markup (WIDGET_HTML).
      */
     public static function kses_widget_html($html)
     {
-        return wp_kses($html, [
-            'blockquote' => ['class' => true, 'style' => true, 'data-instgrm-captioned' => true, 'data-instgrm-permalink' => true, 'data-instgrm-version' => true, 'data-text-post-permalink' => true, 'data-text-post-version' => true, 'id' => true, 'cite' => true, 'data-video-id' => true],
-            'div'        => ['class' => true, 'style' => true],
-            'section'    => [],
-            'a'          => ['href' => true, 'style' => true, 'target' => true, 'rel' => true, 'title' => true],
-            'p'          => ['style' => true, 'class' => true],
-            'span'       => ['style' => true, 'class' => true],
-            'svg'        => ['width' => true, 'height' => true, 'viewbox' => true, 'version' => true, 'xmlns' => true, 'xmlns:xlink' => true, 'fill' => true],
-            'g'          => ['stroke' => true, 'stroke-width' => true, 'fill' => true, 'fill-rule' => true, 'transform' => true],
-            'path'       => ['d' => true, 'fill' => true],
-        ]);
+        return wp_kses($html, self::WIDGET_HTML);
     }
 
     /**

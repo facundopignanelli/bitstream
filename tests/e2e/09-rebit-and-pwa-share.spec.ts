@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { deleteBit } from './helpers';
+import * as fs from 'fs';
+import * as path from 'path';
 
 test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', () => {
   test.beforeEach(async ({ page }) => {
@@ -126,6 +128,46 @@ test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', 
 
     await expect(page.locator('#bitstream-composer-rebit-url')).toHaveValue('https://wordpress.org/');
     await expect(page.locator('#bitstream-quick-bit-content-value')).toHaveValue(`First line ${stamp}\nsecond line\n\nafter gap`);
+  });
+
+  test('a photo shared from the phone menu is uploaded and opened in the composer (v4.0.0)', async ({ page }) => {
+    // The same form post the share menu makes ("Sec-Fetch-Site: none"), without following its redirect.
+    const image = path.join(__dirname, '../../assets/images/logo_192.png');
+    const send = (site: string) => page.request.post('/bitstream/new-bit', {
+      headers: { 'Sec-Fetch-Site': site },
+      multipart: { title: '', text: 'Shared photo', url: '', media: { name: 'shared photo.png', mimeType: 'image/png', buffer: fs.readFileSync(image) } },
+      maxRedirects: 0,
+    });
+    expect((await send('cross-site')).status(), 'another website cannot post a share').toBe(403);
+
+    const reply = await send('none');
+    expect(reply.status()).toBe(302);
+    const target = new URL(reply.headers()['location'], page.url());
+    expect(target.searchParams.get('shared_text')).toBe('Shared photo');
+    const id = target.searchParams.get('media_ids') || '';
+    expect(id).toMatch(/^[1-9]\d*$/);
+
+    const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
+    const removed = await page.request.delete(`/wp-json/wp/v2/media/${id}?force=true`, { headers });
+    expect(removed.ok()).toBe(true);
+  });
+
+  test('the service worker starts and answers with BitStream\'s settings and worker file', async ({ page }) => {
+    const script = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      const worker = registration.active!;
+      if (worker.state !== 'activated') {
+        await new Promise((done) => worker.addEventListener('statechange', () => worker.state === 'activated' && done(null)));
+      }
+      return worker.scriptURL;
+    });
+    const source = await (await page.request.get(script)).text();
+    expect(source).toContain('const BITSTREAM_CACHE_VERSION');
+    const file = source.match(/importScripts\((".*?")\);/);
+    expect(file).not.toBeNull();
+    expect((await page.request.get(JSON.parse(file![1]))).headers()['content-type']).toContain('javascript');
+    // The worker file ran: it filled the offline cache.
+    await expect.poll(() => page.evaluate(async () => (await caches.keys()).some((name) => name.startsWith('bitstream-')))).toBe(true);
   });
 
   test('handles PWA Web Share Target redirect with shared URL', async ({ page }) => {

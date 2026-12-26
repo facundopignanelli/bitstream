@@ -70,6 +70,7 @@
         // ── FORM SUBMIT ──
         ctx.form.addEventListener('submit', (e) => {
             e.preventDefault();
+            if (ctx.loading) return;
             if (!window.bitstream_ajax || !ctx.submitNonce) { ctx.setStatus('Submit unavailable.', true); return; }
 
             if (ctx.inlineRebitMeta && !ctx.inlineRebitMeta.hidden && typeof ctx.closeRebitMetaEditor === 'function') {

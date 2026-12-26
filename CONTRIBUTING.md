@@ -51,6 +51,7 @@ Fill in `tests/.env` (it is git-ignored):
 | `BITSTREAM_E2E_URL` | Address of the test site, e.g. `http://localhost:8080` |
 | `BITSTREAM_E2E_USER` / `BITSTREAM_E2E_PASS` | The test administrator |
 | `BITSTREAM_WP_CONTAINER` | Docker container running the site's PHP; leave empty to use your local `php` |
+| `BITSTREAM_WP_USER` | User the PHP tests run as inside that container (default `www-data`, the web server's, so files they make stay writable for the site) |
 | `BITSTREAM_WP_PLUGIN_DIR` | Plugin path inside that container (default `/var/www/html/wp-content/plugins/bitstream`) |
 
 The other variables in `tests/.env.example` are optional. Values already set in your shell take

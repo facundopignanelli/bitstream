@@ -23,14 +23,13 @@ class BitStream_Feed_Mobile
      * @param array                  $archive_rows    Months with bits, for the Date filter.
      * @param array                  $hashtag_counts
      * @param array                  $emotion_counts
-     * @param string                 $push_button     Push subscription button HTML ('' when off).
-     * @param string                 $rss_links       Public RSS links HTML ('' when none).
+     * @param bool                   $has_push_button Whether visitors can subscribe to notifications.
      */
-    public static function render($sidebar, $base_filter_url, $has_active_filters, $highlight_id, array $archive_rows, array $hashtag_counts, array $emotion_counts, $push_button, $rss_links)
+    public static function render($sidebar, $base_filter_url, $has_active_filters, $highlight_id, array $archive_rows, array $hashtag_counts, array $emotion_counts, $has_push_button)
     {
         self::bottom_nav($base_filter_url, $has_active_filters, $highlight_id);
         self::search_screen($sidebar, $archive_rows, $hashtag_counts, $emotion_counts);
-        self::more_sheet($push_button, $rss_links);
+        self::more_sheet($has_push_button);
         self::about_dialog();
         self::compose_button();
     }
@@ -68,14 +67,14 @@ class BitStream_Feed_Mobile
         // Search form
         echo '<div class="bs-search-section">';
         echo '<p class="bs-search-section-title">Search</p>';
-        echo $sidebar->search_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Sidebar
+        $sidebar->search_form();
         echo '</div>';
 
         // Content type filter
         echo '<div class="bs-search-section">';
         echo '<p class="bs-search-section-title">Content type</p>';
         echo '<div class="bitstream-feed-sidebar">';
-        echo $sidebar->type_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        $sidebar->type_links();
         echo '</div>';
         echo '</div>';
 
@@ -83,7 +82,7 @@ class BitStream_Feed_Mobile
         echo '<div class="bs-search-section">';
         echo '<p class="bs-search-section-title">Date</p>';
         echo '<div class="bitstream-feed-sidebar">';
-        echo $sidebar->archive_list($archive_rows, 'open'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        $sidebar->archive_list($archive_rows, true);
         echo '</div></div>';
 
         // Hashtags
@@ -91,7 +90,7 @@ class BitStream_Feed_Mobile
             echo '<div class="bs-search-section">';
             echo '<p class="bs-search-section-title">Hashtags</p>';
             echo '<div class="bitstream-feed-sidebar bitstream-hashtag-list">';
-            echo $sidebar->hashtag_links($hashtag_counts); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            $sidebar->hashtag_links($hashtag_counts);
             echo '</div></div>';
         }
 
@@ -100,14 +99,14 @@ class BitStream_Feed_Mobile
             echo '<div class="bs-search-section">';
             echo '<p class="bs-search-section-title">Emotions</p>';
             echo '<div class="bitstream-feed-sidebar bitstream-emotion-list">';
-            echo $sidebar->emotion_links($emotion_counts); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            $sidebar->emotion_links($emotion_counts);
             echo '</div></div>';
         }
 
         echo '</div></div>'; // End search screen body + screen
     }
 
-    private static function more_sheet($push_button, $rss_links)
+    private static function more_sheet($has_push_button)
     {
         // More Sheet (mobile only)
         echo '<div class="bitstream-bottom-sheet-backdrop" id="bs-more-backdrop" hidden></div>';
@@ -125,26 +124,23 @@ class BitStream_Feed_Mobile
             echo '</a>';
         }
 
-        if (!empty($push_button)) {
+        if ($has_push_button) {
             echo '<div class="bs-more-section">';
             echo '<p class="bs-more-section-title">Notifications</p>';
-            echo $push_button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            BitStream_Feed_Widgets::print_push_subscription_button();
             echo '</div>';
         }
 
-        if (!empty($rss_links)) {
-            echo '<div class="bs-more-section">';
-            echo '<p class="bs-more-section-title">RSS Feeds</p>';
-            echo $rss_links; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo '</div>';
-        }
+        echo '<div class="bs-more-section">';
+        echo '<p class="bs-more-section-title">RSS Feeds</p>';
+        BitStream_Feed_Widgets::print_public_rss_links();
+        echo '</div>';
 
         // Appearance: each visitor's own light/dark choice, saved on their device (hidden when the admin turned it off).
-        $bs_mobile_toggle = BitStream_Colors::visitor_toggle_html('bs-more-appearance-title');
-        if ($bs_mobile_toggle !== '') {
+        if (BitStream_Colors::visitors_can_choose()) {
             echo '<div class="bs-more-section">';
             echo '<p class="bs-more-section-title" id="bs-more-appearance-title">Appearance</p>';
-            echo $bs_mobile_toggle; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in visitor_toggle_html()
+            BitStream_Colors::print_visitor_toggle('bs-more-appearance-title');
             echo '</div>';
         }
 
@@ -178,7 +174,7 @@ class BitStream_Feed_Mobile
         echo '<i class="fa-solid fa-xmark" aria-hidden="true"></i></button>';
         echo '</header>';
         echo '<div class="bitstream-composer-modal-body bitstream-about-body">';
-        echo BitStream_Feed_Widgets::render_about_box(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        BitStream_Feed_Widgets::print_about_box();
         echo '</div>';
         echo '<footer class="bitstream-composer-modal-footer">';
         echo '<button type="button" class="bitstream-composer-modal-cancel" id="bs-about-modal-cancel-btn">Close</button>';

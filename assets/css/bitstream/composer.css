@@ -78,6 +78,12 @@
     display: block;
 }
 
+/* While a bit is being loaded for editing */
+.bitstream-composer-textarea[aria-busy] {
+    opacity: 0.6;
+    cursor: progress;
+}
+
 .bs-editor-hashtag {
     color: var(--bitstream-accent);
     font-weight: 500;

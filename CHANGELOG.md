@@ -77,9 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No Pocket Link**: *Settings → RSS Feeds* no longer offers to subscribe with Pocket, which has shut down.
 - **Settings Forms Save Before the Page Loads**: Saving in the front-end Settings (feed intro, RSS, notifications, Advanced tools) now goes through WordPress's `admin-post.php`, then returns to the same tab with a confirmation; reloading the page no longer repeats the action.
 - **Notifications Show the Right Bit**: Push notifications now carry the bit they are about (encrypted, as the Web Push standard requires), so two bits posted in quick succession produce two different notifications instead of the latest bit twice.
+- **Clearing Share Images with an Object Cache**: On sites with a persistent object cache (e.g. Redis), *Clear Share Image Cache* could leave bits pointing to images that had just been deleted. The cached values are now cleared too.
 - **Reset Everything**: *Settings → Advanced → Reset* now also removes bits in the Trash, BitStream's settings, cached share images, unfinished uploads and scheduled tasks, and keeps media uploaded through BitStream that other posts or pages still use.
 - **Permalink Notice**: The "Permalink issues detected after plugin update" notice no longer appears in the dashboard after every update. BitStream already refreshes its permalinks by itself; *Settings → Advanced → Flush Rewrite Rules* is still there if you need it.
-- **Debug Logs**: Push key errors are written to BitStream's debug log correctly; the unused WP Admin debug logs page was removed (logs are in Settings → Advanced).
+- **Scripts in Custom HTML Blocks**: On a bit's own page and in quoted bits, scripts and forms added with the block editor's *Custom HTML* block are now removed, as WordPress does for authors. Embedded players and all other formatting stay.
+- **Debug Logs**: Push key errors are written to BitStream's debug log correctly; the unused WP Admin debug logs page was removed (logs are in Settings → Advanced). BitStream no longer writes messages to PHP's error log.
 
 ### Fixed
 
@@ -123,6 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Push Notifications**: Two visitors subscribing at the same moment can no longer overwrite each other's subscription, notifications for bits with five or more images no longer show the gallery's "+N" counter as text, and deactivating BitStream no longer leaves pending push tasks scheduled.
 
 #### Composer & Editing
+- **Editing on a Slow Connection**: Typing right after clicking *Edit* could mix with the bit's text when it arrived, and pressing *Update* before it arrived (or when it could not be loaded) saved over the bit. The composer now waits until the text is there, and goes back to a new bit if it cannot be loaded.
 - **Large Uploads Failing on a Brief Connection Drop**: A large video is sent in 5 MB parts; one part lost to a network hiccup failed the whole upload. Each part is now retried up to four times.
 - **Leaving While Editing Unpublished a Bit**: Leaving or closing the page while editing a published or scheduled bit auto-saved the unfinished text and turned the bit back into a draft. Only drafts are auto-saved now; for other bits the browser asks before leaving.
 - **Text After a "<" Disappeared**: Everything between a `<` and the next `>` in a bit (e.g. "x<y … I <3 it") was silently dropped on saving, and tags typed in the text were turned into formatting. Bit text is now kept exactly as typed.

@@ -42,91 +42,21 @@ class BitStream_Moods
             }
 
             $user_id = get_current_user_id();
-            $moods_json = wp_unslash($_POST['moods'] ?? '');
-            $moods = json_decode($moods_json, true);
+            $posted = array_map('sanitize_text_field', wp_unslash((array) ($_POST['moods'] ?? [])));
 
-            if (!is_array($moods)) {
+            // PHP drops fields past its max_input_vars limit: never save a shortened list.
+            if (!isset($_POST['mood_count']) || absint($_POST['mood_count']) !== count($posted)) {
                 wp_send_json_error('Invalid moods data.');
             }
-
-            // Sanitize each mood
-            $sanitized_moods = [];
-            foreach ($moods as $mood) {
-                if (isset($mood['emoji']) && isset($mood['emotion'])) {
-                    $sanitized_moods[] = [
-                        'emoji' => sanitize_text_field($mood['emoji']),
-                        'emotion' => sanitize_text_field($mood['emotion'])
-                    ];
-                }
-            }
+            $sanitized_moods = array_values(array_filter(array_map([__CLASS__, 'parse_mood'], $posted)));
 
             update_user_meta($user_id, '_bitstream_custom_moods', $sanitized_moods);
 
-            // Handle propagating edits to previous posts
-            $edits_json = wp_unslash($_POST['edits'] ?? '');
-            $edits = json_decode($edits_json, true);
-            if (is_array($edits)) {
-                foreach ($edits as $old_key => $new_mood) {
-                    $parts = explode('|', $old_key, 2);
-                    if (count($parts) !== 2) {
-                        continue;
-                    }
-                    $old_emoji = sanitize_text_field($parts[0]);
-                    $old_emotion = sanitize_text_field($parts[1]);
-
-                    $new_emoji = sanitize_text_field($new_mood['emoji'] ?? '');
-                    $new_emotion = sanitize_text_field($new_mood['emotion'] ?? '');
-
-                    if (empty($new_emotion) || ($old_emoji === $new_emoji && $old_emotion === $new_emotion)) {
-                        continue;
-                    }
-
-                    /** @var \wpdb $wpdb */
-                    global $wpdb;
-                    $matched_post_ids = $wpdb->get_col($wpdb->prepare(
-                        "SELECT DISTINCT p.ID
-                         FROM {$wpdb->posts} p
-                         INNER JOIN {$wpdb->postmeta} pm1 ON p.ID = pm1.post_id
-                         INNER JOIN {$wpdb->postmeta} pm2 ON p.ID = pm2.post_id
-                         WHERE p.post_type = 'bit'
-                           AND p.post_author = %d
-                           AND pm1.meta_key = '_bitstream_mood_emoji'
-                           AND pm1.meta_value = %s
-                           AND pm2.meta_key = '_bitstream_mood_emotion'
-                           AND pm2.meta_value = %s",
-                        $user_id,
-                        $old_emoji,
-                        $old_emotion
-                    ));
-
-                    if (!empty($matched_post_ids)) {
-                        $placeholders = implode(',', array_fill(0, count($matched_post_ids), '%d'));
-                        
-                        // Update emoji in one query
-                        $wpdb->query($wpdb->prepare(
-                            "UPDATE {$wpdb->postmeta}
-                             SET meta_value = %s
-                             WHERE meta_key = '_bitstream_mood_emoji'
-                               AND post_id IN ({$placeholders})",
-                            array_merge([$new_emoji], $matched_post_ids)
-                        ));
-
-                        // Update emotion in one query
-                        $wpdb->query($wpdb->prepare(
-                            "UPDATE {$wpdb->postmeta}
-                             SET meta_value = %s
-                             WHERE meta_key = '_bitstream_mood_emotion'
-                               AND post_id IN ({$placeholders})",
-                            array_merge([$new_emotion], $matched_post_ids)
-                        ));
-
-                        foreach ($matched_post_ids as $pid) {
-                            clean_post_cache($pid);
-                        }
-                        // The meta was changed directly, so no save hook cleared the mood counts.
-                        delete_transient('bitstream_emotion_counts');
-                    }
-                }
+            // A renamed mood is renamed in the author's earlier bits too.
+            $old = self::parse_mood(sanitize_text_field(wp_unslash($_POST['old_mood'] ?? '')));
+            $new = self::parse_mood(sanitize_text_field(wp_unslash($_POST['new_mood'] ?? '')));
+            if ($old && $new && $new['emotion'] !== '' && $old !== $new) {
+                self::rename_in_bits($user_id, $old, $new);
             }
 
             wp_send_json_success([
@@ -136,6 +66,45 @@ class BitStream_Moods
         }
         catch (Exception $e) {
             wp_send_json_error('An error occurred while saving custom moods.');
+        }
+    }
+
+    /**
+     * A mood sent by the composer as "emoji|emotion".
+     *
+     * @param string $value
+     * @return array|null ['emoji' => …, 'emotion' => …], or null when it is not a mood.
+     */
+    private static function parse_mood($value)
+    {
+        $parts = explode('|', $value, 2);
+        return count($parts) === 2 ? ['emoji' => trim($parts[0]), 'emotion' => trim($parts[1])] : null;
+    }
+
+    /**
+     * Change a mood in all the bits of an author that use it.
+     */
+    private static function rename_in_bits($user_id, array $old, array $new)
+    {
+        $post_ids = get_posts([
+            'post_type'      => 'bit',
+            'post_status'    => array_values(get_post_stati()),
+            'author'         => $user_id,
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'no_found_rows'  => true,
+            'meta_query'     => [
+                ['key' => '_bitstream_mood_emoji', 'value' => $old['emoji']],
+                ['key' => '_bitstream_mood_emotion', 'value' => $old['emotion']],
+            ],
+        ]);
+        foreach ($post_ids as $post_id) {
+            update_post_meta($post_id, '_bitstream_mood_emoji', wp_slash($new['emoji']));
+            update_post_meta($post_id, '_bitstream_mood_emotion', wp_slash($new['emotion']));
+        }
+        if ($post_ids) {
+            // Only the meta changed, so no save hook cleared the mood counts.
+            delete_transient('bitstream_emotion_counts');
         }
     }
 

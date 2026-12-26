@@ -15,13 +15,13 @@
             if (!window.bitstream_ajax) return;
             delete ctx.composerRoot.dataset.quickActionSource;
 
+            const loading = ctx.startLoading();
             ctx.setStatus('Loading post...');
-            if (ctx.submitBtn) ctx.submitBtn.disabled = true;
-
 
             window.BitStream.ajax('bitstream_get_post_edit_data', { nonce: ctx.submitNonce, post_id: String(postId) })
                 .then(data => {
                     if (!data.success) throw new Error(data.data || 'Could not load post data.');
+                    if (!ctx.endLoading(loading)) return;
                     const d = data.data || {};
                     ctx.form.dataset.editPostStatus = d.post_status || '';
 
@@ -46,8 +46,10 @@
                     ctx.syncPreviewArea();
                     ctx.setStatus('Post loaded.');
                 })
-                .catch(err => ctx.setStatus(err.message || 'Could not load post.', true))
-                .finally(() => { if (ctx.submitBtn) ctx.submitBtn.disabled = false; });
+                .catch(err => {
+                    ctx.endLoading(loading);
+                    ctx.setStatus(err.message || 'Could not load post.', true);
+                });
         }
         ctx.composerRoot.bitstreamLoadPostIntoComposer = loadPostIntoComposer;
 

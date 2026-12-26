@@ -61,7 +61,7 @@ class BitStream_Admin_Interface
             return;
         }
 
-        if (!isset($_GET['post_type']) || $_GET['post_type'] !== 'bit') {
+        if (($GLOBALS['typenow'] ?? '') !== 'bit') {
             return;
         }
 
@@ -76,23 +76,20 @@ class BitStream_Admin_Interface
             'composer_tab' => $composer_tab
         ];
 
-        $forward_keys = ['shared_url', 'shared_title', 'shared_text', 'media_ids', 'quote_post_id', 'shared_key'];
+        $forward_keys = ['shared_title', 'shared_text', 'media_ids', 'quote_post_id', 'shared_key'];
         foreach ($forward_keys as $key) {
-            if (isset($_GET[$key]) && $_GET[$key] !== '') {
-                $value = wp_unslash($_GET[$key]);
-                if ($key === 'shared_url') {
-                    $query_args[$key] = esc_url_raw($value);
-                }
-                elseif ($key === 'quote_post_id') {
-                    $query_args[$key] = intval($value);
-                }
-                else {
-                    $query_args[$key] = sanitize_text_field($value);
-                }
+            $value = isset($_GET[$key]) ? sanitize_text_field(wp_unslash($_GET[$key])) : '';
+            if ($value !== '') {
+                $query_args[$key] = $key === 'quote_post_id' ? (int) $value : $value;
             }
         }
+        // Not in the loop: sanitize_text_field() removes "%20" and the like from links.
+        $shared_url = esc_url_raw(wp_unslash($_GET['shared_url'] ?? ''));
+        if ($shared_url !== '') {
+            $query_args['shared_url'] = $shared_url;
+        }
 
-        wp_redirect(add_query_arg($query_args, admin_url('edit.php')));
+        BitStream_Redirect::to(add_query_arg($query_args, admin_url('edit.php')), admin_url());
         exit;
     }
 
@@ -130,7 +127,7 @@ class BitStream_Admin_Interface
         echo '<div class="wrap">';
         echo '<h1>' . esc_html__('New Bit', 'bitstream') . '</h1>';
         echo '<div style="max-width: 600px; margin-top: 20px;">';
-        echo BitStream_Composer_Form::render_composer_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        BitStream_Composer_Form::print_composer_form();
         echo '</div>';
         echo '</div>';
     }
@@ -157,14 +154,16 @@ class BitStream_Admin_Interface
      */
     private function bitstream_media_ids($bit_statuses = 'any')
     {
-        global $wpdb;
-
         $ids = get_posts([
             'post_type'      => 'attachment',
             'post_status'    => 'any',
             'posts_per_page' => -1,
             'fields'         => 'ids',
-            'meta_query'     => [['key' => '_bitstream_uploaded_via_composer', 'compare' => 'EXISTS']],
+            'meta_query'     => [
+                'relation' => 'OR',
+                ['key' => '_bitstream_uploaded_via_composer', 'compare' => 'EXISTS'],
+                ['key' => '_wp_attached_file', 'value' => '/bitstream-artwork/', 'compare' => 'LIKE'],
+            ],
             'no_found_rows'  => true,
         ]);
 
@@ -185,10 +184,6 @@ class BitStream_Admin_Interface
                 'no_found_rows'   => true,
             ]));
         }
-
-        $ids = array_merge($ids, $wpdb->get_col(
-            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value LIKE '%/bitstream-artwork/%'"
-        ));
 
         return array_values(array_unique(array_filter(array_map('intval', $ids))));
     }
@@ -330,8 +325,6 @@ class BitStream_Admin_Interface
      */
     public function perform_bitstream_reset()
     {
-        global $wpdb;
-
         // 1. Delete every bit, whatever its status (including the Trash), then the media that
         //    belonged to bits or was uploaded through BitStream — unless another post still uses it.
         $bit_ids = get_posts([
@@ -364,7 +357,7 @@ class BitStream_Admin_Interface
 
         // 3. BitStream's upload markers on media that is kept (another post uses it).
         foreach (['_bitstream_uploaded_via_composer', '_bitstream_upload_created_at', '_bitstream_attachment_id', '_bitstream_attachment_ids'] as $meta_key) {
-            $wpdb->delete($wpdb->postmeta, ['meta_key' => $meta_key], ['%s']);
+            delete_post_meta_by_key($meta_key);
         }
 
         // 4. Delete BitStream artwork directory
@@ -407,10 +400,7 @@ class BitStream_Admin_Interface
         wp_enqueue_script('bitstream-js');
 
         // Changes are saved through the AJAX handlers (bitstream_save_rebit_mapping and others).
-        $mappings = BitStream_ReBit_Mappings::get_all_mappings();
-
-        // Include the ReBit Mappings interface
-        include_once BITSTREAM_PLUGIN_PATH . 'includes/admin-rebit-mappings-interface.php';
+        BitStream_ReBit_Mappings_Page::render();
     }
 
     /**

@@ -29,6 +29,41 @@ test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
     await expect(submitBtn).toContainText(/Post Bit/i);
   });
 
+  test('locks the composer until the bit to edit has loaded, and leaves edit mode if it cannot (v4.0.0)', async ({ page }) => {
+    const editor = page.locator('#bitstream-quick-bit-content');
+    const submitBtn = page.locator('.bitstream-composer-submit');
+    const editBtn = page.locator('.bit-card .bit-edit').first();
+    let answer: 'late' | 'error' = 'late';
+    await page.route('**/admin-ajax.php', async (route) => {
+      if (!(route.request().postData() || '').includes('bitstream_get_post_edit_data')) return route.continue();
+      await new Promise((r) => setTimeout(r, 1000));
+      return answer === 'late' ? route.continue()
+        : route.fulfill({ contentType: 'application/json', body: '{"success":false,"data":"Could not load it."}' });
+    });
+    await page.waitForLoadState('load');
+
+    // Nothing can be typed or saved over the bit while it loads.
+    await editBtn.click();
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
+    await expect(submitBtn).toBeDisabled();
+    await expect(editor).toHaveAttribute('contenteditable', 'plaintext-only', { timeout: 10_000 });
+    await expect(submitBtn).toBeEnabled();
+    await page.locator('#bitstream-composer-edit-cancel-btn').click();
+
+    // A failed load brings back what was being written, as a new bit.
+    await editor.click();
+    await page.keyboard.type('A draft');
+    answer = 'error';
+    await editBtn.click();
+    await expect(page.locator('#bitstream-composer-edit-banner')).toBeVisible();
+    await expect(page.locator('#bitstream-composer-edit-banner')).toBeHidden({ timeout: 10_000 });
+    await expect(submitBtn).toBeEnabled();
+    await expect(submitBtn).toContainText('Post Bit');
+    await expect(editor).toHaveText('A draft');
+    await expect(page.locator('.bitstream-composer').getByText('Could not load it.')).toBeVisible();
+    await page.evaluate(() => (window as any).BitStream.Editor.setEditorValue(document.querySelector('#bitstream-quick-bit-content'), ''));
+  });
+
   test('completes a full bit edit round-trip: modifies content, saves, and verifies timeline update', async ({ page }) => {
     const initialText = `Original test bit ${Date.now()}`;
     const updatedText = `Updated bit text ${Date.now()}`;

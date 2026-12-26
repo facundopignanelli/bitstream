@@ -18,6 +18,9 @@ if (!defined('ABSPATH')) {
 
 class BitStream_Uninstaller
 {
+    /** Everything BitStream (any version) stores about a user. */
+    const USER_META = ['_bitstream_custom_moods', '_bitstream_draft_count', '_bitstream_scheduled_count'];
+
     /** Folders in uploads/ that hold only data BitStream can rebuild (share images, unfinished uploads). */
     const CACHE_FOLDERS = ['bitstream-shares', 'bitstream-chunks'];
 
@@ -45,9 +48,9 @@ class BitStream_Uninstaller
      */
     public static function remove_user_data()
     {
-        global $wpdb;
-
-        $wpdb->query("DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE '\\_bitstream\\_%'");
+        foreach (self::USER_META as $key) {
+            delete_metadata('user', 0, $key, '', true);
+        }
     }
 
     /**

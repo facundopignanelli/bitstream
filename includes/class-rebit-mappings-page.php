@@ -11,19 +11,31 @@
 // Exit if accessed directly
 if (!defined('ABSPATH')) exit;
 
-$mappings = isset($mappings) && is_array($mappings) ? $mappings : BitStream_ReBit_Mappings::get_all_mappings();
-$all_presets = BitStream_ReBit_Mappings::get_rebit_presets();
+class BitStream_ReBit_Mappings_Page
+{
+    /** Print the page. */
+    public static function render()
+    {
+        // Its element IDs can only be on a page once.
+        static $printed = false;
+        if ($printed) {
+            return;
+        }
+        $printed = true;
 
-// Determine mapped domains for visual indicators
-$mapped_domains = [];
-foreach ($mappings as $m) {
-    if (!empty($m['domain'])) {
-        $mapped_domains[] = BitStream_ReBit_Mappings::normalize_domain($m['domain']);
-    }
-}
+        $mappings = BitStream_ReBit_Mappings::get_all_mappings();
+        $all_presets = BitStream_ReBit_Mappings::get_rebit_presets();
 
-$rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
-?>
+        // Determine mapped domains for visual indicators
+        $mapped_domains = [];
+        foreach ($mappings as $m) {
+            if (!empty($m['domain'])) {
+                $mapped_domains[] = BitStream_ReBit_Mappings::normalize_domain($m['domain']);
+            }
+        }
+
+        $rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
+        ?>
 
 <div class="bitstream-rebit-manager" data-nonce="<?php echo esc_attr($rebit_nonce); ?>" data-json-url="<?php echo esc_url(bitstream_vendor_url('fontawesome', 'icons.json')); ?>">
     <!-- Header & Action Bar -->
@@ -229,3 +241,6 @@ $rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
         </div>
     </div>
 </div>
+<?php
+    }
+}
