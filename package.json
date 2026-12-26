@@ -8,14 +8,16 @@
     "test:syntax": "bash tools/test/syntax.sh",
     "test:backend": "bash tools/test/backend.sh",
     "test:desktop": "bash tools/test/playwright.sh --project=desktop-chrome",
-    "test:mobile": "bash tools/test/playwright.sh tests/e2e/04-mobile-sticky-bottom-bar.spec.ts --project=mobile-chrome",
+    "test:mobile": "bash tools/test/playwright.sh tests/e2e/04-mobile-sticky-bottom-bar.spec.ts tests/e2e/24-site-overlays.spec.ts tests/e2e/25-layout-integrity.spec.ts --project=mobile-chrome",
     "test:all": "bash tools/test/playwright.sh",
     "test:quick": "npm run test:syntax && npm run test:backend",
     "vendor:sync": "node tools/vendor/sync.mjs",
     "vendor:outdated": "node tools/vendor/sync.mjs --outdated",
-    "build:zip": "bash tools/build-zip.sh"
+    "build:zip": "bash tools/build-zip.sh",
+    "audit:ux": "bash tools/test/playwright.sh --config=tests/ux/playwright.config.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0",
     "esbuild": "0.28.2"
   }

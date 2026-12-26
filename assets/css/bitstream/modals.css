@@ -21,6 +21,11 @@
     display: flex;
 }
 
+/* The page behind an open dialog does not scroll (BitStream.modal() also locks it for the dialogs it opens). */
+body:has(.bitstream-composer-modal:not([hidden])) {
+    overflow: hidden;
+}
+
 @keyframes bitstreamFadeIn {
     from {
         opacity: 0;
@@ -472,6 +477,8 @@ a.bitstream-filter-chip:hover {
 .bitstream-feed-sidebar-title {
     margin: 0 0 0.55rem;
     font-size: 0.95rem;
+    /* Not the theme's heading colour: it may be unreadable on BitStream's (light or dark) card. */
+    color: var(--bitstream-heading);
 }
 
 .bitstream-composer-title {

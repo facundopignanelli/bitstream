@@ -146,6 +146,26 @@
         display: none !important;
     }
 
+    /* The theme's menu covers the whole page (the Navigation block's overlay sets html.has-modal-open):
+       the nav bar and the compose button must not stay on top of it. */
+    html.has-modal-open .bitstream-bottom-nav,
+    html.has-modal-open .bitstream-compose-fab {
+        display: none !important;
+    }
+
+    /* A dialog (About, a confirmation, Share as image…) covers the nav bar and the compose button with its
+       blurred backdrop, like the rest of the page, so they cannot be used while it is open. */
+    body:has(.bitstream-composer-modal:not([hidden])) .bitstream-bottom-nav,
+    body:has(.bitstream-composer-modal:not([hidden])) .bitstream-compose-fab {
+        z-index: 99999;
+    }
+
+    /* The page behind the Search screen and the More sheet does not scroll. */
+    body:has(.bitstream-mobile-screen:not([hidden])),
+    body:has(.bitstream-bottom-sheet:not([hidden])) {
+        overflow: hidden;
+    }
+
     /* Feed padding so content doesn't hide behind the nav bar */
     .bitstream-feed-layout {
         padding-bottom: calc(56px + env(safe-area-inset-bottom) + 1rem);
@@ -410,7 +430,7 @@
 }
 
 .bitstream-archive-count {
-    color: var(--bitstream-accent-ink-subtle);
+    color: var(--bitstream-accent-ink-muted); /* -subtle is too faint for text (under 4.5:1) */
     font-weight: 500;
 }
 
@@ -455,7 +475,7 @@
 }
 
 .bitstream-archive-year-count {
-    color: var(--bitstream-accent-ink-subtle);
+    color: var(--bitstream-accent-ink-muted); /* -subtle is too faint for text (under 4.5:1) */
     font-size: 0.82rem;
     font-weight: 600;
 }

@@ -187,9 +187,16 @@
             }
         }
 
+        // The composer screen keeps the page at the top while it is open (syncVisualViewport()); closing
+        // it brings the reader back to where they were in the feed.
+        let feedScrollY = null;
+
         function onComposerVisibilityChange() {
             const isMobile = window.BitStream.isMobileLayout();
             const isOpen = !ctx.composerRoot.hidden;
+            if (isOpen && isMobile && feedScrollY === null) {
+                feedScrollY = window.scrollY;
+            }
             // syncBottomNav() sets body.bitstream-composer-open (used by the mobile CSS only).
             if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') {
                 window.BitStream.Timeline?.syncBottomNav();
@@ -201,6 +208,10 @@
             } else {
                 document.documentElement.style.removeProperty('--bs-viewport-height');
                 document.documentElement.style.removeProperty('--bs-viewport-top');
+            }
+            if (!isOpen && feedScrollY !== null) {
+                window.scrollTo(0, feedScrollY);
+                feedScrollY = null;
             }
         }
 

@@ -18,7 +18,26 @@
     width: 1px;
     height: 1.1rem;
     margin: 0 0.25rem;
-    background: rgba(0, 0, 0, 0.18);
+    background: var(--bitstream-border-strong);
+}
+
+/* Touch screens: the action icons are only 16–21px tall. Their tap area grows to 36px high (and 4px to
+   each side, which the 0.75rem gap leaves free) without moving anything: the footer's top padding and the
+   card's bottom padding leave the room. */
+@media (pointer: coarse) {
+    .bit-card-footer .bit-action {
+        position: relative;
+    }
+
+    .bit-card-footer .bit-action::after {
+        content: '';
+        position: absolute;
+        left: -4px;
+        right: -4px;
+        top: 50%;
+        height: 36px;
+        transform: translateY(-50%);
+    }
 }
 
 .bit-action i,

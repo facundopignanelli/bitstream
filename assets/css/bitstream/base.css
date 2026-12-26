@@ -15,6 +15,8 @@
              .bs-emoji-picker                 (emoji picker)
    100 005   .bitstream-bottom-nav            (mobile bottom nav bar)
    100 004   .bitstream-compose-fab           (mobile compose floating action button)
+             (both drop to 99 999 while a .bitstream-composer-modal is open, under its backdrop,
+              and are hidden while the theme's menu is open: html.has-modal-open, mobile-nav.css)
    100 001   composer sub-modal (mobile)      (.bitstream-composer .bitstream-composer-modal, mobile only)
              .bs-editor-autocomplete-popup    (hashtag autocomplete)
    100 000   .bitstream-composer (mobile)     (full-screen composer / host for Drafts & Scheduled screens)
@@ -88,6 +90,19 @@
 .bitstream-share-popover,
 .bs-embed {
     color: var(--bitstream-text);
+}
+
+/* BitStream's fixed layers are placed by their inset/top/bottom. Block themes give every child of a content
+   group a top margin (`:root :where(.is-layout-flow) > * { margin-block-start: … }`, printed after these
+   styles), which would push the Search screen, the More sheet's backdrop and dialog backdrops down and let
+   a strip of the theme's header show above them. */
+.bitstream-bottom-nav,
+.bitstream-compose-fab,
+.bitstream-mobile-screen,
+.bitstream-bottom-sheet,
+.bitstream-bottom-sheet-backdrop,
+.bitstream-composer-modal {
+    margin-block: 0 !important;
 }
 
 /* Default for form fields without their own BitStream styling (zero specificity, so any explicit rule wins);

@@ -85,7 +85,10 @@
 
     const openModals = [];
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && openModals.length) {
+        if (event.key === 'Escape' && openModals.length && !event.defaultPrevented) {
+            // preventDefault(): other Escape handlers (the composer's dialogs, the mobile screens)
+            // leave this press alone, so one press closes one layer.
+            event.preventDefault();
             openModals[openModals.length - 1].close();
         }
     });

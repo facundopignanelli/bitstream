@@ -1,0 +1,25 @@
+{
+  "_comment": "Budgets for the UX audit (tests/ux/audit.spec.ts). Over a budget is an error, except 'slow phone' (a warning). Times in ms. Pages are measured with an empty cache in a fresh browser; the dev site loads unminified source files (SCRIPT_DEBUG), so request counts are those of the source files.",
+  "page": {
+    "lcp": 2500,
+    "cls": 0.1,
+    "longTasks": 300,
+    "requests": { "administrator": 140, "visitor": 70 },
+    "domNodes": { "administrator": 3500, "visitor": 1600 },
+    "kilobytes": { "administrator": 4000, "visitor": 1500 }
+  },
+  "journey": {
+    "open composer": 600,
+    "publish a bit": 5000,
+    "open comments": 800,
+    "load next page": 3000,
+    "search": 3000,
+    "like": 1500,
+    "open share popover": 500,
+    "open lightbox": 800
+  },
+  "slowPhone": {
+    "lcp": 4000,
+    "feedUsable": 6000
+  }
+}

@@ -77,6 +77,7 @@ npx playwright install chromium
 | `npm run test:desktop` | All browser tests at desktop size (`tests/e2e/`) |
 | `npm run test:mobile` | The mobile-layout browser tests |
 | `npm test` | Syntax + backend + desktop |
+| `npm run audit:ux` | The UX audit (`tests/ux/`, 15–25 minutes): writes a report, see below |
 
 Run `npm test` before you open a pull request, and `npm run test:mobile` too if you changed
 anything visible on phones. All tests must pass.
@@ -85,6 +86,19 @@ Notes:
 - The backend suite only runs from the command line; opened in a browser it returns 404.
 - Browser tests run one at a time against the same site, so don't use the site while they run.
 - Screenshots of failures go to `test-results/` (or `BITSTREAM_E2E_OUTPUT_DIR`).
+
+## The UX audit
+
+`npm run audit:ux` uses the site like people do — every page at four screen sizes, light and dark,
+logged in and out, every menu, sheet and dialog, common actions timed, a slow phone — and writes
+`report.md` (findings and measurements), `report.json` and a screenshot gallery `index.html` to
+`test-results/ux-report/` (or `BITSTREAM_E2E_OUTPUT_DIR/ux-report/`, or `BITSTREAM_UX_REPORT_DIR`).
+It fails on errors (JavaScript errors, broken layouts, a layer covered by something else, speed over
+`tests/ux/budgets.json`); warnings (accessibility, the theme's text on BitStream pages, a slow phone)
+are for you to judge. Look through the screenshots too: they show what no check measures. When the
+audit finds a bug that a check can describe, add that check to `tests/e2e/` (the probes in
+`tests/e2e/layout-probes.ts` cover layers, layout, tap targets and contrast). The report has
+screenshots of the administrator's screens: don't put it anywhere public.
 
 ## Scripts, styles and the release zip
 

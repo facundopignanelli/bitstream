@@ -271,6 +271,18 @@
             }
 
             if (moreClose) moreClose.addEventListener('click', closeMore);
+
+            // Escape closes the More sheet or the Search screen (unless a layer above took the press).
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape' || e.defaultPrevented) return;
+                if (moreSheet && !moreSheet.hidden) {
+                    e.preventDefault();
+                    closeMore();
+                } else if (searchScreen && !searchScreen.hidden) {
+                    e.preventDefault();
+                    closeSearch();
+                }
+            });
             if (moreBackdrop) {
                 moreBackdrop.addEventListener('click', closeMore);
                 moreBackdrop.addEventListener('touchstart', (e) => { e.preventDefault(); closeMore(); }, { passive: false });

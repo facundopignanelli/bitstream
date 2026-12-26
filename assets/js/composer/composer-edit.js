@@ -434,6 +434,25 @@
             el.addEventListener('click', () => closeModal(el.dataset.composerModalClose));
         });
 
+        // Escape closes the dialog on top (Drafts, Scheduled, Settings…) and, on mobile, the composer
+        // screen, exactly as its close button does. Smaller layers above them close first and keep
+        // the press to themselves: BitStream.modal() dialogs, the lightbox and the hashtag suggestions
+        // call preventDefault(); the popovers, the emoji picker and the cropper are still open here.
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            if (document.querySelector('.bitstream-composer-popover:not([hidden]), .bs-emoji-picker:not([hidden]), .bitstream-cropper-modal:not([hidden])')) return;
+            const openDialogs = ctx.composerRoot.querySelectorAll('.bitstream-composer-modal:not([hidden])');
+            const topDialog = openDialogs[openDialogs.length - 1];
+            let closer = topDialog ? topDialog.querySelector('.bitstream-composer-modal-close') : null;
+            if (!closer && !ctx.composerRoot.hidden && window.BitStream.isMobileLayout()) {
+                closer = ctx.composerRoot.querySelector(':scope > .bitstream-composer-modal-dialog > .bitstream-composer-modal-header .bitstream-composer-modal-close');
+            }
+            if (closer) {
+                e.preventDefault();
+                closer.click();
+            }
+        });
+
         // Wire preview edit buttons
         ctx.composerRoot.querySelectorAll('.bitstream-composer-preview-edit[data-composer-edit]').forEach(btn => {
             btn.addEventListener('click', (e) => {
