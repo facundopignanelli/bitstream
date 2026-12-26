@@ -87,15 +87,16 @@ test.describe('Bundled Vendor Assets (v4.0.0)', () => {
       body: 'window.BitStream = window.BitStream || {}; BitStream.parseEmojis = () => {}; BitStream.emojiSpan = () => document.createElement("span");',
     }));
     await page.goto('/bitstream/', { waitUntil: 'networkidle' });
-    const face = () => page.evaluate(() => [...document.fonts].find((f) => f.family.includes('BitStream Twemoji Text'))?.status);
+    const face = () => page.evaluate(() => {
+      const font = [...document.fonts].find((f) => f.family.includes('BitStream Twemoji Text'));
+      return `${font?.status} ${font?.display}`;
+    });
     const editor = page.locator('#bitstream-quick-bit-content');
+    // Loaded with the page, before it is needed. "swap": anything else hides all the text while it loads.
+    await expect.poll(face).toBe('loaded swap');
     await editor.click();
-    // The browser loads the font only for characters it is used for.
     await page.keyboard.type('Plain 0123 # * © ™ → ');
-    await page.waitForTimeout(300);
-    expect(await face()).toBe('unloaded');
     await page.keyboard.insertText('👩🏽‍💻');
-    await expect.poll(face).toBe('loaded');
 
     // Drawn as one emoji, as wide as the text is high; the text box holds plain text.
     const drawn = await editor.evaluate((el) => {

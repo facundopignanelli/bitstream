@@ -358,6 +358,12 @@
         // emoji (see BitStream_Plugin::emoji_font_css()), so the text stays plain text: wrapping
         // emoji in elements as in bits would get in the way of the caret and of phone keyboards.
         editor.style.fontFamily = '"BitStream Twemoji Text", ' + getComputedStyle(editor).fontFamily;
+        // Fetched once the page has loaded, to be ready for the first emoji.
+        const loadEmojiFont = () => {
+            document.fonts.load('1em "BitStream Twemoji Text"', '😀').catch(() => {});
+        };
+        if (document.readyState === 'complete') loadEmojiFont();
+        else window.addEventListener('load', loadEmojiFont, { once: true });
 
         // Undo / Redo Stack Manager
         const undoStack = [];

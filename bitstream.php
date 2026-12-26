@@ -169,13 +169,14 @@ class BitStream_Plugin
      * The bundled Twemoji font under two names: "BitStream Twemoji" for `.bitstream-emoji`
      * (card-text.css), and "BitStream Twemoji Text" for text that is being typed (bitstream-editor.js),
      * limited to emoji so that digits, "#", "*" and symbols such as "©" keep the theme's font.
+     * The second must be `swap`: with `block`, browsers hide all of the text while the font loads.
      */
     private static function emoji_font_css()
     {
-        $src = 'src:url("' . esc_url_raw(bitstream_vendor_url('twemoji', 'twemoji.woff2')) . '") format("woff2");font-display:block';
+        $src = 'src:url("' . esc_url_raw(bitstream_vendor_url('twemoji', 'twemoji.woff2')) . '") format("woff2")';
         $emoji = 'U+200D,U+203C,U+2049,U+20E3,U+2139,U+2194-21AA,U+231A-23FF,U+24C2,U+25AA-25FE,U+2600-265E,U+2660-27BF,U+2934-2935,U+2B05-2B55,U+3030,U+303D,U+3297,U+3299,U+FE0F,U+1F000-1FAFF,U+E0020-E007F';
-        return '@font-face{font-family:"BitStream Twemoji";' . $src . '}'
-            . '@font-face{font-family:"BitStream Twemoji Text";' . $src . ';unicode-range:' . $emoji . '}';
+        return '@font-face{font-family:"BitStream Twemoji";' . $src . ';font-display:block}'
+            . '@font-face{font-family:"BitStream Twemoji Text";' . $src . ';font-display:swap;unicode-range:' . $emoji . '}';
     }
 
     /**
