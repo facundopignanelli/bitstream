@@ -84,9 +84,9 @@ class BitStream_Media_Ajax
             }
             if ($latest && (time() - $latest) > DAY_IN_SECONDS) {
                 foreach ($parts as $part) {
-                    @unlink($part);
+                    wp_delete_file($part);
                 }
-                @rmdir($dir);
+                BitStream_Files::remove_empty_folder($dir);
                 continue;
             }
             // Uploads that stopped (e.g. a lost connection) no longer count after an hour.
@@ -194,8 +194,7 @@ class BitStream_Media_Ajax
                 self::protect_chunk_folders(trailingslashit($uploads['basedir']) . 'bitstream-chunks', dirname($chunk_dir));
             }
 
-            $chunk_path = trailingslashit($chunk_dir) . sprintf('%06d.part', $chunk_index);
-            if (!move_uploaded_file($chunk_file['tmp_name'], $chunk_path)) {
+            if (!BitStream_Files::save_uploaded_part($chunk_file, $chunk_dir, sprintf('%06d.part', $chunk_index))) {
                 wp_send_json_error('Could not save upload chunk.');
             }
 
@@ -206,14 +205,16 @@ class BitStream_Media_Ajax
             }
             if ($received > BitStream_Media::max_upload_bytes()) {
                 foreach ((array) glob(trailingslashit($chunk_dir) . '*.part') as $part) {
-                    @unlink($part);
+                    wp_delete_file($part);
                 }
-                @rmdir($chunk_dir);
+                BitStream_Files::remove_empty_folder($chunk_dir);
                 wp_send_json_error(BitStream_Media::upload_too_large_message());
             }
 
+            $parts = [];
             for ($index = 0; $index < $total_chunks; $index++) {
-                if (!file_exists(trailingslashit($chunk_dir) . sprintf('%06d.part', $index))) {
+                $parts[$index] = trailingslashit($chunk_dir) . sprintf('%06d.part', $index);
+                if (!file_exists($parts[$index])) {
                     wp_send_json_success([
                         'partial' => true,
                         'chunk_index' => $chunk_index,
@@ -235,29 +236,13 @@ class BitStream_Media_Ajax
                 wp_send_json_error('Could not prepare uploaded file.');
             }
 
-            $out = fopen($assembled_path, 'wb');
-            if (!$out) {
-                @unlink($assembled_path);
+            if (!BitStream_Files::join($parts, $assembled_path)) {
+                wp_delete_file($assembled_path);
                 wp_send_json_error('Could not assemble uploaded file.');
             }
 
-            for ($index = 0; $index < $total_chunks; $index++) {
-                $part_path = trailingslashit($chunk_dir) . sprintf('%06d.part', $index);
-                $in = fopen($part_path, 'rb');
-                if (!$in) {
-                    fclose($out);
-                    @unlink($assembled_path);
-                    wp_send_json_error('Could not read upload chunk.');
-                }
-                stream_copy_to_stream($in, $out);
-                fclose($in);
-            }
-            fclose($out);
-
-            for ($index = 0; $index < $total_chunks; $index++) {
-                @unlink(trailingslashit($chunk_dir) . sprintf('%06d.part', $index));
-            }
-            @rmdir($chunk_dir);
+            array_map('wp_delete_file', $parts);
+            BitStream_Files::remove_empty_folder($chunk_dir);
 
             $file_array = [
                 'name' => $filename,
@@ -273,7 +258,7 @@ class BitStream_Media_Ajax
             ]);
 
             if (isset($uploaded_file['error'])) {
-                @unlink($assembled_path);
+                wp_delete_file($assembled_path);
                 wp_send_json_error($uploaded_file['error']);
             }
 
@@ -350,7 +335,7 @@ class BitStream_Media_Ajax
 
             $attachment_id = media_handle_sideload($file_array, 0, 'BitStream ReBit image');
             if (is_wp_error($attachment_id) || !$attachment_id) {
-                @unlink($tmp_file);
+                wp_delete_file($tmp_file);
                 wp_send_json_error('Could not prepare image for cropping.');
             }
 

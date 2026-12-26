@@ -93,7 +93,7 @@ class BitStream_Push_Notifications
         $res = openssl_pkey_new($config);
         if (!$res) {
             if ($cnf_path) {
-                @unlink($cnf_path);
+                wp_delete_file($cnf_path);
             }
             BitStream_Error_Logger::log('BitStream Push: Failed to generate EC key pair using OpenSSL. ' . openssl_error_string(), 'error');
             return false;
@@ -107,7 +107,7 @@ class BitStream_Push_Notifications
         $export_res = openssl_pkey_export($res, $private_key_pem, null, $export_opts);
         
         if ($cnf_path) {
-            @unlink($cnf_path);
+            wp_delete_file($cnf_path);
         }
 
         if (!$export_res) {
@@ -675,7 +675,7 @@ class BitStream_Push_Notifications
                 continue;
             }
             if (!wp_http_validate_url($url)) {
-                $responses[$url] = new WP_Error('http_request_failed', __('A valid URL was not provided.'));
+                $responses[$url] = new WP_Error('http_request_failed', __('A valid URL was not provided.', 'bitstream'));
                 continue;
             }
 

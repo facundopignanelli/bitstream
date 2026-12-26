@@ -116,7 +116,7 @@ BitStream contacts the services below. Requests made by your server show them yo
 
 **Used wherever emoji are shown**
 
-* **jsDelivr** (cdn.jsdelivr.net): the visitor's browser loads the Twemoji emoji images. It sends a standard browser request (IP address, user agent, referring page). [Terms](https://www.jsdelivr.com/terms), [privacy policy](https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net).
+* **WordPress.org** (s.w.org): the visitor's browser loads the Twemoji emoji images from the copy WordPress itself uses. It sends a standard browser request (IP address, user agent, referring page). [Privacy policy](https://wordpress.org/about/privacy/).
 
 **Used when a writer shares a link, by your server**
 

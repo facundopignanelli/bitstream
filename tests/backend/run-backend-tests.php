@@ -456,7 +456,7 @@ foreach ($vendor_libs as $id => $lib) {
     }
 }
 $tw_base = bitstream_vendor('twemoji', 'assets_base');
-assert_test("Twemoji image base is pinned to an exact release", (bool) preg_match('#^https://cdn\.jsdelivr\.net/gh/jdecked/twemoji@v\d+\.\d+\.\d+/assets/$#', $tw_base), 'Found: ' . $tw_base);
+assert_test("Twemoji image base is pinned to an exact release", (bool) preg_match('#^https://s\.w\.org/images/core/emoji/\d+\.\d+\.\d+/$#', $tw_base), 'Found: ' . $tw_base);
 $emoji = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/vendor/emoji-data/emoji.json'), true);
 assert_test("Trimmed emoji data is present and valid JSON", is_array($emoji) && count($emoji) > 1500, 'Count: ' . (is_array($emoji) ? count($emoji) : 'invalid'));
 $fa_icons = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/vendor/fontawesome/icons.json'), true);
@@ -3007,6 +3007,26 @@ foreach ($un_moved as $un_folder => $un_path) {
     }
 }
 wp_cache_flush();
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Files (upload parts and folders)
+// -----------------------------------------------------------------------------
+echo "Files:\n";
+$fl_dir = trailingslashit(get_temp_dir()) . 'bs-files-' . wp_generate_password(6, false);
+wp_mkdir_p($fl_dir);
+$fl_a = random_bytes(70000);
+$fl_b = random_bytes(3);
+file_put_contents($fl_dir . '/0.part', $fl_a);
+file_put_contents($fl_dir . '/1.part', $fl_b);
+assert_test("Files: parts are joined in order, byte for byte", BitStream_Files::join([$fl_dir . '/0.part', $fl_dir . '/1.part'], $fl_dir . '/whole') && file_get_contents($fl_dir . '/whole') === $fl_a . $fl_b);
+assert_test("Files: joining fails when a part is missing", @BitStream_Files::join([$fl_dir . '/0.part', $fl_dir . '/2.part'], $fl_dir . '/whole') === false);
+BitStream_Files::remove_empty_folder($fl_dir);
+assert_test("Files: a folder with files in it is kept", is_dir($fl_dir));
+array_map('wp_delete_file', glob($fl_dir . '/*'));
+BitStream_Files::remove_empty_folder($fl_dir);
+assert_test("Files: an empty folder is removed", !is_dir($fl_dir));
+assert_test("Files: a file that was not uploaded cannot be saved as an upload part", !BitStream_Files::save_uploaded_part(['name' => 'x', 'type' => '', 'tmp_name' => BITSTREAM_PLUGIN_PATH . 'readme.txt', 'error' => 0, 'size' => 10], get_temp_dir(), 'x.part'));
 echo "\n";
 
 // -----------------------------------------------------------------------------

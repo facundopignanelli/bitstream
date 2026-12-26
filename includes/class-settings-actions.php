@@ -26,12 +26,12 @@ class BitStream_Settings_Actions
     /**
      * Opening tag and hidden fields of a Settings form.
      *
-     * @param string $attrs Extra attributes for the form tag (already escaped).
+     * @param string $class CSS class of the form.
      * @return string
      */
-    public static function form_open($attrs = '')
+    public static function form_open($class = '')
     {
-        return '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"' . ($attrs ? ' ' . $attrs : '') . '>'
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"' . ($class !== '' ? ' class="' . esc_attr($class) . '"' : '') . '>'
             . '<input type="hidden" name="action" value="' . esc_attr(self::ACTION) . '">';
     }
 

@@ -438,7 +438,7 @@ class BitStream_Colors
         }
         $key = wp_json_encode(self::VISITOR_STORAGE_KEY);
         $prefix = wp_json_encode(self::VISITOR_CLASS_PREFIX);
-        echo "<script id=\"bitstream-visitor-scheme\">(function(){try{var s=localStorage.getItem({$key});if(s==='light'||s==='dark'){document.documentElement.classList.add({$prefix}+s);}}catch(e){}})();</script>\n";
+        wp_print_inline_script_tag("(function(){try{var s=localStorage.getItem({$key});if(s==='light'||s==='dark'){document.documentElement.classList.add({$prefix}+s);}}catch(e){}})();", ['id' => 'bitstream-visitor-scheme']);
     }
 
     /** Mix $a into $b: $t = 1 gives $a, 0 gives $b. Hex in, lowercase #rrggbb out. */
@@ -545,7 +545,7 @@ class BitStream_Colors
 
         echo '<h2 class="bitstream-settings-section-title">Colours</h2>';
 
-        echo BitStream_Settings_Actions::form_open('class="bitstream-colors-form"');
+        BitStream_Settings_Actions::form_open('bitstream-colors-form');
         wp_nonce_field('bitstream_accent_save', 'bitstream_accent_nonce');
         echo '<input type="hidden" name="settings_tab" value="personalisation">';
 

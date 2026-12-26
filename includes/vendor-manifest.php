@@ -11,6 +11,6 @@ if (!defined('ABSPATH')) {
 return [
     'fontawesome' => ['package' => '@fortawesome/fontawesome-free', 'version' => '7.3.1'],
     'html-to-image' => ['package' => 'html-to-image', 'version' => '1.11.13'],
-    'twemoji' => ['package' => '@twemoji/api', 'version' => '17.0.3', 'assets_base' => 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@v17.0.3/assets/'],
+    'twemoji' => ['package' => '@twemoji/api', 'version' => '17.0.3', 'assets_base' => 'https://s.w.org/images/core/emoji/17.0.2/'],
     'emoji-data' => ['package' => 'emoji-datasource', 'version' => '16.0.0'],
 ];

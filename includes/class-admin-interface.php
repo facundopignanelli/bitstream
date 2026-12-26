@@ -274,7 +274,7 @@ class BitStream_Admin_Interface
                                             $mtime = filemtime($file);
                                             if ($mtime && ($now - $mtime) > DAY_IN_SECONDS) {
                                                 if ($perform_delete) {
-                                                    @unlink($file);
+                                                    wp_delete_file($file);
                                                 }
                                             } else {
                                                 $all_deleted = false;
@@ -286,7 +286,7 @@ class BitStream_Admin_Interface
                                 if ($perform_delete && $all_deleted) {
                                     $remaining = glob(trailingslashit($upload_dir_path) . '*');
                                     if (empty($remaining)) {
-                                        @rmdir($upload_dir_path);
+                                        BitStream_Files::remove_empty_folder($upload_dir_path);
                                     }
                                 }
                             }
@@ -295,7 +295,7 @@ class BitStream_Admin_Interface
                         if ($perform_delete) {
                             $remaining_uploads = glob(trailingslashit($user_dir) . '*');
                             if (empty($remaining_uploads)) {
-                                @rmdir($user_dir);
+                                BitStream_Files::remove_empty_folder($user_dir);
                             }
                         }
                     }
@@ -375,10 +375,10 @@ class BitStream_Admin_Interface
             $files = glob($artwork_dir . '/*');
             foreach ($files as $file) {
                 if (is_file($file)) {
-                    @unlink($file);
+                    wp_delete_file($file);
                 }
             }
-            @rmdir($artwork_dir);
+            BitStream_Files::remove_empty_folder($artwork_dir);
         }
 
         // 5. What deleting the plugin removes: settings, caches (share images, unfinished uploads),
@@ -400,7 +400,7 @@ class BitStream_Admin_Interface
     public function rebit_mappings_page()
     {
         if (!current_user_can('manage_options')) {
-            wp_die(__('You do not have sufficient permissions to access this page.'));
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'bitstream'));
         }
 
         wp_enqueue_style('bitstream-css');

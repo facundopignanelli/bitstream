@@ -361,6 +361,7 @@ class BitStream_PWA_Manager {
             echo "const BITSTREAM_BRAND_NAME = " . wp_json_encode($brand['name']) . ";\n";
             echo "const BITSTREAM_BRAND_LOGO = " . wp_json_encode($brand['logo_192']) . ";\n\n";
             
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- the plugin's own sw.js
             readfile($file_path);
             exit;
         } else {

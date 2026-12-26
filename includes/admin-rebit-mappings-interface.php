@@ -82,7 +82,9 @@ $rebit_nonce = wp_create_nonce('bitstream_rebit_mappings_nonce');
                                 data-label="<?php echo esc_attr($preset['label']); ?>" 
                                 data-icon="<?php echo esc_attr($preset['icon']); ?>"
                                 data-mapped="<?php echo $is_mapped ? '1' : '0'; ?>"
-                                title="<?php echo esc_attr(sprintf(__('Auto-fill with %s (%s)', 'bitstream'), $preset['label'], $preset['domain'])); ?>">
+                                title="<?php
+                                /* translators: 1: action label, e.g. "shared a video". 2: website domain. */
+                                echo esc_attr(sprintf(__('Auto-fill with %1$s (%2$s)', 'bitstream'), $preset['label'], $preset['domain'])); ?>">
                             <i class="<?php echo esc_attr($preset['icon']); ?>" aria-hidden="true"></i>
                             <span><?php echo esc_html(ucwords(str_replace('_', ' ', $key))); ?></span>
                             <?php if ($is_mapped): ?>

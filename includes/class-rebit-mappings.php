@@ -63,7 +63,7 @@ class BitStream_ReBit_Mappings {
             return '';
         }
         if (strpos($domain, '://') !== false) {
-            $parsed = parse_url($domain, PHP_URL_HOST);
+            $parsed = wp_parse_url($domain, PHP_URL_HOST);
             if (!empty($parsed)) {
                 $domain = $parsed;
             }
@@ -123,7 +123,7 @@ class BitStream_ReBit_Mappings {
 
         // Dynamic path-based mapping for Instagram URLs (posts, reels, stories)
         if (!empty($url) && self::host_matches($domain, 'instagram.com')) {
-            $parsed_path = trim(parse_url($url, PHP_URL_PATH) ?? '', '/');
+            $parsed_path = trim(wp_parse_url($url, PHP_URL_PATH) ?? '', '/');
             $segments = explode('/', $parsed_path);
             if (!empty($segments[0])) {
                 if (in_array($segments[0], ['reel', 'reels'], true)) {

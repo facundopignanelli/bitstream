@@ -111,11 +111,11 @@ class BitStream_Uninstaller
         );
         foreach ($items as $item) {
             if ($item->isDir() && !$item->isLink()) {
-                @rmdir($item->getPathname());
+                BitStream_Files::remove_empty_folder($item->getPathname());
             } else {
-                @unlink($item->getPathname());
+                wp_delete_file($item->getPathname());
             }
         }
-        @rmdir($dir);
+        BitStream_Files::remove_empty_folder($dir);
     }
 }

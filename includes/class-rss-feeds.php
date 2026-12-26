@@ -103,7 +103,7 @@ class BitStream_RSS_Feeds {
         $feed_title = 'BitStream' . $title_suffix . ' - ' . $site_title;
         $feed_description = 'Latest BitStream posts from ' . $site_title;
         
-        echo '<?xml version="1.0" encoding="' . get_option('blog_charset') . '"?>' . "\n";
+        echo '<?xml version="1.0" encoding="' . esc_attr(get_option('blog_charset')) . '"?>' . "\n";
         ?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
     <channel>
@@ -168,7 +168,6 @@ class BitStream_RSS_Feeds {
                 }
             }
 
-            $safe_description = wp_kses_post($description);
         ?>
         <item>
             <title><?php echo esc_html($title); ?></title>
@@ -176,8 +175,8 @@ class BitStream_RSS_Feeds {
             <guid isPermaLink="true"><?php echo esc_url($permalink); ?></guid>
             <pubDate><?php echo esc_html($date); ?></pubDate>
             <dc:creator><?php echo esc_html($author); ?></dc:creator>
-            <description><![CDATA[<?php echo $safe_description; ?>]]></description>
-            <content:encoded><![CDATA[<?php echo $safe_description; ?>]]></content:encoded>
+            <description><![CDATA[<?php echo wp_kses_post($description); ?>]]></description>
+            <content:encoded><![CDATA[<?php echo wp_kses_post($description); ?>]]></content:encoded>
             <?php if ($rebit_url) : ?>
             <category>ReBit</category>
             <?php else : ?>

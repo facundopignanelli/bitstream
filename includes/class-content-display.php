@@ -437,7 +437,7 @@ class BitStream_Content_Display
     <article id="bit-<?php echo esc_attr($post_id); ?>" class="bit-card">
         <header class="bit-card-header">
             <div class="bit-avatar">
-                <?php echo $avatar; ?>
+                <?php echo $avatar; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in get_avatar() ?>
             </div>
             <?php echo self::card_meta_html($post_id, $card); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in card_meta_html() ?>
         </header>

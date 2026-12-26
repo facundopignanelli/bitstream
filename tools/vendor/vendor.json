@@ -28,7 +28,8 @@
         "LICENSE": "LICENSE"
       },
       "assets_repo": "jdecked/twemoji",
-      "assets_base": "https://cdn.jsdelivr.net/gh/jdecked/twemoji@v{version}/assets/"
+      "assets_version": "17.0.2",
+      "assets_base": "https://s.w.org/images/core/emoji/{assets_version}/"
     },
     "emoji-data": {
       "package": "emoji-datasource",

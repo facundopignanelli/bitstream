@@ -463,11 +463,11 @@ class BitStream_Composer_Form
                                 <div class="bitstream-composer-actions-right">
                                     <button type="button" class="bitstream-composer-action-btn bitstream-composer-count-btn" data-composer-modal-trigger="drafts" title="Drafts" aria-label="Drafts"<?php echo ($draft_count === 0 ? ' hidden' : ''); ?>>
                                         <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
-                                        <span class="bitstream-composer-pill-count"><?php echo $draft_count; ?></span>
+                                        <span class="bitstream-composer-pill-count"><?php echo (int) $draft_count; ?></span>
                                     </button>
                                     <button type="button" class="bitstream-composer-action-btn bitstream-composer-count-btn" data-composer-modal-trigger="scheduled-list" title="Scheduled Bits" aria-label="Scheduled Bits"<?php echo ($future_count === 0 ? ' hidden' : ''); ?>>
                                         <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                                        <span class="bitstream-composer-pill-count"><?php echo $future_count; ?></span>
+                                        <span class="bitstream-composer-pill-count"><?php echo (int) $future_count; ?></span>
                                     </button>
                                 </div>
                             </div>
@@ -670,8 +670,9 @@ class BitStream_Composer_Form
         }
 
         if ($clean_content !== '') {
-            // Escaped before trimming: wp_trim_words() strips anything tag-like, such as "x<y".
-            echo '<p>' . wp_trim_words(htmlspecialchars($clean_content, ENT_QUOTES, 'UTF-8'), 16) . '</p>';
+            // Escaped before trimming too: wp_trim_words() strips anything tag-like, such as "x<y"
+            // (esc_html() leaves the entities already there as they are).
+            echo '<p>' . esc_html(wp_trim_words(htmlspecialchars($clean_content, ENT_QUOTES, 'UTF-8'), 16)) . '</p>';
         } elseif (!$is_rebit && empty($mood_emotion) && $media_count <= 0 && $quote_id <= 0) {
             echo '<p class="bitstream-composer-item-empty">(Empty draft)</p>';
         }

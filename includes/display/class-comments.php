@@ -40,7 +40,7 @@ class BitStream_Comments
         $GLOBALS['comment'] = $comment;
         $tag = ('div' === $args['style']) ? 'div' : 'li';
     ?>
-        <<?php echo $tag; ?> id="comment-<?php comment_ID(); ?>" <?php comment_class(empty($args['has_children']) ? '' : 'parent'); ?>>
+        <<?php echo tag_escape($tag); ?> id="comment-<?php comment_ID(); ?>" <?php comment_class(empty($args['has_children']) ? '' : 'parent'); ?>>
             <article id="div-comment-<?php comment_ID(); ?>" class="bit-modern-comment">
                 <div class="bit-modern-comment-avatar">
                     <?php if (0 != $args['avatar_size'])
@@ -51,7 +51,7 @@ class BitStream_Comments
                         <cite class="fn bit-modern-comment-author"><?php echo get_comment_author_link(); ?></cite>
                         <span class="bit-modern-comment-date">
                             <a href="<?php echo esc_url(get_comment_link($comment, $args)); ?>">
-                                <?php printf('%s', get_comment_date()); ?>
+                                <?php echo esc_html(get_comment_date()); ?>
                             </a>
                         </span>
                     </div>

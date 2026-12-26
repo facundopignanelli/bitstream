@@ -93,8 +93,8 @@ function buildFontAwesomeCatalogue(pkgDir, outDir) {
 
 async function buildEmojiData(pkgDir, outDir) {
   const tw = libs.twemoji;
-  const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${tw.assets_repo}@v${tw.version}?structure=flat`);
-  if (!res.ok) throw new Error(`Could not list Twemoji v${tw.version} assets (HTTP ${res.status})`);
+  const res = await fetch(`https://data.jsdelivr.com/v1/packages/gh/${tw.assets_repo}@v${tw.assets_version}?structure=flat`);
+  if (!res.ok) throw new Error(`Could not list Twemoji v${tw.assets_version} assets (HTTP ${res.status})`);
   const images = new Set((await res.json()).files.map((f) => f.name).filter((n) => n.startsWith('/assets/svg/')).map((n) => n.slice(12, -4)));
   if (images.size < 1000) throw new Error(`Twemoji asset list looks wrong (${images.size} files)`);
 
@@ -113,14 +113,14 @@ async function buildEmojiData(pkgDir, outDir) {
     out.push(entry);
   }
   fs.writeFileSync(path.join(outDir, 'emoji.json'), JSON.stringify(out));
-  return `${out.length} emoji with Twemoji v${tw.version} images` + (dropped.length ? ` (skipped ${dropped.length} without an image: ${dropped.join(', ')})` : '');
+  return `${out.length} emoji with Twemoji v${tw.assets_version} images` + (dropped.length ? ` (skipped ${dropped.length} without an image: ${dropped.join(', ')})` : '');
 }
 
 function writeManifest() {
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const rows = Object.entries(libs).map(([id, lib]) => {
     const fields = [`'package' => '${esc(lib.package)}'`, `'version' => '${esc(lib.version)}'`];
-    if (lib.assets_base) fields.push(`'assets_base' => '${esc(lib.assets_base.replace('{version}', lib.version))}'`);
+    if (lib.assets_base) fields.push(`'assets_base' => '${esc(lib.assets_base.replace('{assets_version}', lib.assets_version))}'`);
     return `    '${esc(id)}' => [${fields.join(', ')}],`;
   });
   fs.writeFileSync(MANIFEST_PHP, `<?php

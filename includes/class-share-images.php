@@ -164,7 +164,7 @@ class BitStream_Share_Images
         }
 
         if ($path && self::is_share_image_file($path)) {
-            @unlink($path);
+            wp_delete_file($path);
         }
         delete_post_meta($post_id, '_bitstream_share_image_url');
         delete_post_meta($post_id, '_bitstream_share_image_path');
@@ -204,7 +204,7 @@ class BitStream_Share_Images
             if ($files) {
                 foreach ($files as $file) {
                     if (is_file($file)) {
-                        @unlink($file);
+                        wp_delete_file($file);
                         $count++;
                     }
                 }

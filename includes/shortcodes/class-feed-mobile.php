@@ -43,10 +43,10 @@ class BitStream_Feed_Mobile
         $home_icon = ($highlight_id > 0) ? 'fa-arrow-left' : 'fa-house';
         $home_label = ($highlight_id > 0) ? 'Go back to timeline' : 'Home';
         $home_text = ($highlight_id > 0) ? 'Back' : 'Home';
-        $home_title = ($highlight_id > 0) ? ' title="Go back to timeline"' : '';
+        $home_title = ($highlight_id > 0) ? 'Go back to timeline' : '';
 
         echo '<nav class="' . esc_attr($nav_classes) . '" role="navigation" aria-label="Main navigation" data-filters-active="' . esc_attr($filters_active) . '">';
-        echo '<button class="bitstream-bottom-nav-btn" id="bs-nav-home" data-feed-url="' . esc_url($base_filter_url) . '" aria-label="' . esc_attr($home_label) . '"' . $home_title . '>';
+        echo '<button class="bitstream-bottom-nav-btn" id="bs-nav-home" data-feed-url="' . esc_url($base_filter_url) . '" aria-label="' . esc_attr($home_label) . '"' . ($home_title !== '' ? ' title="' . esc_attr($home_title) . '"' : '') . '>';
         echo '<i class="fa-solid ' . esc_attr($home_icon) . '" aria-hidden="true"></i><span>' . esc_html($home_text) . '</span></button>';
         echo '<button class="bitstream-bottom-nav-btn" id="bs-nav-search" aria-label="Search &amp; Filter">';
         echo '<i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Search</span></button>';

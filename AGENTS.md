@@ -10,7 +10,7 @@ Repository-wide instructions for BitStream work in this workspace.
 - **Modularity over monoliths**: When adding a new feature or substantial block of logic, prefer creating a new file (JS module, PHP include, CSS partial, etc.) rather than appending hundreds of lines to an already-large file. Split by concern — one file per feature area is better than one mega-file. Wire the new file in via `wp_enqueue_script`, `require_once`, `@import`, or whatever mechanism the project already uses. Update ARCHITECTURE.md to register the new file.
 
 ## Third-party libraries
-- Never load scripts, styles, fonts or data from a CDN; bundle them. The only allowed runtime CDN use is Twemoji's emoji *images* (pinned release).
+- Never load scripts, styles, fonts or data from a CDN; bundle them. The only allowed runtime CDN use is Twemoji's emoji *images*, from WordPress's own copy on `s.w.org` (pinned release).
 - Bundled libraries live in `assets/vendor/<library>/` and are managed only through `tools/vendor/vendor.json` + `node tools/vendor/sync.mjs` — never edit `assets/vendor/` or `includes/vendor-manifest.php` by hand.
 - Prefer the latest available release when adding or updating a library. After any change, update README → "Credits & Third-Party Services" and `CHANGELOG.md`.
 - Any new external service the plugin contacts must be disclosed in README → "External Services".

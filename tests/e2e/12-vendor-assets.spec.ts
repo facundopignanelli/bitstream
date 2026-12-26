@@ -2,14 +2,14 @@ import { test, expect } from '@playwright/test';
 
 /**
  * Bundled third-party libraries (assets/vendor/, managed by tools/vendor/sync.mjs):
- * scripts/data are served by the plugin, only Twemoji *images* come from the pinned jsDelivr release.
+ * scripts/data are served by the plugin, only Twemoji *images* come from WordPress's copy (s.w.org), pinned to one release.
  */
 test.describe('Bundled Vendor Assets (v4.0.0)', () => {
   test('serves Twemoji script and vendor data locally with a pinned image release', async ({ page }) => {
     const cdnCode: string[] = [];
     page.on('request', (req) => {
       const u = req.url();
-      if (/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net\/npm\//.test(u)) cdnCode.push(u);
+      if (/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/.test(u)) cdnCode.push(u);
     });
 
     await page.goto('/bitstream/', { waitUntil: 'networkidle' });
@@ -23,7 +23,7 @@ test.describe('Bundled Vendor Assets (v4.0.0)', () => {
     expect(info.twemojiScripts[0]).toContain('/plugins/bitstream/assets/vendor/twemoji/twemoji.min.js');
 
     // Image base is pinned to an exact Twemoji release, never @latest
-    expect(info.vendor.twemoji_base).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji@v\d+\.\d+\.\d+\/assets\/$/);
+    expect(info.vendor.twemoji_base).toMatch(/^https:\/\/s\.w\.org\/images\/core\/emoji\/\d+\.\d+\.\d+\/$/);
     for (const key of ['emoji_data', 'fa_icons', 'html_to_image']) {
       expect(info.vendor[key], key).toContain('/plugins/bitstream/assets/vendor/');
     }

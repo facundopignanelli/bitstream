@@ -1,11 +1,40 @@
 import { test, expect } from '@playwright/test';
 import { deleteBit } from './helpers';
+import * as crypto from 'crypto';
 import * as path from 'path';
 
 test.describe('Media Upload, Cropping & Lightbox (v3.4.0)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/bitstream/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#bitstream-quick-bit-content', { state: 'visible' });
+  });
+
+  test('a video over 5 MB is sent in parts and arrives unchanged', async ({ page }) => {
+    // The smallest thing recognised as an MP4: a file type box, then filler. (Photos are made smaller in
+    // the browser first, so they rarely need parts.)
+    const type = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.from([0, 0, 2, 0]), Buffer.from('isommp42')]);
+    const filler = crypto.randomBytes(6 * 1024 * 1024);
+    filler.writeUInt32BE(filler.length, 0);
+    filler.write('free', 4);
+    const video = Buffer.concat([type, filler]);
+
+    // The server answers "partial" to every part but the last.
+    let partial = 0;
+    page.on('response', async (res) => {
+      if (res.url().includes('admin-ajax.php') && (await res.text().catch(() => '')).includes('"partial":true')) partial++;
+    });
+    await page.locator('#bitstream-composer-file-input').setInputFiles({ name: `parts-${Date.now()}.mp4`, mimeType: 'video/mp4', buffer: video });
+
+    const id = page.locator('#bitstream-composer-attachment-id');
+    await expect(id).toHaveValue(/^[1-9]\d*$/, { timeout: 30000 });
+    expect(partial).toBe(1);
+
+    const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
+    const url = `/wp-json/wp/v2/media/${await id.inputValue()}`;
+    const media = await (await page.request.get(url, { headers })).json();
+    const saved = await (await page.request.get(media.source_url)).body();
+    expect((await page.request.delete(`${url}?force=true`, { headers })).ok()).toBe(true);
+    expect(saved.equals(video), 'the joined file is the one sent').toBe(true);
   });
 
   test('uploads media file via composer, publishes bit, verifies card media, and opens lightbox', async ({ page }) => {

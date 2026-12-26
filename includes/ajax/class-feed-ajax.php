@@ -45,7 +45,7 @@ class BitStream_Feed_Ajax
             BitStream_Content_Display::prime_cards($q->posts);
             while ($q->have_posts()) {
                 $q->the_post();
-                echo BitStream_Content_Display::render_card(get_the_ID());
+                echo BitStream_Content_Display::render_card(get_the_ID()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in render_card()
             }
         }
 

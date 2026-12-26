@@ -320,10 +320,10 @@ class BitStream_Shortcodes
             echo '<div class="bitstream-feed-sidebar-panel bitstream-feed-sidebar-panel-rss mobile-rss-panel hide-on-desktop" data-panel-id="rss">';
             echo '<div class="bitstream-feed-sidebar">';
             if (!empty($desktop_push_button)) {
-                echo $desktop_push_button;
+                echo $desktop_push_button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Widgets
             }
             if (!empty($desktop_rss_links)) {
-                echo $desktop_rss_links;
+                echo $desktop_rss_links; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Widgets
             }
             echo '</div>';
             echo '</div>';
@@ -367,7 +367,7 @@ class BitStream_Shortcodes
 
         if (!empty($desktop_composer)) {
             echo '<div class="bitstream-composer-container">';
-            echo $desktop_composer;
+            echo $desktop_composer; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Composer_Form
             echo '</div>';
         }
 
@@ -411,10 +411,10 @@ class BitStream_Shortcodes
 
         if ($q->have_posts()) {
             BitStream_Content_Display::prime_cards($q->posts);
-            echo '<div class="' . $feed_classes . '" data-page="' . $current_page . '" data-max-page="' . $max . '" data-per-page="' . esc_attr($posts_per_page) . '" data-infinite-scroll="' . ($infinite_scroll ? 'true' : 'false') . '" data-filter-type="' . esc_attr($selected_type) . '" data-filter-month="' . esc_attr($selected_month) . '" data-filter-search="' . esc_attr($selected_search) . '" data-filter-hashtag="' . esc_attr($selected_hashtag) . '" data-filter-emotion="' . esc_attr($selected_emotion) . '" data-highlight-bit="' . esc_attr($highlight_id) . '">';
+            echo '<div class="' . esc_attr($feed_classes) . '" data-page="' . esc_attr($current_page) . '" data-max-page="' . esc_attr($max) . '" data-per-page="' . esc_attr($posts_per_page) . '" data-infinite-scroll="' . ($infinite_scroll ? 'true' : 'false') . '" data-filter-type="' . esc_attr($selected_type) . '" data-filter-month="' . esc_attr($selected_month) . '" data-filter-search="' . esc_attr($selected_search) . '" data-filter-hashtag="' . esc_attr($selected_hashtag) . '" data-filter-emotion="' . esc_attr($selected_emotion) . '" data-highlight-bit="' . esc_attr($highlight_id) . '">';
             while ($q->have_posts()) {
                 $q->the_post();
-                echo BitStream_Content_Display::render_card(get_the_ID());
+                echo BitStream_Content_Display::render_card(get_the_ID()); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in render_card()
             }
             echo '</div>';
 
@@ -426,7 +426,7 @@ class BitStream_Shortcodes
                 echo '<div class="bitstream-scroll-trigger"></div>';
             }
         } else {
-            echo '<div class="' . $feed_classes . '">';
+            echo '<div class="' . esc_attr($feed_classes) . '">';
             BitStream_Feed_Widgets::render_empty_feed('No Bits found for this filter.');
             echo '</div>';
         }
@@ -450,10 +450,10 @@ class BitStream_Shortcodes
             echo '<aside class="hide-on-mobile">';
             echo '<div class="bitstream-feed-sidebar">';
             if (!empty($desktop_push_button)) {
-                echo $desktop_push_button;
+                echo $desktop_push_button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Widgets
             }
             if (!empty($desktop_rss_links)) {
-                echo $desktop_rss_links;
+                echo $desktop_rss_links; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Widgets
             }
             if (current_user_can('manage_options')) {
                 echo '<a class="bitstream-filter-link bitstream-quick-action-link bitstream-settings-link" href="#" data-composer-modal-trigger="settings">';
@@ -478,7 +478,7 @@ class BitStream_Shortcodes
 
         echo '<aside class="hide-on-mobile">';
         echo '<div class="bitstream-feed-sidebar">';
-        echo $desktop_about_box;
+        echo $desktop_about_box; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in BitStream_Feed_Widgets
         echo '</div>';
         echo '</aside>';
 
@@ -519,7 +519,7 @@ class BitStream_Shortcodes
             BitStream_Content_Display::prime_cards($q->posts);
             while ($q->have_posts()) {
                 $q->the_post();
-                echo BitStream_Content_Display::render_card(get_the_ID(), false, ['comment_action' => 'link', 'is_preview' => true]);
+                echo BitStream_Content_Display::render_card(get_the_ID(), false, ['comment_action' => 'link', 'is_preview' => true]); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in render_card()
             }
         } else {
             BitStream_Feed_Widgets::render_empty_feed('No Bits found.');

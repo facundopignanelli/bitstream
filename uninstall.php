@@ -13,6 +13,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
     exit;
 }
 
+require_once __DIR__ . '/includes/class-files.php';
 require_once __DIR__ . '/includes/class-share-images.php';
 require_once __DIR__ . '/includes/embeds/class-embeds.php';
 require_once __DIR__ . '/includes/class-uninstaller.php';

@@ -122,7 +122,7 @@ class BitStream_Settings_Page
 
         BitStream_Settings_Actions::render_notice('personalisation');
 
-        echo BitStream_Settings_Actions::form_open();
+        BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_feed_intro_save', 'bitstream_feed_intro_nonce');
         echo '<input type="hidden" name="settings_tab" value="personalisation">';
 
@@ -137,8 +137,9 @@ class BitStream_Settings_Page
         echo '</div>';
 
         echo '<div class="bitstream-settings-check">';
-        $checked = ($hide_intro === '1') ? ' checked' : '';
-        echo '<input id="bitstream-hide-intro-for-logged-in" name="bitstream_hide_intro_for_logged_in" type="checkbox" value="1"' . $checked . '>';
+        echo '<input id="bitstream-hide-intro-for-logged-in" name="bitstream_hide_intro_for_logged_in" type="checkbox" value="1" ';
+        checked($hide_intro, '1');
+        echo '>';
         echo '<label for="bitstream-hide-intro-for-logged-in">Hide intro box for logged-in users</label>';
         echo '</div>';
 
@@ -226,7 +227,7 @@ class BitStream_Settings_Page
             echo '<div class="bitstream-settings-box">';
             echo '<h3>Troubleshooting</h3>';
             echo '<p>If the RSS feeds are showing 404 errors, try flushing the rewrite rules:</p>';
-            echo BitStream_Settings_Actions::form_open();
+            BitStream_Settings_Actions::form_open();
             wp_nonce_field('bitstream_flush_feeds', 'bitstream_flush_feeds_nonce');
             echo '<input type="hidden" name="settings_tab" value="rss">';
             echo '<button type="submit" name="flush_feeds" class="button-secondary">Flush Rewrite Rules</button>';
@@ -268,7 +269,7 @@ class BitStream_Settings_Page
 
         // Section 2: Global Configuration (Only for site admins)
         if (current_user_can('manage_options')) {
-            echo BitStream_Settings_Actions::form_open();
+            BitStream_Settings_Actions::form_open();
             wp_nonce_field('bitstream_push_settings_save', 'bitstream_push_settings_nonce');
             echo '<input type="hidden" name="settings_tab" value="push">';
 
@@ -343,7 +344,7 @@ class BitStream_Settings_Page
         echo '<h2>Share Image Cache</h2>';
         echo '<p>Deletes all cached PNG post cards generated for the "Share as Image" feature, forcing a fresh, high-resolution render using your updated profile pictures next time they are shared.</p>';
 
-        echo BitStream_Settings_Actions::form_open();
+        BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_clear_share_images_action', 'bitstream_clear_share_images_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
         echo '<button type="submit" name="bitstream_clear_share_images" class="button-secondary">Clear Cached Share Images</button>';
@@ -359,7 +360,7 @@ class BitStream_Settings_Page
         if (empty($logs)) {
             echo '<p>No logs found.</p>';
         } else {
-            echo BitStream_Settings_Actions::form_open('class="bitstream-settings-form-gap"');
+            BitStream_Settings_Actions::form_open('bitstream-settings-form-gap');
             wp_nonce_field('bitstream_clear_logs');
             echo '<input type="hidden" name="settings_tab" value="advanced">';
             echo '<button type="submit" name="clear_logs" class="button-secondary">Clear Logs</button>';
@@ -372,7 +373,7 @@ class BitStream_Settings_Page
             foreach ($logs as $log) {
                 $level_class = ($log['level'] === 'error') ? 'is-error' : '';
                 echo '<tr><td class="is-time">' . esc_html($log['time']) . '</td>';
-                echo '<td class="is-level ' . $level_class . '">' . esc_html(strtoupper($log['level'])) . '</td>';
+                echo '<td class="is-level ' . esc_attr($level_class) . '">' . esc_html(strtoupper($log['level'])) . '</td>';
                 echo '<td>' . esc_html($log['message']) . '</td></tr>';
             }
             echo '</tbody></table>';
@@ -393,7 +394,7 @@ class BitStream_Settings_Page
             echo '<p><strong>Last weekly cleanup:</strong> ' . esc_html($run_time) . ' — Scanned: ' . intval($last_weekly['scanned'] ?? 0) . ', Deleted: ' . intval($last_weekly['deleted'] ?? 0) . ', Protected: ' . intval($last_weekly['protected'] ?? 0) . '</p>';
         }
 
-        echo BitStream_Settings_Actions::form_open('class="bitstream-settings-actions"');
+        BitStream_Settings_Actions::form_open('bitstream-settings-actions');
         wp_nonce_field('bitstream_media_cleanup', 'bitstream_media_cleanup_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
         echo '<button type="submit" name="bitstream_media_scan" class="button-secondary">Scan Only</button>';
@@ -407,7 +408,7 @@ class BitStream_Settings_Page
         echo '<div class="bitstream-settings-box is-danger">';
         echo '<p class="bitstream-settings-warning"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> WARNING: This will permanently delete all Bits, ReBits, associated media files, and plugin settings. This cannot be undone!</p>';
 
-        echo BitStream_Settings_Actions::form_open();
+        BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_reset', 'bitstream_reset_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
         echo '<button type="submit" name="bitstream_confirm_reset" class="button-danger" data-bitstream-confirm="Permanently delete ALL BitStream data and reset to virgin state? This cannot be undone." data-bitstream-confirm-label="Reset everything">Reset Everything</button>';

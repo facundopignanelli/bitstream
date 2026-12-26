@@ -122,7 +122,7 @@ class BitStream_Plugin
      */
     public function register_global_assets()
     {
-        // Twemoji script is bundled; its emoji images load from the pinned jsDelivr base (see bitstream_vendor('twemoji', 'assets_base')).
+        // Twemoji script is bundled; its emoji images load from WordPress's own copy, pinned (see bitstream_vendor('twemoji', 'assets_base')).
         wp_register_script('bitstream-twemoji', BITSTREAM_PLUGIN_URL . 'assets/vendor/twemoji/twemoji.min.js', [], bitstream_vendor('twemoji'), true);
 
         // Font Awesome: the site's own (official Font Awesome plugin, incl. Pro/Kits) when available, else the bundled copy.
@@ -264,6 +264,7 @@ class BitStream_Plugin
     private function load_includes()
     {
         // Core functionality classes
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-files.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rate-limit.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-bit.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-link-data.php';

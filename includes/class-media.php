@@ -122,7 +122,7 @@ class BitStream_Media
             $mime_type = (string) mime_content_type($file_path);
         }
         if ((strpos($mime_type, 'image/') !== 0 && strpos($mime_type, 'video/') !== 0) || $mime_type === 'image/svg+xml') {
-            @unlink($file_path);
+            wp_delete_file($file_path);
             throw new Exception('Unsupported file format. Only images and videos are allowed.');
         }
 
@@ -134,7 +134,7 @@ class BitStream_Media
                 $jpg_path = trailingslashit(pathinfo($file_path, PATHINFO_DIRNAME)) . pathinfo($file_path, PATHINFO_FILENAME) . '.jpg';
                 $saved = $editor->save($jpg_path, 'image/jpeg');
                 if (!is_wp_error($saved) && file_exists($jpg_path)) {
-                    @unlink($file_path);
+                    wp_delete_file($file_path);
                     $file_path = $jpg_path;
                     $mime_type = 'image/jpeg';
                 }
@@ -231,7 +231,7 @@ class BitStream_Media
     private static function get_highest_res_web_url($attachment_id, $fallback_url)
     {
         // Standard web formats are natively viewable at full resolution
-        $path = (string)parse_url($fallback_url, PHP_URL_PATH);
+        $path = (string)wp_parse_url($fallback_url, PHP_URL_PATH);
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         if (in_array($ext, self::WEB_IMAGE_EXTENSIONS, true)) {
             return $fallback_url;
@@ -513,6 +513,7 @@ class BitStream_Media
         // 2. Meta values (one query per 500 attachments, instead of a full meta scan each).
         $remaining = array_values(array_diff($ids, array_keys($used)));
         foreach (array_chunk($remaining, 500) as $chunk) {
+            // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- $post_filter() returns prepared SQL
             $found = $wpdb->get_col($wpdb->prepare(
                 "SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm
                  INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
@@ -520,6 +521,7 @@ class BitStream_Media
                    AND p.post_status <> 'auto-draft'",
                 array_map('strval', $chunk)
             ) . $post_filter('p.'));
+            // phpcs:enable
             foreach ($found as $value) {
                 $used[(int) $value] = true;
             }
@@ -565,11 +567,13 @@ class BitStream_Media
 
         $last_id = 0;
         do {
+            // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- $post_filter() and $content_filter are prepared SQL
             $rows = $wpdb->get_results($wpdb->prepare(
                 "SELECT ID, post_content FROM {$wpdb->posts}
                  WHERE ID > %d AND post_status NOT IN ('auto-draft','inherit') AND ",
                 $last_id
             ) . $content_filter . $post_filter('') . ' ORDER BY ID ASC LIMIT 200');
+            // phpcs:enable
 
             foreach ($rows as $row) {
                 $last_id = (int) $row->ID;
