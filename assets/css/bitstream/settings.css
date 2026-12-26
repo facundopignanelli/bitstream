@@ -807,11 +807,10 @@
     color: var(--bitstream-heading);
 }
 
-/* Small tag styling for Service links (Feedly, Pocket etc.) */
+/* Small tag styling for Service links (Feedly etc.) */
 .bitstream-settings a[href*="feedly.com"],
 .bitstream-settings a[href*="inoreader.com"],
-.bitstream-settings a[href*="newsblur.com"],
-.bitstream-settings a[href*="getpocket.com"] {
+.bitstream-settings a[href*="newsblur.com"] {
     padding: 0.35rem 0.75rem;
     font-size: 0.8rem;
     border-radius: 8px;

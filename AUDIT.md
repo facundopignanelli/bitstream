@@ -299,8 +299,9 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
 
 ## 4. Release blockers (packaging & WordPress.org)
 
-- [ ] No `readme.txt`, no `LICENSE`, no `License:` header in `bitstream.php`; `README.md` is excluded
-  from the zip, so the shipped plugin has no readme or licence at all.
+- [x] No `readme.txt`, no `LICENSE`, no `License:` header in `bitstream.php`; `README.md` is excluded
+  from the zip, so the shipped plugin has no readme or licence at all. *Fixed 2026-12-26:* all three
+  added (GPL-2.0-or-later), with backend tests "Licence and readme".
 - [x] No `uninstall.php` (options, user meta, post meta, transients, `bitstream-shares/`,
   `bitstream-chunks/`, cron events stay). Deactivation leaves the push cron.
   *Fixed 2026-12-18:* `uninstall.php` → `BitStream_Uninstaller` removes options, transients, user
@@ -308,7 +309,7 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
   their meta and media are kept (Reset removes them). Deactivation already cleared every event.
   Backend tests "Uninstall".
 - [x] Test suite not in git (`tests/`, `package.json`, `playwright.config.ts` are git-ignored); tests
-  assume the local Docker stack and `nightly.chaozz.ar`; no CI. *Fixed (except CI):* committed, with
+  assume the local Docker stack and one private test site; no CI. *Fixed (except CI):* committed, with
   settings in `tests/.env`, runners in `tools/test/`, CONTRIBUTING.md; the backend runner refuses
   HTTP requests (it could be started from the web).
 - [ ] `/bitstream/` path hard-coded ~65 times (PHP, JS, SW, manifest).
@@ -1459,8 +1460,7 @@ plugin code gives a logged-out visitor access; the serious hole was in the dev s
   safe because it happens to be mode 600. Fix in nginx for the dev vhost, e.g.
   `location ~ ^/wp-content/plugins/bitstream/(\.git|tests|tools|dev-env|node_modules|docker-compose|AUDIT\.md|CONTRIBUTING\.md|AGENTS\.md|ARCHITECTURE\.md) { return 404; }`
   plus a general `location ~ /\.(?!well-known) { deny all; }`. (The release zip is clean.)
-  *Fixed 2026-12-19 in the nightly vhost (`return 404` for dotfiles and those paths; backup
-  `/root/nightly.chaozz.ar.bak-20261219`).*
+  *Fixed 2026-12-19 in the nightly vhost (`return 404` for dotfiles and those paths).*
 
 ### Medium
 

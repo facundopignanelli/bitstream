@@ -208,7 +208,6 @@ class BitStream_Settings_Page
                 'Feedly' => 'https://feedly.com/i/subscription/feed/' . $feed_url_encoded,
                 'Inoreader' => 'https://www.inoreader.com/?add_feed=' . $feed_url_encoded,
                 'NewsBlur' => 'https://newsblur.com/?url=' . $feed_url_encoded,
-                'Pocket' => 'https://getpocket.com/edit?url=' . $feed_url_encoded
             ];
 
             echo '<div class="bitstream-settings-subscribe">';
