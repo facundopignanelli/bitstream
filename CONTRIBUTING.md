@@ -22,7 +22,7 @@ For a larger change, open an issue first to agree on the approach before you wri
   - New features go in new files rather than growing the large ones.
 - **[CHANGELOG.md](CHANGELOG.md)**: add user-facing changes under the version in development. Don't
   log fixes to bugs that were never released.
-- Don't change the plugin version; that happens at release time.
+- Don't change the plugin version; that happens at release time (`readme.txt` → `Stable tag` too).
 
 ## Setting up a test site
 
@@ -130,7 +130,8 @@ screenshots of the administrator's screens: don't put it anywhere public.
 - Explain what it fixes or adds and how you tested it; for visible changes, add a screenshot.
 - Include tests (see above), and make sure `npm test` passes.
 - Update ARCHITECTURE.md and CHANGELOG.md in the same pull request.
-- If the plugin starts contacting a new outside service, disclose it in README → "External Services".
+- If the plugin starts contacting a new outside service, disclose it in README → "External Services"
+  and in `readme.txt` → "External services".
 
 ## Reporting security issues
 

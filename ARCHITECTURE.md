@@ -739,8 +739,11 @@ Every third-party library lives in its own `assets/vendor/<id>/` folder with its
 ### [AUDIT.md](AUDIT.md)
 * **Description**: Pre-release audit (security, compatibility, packaging, code quality) with a status checklist per finding and the phased plan. Update the checkboxes as findings are fixed. Development doc, excluded from the zip.
 
+### [readme.txt](readme.txt) and [LICENSE](LICENSE)
+* **Description**: The WordPress.org readme (listing text, external services, credits) and the GPL-2.0 text; both ship in the plugin zip. Keep `readme.txt` in step with the `bitstream.php` header (version, requirements, licence) — the backend tests compare them — and with README.md, which it is based on (the backend tests also check that every service in README → External Services is in it).
+
 ### [.wordpress-org/](.wordpress-org/)
-* **Description**: WordPress.org listing assets (screenshots now; banners/icons later) — referenced by README.md and uploaded to the plugin's SVN `/assets` folder, never shipped in the plugin zip. Screenshots must be renamed `screenshot-N.png` to match `readme.txt` captions when the directory listing is prepared.
+* **Description**: WordPress.org listing assets (screenshots now; banners/icons later) — referenced by README.md and uploaded to the plugin's SVN `/assets` folder, never shipped in the plugin zip. Screenshots are named `screenshot-N.png`; N is the caption's line in `readme.txt` → Screenshots.
 
 ---
 

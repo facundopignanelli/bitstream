@@ -3010,6 +3010,37 @@ wp_cache_flush();
 echo "\n";
 
 // -----------------------------------------------------------------------------
+// Licence and readme (what WordPress.org reads must match the plugin header)
+// -----------------------------------------------------------------------------
+echo "Licence and readme:\n";
+$lr_header = get_file_data(BITSTREAM_PLUGIN_PATH . 'bitstream.php', ['Version' => 'Version', 'Requires at least' => 'Requires at least', 'Requires PHP' => 'Requires PHP', 'License' => 'License', 'License URI' => 'License URI']);
+$lr_readme = (string) @file_get_contents(BITSTREAM_PLUGIN_PATH . 'readme.txt');
+$lr_field = function ($name) use ($lr_readme) {
+    return preg_match('/^' . preg_quote($name, '/') . ':[ \t]*(.+)$/m', $lr_readme, $m) ? trim($m[1]) : '';
+};
+assert_test("Licence: the plugin header says GPL-2.0-or-later", $lr_header['License'] === 'GPL-2.0-or-later');
+assert_test("Licence: LICENSE holds the GPL version 2 text", (bool) preg_match('/GNU GENERAL PUBLIC LICENSE\s+Version 2, June 1991/', (string) @file_get_contents(BITSTREAM_PLUGIN_PATH . 'LICENSE')));
+assert_test("Readme: Stable tag is the plugin version", $lr_field('Stable tag') === $lr_header['Version'], 'Found: ' . $lr_field('Stable tag'));
+foreach (['Requires at least', 'Requires PHP', 'License', 'License URI'] as $lr_name) {
+    assert_test("Readme: {$lr_name} matches the plugin header", $lr_header[$lr_name] !== '' && $lr_field($lr_name) === $lr_header[$lr_name], 'Found: ' . $lr_field($lr_name));
+}
+assert_test("Readme: at most 5 tags", $lr_field('Tags') !== '' && count(explode(',', $lr_field('Tags'))) <= 5);
+$lr_short = preg_match('/^License URI:.*\n\n(.+)\n\n== Description ==/m', $lr_readme, $lr_m) ? $lr_m[1] : '';
+assert_test("Readme: short description of at most 150 characters", $lr_short !== '' && strlen($lr_short) <= 150, 'Length: ' . strlen($lr_short));
+assert_test("Readme: external services are disclosed", strpos($lr_readme, '== External services ==') !== false);
+$lr_services = preg_match('/^### External Services$(.+?)^### /ms', (string) @file_get_contents(BITSTREAM_PLUGIN_PATH . 'README.md'), $lr_m) ? $lr_m[1] : '';
+preg_match_all('/`((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/[^`]*)?`/', $lr_services, $lr_m);
+$lr_missing = array_filter(array_unique($lr_m[1]), function ($lr_host) use ($lr_readme) {
+    return strpos($lr_readme, $lr_host) === false;
+});
+assert_test("Readme: every service host in README.md is in readme.txt", count($lr_m[1]) > 10 && !$lr_missing, 'Missing: ' . implode(', ', $lr_missing));
+$lr_shots = preg_match('/^== Screenshots ==$(.+?)^== /ms', $lr_readme, $lr_m) ? preg_match_all('/^\d+\. /m', $lr_m[1]) : 0;
+assert_test("Readme: one caption per screenshot", $lr_shots > 0 && $lr_shots === count(glob(BITSTREAM_PLUGIN_PATH . '.wordpress-org/screenshot-*.png')), 'Captions: ' . $lr_shots);
+$lr_ignored = array_map('trim', (array) @file(BITSTREAM_PLUGIN_PATH . '.distignore'));
+assert_test("Licence and readme ship in the release zip", !array_intersect(['/LICENSE', 'LICENSE', '/readme.txt', 'readme.txt', '*.txt'], $lr_ignored));
+echo "\n";
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 echo "=======================================================\n";
