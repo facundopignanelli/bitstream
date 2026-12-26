@@ -336,11 +336,8 @@ body:has(.bitstream-composer-modal:not([hidden])) {
     border: 1px solid var(--bitstream-badge-mood-border);
 }
 
-.bitstream-item-badge-mood img.emoji,
-.bitstream-item-badge-mood .bs-badge-emoji {
-    width: 14px;
-    height: 14px;
-    vertical-align: middle;
+.bitstream-item-badge-mood .bs-badge-emoji .bitstream-emoji {
+    font-size: 14px;
 }
 
 .bitstream-item-badge-media {

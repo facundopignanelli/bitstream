@@ -12,7 +12,7 @@
         function bindPostListModal(modalName, prefix, filterClass, listClass, noun, emptyText) {
             const modal = ctx.composerRoot.querySelector('.bitstream-composer-modal-' + modalName);
             if (!modal) return;
-            window.BitStream.Timeline.parseEmojis(modal);
+            window.BitStream.parseEmojis(modal);
             // Times in the writer's own timezone, as the schedule picker shows them.
             modal.querySelectorAll('time.bitstream-local-time[datetime]').forEach(el => {
                 const local = ctx.utcToLocalInput(el.getAttribute('datetime'));

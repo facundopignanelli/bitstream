@@ -9,7 +9,7 @@
  * only the files listed in vendor.json are copied into assets/vendor/<id>/, and derived data is regenerated:
  *   - fontawesome-catalogue: assets/vendor/fontawesome/icons.json (free classic icons, for the ReBit icon picker)
  *   - emoji-data:            assets/vendor/emoji-data/emoji.json (trimmed picker data, only emoji that have a
- *                            Twemoji image at the pinned Twemoji version)
+ *                            Twemoji drawing at the Twemoji version the bundled font was made from)
  * Requires Node 18+, npm and tar. Network access to registry.npmjs.org and data.jsdelivr.com.
  */
 import { execFileSync } from 'node:child_process';
@@ -28,8 +28,7 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8'
 const major = (v) => parseInt(String(v).split('.')[0], 10);
 
 /** Twemoji image file name for an emoji-datasource "unified" code — mirrors twemoji's own rule
- *  (no leading zeros; U+FE0F dropped unless the sequence contains a ZWJ U+200D). Keep in sync with
- *  twemojiFileName() in assets/js/composer/composer-emoji-picker.js. */
+ *  (no leading zeros; U+FE0F dropped unless the sequence contains a ZWJ U+200D). */
 export function twemojiFileName(unified) {
   let cps = unified.toLowerCase().split('-').map((c) => c.replace(/^0+(?=.)/, ''));
   if (!cps.includes('200d')) cps = cps.filter((c) => c !== 'fe0f');
@@ -120,7 +119,6 @@ function writeManifest() {
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const rows = Object.entries(libs).map(([id, lib]) => {
     const fields = [`'package' => '${esc(lib.package)}'`, `'version' => '${esc(lib.version)}'`];
-    if (lib.assets_base) fields.push(`'assets_base' => '${esc(lib.assets_base.replace('{assets_version}', lib.assets_version))}'`);
     return `    '${esc(id)}' => [${fields.join(', ')}],`;
   });
   fs.writeFileSync(MANIFEST_PHP, `<?php

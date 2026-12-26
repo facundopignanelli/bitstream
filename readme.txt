@@ -114,10 +114,6 @@ Open **Settings > Permalinks** and click **Save Changes**. Check that the struct
 
 BitStream contacts the services below. Requests made by your server show them your server's IP address. Requests made by a visitor's browser show them the visitor's IP address and browser details.
 
-**Used wherever emoji are shown**
-
-* **WordPress.org** (s.w.org): the visitor's browser loads the Twemoji emoji images from the copy WordPress itself uses. It sends a standard browser request (IP address, user agent, referring page). [Privacy policy](https://wordpress.org/about/privacy/).
-
 **Used when a writer shares a link, by your server**
 
 * **The website you share**: the page is read for its title, description, image and article details. WordPress blogs are also read through their REST API. The site receives the shared URL. Its own terms apply.
@@ -154,7 +150,7 @@ BitStream bundles these libraries, each with its own licence file:
 
 * Font Awesome Free by Fonticons, Inc. (icons: CC BY 4.0, fonts: SIL OFL 1.1, code: MIT)
 * html-to-image by bubkoo (MIT)
-* Twemoji script, copyright Twitter, Inc and other contributors, maintained by jdecked (MIT). The emoji images are CC BY 4.0.
+* Twemoji font by SableClient, made from the Twemoji drawings, copyright Twitter, Inc and other contributors, maintained by jdecked (drawings: CC BY 4.0, font code: Apache 2.0)
 * emoji-data by Cal Henderson (MIT)
 
 BitStream's code is free software under the GPL. The licence covers the code, not the use of the BitStream name and logo to brand other products.

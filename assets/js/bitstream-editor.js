@@ -354,6 +354,11 @@
 
         editor._bsEditorInitialized = true;
 
+        // Emoji in the bundled font while typing. It goes in front of the theme's font and only has
+        // emoji (see BitStream_Plugin::emoji_font_css()), so the text stays plain text: wrapping
+        // emoji in elements as in bits would get in the way of the caret and of phone keyboards.
+        editor.style.fontFamily = '"BitStream Twemoji Text", ' + getComputedStyle(editor).fontFamily;
+
         // Undo / Redo Stack Manager
         const undoStack = [];
         const redoStack = [];

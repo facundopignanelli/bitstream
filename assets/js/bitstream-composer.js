@@ -96,8 +96,8 @@
                     if (emotion) {
                         if (previewMoodEmoji) previewMoodEmoji.textContent = emoji || '';
                         if (previewMoodText) previewMoodText.innerHTML = `feeling <strong>${window.BitStream.escapeHtml(emotion)}</strong>`;
-                        if (previewMoodEmoji) window.BitStream.Timeline.parseEmojis(previewMoodEmoji);
-                        if (previewMoodText) window.BitStream.Timeline.parseEmojis(previewMoodText);
+                        if (previewMoodEmoji) window.BitStream.parseEmojis(previewMoodEmoji);
+                        if (previewMoodText) window.BitStream.parseEmojis(previewMoodText);
                         previewMood.hidden = false;
                     } else {
                         if (previewMoodEmoji) previewMoodEmoji.textContent = '';
@@ -262,7 +262,7 @@
                         }
 
                         if (name === 'drafts' || name === 'scheduled-list') {
-                            window.BitStream.Timeline.parseEmojis(modal);
+                            window.BitStream.parseEmojis(modal);
                         }
 
                         if (name === 'settings') {

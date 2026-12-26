@@ -21,15 +21,14 @@
       }
     },
     "twemoji": {
-      "package": "@twemoji/api",
-      "version": "17.0.3",
+      "package": "@sableclient/twemoji-font",
+      "version": "1.1.2",
       "files": {
-        "dist/twemoji.min.js": "twemoji.min.js",
-        "LICENSE": "LICENSE"
+        "dist/files/twemoji.woff2": "twemoji.woff2",
+        "LICENSE.md": "LICENSE.md"
       },
       "assets_repo": "jdecked/twemoji",
-      "assets_version": "17.0.2",
-      "assets_base": "https://s.w.org/images/core/emoji/{assets_version}/"
+      "assets_version": "17.0.2"
     },
     "emoji-data": {
       "package": "emoji-datasource",

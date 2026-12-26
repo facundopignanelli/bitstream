@@ -1,19 +1,35 @@
 /* ==========================================================================
-   CARD TEXT & IMAGES — Twemoji sizing, the mood line's fade-in once emoji are parsed, wrapping of
+   CARD TEXT & IMAGES — the emoji font, the mood line's fade-in once emoji are parsed, wrapping of
    long text and image copy protection. Loaded for everyone (moods.css and emoji-picker.css are
    only for writers).
    ========================================================================== */
 
-/* Twemoji inline image sizing */
-img.emoji {
-    height: 1.15em;
-    width: 1.15em;
-    margin: 0 .05em 0 .1em;
-    vertical-align: -0.1em;
-    display: inline-block;
+/* Emoji (wrapped by bitstream-emoji.js), in the bundled Twemoji font. BitStream_Plugin prints its
+   @font-face; the browser fetches it only when an emoji is on screen. The rest are the device's own
+   emoji, should it fail to load. !important: BitStream's and themes' rules for text set a font on
+   every span. */
+.bitstream-emoji,
+.bitstream-emoji > span {
+    font-family: "BitStream Twemoji", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif !important;
 }
 
-/* Prevent flash of native system emojis before Twemoji parsing runs */
+.bitstream-emoji {
+    font-variant-emoji: emoji;
+    font-style: normal;
+    font-weight: normal;
+    font-size: 1.15em;
+    letter-spacing: normal;
+    line-height: 1;
+}
+
+.bit-card-content .bitstream-emoji,
+.bit-rebit-preview .bitstream-emoji,
+.bitstream-quoted-preview .bitstream-emoji {
+    font-size: 1em;
+    margin: 0 0.05em;
+}
+
+/* Prevent a flash of the device's own emoji before they are wrapped */
 .bit-card:not([data-emoji-parsed]) .bit-mood-status,
 .bit-card:not([data-emoji-parsed]) .bit-card-pure-mood {
     opacity: 0 !important;

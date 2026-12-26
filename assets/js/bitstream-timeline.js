@@ -226,37 +226,6 @@
         });
     });
 
-    function parseEmojis(container) {
-        if (typeof twemoji === 'undefined' || !container) return;
-        if (container.hasAttribute && (container.hasAttribute('contenteditable') || container.getAttribute('role') === 'textbox')) {
-            return;
-        }
-
-        const editables = Array.from(container.querySelectorAll('[contenteditable], [role="textbox"]'));
-        if (editables.length > 0) {
-            Array.from(container.children).forEach(child => {
-                if (!child.hasAttribute('contenteditable') && child.getAttribute('role') !== 'textbox' && !child.querySelector('[contenteditable]')) {
-                    parseEmojis(child);
-                } else if (!child.hasAttribute('contenteditable') && child.getAttribute('role') !== 'textbox') {
-                    Array.from(child.children).forEach(subChild => {
-                        if (!subChild.hasAttribute('contenteditable') && subChild.getAttribute('role') !== 'textbox') {
-                            parseEmojis(subChild);
-                        }
-                    });
-                }
-            });
-            return;
-        }
-
-        twemoji.parse(container, {
-            folder: 'svg',
-            ext: '.svg',
-            // Pinned Twemoji image release (vendor-manifest). twemoji computes the file name itself.
-            base: window.BitStream.twemojiBase() || undefined
-        });
-        container.querySelectorAll('img.emoji').forEach(window.BitStream.emojiFallback);
-    }
-
     function parseTimelineCards(container) {
         const root = container || document;
         const targets = Array.from(root.querySelectorAll('.bit-card:not([data-emoji-parsed])'));
@@ -265,7 +234,7 @@
         }
         targets.forEach(card => {
             card.setAttribute('data-emoji-parsed', 'true');
-            parseEmojis(card);
+            window.BitStream.parseEmojis(card);
         });
     }
 
@@ -613,10 +582,9 @@
             initImageDownloadProtection();
             cleanupUrlParams();
             parseTimelineCards();
-            document.querySelectorAll('.bitstream-emotion-list, .bitstream-feed-sidebar-panel-emotions, .bs-search-section').forEach(el => parseEmojis(el));
+            document.querySelectorAll('.bitstream-emotion-list, .bitstream-feed-sidebar-panel-emotions, .bs-search-section').forEach(el => window.BitStream.parseEmojis(el));
         },
         showDeleteConfirmation: showDeleteConfirmation,
-        showDiscardConfirmation: showDiscardConfirmation,
-        parseEmojis: parseEmojis
+        showDiscardConfirmation: showDiscardConfirmation
     };
 })();

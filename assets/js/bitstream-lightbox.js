@@ -221,7 +221,7 @@
         nextBtn.style.display = hasMultiple ? 'flex' : 'none';
 
         // Parse emojis in counter/stage if custom emoji titles are present
-        window.BitStream.Timeline.parseEmojis(stage);
+        window.BitStream.parseEmojis(stage);
     }
 
     function prevLightboxItem() {

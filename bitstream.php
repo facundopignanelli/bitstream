@@ -81,7 +81,7 @@ class BitStream_Plugin
      * ADMIN_SCRIPTS. Handles: see script_handle() (e.g. bitstream-timeline, bitstream-composer-edit).
      * tools/build/assets.mjs bundles each list (keep them one-line lists).
      */
-    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
+    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-emoji.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
     const WRITER_SCRIPTS = ['assets/js/bitstream-cropper.js', 'assets/js/bitstream-uploader.js', 'assets/js/bitstream-editor.js', 'assets/js/composer/composer-edit.js', 'assets/js/composer/composer-emoji-picker.js', 'assets/js/composer/composer-moods.js', 'assets/js/composer/composer-link.js', 'assets/js/composer/composer-media.js', 'assets/js/composer/composer-lists.js', 'assets/js/composer/composer-share.js', 'assets/js/composer/composer-submit.js', 'assets/js/bitstream-composer.js'];
     const ADMIN_SCRIPTS = ['assets/js/settings/settings-icon-picker.js', 'assets/js/settings/settings-mapping-list.js', 'assets/js/bitstream-settings.js', 'assets/js/bitstream-colors-settings.js'];
 
@@ -122,9 +122,6 @@ class BitStream_Plugin
      */
     public function register_global_assets()
     {
-        // Twemoji script is bundled; its emoji images load from WordPress's own copy, pinned (see bitstream_vendor('twemoji', 'assets_base')).
-        wp_register_script('bitstream-twemoji', BITSTREAM_PLUGIN_URL . 'assets/vendor/twemoji/twemoji.min.js', [], bitstream_vendor('twemoji'), true);
-
         // Font Awesome: the site's own (official Font Awesome plugin, incl. Pro/Kits) when available, else the bundled copy.
         // Prefixed handle avoids clashing with themes/plugins registering 'font-awesome'. See includes/class-font-awesome.php.
         BitStream_Font_Awesome::register_style();
@@ -150,20 +147,35 @@ class BitStream_Plugin
             }
             wp_register_style('bitstream-css', false, array_merge(['bitstream-font-awesome', 'bitstream-embeds'], $style_parts), BITSTREAM_VERSION);
         }
+        // The emoji font. Here rather than in a CSS file, for its versioned address.
+        wp_add_inline_style('bitstream-css', self::emoji_font_css());
 
         // Scripts: `bitstream-js` (bitstream.js, after the other reading scripts), then
         // `bitstream-writer` and `bitstream-admin` (enqueued with it by enqueue_role_scripts()).
         if ($bundles) {
-            self::register_bundle_script('bitstream-js', 'bitstream-reader.min.js', ['bitstream-twemoji']);
+            self::register_bundle_script('bitstream-js', 'bitstream-reader.min.js', []);
             self::register_bundle_script('bitstream-writer', 'bitstream-writer.min.js', ['bitstream-js']);
             self::register_bundle_script('bitstream-admin', 'bitstream-admin.min.js', ['bitstream-js', 'bitstream-writer']);
         } else {
-            $last = self::register_script_chain(self::READER_SCRIPTS, ['bitstream-twemoji']);
+            $last = self::register_script_chain(self::READER_SCRIPTS, []);
             $last = self::register_script_chain(self::WRITER_SCRIPTS, [$last]);
             wp_register_script('bitstream-writer', false, [$last], BITSTREAM_VERSION, true);
             $last = self::register_script_chain(self::ADMIN_SCRIPTS, ['bitstream-writer']);
             wp_register_script('bitstream-admin', false, [$last], BITSTREAM_VERSION, true);
         }
+    }
+
+    /**
+     * The bundled Twemoji font under two names: "BitStream Twemoji" for `.bitstream-emoji`
+     * (card-text.css), and "BitStream Twemoji Text" for text that is being typed (bitstream-editor.js),
+     * limited to emoji so that digits, "#", "*" and symbols such as "©" keep the theme's font.
+     */
+    private static function emoji_font_css()
+    {
+        $src = 'src:url("' . esc_url_raw(bitstream_vendor_url('twemoji', 'twemoji.woff2')) . '") format("woff2");font-display:block';
+        $emoji = 'U+200D,U+203C,U+2049,U+20E3,U+2139,U+2194-21AA,U+231A-23FF,U+24C2,U+25AA-25FE,U+2600-265E,U+2660-27BF,U+2934-2935,U+2B05-2B55,U+3030,U+303D,U+3297,U+3299,U+FE0F,U+1F000-1FAFF,U+E0020-E007F';
+        return '@font-face{font-family:"BitStream Twemoji";' . $src . '}'
+            . '@font-face{font-family:"BitStream Twemoji Text";' . $src . ';unicode-range:' . $emoji . '}';
     }
 
     /**

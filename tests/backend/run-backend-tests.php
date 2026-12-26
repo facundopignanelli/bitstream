@@ -455,14 +455,20 @@ foreach ($vendor_libs as $id => $lib) {
         assert_test("assets/vendor/{$id}/ contains {$src}", !empty($target));
     }
 }
-$tw_base = bitstream_vendor('twemoji', 'assets_base');
-assert_test("Twemoji image base is pinned to an exact release", (bool) preg_match('#^https://s\.w\.org/images/core/emoji/\d+\.\d+\.\d+/$#', $tw_base), 'Found: ' . $tw_base);
+do_action('wp_enqueue_scripts');
+$tw_face = implode('', (array) wp_styles()->get_data('bitstream-css', 'after'));
+assert_test("The Twemoji font is served by the plugin, with its version in the address", strpos($tw_face, bitstream_vendor_url('twemoji', 'twemoji.woff2')) !== false, $tw_face);
+$tw_hits = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(BITSTREAM_PLUGIN_PATH . 'includes', FilesystemIterator::SKIP_DOTS)) as $tw_f) {
+    if (strpos((string) file_get_contents($tw_f->getPathname()), 's.w.org') !== false) { $tw_hits[] = $tw_f->getFilename(); }
+}
+assert_test("Emoji are not loaded from another site", $tw_hits === [], implode(', ', $tw_hits));
 $emoji = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/vendor/emoji-data/emoji.json'), true);
 assert_test("Trimmed emoji data is present and valid JSON", is_array($emoji) && count($emoji) > 1500, 'Count: ' . (is_array($emoji) ? count($emoji) : 'invalid'));
 $fa_icons = json_decode(file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/vendor/fontawesome/icons.json'), true);
 assert_test("Font Awesome icon catalogue lists solid, regular and brands icons", is_array($fa_icons) && !empty($fa_icons['solid']) && !empty($fa_icons['regular']) && !empty($fa_icons['brands']));
 $localized = BitStream_Client_Data::get_localized_data();
-assert_test("Localized data exposes vendor URLs", isset($localized['vendor']['twemoji_base'], $localized['vendor']['emoji_data'], $localized['vendor']['fa_icons'], $localized['vendor']['html_to_image']));
+assert_test("Localized data exposes vendor URLs", isset($localized['vendor']['emoji_data'], $localized['vendor']['fa_icons'], $localized['vendor']['html_to_image']));
 echo "\n";
 
 // -----------------------------------------------------------------------------

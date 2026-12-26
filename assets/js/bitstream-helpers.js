@@ -12,8 +12,6 @@
  *                                          (viewport coordinates), kept on screen.
  * - BitStream.onDismiss(el, close, opts)   call close() on a press outside el or on Escape;
  *                                          returns a function that stops listening.
- * - BitStream.twemojiBase()                base URL of the pinned Twemoji image release.
- * - BitStream.emojiFallback(img)           show the emoji as text if its Twemoji image fails.
  * - BitStream.applyMediaDeterrents(scope)  no download / picture-in-picture buttons on videos and
  *                                          no dragging images out, inside scope (default document).
  * - BitStream.escapeHtml(str)              escape text for use in HTML or an attribute value.
@@ -220,25 +218,6 @@
             document.removeEventListener('pointerdown', onPointer, true);
             document.removeEventListener('keydown', onKey);
         };
-    };
-
-    window.BitStream.twemojiBase = function () {
-        const ajax = window.bitstream_ajax;
-        return (ajax && ajax.vendor && ajax.vendor.twemoji_base)
-            || (typeof window.twemoji !== 'undefined' && window.twemoji.base) || '';
-    };
-
-    window.BitStream.emojiFallback = function (img) {
-        if (!img || img.dataset.hasErrorListener) return;
-        img.dataset.hasErrorListener = 'true';
-        img.addEventListener('error', function () {
-            const alt = img.getAttribute('alt');
-            if (!alt) return;
-            const span = document.createElement('span');
-            span.className = 'bitstream-native-emoji';
-            span.textContent = alt;
-            img.replaceWith(span);
-        });
     };
 
     window.BitStream.applyMediaDeterrents = function (scope) {

@@ -5,6 +5,8 @@ import { expect, Locator, Page } from '@playwright/test';
  * so test bits do not pile up on the site.
  */
 export async function deleteBit(page: Page, card: Locator) {
+  // After a save the page has just reloaded: its buttons work once the scripts have run.
+  await page.waitForLoadState('load');
   await card.locator('.bit-delete').click();
   const reloaded = page.waitForEvent('load', { timeout: 15000 });
   await page.locator('.bitstream-composer-modal-confirm.is-delete').click();

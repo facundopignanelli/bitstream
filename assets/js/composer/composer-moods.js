@@ -368,7 +368,7 @@
                 reactionsList.appendChild(btn);
             });
 
-            window.BitStream.Timeline.parseEmojis(reactionsList);
+            window.BitStream.parseEmojis(reactionsList);
         }
 
         function reorderMoods(fromIdx, toIdx) {
@@ -414,6 +414,7 @@
         const moodCreator = ctx.moodModal ? ctx.moodModal.querySelector('#bitstream-mood-creator') : null;
         const moodReactionsBar = ctx.moodModal ? ctx.moodModal.querySelector('.bitstream-mood-reactions-bar') : null;
         const creatorEmojiTrigger = ctx.moodModal ? ctx.moodModal.querySelector('#bitstream-mood-creator-emoji-trigger') : null;
+        window.BitStream.parseEmojis(creatorEmojiTrigger);
         const creatorEmojiInput = ctx.moodModal ? ctx.moodModal.querySelector('#bitstream-mood-custom-emoji') : null;
         const creatorEmotionInput = ctx.moodModal ? ctx.moodModal.querySelector('#bitstream-mood-custom-emotion') : null;
         const creatorConfirmBtn = ctx.moodModal ? ctx.moodModal.querySelector('#bitstream-mood-creator-confirm') : null;
@@ -440,7 +441,7 @@
             if (creatorEmojiInput) creatorEmojiInput.value = mood.emoji;
             if (creatorEmojiTrigger) {
                 creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${window.BitStream.escapeHtml(mood.emoji)}</span>`;
-                window.BitStream.Timeline.parseEmojis(creatorEmojiTrigger);
+                window.BitStream.parseEmojis(creatorEmojiTrigger);
             }
             if (creatorEmotionInput) {
                 creatorEmotionInput.value = mood.emotion;
@@ -475,7 +476,7 @@
                     if (creatorEmojiInput && creatorEmojiTrigger) {
                         creatorEmojiInput.value = '😊';
                         creatorEmojiTrigger.innerHTML = '<span class="bs-creator-emoji-val">😊</span>';
-                        window.BitStream.Timeline.parseEmojis(creatorEmojiTrigger);
+                        window.BitStream.parseEmojis(creatorEmojiTrigger);
                     }
                 }
             });
@@ -497,7 +498,7 @@
                 moodEmojiPicker.open(creatorEmojiTrigger, (emoji) => {
                     if (creatorEmojiInput) creatorEmojiInput.value = emoji;
                     creatorEmojiTrigger.innerHTML = `<span class="bs-creator-emoji-val">${window.BitStream.escapeHtml(emoji)}</span>`;
-                    window.BitStream.Timeline.parseEmojis(creatorEmojiTrigger);
+                    window.BitStream.parseEmojis(creatorEmojiTrigger);
                 });
             });
         }

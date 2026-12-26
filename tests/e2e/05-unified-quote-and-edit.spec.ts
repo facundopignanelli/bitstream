@@ -55,7 +55,8 @@ test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
     const submitBtn = page.locator('.bitstream-composer-submit');
     await expect(submitBtn).toContainText(/Update Bit/i);
 
-    // 5. Update content
+    // 5. Update content, once the bit's text has loaded into the composer
+    await expect(editor).toContainText(initialText);
     await editor.click();
     await page.evaluate(() => {
       const ed = document.querySelector('#bitstream-quick-bit-content');

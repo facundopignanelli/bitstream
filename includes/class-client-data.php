@@ -55,7 +55,6 @@ class BitStream_Client_Data
             'media_types'        => BitStream_Media::media_types_by_extension(),
             'is_logged_in'       => is_user_logged_in(),
             'vendor'             => [
-                'twemoji_base'  => bitstream_vendor('twemoji', 'assets_base'),
                 'emoji_data'    => bitstream_vendor_url('emoji-data', 'emoji.json'),
                 'fa_icons'      => bitstream_vendor_url('fontawesome', 'icons.json'),
                 'html_to_image' => bitstream_vendor_url('html-to-image', 'html-to-image.js'),

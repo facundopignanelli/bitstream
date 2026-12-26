@@ -57,34 +57,6 @@
                 return String.fromCodePoint(...unified.split('-').map(cp => parseInt(cp, 16)));
             }
 
-            // Pinned Twemoji image release (vendor-manifest).
-            const TWEMOJI_BASE = window.BitStream.twemojiBase() + 'svg/';
-
-            // Twemoji's file-name rule: no leading zeros; U+FE0F dropped unless the sequence has a ZWJ (200D).
-            // Keep in sync with twemojiFileName() in tools/vendor/sync.mjs.
-            function twemojiFileName(unified) {
-                let cps = unified.toLowerCase().split('-').map(c => c.replace(/^0+(?=.)/, ''));
-                if (!cps.includes('200d')) cps = cps.filter(c => c !== 'fe0f');
-                return cps.join('-');
-            }
-
-            function unifiedToTwemojiUrl(unified) {
-                return TWEMOJI_BASE + twemojiFileName(unified) + '.svg';
-            }
-
-            function createEmojiImg(unified, char) {
-                const img = document.createElement('img');
-                img.className = 'emoji';
-                img.draggable = false;
-                img.alt = char;
-                img.style.opacity = '0';
-                img.src = unifiedToTwemojiUrl(unified);
-                img.loading = 'lazy';
-                img.addEventListener('load', () => { img.style.opacity = ''; });
-                window.BitStream.emojiFallback(img);
-                return img;
-            }
-
             function getBsRecentEmoji() {
                 try { return JSON.parse(localStorage.getItem('bitstream_recent_emoji') || '[]'); }
                 catch { return []; }
@@ -109,7 +81,7 @@
                 if (_emojiDataPromise) return _emojiDataPromise;
 
                 // Bundled, trimmed emoji-datasource build (assets/vendor/emoji-data) containing only emoji
-                // that have an image in the pinned Twemoji release, so picker and images never drift apart.
+                // the bundled Twemoji font can draw, so picker and font never drift apart.
                 const dataUrl = (window.bitstream_ajax && bitstream_ajax.vendor && bitstream_ajax.vendor.emoji_data)
                     || ((window.bitstream_ajax && bitstream_ajax.plugin_url ? bitstream_ajax.plugin_url : '/wp-content/plugins/bitstream/') + 'assets/vendor/emoji-data/emoji.json');
 
@@ -149,7 +121,7 @@
                 const tabsHtml = [
                     `<button type="button" class="bs-emoji-tab" data-category="recent" title="Recently used"><i class="fa-solid fa-clock-rotate-left"></i></button>`,
                     ...CATEGORY_ORDER.map(cat =>
-                        `<button type="button" class="bs-emoji-tab" data-category="${cat}" title="${cat}"><img class="emoji" draggable="false" alt="${unifiedToChar(CATEGORY_ICONS[cat])}" src="${unifiedToTwemojiUrl(CATEGORY_ICONS[cat])}" loading="lazy"></button>`
+                        `<button type="button" class="bs-emoji-tab" data-category="${cat}" title="${cat}">${window.BitStream.emojiSpan(unifiedToChar(CATEGORY_ICONS[cat])).outerHTML}</button>`
                     )
                 ].join('');
 
@@ -206,8 +178,6 @@
                 let _stopDismiss = null;
                 let _searchTimeout = null;
 
-                // Tab icons are rendered as direct <img> tags, no twemoji parse needed
-
                 function updateToneToggle() {
                     const tone = getBsEmojiTone();
                     const found = TONE_COLORS.find(t => t.tone === tone) || TONE_COLORS[0];
@@ -255,7 +225,7 @@
                     if (entry.skin_variations && Object.keys(entry.skin_variations).length) {
                         btn.dataset.hasTones = '1';
                     }
-                    btn.appendChild(createEmojiImg(entry.unified, char));
+                    btn.appendChild(window.BitStream.emojiSpan(char));
                     return btn;
                 }
 

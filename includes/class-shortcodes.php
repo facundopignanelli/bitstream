@@ -160,6 +160,11 @@ class BitStream_Shortcodes
         if (is_admin() || !self::is_bitstream_request()) {
             return;
         }
+        // In browsers without the newest emoji, WordPress's emoji script swaps emoji for images while
+        // you type, which moves the cursor in the composer. BitStream draws emoji with its own font.
+        if (BitStream_Plugin::is_writer()) {
+            remove_action('wp_head', 'print_emoji_detection_script', 7);
+        }
 
         wp_enqueue_style('bitstream-css');
         wp_enqueue_script('bitstream-js');
