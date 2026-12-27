@@ -33,13 +33,13 @@
         justify-self: end;
         display: inline-flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.95rem;
+        gap: calc(0.5 * var(--bitstream-rem));
+        padding: calc(0.5 * var(--bitstream-rem)) calc(0.95 * var(--bitstream-rem));
         border: 1px solid var(--bitstream-border);
         border-radius: 999px;
         background: var(--bitstream-surface);
         color: var(--bitstream-text-secondary);
-        font-size: 0.88rem;
+        font-size: calc(0.88 * var(--bitstream-rem));
         font-weight: 600;
         cursor: pointer;
     }

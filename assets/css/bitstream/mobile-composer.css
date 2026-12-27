@@ -113,7 +113,7 @@
         display: flex !important;
         align-items: center;
         justify-content: space-between;
-        padding: 1rem 1.4rem;
+        padding: var(--bitstream-rem) calc(1.4 * var(--bitstream-rem));
         border-bottom: 1px solid var(--bitstream-border-subtle);
         position: sticky;
         top: 0;
@@ -124,7 +124,7 @@
     }
 
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body {
-        padding: 1rem 1.4rem calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+        padding: var(--bitstream-rem) calc(1.4 * var(--bitstream-rem)) calc(var(--bitstream-rem) + env(safe-area-inset-bottom, 0px)) !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch !important;
         flex: 1 1 auto !important;
@@ -144,7 +144,7 @@
         display: none;
         align-items: center;
         justify-content: center;
-        padding: 1rem !important;
+        padding: var(--bitstream-rem) !important;
         box-sizing: border-box;
         background: transparent;
     }
@@ -173,7 +173,7 @@
         max-width: 480px !important;
         height: auto !important;
         /* Cap at the available viewport above the bottom nav, minus 1rem breathing room */
-        max-height: calc(100svh - 56px - env(safe-area-inset-bottom) - 1rem) !important;
+        max-height: calc(100svh - 56px - env(safe-area-inset-bottom) - var(--bitstream-rem)) !important;
         border-radius: 20px !important;
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18) !important;
         display: flex !important;
@@ -247,7 +247,7 @@
         min-height: 0 !important;
         display: flex !important;
         flex-direction: column !important;
-        gap: 0.65rem !important;
+        gap: calc(0.65 * var(--bitstream-rem)) !important;
     }
 
     /* flex: 0 1 160px — starts at 160px, grows as user types (via JS flex-basis), and shrinks to 80px if previews are added. */
@@ -311,18 +311,18 @@
     /* ── Sticky bottom bar: actions row + status + submit button pinned at the scroll viewport bottom ── */
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-bottom-bar {
         position: sticky !important;
-        bottom: -1rem !important;
-        bottom: calc(-1rem - env(safe-area-inset-bottom, 0px)) !important;
+        bottom: calc(-1 * var(--bitstream-rem)) !important;
+        bottom: calc(calc(-1 * var(--bitstream-rem)) - env(safe-area-inset-bottom, 0px)) !important;
         z-index: 2 !important;
         background: var(--bitstream-surface) !important;
         flex-shrink: 0 !important;
         margin-top: auto !important;
-        padding-top: 0.5rem !important;
-        padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+        padding-top: calc(0.5 * var(--bitstream-rem)) !important;
+        padding-bottom: calc(var(--bitstream-rem) + env(safe-area-inset-bottom, 0px)) !important;
         border-top: 1px solid var(--bitstream-border-subtle) !important;
         display: flex !important;
         flex-direction: column !important;
-        gap: 0.45rem !important;
+        gap: calc(0.45 * var(--bitstream-rem)) !important;
     }
 
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bitstream-composer-actions-row {
@@ -376,7 +376,7 @@
 
 .bitstream-composer-modal-share-image .bitstream-composer-modal-footer i,
 .bitstream-composer-modal-share-image .bitstream-composer-modal-footer svg.svg-inline--fa {
-    margin-right: 0.4rem;
+    margin-right: calc(0.4 * var(--bitstream-rem));
 }
 
 .bitstream-composer-modal-confirm.is-delete {
@@ -397,7 +397,7 @@
 /* BitStream.confirm(): message and the optional "Save Draft" choice */
 .bitstream-confirm-message {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: calc(0.95 * var(--bitstream-rem));
     color: var(--bitstream-text-secondary);
     line-height: 1.5;
 }

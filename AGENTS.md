@@ -41,6 +41,9 @@ Repository-wide instructions for BitStream work in this workspace.
 - Dark mode is tokens only: `includes/class-colors.php` prints the dark token set according to Settings → Personalisation → Appearance. Do not add `body.dark-mode`, `.dark-theme` or `@media (prefers-color-scheme: dark)` rules; if a component needs a new colour, add a token (light value in `bitstream-colors.css`, dark value in `BitStream_Colors::dark_tokens()`). Dark mode is a black page with dark grey (`#1c1c1e`) cards and must never redefine the accent tokens. Only always-dark UI (lightbox, media overlays, tooltips, toasts) may use literal colours.
 - Where a literal colour is required (PWA manifest, `<meta name="theme-color">`, html-to-image), use `BitStream_Colors::get_accent_hex()` or read the computed token.
 
+## Sizes
+- Never write a plain `rem` in BitStream CSS: use `calc(N * var(--bitstream-rem))` (`var(--bitstream-rem)` for 1). Some themes set `html { font-size: 62.5% }`, which would shrink BitStream's text to 10px. Sizes given in `rem` below mean this unit.
+
 ## Modal design system
 All modals in BitStream use a single unified design. **Always use `bitstream-composer-modal-*` classes** for new modals — do not invent new modal class names.
 

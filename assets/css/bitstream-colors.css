@@ -62,6 +62,12 @@
     --bitstream-badge-quote-border: #e9d5ff;
 }
 
+/* Size unit. BitStream's sizes are multiples of this, never plain rem: some themes make 1rem 10px
+   (`html { font-size: 62.5% }`). A larger rem (theme or reader) still makes BitStream larger. */
+:root {
+    --bitstream-rem: max(1rem, 16px);
+}
+
 /*
  * Derived tokens. They are declared again on every element that can receive the dark palette (the theme
  * dark-mode classes and the visitor's More-menu choice below), because custom properties resolve var()

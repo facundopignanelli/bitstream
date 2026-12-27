@@ -3106,13 +3106,15 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 get_post_meta($un_bit, '_bitstream_share_image_url', true); // now in WordPress's meta cache
 include BITSTREAM_PLUGIN_PATH . 'uninstall.php';
+// Before the cache is emptied: visits to the site, where the plugin is still active, schedule them again.
+$un_left = array_filter(array_merge(...array_map('array_keys', array_filter((array) _get_cron_array(), 'is_array'))) ?: [], static function ($hook) { return strpos($hook, 'bitstream') === 0; });
 $un_cached_share_url = get_post_meta($un_bit, '_bitstream_share_image_url', true);
 wp_cache_flush();
 
 assert_test("Uninstall: BitStream's options and transients are removed", get_option('bitstream_uninstall_probe') === false && get_transient('bitstream_uninstall_probe') === false && get_option('bitstream_rebit_mappings') === false && get_option('rewrite_rules') === false);
 assert_test("Uninstall: other plugins' options and user meta are kept", get_option('bitstreamer_uninstall_probe') === 'keep' && get_user_meta($un_user, 'bitstreamer_probe', true) === 'keep');
 assert_test("Uninstall: per-user data (moods) is removed", get_user_meta($un_user, '_bitstream_custom_moods', true) === '');
-assert_test("Uninstall: scheduled events are removed", !wp_next_scheduled('bitstream_send_push_notifications_job', [$un_bit]) && !wp_next_scheduled('bitstream_weekly_media_cleanup_event') && !wp_next_scheduled(BitStream_Embeds::SWEEP_HOOK));
+assert_test("Uninstall: scheduled events are removed", !$un_left, 'Left: ' . implode(', ', $un_left));
 assert_test("Uninstall: unfinished uploads and cached share images are deleted, with their folders", !file_exists($un_base . 'bitstream-chunks') && !file_exists($un_base . 'bitstream-shares') && get_post_meta($un_bit, '_bitstream_share_image_url', true) === '');
 assert_test("Clearing share images also clears WordPress's meta cache (sites with an object cache)", $un_cached_share_url === '', (string) $un_cached_share_url);
 assert_test("Uninstall: other folders in uploads are left alone", is_dir($un_base . 'bitstream-uninstall-neighbour-' . $un_suffix));
@@ -3253,6 +3255,11 @@ $tc_script = static function ($mark, $page) {
     return $out;
 };
 assert_test("Theme fit: buttons are marked only when the theme needs it, and only on BitStream pages", strpos($tc_script(true, true), 'has-background') !== false && $tc_script(false, true) === '' && $tc_script(true, false) === '');
+$tc_rem = array_filter(array_merge(glob(BITSTREAM_PLUGIN_PATH . 'assets/css/*.css'), glob(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream/*.css')), static function ($file) {
+    $css = str_replace('--bitstream-rem: max(1rem, 16px);', '', preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents($file)));
+    return (bool) preg_match('/\d+rem\b/', $css);
+});
+assert_test("Theme fit: no stylesheet uses a plain rem, which some themes shrink", !$tc_rem, implode(', ', array_map('basename', $tc_rem)));
 $tc_feed = do_shortcode('[bitstream]');
 assert_test("Theme fit: the feed asks for the theme's wide width and is measured before it is painted", strpos($tc_feed, 'class="bitstream-feed-layout alignwide" data-three-column-min="' . BitStream_Theme_Compat::THREE_COLUMN_MIN_WIDTH . '"><script') !== false);
 echo "\n";

@@ -56,7 +56,7 @@
         padding: 0;
         cursor: pointer;
         color: var(--bitstream-text-muted);
-        font-size: 0.65rem;
+        font-size: calc(0.65 * var(--bitstream-rem));
         font-weight: 500;
         letter-spacing: 0.01em;
         -webkit-tap-highlight-color: transparent;
@@ -66,7 +66,7 @@
 
     .bitstream-bottom-nav-btn i,
     .bitstream-bottom-nav-btn svg.svg-inline--fa {
-        font-size: 1.2rem;
+        font-size: calc(1.2 * var(--bitstream-rem));
         line-height: 1;
     }
 
@@ -120,7 +120,7 @@
 
     .bitstream-compose-fab i,
     .bitstream-compose-fab svg.svg-inline--fa {
-        font-size: 1.25rem;
+        font-size: calc(1.25 * var(--bitstream-rem));
         line-height: 1;
         margin: 0;
         padding: 0;
@@ -176,7 +176,7 @@
     }
 
     .bitstream-feed-layout {
-        padding-bottom: 1rem;
+        padding-bottom: var(--bitstream-rem);
     }
 
     /* ── MOBILE SCREENS (full-height above nav bar) ────────────────────────── */
@@ -203,14 +203,14 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 1rem 1.25rem;
+        padding: var(--bitstream-rem) calc(1.25 * var(--bitstream-rem));
         border-bottom: 1px solid var(--bitstream-border-subtle);
         flex-shrink: 0;
     }
 
     .bitstream-mobile-screen-header h2 {
         margin: 0;
-        font-size: 1.1rem;
+        font-size: calc(1.1 * var(--bitstream-rem));
         font-weight: 700;
         color: var(--bitstream-accent);
     }
@@ -218,7 +218,7 @@
     .bitstream-mobile-screen-body {
         flex: 1;
         overflow-y: auto;
-        padding: 1rem 1.25rem;
+        padding: var(--bitstream-rem) calc(1.25 * var(--bitstream-rem));
         overscroll-behavior: contain;
     }
 
@@ -264,7 +264,7 @@
         height: 4px;
         background: var(--bitstream-surface-strong);
         border-radius: 2px;
-        margin: 0.65rem auto 0;
+        margin: calc(0.65 * var(--bitstream-rem)) auto 0;
         flex-shrink: 0;
     }
 
@@ -272,14 +272,14 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0.65rem 1.25rem 0.65rem;
+        padding: calc(0.65 * var(--bitstream-rem)) calc(1.25 * var(--bitstream-rem)) calc(0.65 * var(--bitstream-rem));
         border-bottom: 1px solid var(--bitstream-border-subtle);
         flex-shrink: 0;
     }
 
     .bitstream-bottom-sheet-header h2 {
         margin: 0;
-        font-size: 1rem;
+        font-size: var(--bitstream-rem);
         font-weight: 700;
         color: var(--bitstream-accent);
     }
@@ -290,8 +290,8 @@
         border: none;
         cursor: pointer;
         color: var(--bitstream-text-muted);
-        font-size: 1.2rem;
-        padding: 0.25rem;
+        font-size: calc(1.2 * var(--bitstream-rem));
+        padding: calc(0.25 * var(--bitstream-rem));
         display: flex;
         align-items: center;
         justify-content: center;
@@ -302,7 +302,7 @@
     .bitstream-bottom-sheet-body {
         flex: 1;
         overflow-y: auto;
-        padding: 0.75rem 1.25rem 1rem;
+        padding: calc(0.75 * var(--bitstream-rem)) calc(1.25 * var(--bitstream-rem)) var(--bitstream-rem);
         overscroll-behavior: contain;
     }
 
@@ -310,11 +310,11 @@
     .bs-more-row {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        padding: 0.8rem 0;
+        gap: calc(0.75 * var(--bitstream-rem));
+        padding: calc(0.8 * var(--bitstream-rem)) 0;
         color: var(--bitstream-text-secondary);
         text-decoration: none;
-        font-size: 0.95rem;
+        font-size: calc(0.95 * var(--bitstream-rem));
         border-bottom: 1px solid var(--bitstream-border-subtle);
         -webkit-tap-highlight-color: transparent;
     }
@@ -325,14 +325,14 @@
 
     .bs-more-row i,
     .bs-more-row svg.svg-inline--fa {
-        width: 1.25rem;
+        width: calc(1.25 * var(--bitstream-rem));
         text-align: center;
         color: var(--bitstream-accent);
-        font-size: 1rem;
+        font-size: var(--bitstream-rem);
     }
 
     .bs-more-section {
-        margin-top: 1rem;
+        margin-top: var(--bitstream-rem);
     }
 
     .bs-more-section:first-child {
@@ -340,12 +340,12 @@
     }
 
     .bs-more-section-title {
-        font-size: 0.75rem;
+        font-size: calc(0.75 * var(--bitstream-rem));
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.06em;
         color: var(--bitstream-text-subtle);
-        margin: 0 0 0.5rem;
+        margin: 0 0 calc(0.5 * var(--bitstream-rem));
     }
 
     /* ==========================================================================
@@ -353,7 +353,7 @@
    ========================================================================== */
 /* Search screen sections */
     .bs-search-section {
-        margin-bottom: 1.25rem;
+        margin-bottom: calc(1.25 * var(--bitstream-rem));
     }
 
     .bs-search-section:last-child {
@@ -361,19 +361,19 @@
     }
 
     .bs-search-section-title {
-        font-size: 0.75rem;
+        font-size: calc(0.75 * var(--bitstream-rem));
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.06em;
         color: var(--bitstream-text-subtle);
-        margin: 0 0 0.6rem;
+        margin: 0 0 calc(0.6 * var(--bitstream-rem));
     }
 }
 
 .bitstream-filter-search {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.6rem;
+    gap: calc(0.6 * var(--bitstream-rem));
     margin-bottom: 0;
 }
 
@@ -381,17 +381,17 @@
     width: 100%;
     border: 1px solid var(--bitstream-border-strong);
     border-radius: 12px;
-    padding: 0.5rem 0.65rem;
+    padding: calc(0.5 * var(--bitstream-rem)) calc(0.65 * var(--bitstream-rem));
     box-sizing: border-box;
     font-family: inherit;
-    font-size: 0.88rem;
+    font-size: calc(0.88 * var(--bitstream-rem));
 }
 
 .bitstream-filter-search button {
     border: none;
     border-radius: 12px;
-    padding: 0.45rem 0.7rem;
-    margin-top: 0.1rem;
+    padding: calc(0.45 * var(--bitstream-rem)) calc(0.7 * var(--bitstream-rem));
+    margin-top: calc(0.1 * var(--bitstream-rem));
     background: var(--bitstream-accent);
     color: var(--bitstream-accent-contrast);
     font-weight: 600;
@@ -402,11 +402,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.55rem;
+    gap: calc(0.55 * var(--bitstream-rem));
     text-decoration: none;
     color: var(--bitstream-accent-ink);
-    font-size: 0.88rem;
-    padding: 0.4rem 0.5rem;
+    font-size: calc(0.88 * var(--bitstream-rem));
+    padding: calc(0.4 * var(--bitstream-rem)) calc(0.5 * var(--bitstream-rem));
     border-radius: 10px;
 }
 
@@ -422,13 +422,13 @@
 
 .bitstream-quick-action-link {
     justify-content: flex-start;
-    gap: 0.5rem;
+    gap: calc(0.5 * var(--bitstream-rem));
 }
 
 .bitstream-quick-action-link i,
 .bitstream-quick-action-link svg.svg-inline--fa {
     color: var(--bitstream-accent);
-    width: 1rem;
+    width: var(--bitstream-rem);
     text-align: center;
 }
 
@@ -443,7 +443,7 @@
 }
 
 .bitstream-archive-year {
-    margin-top: 0.45rem;
+    margin-top: calc(0.45 * var(--bitstream-rem));
     border: 1px solid var(--bitstream-accent-border);
     border-radius: 10px;
     background: var(--bitstream-accent-faint);
@@ -454,18 +454,18 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.38rem 0.5rem;
+    gap: calc(0.5 * var(--bitstream-rem));
+    padding: calc(0.38 * var(--bitstream-rem)) calc(0.5 * var(--bitstream-rem));
     cursor: pointer;
     color: var(--bitstream-accent);
-    font-size: 0.87rem;
+    font-size: calc(0.87 * var(--bitstream-rem));
     font-weight: 700;
 }
 
 .bitstream-archive-year-summary::after {
     content: "▾";
     color: var(--bitstream-text-muted);
-    font-size: 0.78rem;
+    font-size: calc(0.78 * var(--bitstream-rem));
     line-height: 1;
     transition: transform 0.2s ease;
 }
@@ -484,28 +484,28 @@
 
 .bitstream-archive-year-count {
     color: var(--bitstream-accent-ink-muted); /* -subtle is too faint for text (under 4.5:1) */
-    font-size: 0.82rem;
+    font-size: calc(0.82 * var(--bitstream-rem));
     font-weight: 600;
 }
 
 .bitstream-archive-months {
-    padding: 0.15rem 0.35rem 0.35rem;
+    padding: calc(0.15 * var(--bitstream-rem)) calc(0.35 * var(--bitstream-rem)) calc(0.35 * var(--bitstream-rem));
 }
 
 .bitstream-archive-months .bitstream-filter-link {
-    font-size: 0.84rem;
-    padding: 0.34rem 0.45rem;
+    font-size: calc(0.84 * var(--bitstream-rem));
+    padding: calc(0.34 * var(--bitstream-rem)) calc(0.45 * var(--bitstream-rem));
 }
 
 .bitstream-feed {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.65rem;
+    gap: calc(0.65 * var(--bitstream-rem));
     align-items: start;
     max-width: 100%;
     margin: 0 auto;
     width: 100%;
-    padding: 0 0 1rem;
+    padding: 0 0 var(--bitstream-rem);
     box-sizing: border-box;
     z-index: 1;
     overflow: visible;
@@ -520,7 +520,7 @@
     content: "";
     display: block;
     clear: both;
-    height: 2rem;
+    height: calc(2 * var(--bitstream-rem));
     /* Add some spacing after the feed */
 }
 
@@ -532,7 +532,7 @@
     margin: 0 auto;
     box-sizing: border-box;
     column-fill: balance;
-    column-gap: 1rem;
+    column-gap: var(--bitstream-rem);
 }
 
 .bitstream-preview-grid .bit-card {
@@ -542,12 +542,12 @@
     break-inside: avoid;
     -webkit-column-break-inside: avoid;
     page-break-inside: avoid;
-    margin-bottom: 1rem !important;
+    margin-bottom: var(--bitstream-rem) !important;
 }
 
 .bitstream-preview-grid .bitstream-quoted-preview,
 .bitstream-preview-grid .bit-rebit-preview {
-    margin-bottom: 1rem;
+    margin-bottom: var(--bitstream-rem);
 }
 
 @media (min-width: 768px) {
@@ -569,7 +569,7 @@
             "left"
             "main"
             "right";
-        gap: 1rem;
+        gap: var(--bitstream-rem);
         align-items: start;
     }
 
@@ -582,7 +582,7 @@
     }
 
     .bitstream-feed {
-        padding: 0 0 1.25rem;
+        padding: 0 0 calc(1.25 * var(--bitstream-rem));
     }
 }
 
@@ -591,7 +591,7 @@
         grid-template-columns: minmax(190px, 240px) minmax(0, 1fr) minmax(170px, 210px);
         grid-template-areas:
             "left main right";
-        gap: 1rem;
+        gap: var(--bitstream-rem);
         align-items: start;
     }
 
@@ -602,7 +602,7 @@
     .bitstream-feed-sidebar-tabs {
         display: flex;
         flex-direction: column;
-        gap: 0.65rem;
+        gap: calc(0.65 * var(--bitstream-rem));
     }
 
     .bitstream-feed-sidebar-column,
@@ -614,7 +614,7 @@
     .bitstream-feed-sidebar-right {
         display: flex;
         flex-direction: column;
-        gap: 1rem;
+        gap: var(--bitstream-rem);
         align-content: start;
     }
 
@@ -635,11 +635,11 @@
     }
 
     .bitstream-feed-sidebar-tabs .bitstream-feed-sidebar-panel+.bitstream-feed-sidebar-panel {
-        margin-top: 1rem;
+        margin-top: var(--bitstream-rem);
     }
 
     .bitstream-feed {
-        padding: 0 0 2rem;
+        padding: 0 0 calc(2 * var(--bitstream-rem));
     }
 }
 
@@ -678,7 +678,7 @@
     color: var(--bitstream-accent);
     border: none;
     border-radius: 0;
-    padding: 0.9rem 1rem;
+    padding: calc(0.9 * var(--bitstream-rem)) var(--bitstream-rem);
 }
 
 /* Boost z-index when comments are open to prevent visual layering issues */

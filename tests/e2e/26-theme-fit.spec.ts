@@ -48,6 +48,18 @@ test.describe('Desktop', () => {
     await expect(settings).toBeHidden();
   });
 
+  test('a theme that shrinks the base font size does not shrink BitStream', async ({ page }) => {
+    await page.goto('/bitstream/', { waitUntil: 'load' });
+    const sizes = () => page.evaluate(() => ['.bit-card-content', '.bitstream-composer-submit', '.bitstream-filter-link', '.bit-card'].map(sel => {
+      const s = getComputedStyle(document.querySelector('.bitstream-feed-layout ' + sel)!);
+      return `${sel} ${s.fontSize} ${s.padding}`;
+    }));
+    await page.addStyleTag({ content: 'html { font-size: 16px !important; } .bit-card { font-size: 16px; }' });
+    const before = await sizes();
+    await page.addStyleTag({ content: 'html { font-size: 62.5% !important; }' });
+    expect(await sizes()).toEqual(before);
+  });
+
   test('Escape closes a dialog when the theme cancels every Escape press', async ({ page }) => {
     // Twenty Twenty does this for its own menus.
     await page.addInitScript(() => document.addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); }));

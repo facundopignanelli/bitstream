@@ -56,12 +56,12 @@
 }
 
 .bitstream-cropper-body {
-    padding: 1.5rem;
+    padding: calc(1.5 * var(--bitstream-rem));
     overflow: auto;
     background: var(--bitstream-surface);
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: calc(1.25 * var(--bitstream-rem));
 }
 
 .bitstream-cropper-stage {
@@ -182,7 +182,7 @@
     align-items: center;
     justify-content: space-between;
     background: var(--bitstream-surface-alt);
-    padding: 0.85rem 1rem;
+    padding: calc(0.85 * var(--bitstream-rem)) var(--bitstream-rem);
     border-radius: 12px;
     border: 1px solid var(--bitstream-border-subtle);
 }
@@ -190,10 +190,10 @@
 .bitstream-cropper-help {
     margin: 0;
     color: var(--bitstream-text-secondary);
-    font-size: 0.85rem;
+    font-size: calc(0.85 * var(--bitstream-rem));
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: calc(0.5 * var(--bitstream-rem));
 }
 
 .bitstream-cropper-help i,
@@ -203,7 +203,7 @@
 
 .bitstream-cropper-size {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: calc(0.85 * var(--bitstream-rem));
     color: var(--bitstream-heading);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -219,8 +219,8 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-composer-status {
-    margin-top: 0.85rem;
-    font-size: 0.95rem;
+    margin-top: calc(0.85 * var(--bitstream-rem));
+    font-size: calc(0.95 * var(--bitstream-rem));
 }
 
 .bitstream-composer-status.is-error {
@@ -233,10 +233,10 @@ body.bitstream-cropper-open {
 
 .bitstream-modal-status {
     margin-top: 0 !important;
-    margin-bottom: 1rem;
-    padding: 0.75rem 1rem;
+    margin-bottom: var(--bitstream-rem);
+    padding: calc(0.75 * var(--bitstream-rem)) var(--bitstream-rem);
     border-radius: 12px;
-    font-size: 0.9rem;
+    font-size: calc(0.9 * var(--bitstream-rem));
     line-height: 1.4;
     display: none;
     box-sizing: border-box;
@@ -259,7 +259,7 @@ body.bitstream-cropper-open {
 .bitstream-scheduled-list {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: calc(0.75 * var(--bitstream-rem));
     width: 100%;
     box-sizing: border-box;
 }
@@ -268,10 +268,10 @@ body.bitstream-cropper-open {
     border: 1.5px solid var(--bitstream-border);
     border-radius: 14px;
     background: var(--bitstream-surface);
-    padding: 0.85rem 1.1rem;
+    padding: calc(0.85 * var(--bitstream-rem)) calc(1.1 * var(--bitstream-rem));
     display: flex;
     justify-content: space-between;
-    gap: 0.85rem;
+    gap: calc(0.85 * var(--bitstream-rem));
     align-items: flex-start;
     box-sizing: border-box;
     max-width: 100%;
@@ -304,7 +304,7 @@ body.bitstream-cropper-open {
 
 .bitstream-scheduled-item p,
 .bitstream-scheduled-item small {
-    margin: 0.25rem 0 0;
+    margin: calc(0.25 * var(--bitstream-rem)) 0 0;
 }
 
 /* Filter empty-state message */
@@ -324,7 +324,7 @@ body.bitstream-cropper-open {
         align-items: center !important;
         justify-content: space-between !important;
         width: 100% !important;
-        margin-bottom: 0.65rem;
+        margin-bottom: calc(0.65 * var(--bitstream-rem));
     }
 }
 
@@ -345,7 +345,7 @@ body.bitstream-cropper-open {
     justify-content: center;
     background: var(--bitstream-accent);
     color: var(--bitstream-accent-contrast);
-    font-size: 0.68rem;
+    font-size: calc(0.68 * var(--bitstream-rem));
     font-weight: 700;
     min-width: 17px;
     height: 17px;
@@ -401,8 +401,8 @@ iframe[src*="youtube-nocookie.com"] {
 
 /* Quoted preview styles */
 .bitstream-quoted-preview {
-    margin-top: 0.9rem;
-    padding: 0.75rem;
+    margin-top: calc(0.9 * var(--bitstream-rem));
+    padding: calc(0.75 * var(--bitstream-rem));
     border-radius: 15px;
     background: var(--bitstream-surface-alt);
     border: 1px solid var(--bitstream-border);
@@ -438,7 +438,7 @@ iframe[src*="youtube-nocookie.com"] {
 }
 
 .bitstream-quoted-preview .bit-card-quoted-nested .bit-card-header {
-    margin-bottom: 0.45rem !important;
+    margin-bottom: calc(0.45 * var(--bitstream-rem)) !important;
 }
 
 .bitstream-quoted-preview .bit-card-quoted-nested .bit-card-footer,
@@ -488,29 +488,30 @@ iframe[src*="youtube-nocookie.com"] {
 @media (max-width: 767px) {
     .bit-card-footer {
         flex-wrap: wrap !important;
-        gap: 0.75rem !important;
+        /* On two rows, the icons' tap areas (card-actions.css) must not overlap. */
+        gap: calc(1.1 * var(--bitstream-rem)) calc(0.75 * var(--bitstream-rem)) !important;
     }
 
     .bit-card-footer-main-actions {
-        gap: 0.5rem !important;
+        gap: calc(0.5 * var(--bitstream-rem)) !important;
     }
 
     .bit-meta {
-        font-size: 0.8rem !important;
+        font-size: calc(0.8 * var(--bitstream-rem)) !important;
     }
 }
 
 /* Ensure proper spacing for single column on very small screens */
 @media (max-width: 480px) {
     .bitstream-feed {
-        padding: 0.25rem;
+        padding: calc(0.25 * var(--bitstream-rem));
         height: auto !important;
     }
 
     .bit-card {
-        padding: 0.75rem !important;
+        padding: calc(0.75 * var(--bitstream-rem)) !important;
         border-radius: 15px !important;
-        margin: 0 0 0.75rem 0 !important;
+        margin: 0 0 calc(0.75 * var(--bitstream-rem)) 0 !important;
         width: 100% !important;
         position: relative !important;
         left: 0 !important;
@@ -539,7 +540,7 @@ iframe[src*="youtube-nocookie.com"] {
 
 .bitstream-hashtag-sidebar-link {
     min-width: 0;
-    gap: 0.35rem;
+    gap: calc(0.35 * var(--bitstream-rem));
 }
 
 .bitstream-hashtag-sidebar-tag {

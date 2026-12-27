@@ -17,16 +17,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: calc(0.45 * var(--bitstream-rem));
     min-height: 44px;
     margin: 0;
-    padding: 0.5rem;
+    padding: calc(0.5 * var(--bitstream-rem));
     border: 0;
     border-radius: 10px;
     background: transparent;
     color: var(--bitstream-text-secondary);
     font: inherit;
-    font-size: 0.9rem;
+    font-size: calc(0.9 * var(--bitstream-rem));
     font-weight: 600;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
@@ -48,8 +48,8 @@
 }
 
 .bitstream-appearance-panel-title {
-    margin: 0 0 0.6rem;
-    font-size: 0.78rem;
+    margin: 0 0 calc(0.6 * var(--bitstream-rem));
+    font-size: calc(0.78 * var(--bitstream-rem));
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -58,7 +58,7 @@
 
 .bitstream-appearance-panel .bs-appearance-option {
     flex-direction: column;
-    gap: 0.25rem;
+    gap: calc(0.25 * var(--bitstream-rem));
     min-height: 52px;
-    font-size: 0.78rem;
+    font-size: calc(0.78 * var(--bitstream-rem));
 }

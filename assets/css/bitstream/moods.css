@@ -44,7 +44,7 @@
     cursor: pointer;
     transition: transform 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.15s ease;
     flex-shrink: 0;
-    font-size: 1.35rem;
+    font-size: calc(1.35 * var(--bitstream-rem));
     line-height: 1;
     color: inherit;
     position: relative;
@@ -108,7 +108,7 @@
     color: var(--bitstream-text-muted);
     cursor: pointer;
     flex-shrink: 0;
-    font-size: 0.85rem;
+    font-size: calc(0.85 * var(--bitstream-rem));
     transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
@@ -146,7 +146,7 @@
 
 /* Edit hint text */
 .bitstream-mood-edit-hint {
-    font-size: 0.72rem;
+    font-size: calc(0.72 * var(--bitstream-rem));
     color: var(--bitstream-text-subtle);
     font-style: italic;
 }
@@ -163,7 +163,7 @@
     border: 1.5px solid var(--bitstream-surface);
     border-radius: 50%;
     color: var(--bitstream-danger-contrast);
-    font-size: 0.6rem;
+    font-size: calc(0.6 * var(--bitstream-rem));
     line-height: 1;
     align-items: center;
     justify-content: center;
@@ -238,7 +238,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.25rem;
+    font-size: calc(1.25 * var(--bitstream-rem));
     cursor: pointer;
     flex-shrink: 0;
     padding: 0;
@@ -262,7 +262,7 @@
     border: 1.5px solid var(--bitstream-border);
     border-radius: 17px;
     padding: 0 12px;
-    font-size: 0.88rem;
+    font-size: calc(0.88 * var(--bitstream-rem));
     background: var(--bitstream-surface-alt);
     outline: none;
     min-width: 140px !important;
@@ -292,7 +292,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 0.85rem;
+    font-size: calc(0.85 * var(--bitstream-rem));
     flex-shrink: 0;
     box-sizing: border-box;
     transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
@@ -314,7 +314,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 0.9rem;
+    font-size: calc(0.9 * var(--bitstream-rem));
     flex-shrink: 0;
     box-sizing: border-box;
     transition: color 0.15s ease;
@@ -329,7 +329,7 @@
     border: 1px solid var(--bitstream-border-subtle);
     border-radius: 12px;
     background: var(--bitstream-surface-alt);
-    padding: 0.55rem 0.85rem;
+    padding: calc(0.55 * var(--bitstream-rem)) calc(0.85 * var(--bitstream-rem));
     box-sizing: border-box;
 }
 
@@ -338,13 +338,13 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0.75rem 0.5rem;
+    padding: calc(0.75 * var(--bitstream-rem)) calc(0.5 * var(--bitstream-rem));
     gap: 4px;
     text-align: center;
 }
 
 .bitstream-composer-preview-mood-emoji {
-    font-size: 2.8rem;
+    font-size: calc(2.8 * var(--bitstream-rem));
     line-height: 1;
     display: flex;
     align-items: center;
@@ -352,11 +352,11 @@
 }
 
 .bitstream-composer-preview-mood-emoji .bitstream-emoji {
-    font-size: 2.8rem;
+    font-size: calc(2.8 * var(--bitstream-rem));
 }
 
 .bitstream-composer-preview-mood-text {
-    font-size: 1.05rem;
+    font-size: calc(1.05 * var(--bitstream-rem));
     font-weight: 500;
     color: var(--bitstream-text-secondary);
 }
