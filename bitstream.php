@@ -645,5 +645,5 @@ function bitstream_plugin_deactivate()
     BitStream_Uninstaller::unschedule_events();
 
     // Flush rewrite rules on deactivation
-    flush_rewrite_rules();
+    delete_option('rewrite_rules'); // rebuilt on the next page load, without BitStream's rules
 }

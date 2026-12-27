@@ -162,7 +162,8 @@ class BitStream_Shortcodes
         }
         // In browsers without the newest emoji, WordPress's emoji script swaps emoji for images while
         // you type, which moves the cursor in the composer. BitStream draws emoji with its own font.
-        if (BitStream_Plugin::is_writer()) {
+        // Before WordPress 6.2 the script also replaces emoji marked to be left alone.
+        if (BitStream_Plugin::is_writer() || version_compare(get_bloginfo('version'), '6.2', '<')) {
             remove_action('wp_head', 'print_emoji_detection_script', 7);
         }
 

@@ -273,11 +273,12 @@ class BitStream_PWA_Manager {
      * Helper to dynamically flush rewrite rules once per version update
      */
     private function maybe_flush_rewrites() {
-        static $flushed_on_request = false;
-        if ($flushed_on_request) {
+        // During 'init' WordPress saves the rules later, once all of them are registered. After that
+        // (plugin activation) it would save them now, half registered and in the wrong order:
+        // bitstream_plugin_activate() saves them itself at the end.
+        if (did_action('wp_loaded')) {
             return;
         }
-        $flushed_on_request = true;
 
         $flushed_version = get_option('bitstream_flushed_version');
         if ($flushed_version !== BITSTREAM_VERSION) {

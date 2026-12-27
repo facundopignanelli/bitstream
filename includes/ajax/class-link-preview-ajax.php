@@ -31,7 +31,7 @@ class BitStream_Link_Preview_Ajax
                 wp_send_json_error('Insufficient permissions.');
             }
 
-            $url = sanitize_url(wp_unslash($_POST['url'] ?? ''));
+            $url = esc_url_raw(wp_unslash($_POST['url'] ?? ''));
             $post_id = intval($_POST['post_id'] ?? 0);
             // Only read or write link data of bits this user can edit.
             if ($post_id > 0 && (get_post_type($post_id) !== 'bit' || !current_user_can('edit_post', $post_id))) {

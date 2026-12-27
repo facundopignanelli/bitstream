@@ -143,7 +143,7 @@ class BitStream_Media
 
         $attachment_id = wp_insert_attachment([
             'post_mime_type' => $mime_type,
-            'post_title'     => sanitize_text_field($title !== '' ? $title : pathinfo($file_path, PATHINFO_FILENAME)),
+            'post_title'     => wp_slash(sanitize_text_field($title !== '' ? $title : pathinfo($file_path, PATHINFO_FILENAME))),
             'post_content'   => '',
             'post_status'    => 'inherit',
         ], $file_path);
@@ -463,7 +463,8 @@ class BitStream_Media
         $used = [];
         $urls = []; // attachment URL => attachment ID
         foreach (array_chunk($ids, 200) as $chunk) {
-            _prime_post_caches($chunk, false, true);
+            _prime_post_caches($chunk, false, false);
+            update_meta_cache('post', $chunk); // also for posts already loaded (WordPress before 6.1 skips them)
             $parents = [];
             foreach ($chunk as $id) {
                 $parent = (int) get_post_field('post_parent', $id);

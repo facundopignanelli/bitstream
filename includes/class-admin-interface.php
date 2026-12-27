@@ -210,7 +210,8 @@ class BitStream_Admin_Interface
         // Uploads younger than the grace period are kept (the author may still be writing the bit).
         $candidates = [];
         foreach (array_chunk($attachment_ids, 200) as $chunk) {
-            _prime_post_caches($chunk, false, true);
+            _prime_post_caches($chunk, false, false);
+            update_meta_cache('post', $chunk);
             foreach ($chunk as $attachment_id) {
                 if (get_post_type($attachment_id) !== 'attachment') {
                     continue;

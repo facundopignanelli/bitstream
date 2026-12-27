@@ -84,7 +84,7 @@ class BitStream_Share_Images
             }
 
             update_post_meta($post_id, '_bitstream_share_image_url', esc_url_raw($fileurl));
-            update_post_meta($post_id, '_bitstream_share_image_path', $filepath);
+            update_post_meta($post_id, '_bitstream_share_image_path', wp_slash($filepath));
 
             wp_send_json_success(['url' => $fileurl]);
         }

@@ -203,7 +203,7 @@ class BitStream_Embeds
 
     private static function store($post_id, array $card)
     {
-        update_post_meta($post_id, self::META_CARD, $card);
+        update_post_meta($post_id, self::META_CARD, wp_slash($card));
         if (!empty($card['expires_at'])) {
             update_post_meta($post_id, self::META_EXPIRES, (int) $card['expires_at']);
         } else {

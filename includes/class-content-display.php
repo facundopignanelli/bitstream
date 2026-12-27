@@ -444,7 +444,8 @@ class BitStream_Content_Display
 
         $quoted_ids = array_filter(array_map([BitStream_Bit::class, 'quote_id'], $ids));
         if ($quoted_ids) {
-            _prime_post_caches(array_unique($quoted_ids), false, true);
+            _prime_post_caches(array_unique($quoted_ids), false, false);
+            update_meta_cache('post', array_unique($quoted_ids));
         }
 
         BitStream_Comments::prime_cards(array_filter($ids, static function ($id) {

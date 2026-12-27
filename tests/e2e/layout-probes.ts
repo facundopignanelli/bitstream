@@ -232,6 +232,8 @@ export function watchPageHealth(page: Page, origin: string) {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`JS error: ${e.message}`));
   page.on('console', (m) => {
+    // Older WordPress versions' own scripts (jQuery, TinyMCE) still use the retired "unload" event.
+    if (/unload is not allowed/.test(m.text()) && !m.location().url.includes('/plugins/bitstream/')) return;
     if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`console error: ${m.text().slice(0, 200)}`);
   });
   page.on('response', (r) => {

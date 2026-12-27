@@ -73,8 +73,8 @@ class BitStream_Link_Data
             'description' => sanitize_textarea_field((string) ($summary['description'] ?? '')),
             'image' => esc_url_raw((string) ($summary['image'] ?? '')),
         ];
-        update_post_meta($post_id, '_bitstream_og_title', $stored['title']);
-        update_post_meta($post_id, '_bitstream_og_desc', $stored['description']);
+        update_post_meta($post_id, '_bitstream_og_title', wp_slash($stored['title']));
+        update_post_meta($post_id, '_bitstream_og_desc', wp_slash($stored['description']));
         if ($stored['image'] !== '') {
             update_post_meta($post_id, '_bitstream_og_image', $stored['image']);
         } else {

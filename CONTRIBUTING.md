@@ -28,7 +28,8 @@ For a larger change, open an issue first to agree on the approach before you wri
 
 The tests create and delete users, bits and settings, so **use a throwaway WordPress site, never a
 real one**. Any local setup works (Docker, [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/), LocalWP…).
-The suites are currently run against WordPress 7.2 and PHP 8.2.
+The suites are currently run against WordPress 7.2 and PHP 8.2. They were last run against the oldest
+supported version (WordPress 5.8, PHP 7.4) in December 2026, with the Twenty Twenty-One theme.
 
 1. Put this repository in the site's `wp-content/plugins/bitstream/` and activate **BitStream**.
 2. Use pretty permalinks (*Settings → Permalinks → Post name*).

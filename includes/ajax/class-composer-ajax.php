@@ -73,9 +73,9 @@ class BitStream_Composer_Ajax
             $mood_emoji = sanitize_text_field(wp_unslash($_POST['bit_mood_emoji'] ?? ''));
             $mood_emotion = sanitize_text_field(wp_unslash($_POST['bit_mood_emotion'] ?? ''));
 
-            // Plain text, kept exactly as typed ("x<y", "I <3 it"): escaped first, so wp_kses finds
-            // no HTML to strip and only removes invisible control characters.
-            $text = wp_kses(htmlspecialchars((string) wp_unslash($_POST['bit_content'] ?? ''), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), []);
+            // Plain text, kept exactly as typed ("x<y", "I <3 it"): escaped, minus invisible control
+            // characters. Not wp_kses(): older WordPress versions turn a typed "&#39;" into "'" there.
+            $text = wp_kses_no_null(htmlspecialchars((string) wp_unslash($_POST['bit_content'] ?? ''), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['slash_zero' => 'keep']);
 
             if ($composer_type === 'bit') {
                 $content = $text;
@@ -284,7 +284,7 @@ class BitStream_Composer_Ajax
         $post_args = [
             'post_type' => 'bit',
             'post_status' => $schedule['post_status'],
-            'post_content' => $post_content,
+            'post_content' => wp_slash($post_content), // WordPress removes one level of "\" when saving
             'comment_status' => 'open',
             'post_date' => $schedule['post_date'],
             'post_date_gmt' => $schedule['post_date_gmt'],
@@ -351,8 +351,8 @@ class BitStream_Composer_Ajax
         BitStream_Bit_Media::assign_attachments_to_bit($post_id, $attachment_ids);
 
         if (!empty($mood_emotion)) {
-            update_post_meta($post_id, '_bitstream_mood_emoji', $mood_emoji);
-            update_post_meta($post_id, '_bitstream_mood_emotion', $mood_emotion);
+            update_post_meta($post_id, '_bitstream_mood_emoji', wp_slash($mood_emoji));
+            update_post_meta($post_id, '_bitstream_mood_emotion', wp_slash($mood_emotion));
         } else {
             delete_post_meta($post_id, '_bitstream_mood_emoji');
             delete_post_meta($post_id, '_bitstream_mood_emotion');

@@ -203,6 +203,9 @@ $ssrf_test_ips = [
 ];
 
 foreach ($ssrf_test_ips as $bad_url) {
+    if (wp_parse_url($bad_url, PHP_URL_HOST) === wp_parse_url(home_url(), PHP_URL_HOST)) {
+        continue; // a test site at http://localhost may read its own pages
+    }
     $res = $og_fetcher->fetch_og_data($bad_url);
     assert_test("Rejects SSRF attempt to {$bad_url}", empty($res['title']) || !empty($res['error']), "Result: " . json_encode($res));
 }
@@ -406,7 +409,7 @@ echo "\n";
 echo "9. RSS Feeds Generation:\n";
 assert_test("BitStream_RSS_Feeds class exists", class_exists('BitStream_RSS_Feeds'));
 
-$internal_headers = ['headers' => ['Host' => wp_parse_url(home_url(), PHP_URL_HOST)], 'sslverify' => false];
+$internal_headers = ['headers' => ['Host' => preg_replace('#^https?://([^/]+).*$#', '$1', home_url())], 'sslverify' => false];
 
 $feed_res = wp_remote_get($bs_internal_url . '/bitstream/feed/', $internal_headers);
 $feed_code = wp_remote_retrieve_response_code($feed_res);
@@ -1724,9 +1727,9 @@ clean_post_cache($b2_mood_bit);
 assert_test("Audit2 C2: renaming a mood clears the cached mood counts", !empty($b2_c2['success']) && get_transient('bitstream_emotion_counts') === false && get_post_meta($b2_mood_bit, '_bitstream_mood_emotion', true) === 'b2renamed', wp_json_encode([$b2_c2, get_transient('bitstream_emotion_counts'), get_post_meta($b2_mood_bit, '_bitstream_mood_emotion', true)]));
 
 // The mood list is sent as plain fields with their count, so a list PHP cut short is never saved.
-$b2_list = ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'mood_count' => '2', 'moods' => ['😀|"quoted" & 50%', '🙂|it\'s | fine']];
+$b2_list = ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'mood_count' => '2', 'moods' => ['😀|"quoted" \\_/ & 50%', '🙂|it\'s | fine']];
 $b2_saved = bs_sec_ajax([bitstream_component('moods'), 'handle_save_custom_moods'], wp_slash($b2_list), $b2_author);
-$b2_kept = [['emoji' => '😀', 'emotion' => '"quoted" & 50%'], ['emoji' => '🙂', 'emotion' => "it's | fine"]];
+$b2_kept = [['emoji' => '😀', 'emotion' => '"quoted" \\_/ & 50%'], ['emoji' => '🙂', 'emotion' => "it's | fine"]];
 assert_test("Moods: the list is saved as typed", !empty($b2_saved['success']) && get_user_meta($b2_author, '_bitstream_custom_moods', true) === $b2_kept, wp_json_encode(get_user_meta($b2_author, '_bitstream_custom_moods', true)));
 $b2_cut = bs_sec_ajax([bitstream_component('moods'), 'handle_save_custom_moods'], wp_slash(['mood_count' => '3'] + $b2_list), $b2_author);
 assert_test("Moods: an incomplete list is refused and the saved one kept", empty($b2_cut['success']) && get_user_meta($b2_author, '_bitstream_custom_moods', true) === $b2_kept, wp_json_encode($b2_cut));
@@ -1761,6 +1764,9 @@ $c3_locked = $c3_bit(['post_content' => 'locked', 'post_password' => 'pw', 'comm
 wp_insert_comment(['comment_post_ID' => $c3_locked, 'comment_content' => 'C3SECRET' . $c3_suffix, 'comment_approved' => 1, 'comment_author' => 'x']);
 $c3_open = $c3_bit(['post_content' => 'open for comments', 'comment_status' => 'open']);
 wp_set_current_user(0);
+$c3_form_post = new ReflectionProperty('BitStream_Comments', 'comment_form_post_id');
+$c3_form_post->setAccessible(true);
+$c3_form_post->setValue(null, 0); // as on a new page: cards printed by earlier tests are deleted
 $c3_locked_card = BitStream_Content_Display::render_card($c3_locked);
 $c3_open_card = BitStream_Content_Display::render_card($c3_open);
 ob_start();
@@ -2244,8 +2250,8 @@ $f5_block = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstr
 $f5_post = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_title' => 'f5', 'post_content' => 'f5']);
 $f5_saved = BitStream_Link_Data::save_summary($f5_post, ['title' => " A <b>title</b> ", 'description' => "Line one\nline two", 'image' => 'javascript:alert(1)']);
 assert_test("5f: one writer stores a link summary, sanitized", $f5_saved === ['title' => 'A title', 'description' => "Line one\nline two", 'image' => ''] && BitStream_Link_Data::get_summary($f5_post) === $f5_saved && get_post_meta($f5_post, '_bitstream_og_image', true) === '', wp_json_encode($f5_saved));
-BitStream_Link_Data::save_summary($f5_post, ['title' => 'T', 'description' => 'D', 'image' => 'https://example.com/i.png']);
-assert_test("5f: the summary reader returns what was stored", BitStream_Link_Data::get_summary($f5_post) === ['title' => 'T', 'description' => 'D', 'image' => 'https://example.com/i.png']);
+BitStream_Link_Data::save_summary($f5_post, ['title' => 'T \\o/', 'description' => 'D C:\\dir', 'image' => 'https://example.com/i.png']);
+assert_test("5f: the summary reader returns what was stored", BitStream_Link_Data::get_summary($f5_post) === ['title' => 'T \\o/', 'description' => 'D C:\\dir', 'image' => 'https://example.com/i.png']);
 wp_delete_post($f5_post, true);
 $f5_subject = get_option('bitstream_push_subject', null);
 delete_option('bitstream_push_subject');
@@ -2266,8 +2272,13 @@ echo "\n";
 // Feed paging and the composer reply (AUDIT.md 5h)
 echo "Testing feed paging and the composer reply (AUDIT.md 5h)...\n";
 $h5_ids = static function ($html) { preg_match_all('/<article[^>]+id="bit-(\d+)"/', (string) $html, $m); return array_map('intval', $m[1]); };
+$h5_own = [];
+for ($h5_i = 0; $h5_i < 4; $h5_i++) {
+    $h5_own[] = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'Paging ' . $h5_i]);
+}
 $h5_expect = get_posts(BitStream_Feed_Query::build_args(BitStream_Feed_Query::read_filters([], 'filter_'), 2, 2, 0) + ['fields' => 'ids']);
 $h5_page2 = bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 2, 'per_page' => 2], 0);
+foreach ($h5_own as $h5_id) { wp_delete_post($h5_id, true); }
 assert_test("5h: Load more uses the feed's page size", $h5_ids($h5_page2['raw'] ?? '') === array_map('intval', $h5_expect) && count($h5_expect) === 2, wp_json_encode([$h5_ids($h5_page2['raw'] ?? ''), $h5_expect]));
 $h5_big = bs_sec_ajax([bitstream_component('feed_ajax'), 'handle_load_more'], ['page' => 1, 'per_page' => 100000], 0);
 assert_test("5h: the page size is capped", count($h5_ids($h5_big['raw'] ?? '')) <= 100);
@@ -2534,11 +2545,12 @@ wp_delete_comment($bh_cid, true);
 wp_delete_post($bh_cbit, true);
 // Bit text is plain text: a "<" is kept and typed tags stay text.
 wp_set_current_user($bh_admin);
-$bh_lt_text = 'x<y, a <b>bold</b> tag, I <3 u & &amp; "q"' . "\nline two";
-$bh_r = bs_sec_ajax([bitstream_component('composer_ajax'), 'handle_submit_composer'], wp_slash(['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => $bh_lt_text]), $bh_admin);
+$bh_lt_text = 'x<y, a <b>bold</b> tag, I <3 u & &amp; "q" &#39; &#x3c; &eacute; 100%25 a%20b it\'s \\n \\0 ¯\\_(ツ)_/¯ C:\\\\x 👨‍👩‍👧' . "\nline two";
+$bh_r = bs_sec_ajax([bitstream_component('composer_ajax'), 'handle_submit_composer'], wp_slash(['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit', 'bit_content' => $bh_lt_text . "\x07"]), $bh_admin);
 $bh_lt_bit = (int) ($bh_r['data']['post_id'] ?? 0);
 $bh_lt_card = $bh_lt_bit ? BitStream_Content_Display::render_card($bh_lt_bit) : '';
-assert_test("Bug hunt: text after a \"<\" in a bit is kept and round-trips to the edit box", $bh_lt_bit > 0 && BitStream_Bit::text(get_post_field('post_content', $bh_lt_bit)) === $bh_lt_text, wp_json_encode($bh_r));
+assert_test("Bug hunt: text after a \"<\" in a bit is kept and round-trips to the edit box", $bh_lt_bit > 0 && BitStream_Bit::text(get_post_field('post_content', $bh_lt_bit)) === $bh_lt_text, wp_json_encode([$bh_lt_text, $bh_lt_bit ? get_post_field('post_content', $bh_lt_bit) : $bh_r], JSON_UNESCAPED_UNICODE));
+assert_test("Bit text: backslashes are kept in the card", strpos($bh_lt_card, '¯\\_(ツ)_/¯') !== false, $bh_lt_card);
 assert_test("Bug hunt: tags typed in a bit are shown as text, not HTML", strpos($bh_lt_card, '&lt;b&gt;bold&lt;/b&gt;') !== false && strpos($bh_lt_card, '<b>bold') === false);
 wp_delete_post($bh_lt_bit, true);
 // A link preview for a page in a charset PHP does not know still works.
@@ -2862,11 +2874,12 @@ $fp_card_queries = $wpdb->num_queries - $fp_queries;
 BitStream_Content_Display::prime_cards($fp_ids);
 $fp_batched = array_map([BitStream_Content_Display::class, 'render_card'], $fp_ids);
 $fp_strip_time = static function ($html) {
-    return preg_replace('#<span class="bit-timestamp-relative">[^<]*</span>#', '', $html);
+    // WordPress picks one of Gravatar's servers at random on sites without https.
+    return preg_replace(['#<span class="bit-timestamp-relative">[^<]*</span>#', '#//\d\.gravatar\.com#'], ['', '//gravatar.com'], $html);
 };
 assert_test("Feed performance: cards render the same with their comments loaded in bulk", array_map($fp_strip_time, $fp_single) === array_map($fp_strip_time, $fp_batched));
 assert_test("Feed performance: bulk-loaded comments are the card's own, approved ones, newest first", wp_list_pluck($fp_comments[0], 'comment_content') === ['FPTWO' . $fp_suffix, 'FPONE' . $fp_suffix] && $fp_comments[1] === [], wp_json_encode(wp_list_pluck($fp_comments[0], 'comment_content')));
-assert_test("Feed performance: no query per card once comments and quoted bits are loaded", $fp_card_queries === 0 && $fp_prime_queries <= 4, "prime: {$fp_prime_queries}, cards: {$fp_card_queries}");
+assert_test("Feed performance: no query per card once comments and quoted bits are loaded", $fp_card_queries === 0 && $fp_prime_queries <= 5, "prime: {$fp_prime_queries}, cards: {$fp_card_queries}");
 assert_test("Feed performance: a locked bit's comments and quote are not shown", strpos($fp_batched[2], 'FPSECRET') === false && strpos($fp_batched[2], 'post-password-form') !== false);
 assert_test("Feed performance: comments are read again after their bulk copy was used", count(BitStream_Comments::card_comments($fp_a)) === 2);
 $fp_hashtags = bitstream_component('hashtags');
@@ -3137,6 +3150,23 @@ assert_test("Files: uploads are joined without holding the whole file in memory 
 $fl_fake = ['name' => 'x', 'type' => '', 'tmp_name' => BITSTREAM_PLUGIN_PATH . 'readme.txt', 'error' => 0, 'size' => 10];
 assert_test("Files: a file that was not uploaded cannot be saved as an upload part", !empty(wp_handle_upload($fl_fake, BitStream_Files::part_overrides('x.part'))['error']));
 
+// Activation on a new site: BitStream's own addresses must come before the general "one bit" rule.
+$ac_rewrite = $GLOBALS['wp_rewrite'];
+$ac_saved = [get_option('rewrite_rules'), get_option('bitstream_flushed_version'), $ac_rewrite->extra_rules_top];
+delete_option('bitstream_flushed_version');
+$ac_rewrite->extra_rules_top = [];
+bitstream_plugin_activate();
+$ac_order = array_keys((array) get_option('rewrite_rules'));
+$ac_bit = array_search('bitstream/([^/]+)(?:/([0-9]+))?/?$', $ac_order, true);
+$ac_late = array_filter(['^sw\.js$', '^bitstream/feed/?$', '^bitstream/feed/bits/?$', '^bitstream/new-bit/?$', '^bitstream/new-rebit/?$'], static function ($rule) use ($ac_order, $ac_bit) {
+    $at = array_search($rule, $ac_order, true);
+    return $at === false || $at > $ac_bit;
+});
+[$ac_rules, $ac_flushed, $ac_rewrite->extra_rules_top] = $ac_saved;
+update_option('rewrite_rules', $ac_rules);
+update_option('bitstream_flushed_version', $ac_flushed);
+assert_test("Activation: RSS, share and service worker addresses work right after installing", $ac_bit !== false && !$ac_late, implode(', ', $ac_late));
+
 // Plugin Check: nothing is hidden from it (no "phpcs:ignore" comments), and what replaced direct calls.
 echo "Testing the Plugin Check fixes...\n";
 $pk_silenced = [];
@@ -3169,13 +3199,11 @@ $pk_no_purge = bs_out(['BitStream_PWA_Manager', 'print_cache_purge_script']);
 $_COOKIE = $pk_cookie;
 assert_test("Login page: cached pages are cleared on the logged-out message only", strpos($pk_purge, 'caches.delete') !== false && $pk_no_purge === '');
 
-$pk_text = '<b>x<y</b> & &amp; &#39; 100%25 a%20b "q" \'s\' \\n 👨‍👩‍👧 <!-- c -->';
 kses_remove_filters(); // as an administrator, who may save any HTML
 $pk_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_title' => 'pk', 'post_content' => 'Hi <script>alert(1)</script><form action="/x"><input name="a"></form><iframe src="https://example.com/embed"></iframe><img src="https://example.com/a.jpg" srcset="https://example.com/a.jpg 1x" alt="">']);
 $pk_card = bs_out(['BitStream_Content_Display', 'print_nested_quoted_card'], $pk_bit, 0);
 wp_delete_post($pk_bit, true);
 assert_test("Quoted cards: scripts and forms are stripped, embeds and responsive images kept", strpos($pk_card, '<script') === false && strpos($pk_card, 'alert(1)') === false && strpos($pk_card, '<form') === false && strpos($pk_card, '<iframe') !== false && strpos($pk_card, 'srcset=') !== false, $pk_card);
-assert_test("Bit text: escaping then wp_kses keeps it exactly as typed", wp_kses(htmlspecialchars($pk_text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), []) === htmlspecialchars($pk_text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'));
 
 
 echo "\n";

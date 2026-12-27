@@ -63,7 +63,7 @@ class BitStream_Share_Target
      * service worker the browser applies it (extractShareUrl() in assets/js/composer/composer-share.js).
      */
     public static function extract_share_url($shared_url, $shared_text, $shared_title) {
-        $normalized_url = sanitize_url((string) $shared_url);
+        $normalized_url = esc_url_raw((string) $shared_url);
         $normalized_text = sanitize_text_field((string) $shared_text);
         $normalized_title = sanitize_text_field((string) $shared_title);
 
@@ -77,7 +77,7 @@ class BitStream_Share_Target
 
         $all_content = trim($normalized_url . ' ' . $normalized_text . ' ' . $normalized_title);
         if (preg_match('/https?:\/\/[^\s]+/', $all_content, $matches) && !empty($matches[0])) {
-            $candidate = sanitize_url(self::trim_url_punctuation($matches[0]));
+            $candidate = esc_url_raw(self::trim_url_punctuation($matches[0]));
             if (!empty($candidate) && filter_var($candidate, FILTER_VALIDATE_URL)) {
                 return $candidate;
             }

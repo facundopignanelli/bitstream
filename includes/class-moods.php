@@ -50,7 +50,7 @@ class BitStream_Moods
             }
             $sanitized_moods = array_values(array_filter(array_map([__CLASS__, 'parse_mood'], $posted)));
 
-            update_user_meta($user_id, '_bitstream_custom_moods', $sanitized_moods);
+            update_user_meta($user_id, '_bitstream_custom_moods', wp_slash($sanitized_moods));
 
             // A renamed mood is renamed in the author's earlier bits too.
             $old = self::parse_mood(sanitize_text_field(wp_unslash($_POST['old_mood'] ?? '')));
@@ -143,7 +143,7 @@ class BitStream_Moods
                 'emoji' => $emoji,
                 'emotion' => $emotion
             ];
-            update_user_meta($user_id, '_bitstream_custom_moods', $custom_moods);
+            update_user_meta($user_id, '_bitstream_custom_moods', wp_slash($custom_moods));
         }
     }
 

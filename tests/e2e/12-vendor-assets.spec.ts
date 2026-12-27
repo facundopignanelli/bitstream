@@ -133,7 +133,10 @@ test.describe('Emoji for visitors', () => {
   test('only emoji are wrapped, and WordPress does not turn them into images', async ({ page }) => {
     await page.addInitScript(oldEmojiBrowser);
     await page.goto('/bitstream/', { waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean((window as any).wp?.emoji && (window as any).twemoji));
+    // Before WordPress 6.2 its emoji script ignores the marker, so BitStream leaves the script out.
+    if (/wp-emoji-(loader|release|settings)/.test(await page.content())) {
+      await page.waitForFunction(() => Boolean((window as any).wp?.emoji && (window as any).twemoji));
+    }
 
     const result = await page.evaluate(async () => {
       const box = document.createElement('div');

@@ -436,7 +436,7 @@ class BitStream_Media_Ajax
             // Copy alt text from original
             $alt_text = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
             if ($alt_text) {
-                update_post_meta($new_attachment_id, '_wp_attachment_image_alt', $alt_text);
+                update_post_meta($new_attachment_id, '_wp_attachment_image_alt', wp_slash($alt_text));
             }
 
             // Check if we should delete the original to save space
