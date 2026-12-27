@@ -257,6 +257,11 @@
     min-height: 120px;
 }
 
+/* Themes give these their own grey, which is too faint on a dark card. */
+.bit-comment-form #respond :is(label, .comment-notes, #email-notes) {
+    color: inherit;
+}
+
 #respond .comment-reply-title {
     font-size: 1.5rem;
     font-weight: 800;

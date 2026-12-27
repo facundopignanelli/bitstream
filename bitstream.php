@@ -70,7 +70,7 @@ class BitStream_Plugin
      * The main stylesheet's files (assets/css/bitstream/<part>.css), in cascade order.
      * sw.js precaches the same list; tools/build/assets.mjs bundles it (keep it a one-line list).
      */
-    const STYLE_PARTS = ['base', 'composer', 'modals', 'mobile-nav', 'card-actions', 'appearance', 'settings', 'rebit-mappings', 'settings-common', 'cropper', 'mobile-composer', 'gallery-lightbox', 'share-image', 'moods', 'card-text', 'emoji-picker', 'cards', 'toasts'];
+    const STYLE_PARTS = ['base', 'composer', 'modals', 'mobile-nav', 'card-actions', 'narrow-layout', 'appearance', 'settings', 'rebit-mappings', 'settings-common', 'cropper', 'mobile-composer', 'gallery-lightbox', 'share-image', 'moods', 'card-text', 'emoji-picker', 'cards', 'toasts'];
 
     /** STYLE_PARTS only people who can write bits need (composer, settings, ReBit mappings). */
     const WRITER_STYLE_PARTS = ['composer', 'settings', 'rebit-mappings', 'settings-common', 'mobile-composer', 'moods', 'emoji-picker'];
@@ -81,7 +81,7 @@ class BitStream_Plugin
      * ADMIN_SCRIPTS. Handles: see script_handle() (e.g. bitstream-timeline, bitstream-composer-edit).
      * tools/build/assets.mjs bundles each list (keep them one-line lists).
      */
-    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-emoji.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
+    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-emoji.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-layout.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
     const WRITER_SCRIPTS = ['assets/js/bitstream-cropper.js', 'assets/js/bitstream-uploader.js', 'assets/js/bitstream-editor.js', 'assets/js/composer/composer-edit.js', 'assets/js/composer/composer-emoji-picker.js', 'assets/js/composer/composer-moods.js', 'assets/js/composer/composer-link.js', 'assets/js/composer/composer-media.js', 'assets/js/composer/composer-lists.js', 'assets/js/composer/composer-share.js', 'assets/js/composer/composer-submit.js', 'assets/js/bitstream-composer.js'];
     const ADMIN_SCRIPTS = ['assets/js/settings/settings-icon-picker.js', 'assets/js/settings/settings-mapping-list.js', 'assets/js/bitstream-settings.js', 'assets/js/bitstream-colors-settings.js'];
 
@@ -321,6 +321,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-rebit-mappings-page.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-font-awesome.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-colors.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-theme-compat.php';
 
         // Social embeds (rebit cards): facade, providers, renderer, public bit API.
         require_once BITSTREAM_PLUGIN_PATH . 'includes/embeds/class-embeds.php';
@@ -342,6 +343,7 @@ class BitStream_Plugin
         // Initialize core components
         $this->components['font_awesome'] = new BitStream_Font_Awesome();
         $this->components['colors'] = new BitStream_Colors();
+        $this->components['theme_compat'] = new BitStream_Theme_Compat();
         $this->components['post_type'] = new BitStream_Post_Type();
         $this->components['bit_media'] = new BitStream_Bit_Media();
         $this->components['share_images'] = new BitStream_Share_Images();

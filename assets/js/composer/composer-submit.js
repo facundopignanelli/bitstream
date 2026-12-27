@@ -184,7 +184,7 @@
                 }
             }
             if (window.scrollY !== 0) {
-                window.scrollTo(0, 0);
+                window.scrollTo({ top: 0, behavior: 'instant' });
             }
         }
 
@@ -211,7 +211,8 @@
                 document.documentElement.style.removeProperty('--bs-viewport-top');
             }
             if (!isOpen && feedScrollY !== null) {
-                window.scrollTo(0, feedScrollY);
+                // 'instant': a theme with smooth scrolling would animate the way back.
+                window.scrollTo({ top: feedScrollY, behavior: 'instant' });
                 feedScrollY = null;
             }
         }

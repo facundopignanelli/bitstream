@@ -3239,6 +3239,24 @@ $lr_ignored = array_map('trim', (array) @file(BITSTREAM_PLUGIN_PATH . '.distigno
 assert_test("Licence and readme ship in the release zip", !array_intersect(['/LICENSE', 'LICENSE', '/readme.txt', 'readme.txt', '*.txt'], $lr_ignored));
 echo "\n";
 
+// Theme fit: only Twenty Twenty-One needs BitStream's buttons marked as having their own colours.
+$tc_script = static function ($mark, $page) {
+    $mark_filter = static function () use ($mark) { return $mark; };
+    $page_filter = static function () use ($page) { return $page; };
+    add_filter('bitstream_mark_button_colors', $mark_filter);
+    add_filter('bitstream_is_bitstream_request', $page_filter);
+    ob_start();
+    BitStream_Theme_Compat::print_button_colours_script();
+    $out = ob_get_clean();
+    remove_filter('bitstream_mark_button_colors', $mark_filter);
+    remove_filter('bitstream_is_bitstream_request', $page_filter);
+    return $out;
+};
+assert_test("Theme fit: buttons are marked only when the theme needs it, and only on BitStream pages", strpos($tc_script(true, true), 'has-background') !== false && $tc_script(false, true) === '' && $tc_script(true, false) === '');
+$tc_feed = do_shortcode('[bitstream]');
+assert_test("Theme fit: the feed asks for the theme's wide width and is measured before it is painted", strpos($tc_feed, 'class="bitstream-feed-layout alignwide" data-three-column-min="' . BitStream_Theme_Compat::THREE_COLUMN_MIN_WIDTH . '"><script') !== false);
+echo "\n";
+
 // -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------

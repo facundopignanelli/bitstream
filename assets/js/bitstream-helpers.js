@@ -17,6 +17,9 @@
  * - BitStream.escapeHtml(str)              escape text for use in HTML or an attribute value.
  * - BitStream.lockScroll(lock)             lock (true) or release (false) page scrolling; counted,
  *                                          so nested dialogs only release it when the last closes.
+ * - BitStream.takeKey(e) / keyTaken(e)    one Escape press closes one layer: the layer that closes takes
+ *                                          the press, the others look. Not defaultPrevented: some themes
+ *                                          (Twenty Twenty) prevent every Escape.
  * - BitStream.modal(el, opts)              open()/close()/isOpen() for a dialog element: toggles
  *                                          `hidden` and `.is-open`, locks scrolling, and Escape
  *                                          closes the dialog opened last. Clicks on
@@ -30,6 +33,15 @@
 
     window.BitStream.isMobileLayout = function () {
         return window.innerWidth < 1024;
+    };
+
+    window.BitStream.takeKey = function (event) {
+        event.bitstreamTaken = true;
+        event.preventDefault();
+    };
+
+    window.BitStream.keyTaken = function (event) {
+        return event.bitstreamTaken === true;
     };
 
     window.BitStream.updateUrlParams = function (changes) {
@@ -83,10 +95,10 @@
 
     const openModals = [];
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && openModals.length && !event.defaultPrevented) {
-            // preventDefault(): other Escape handlers (the composer's dialogs, the mobile screens)
+        if (event.key === 'Escape' && openModals.length && !window.BitStream.keyTaken(event)) {
+            // takeKey(): other Escape handlers (the composer's dialogs, the mobile screens)
             // leave this press alone, so one press closes one layer.
-            event.preventDefault();
+            window.BitStream.takeKey(event);
             openModals[openModals.length - 1].close();
         }
     });

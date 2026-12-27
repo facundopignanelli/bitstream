@@ -41,7 +41,7 @@
         document.addEventListener('keydown', (e) => {
             if (!lightboxEl.classList.contains('is-open')) return;
             if (e.key === 'Escape') {
-                e.preventDefault(); // one press closes one layer (see BitStream.modal())
+                window.BitStream.takeKey(e); // one press closes one layer (see BitStream.modal())
                 closeLightbox();
             }
             if (e.key === 'ArrowLeft') prevLightboxItem();

@@ -1,0 +1,58 @@
+/* BitStream: The feed on a large screen when the theme leaves too little room for three columns.
+   Part of the main stylesheet: bitstream.php loads every file in assets/css/bitstream/ in cascade
+   order (BitStream_Plugin::STYLE_PARTS) as dependencies of the `bitstream-css` handle.
+   `.is-narrow` is set by BitStream_Theme_Compat and assets/js/bitstream-layout.js. Small screens use
+   the mobile layout instead. */
+
+.bitstream-sidebar-toggle {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .bitstream-feed-layout.is-narrow {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            "toggle toggle"
+            "main main";
+    }
+
+    .bitstream-feed-layout.is-narrow.is-sidebar-open {
+        grid-template-areas:
+            "toggle toggle"
+            "left right"
+            "main main";
+    }
+
+    .bitstream-feed-layout.is-narrow:not(.is-sidebar-open) > .bitstream-feed-sidebar-column,
+    .bitstream-feed-layout.is-narrow:not(.is-sidebar-open) > .bitstream-feed-sidebar-right {
+        display: none;
+    }
+
+    .bitstream-feed-layout.is-narrow .bitstream-sidebar-toggle {
+        grid-area: toggle;
+        justify-self: end;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.95rem;
+        border: 1px solid var(--bitstream-border);
+        border-radius: 999px;
+        background: var(--bitstream-surface);
+        color: var(--bitstream-text-secondary);
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .bitstream-feed-layout.is-narrow .bitstream-sidebar-toggle:hover,
+    .bitstream-feed-layout.is-narrow.is-sidebar-open .bitstream-sidebar-toggle {
+        border-color: var(--bitstream-accent-border);
+        background: var(--bitstream-accent-faint);
+        color: var(--bitstream-accent-ink);
+    }
+
+    .bitstream-feed-layout.is-narrow .bitstream-sidebar-toggle:focus-visible {
+        outline: 2px solid var(--bitstream-accent);
+        outline-offset: 2px;
+    }
+}

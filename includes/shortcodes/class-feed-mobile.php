@@ -27,11 +27,14 @@ class BitStream_Feed_Mobile
      */
     public static function render($sidebar, $base_filter_url, $has_active_filters, $highlight_id, array $archive_rows, array $hashtag_counts, array $emotion_counts, $has_push_button)
     {
+        // Themes give everything placed directly in the page a width; the wrapper keeps that off these layers.
+        echo '<div class="bitstream-mobile-chrome">';
         self::bottom_nav($base_filter_url, $has_active_filters, $highlight_id);
         self::search_screen($sidebar, $archive_rows, $hashtag_counts, $emotion_counts);
         self::more_sheet($has_push_button);
         self::about_dialog();
         self::compose_button();
+        echo '</div>';
     }
 
     private static function bottom_nav($base_filter_url, $has_active_filters, $highlight_id)

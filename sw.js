@@ -77,6 +77,7 @@ const ASSETS_TO_CACHE = [
   PLUGIN_PATH + 'assets/css/bitstream/modals.css',
   PLUGIN_PATH + 'assets/css/bitstream/mobile-nav.css',
   PLUGIN_PATH + 'assets/css/bitstream/card-actions.css',
+  PLUGIN_PATH + 'assets/css/bitstream/narrow-layout.css',
   PLUGIN_PATH + 'assets/css/bitstream/appearance.css',
   PLUGIN_PATH + 'assets/css/bitstream/settings.css',
   PLUGIN_PATH + 'assets/css/bitstream/rebit-mappings.css',

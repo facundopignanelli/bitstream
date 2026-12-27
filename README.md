@@ -161,6 +161,7 @@ git clone https://github.com/facundopignanelli/bitstream.git
 | `bitstream_article_post_types` | Post types of this site shown as article cards when rebitted. |
 | `bitstream_bit_api_data` | Data returned by the public bit API (`/wp-json/bitstream/v1/bits/{id}`). |
 | `bitstream_theme_palette` | Theme colours offered as accent colours. |
+| `bitstream_mark_button_colors` | Mark BitStream's buttons as having their own colours, for themes that colour every button (on by default for Twenty Twenty-One). |
 | `bitstream_media_usage_ignored_post_types` | Post types whose content does not keep media "in use" for the media cleanup (copies such as the ActivityPub outbox). |
 | `bitstream_before_share_upload` (action) | Runs before files shared to the app are uploaded. |
 

@@ -278,11 +278,11 @@ class BitStream_Shortcodes
             $selected_month_label = date_i18n('F Y', mktime(0, 0, 0, intval($selected_month_num), 1, intval($selected_year)));
         }
 
-        echo '<div class="bitstream-feed-layout">';
+        BitStream_Theme_Compat::print_layout_start();
 
         $has_push_button = BitStream_Feed_Widgets::push_public_key() !== '';
 
-        echo '<div class="bitstream-feed-sidebar-column">';
+        echo '<div class="bitstream-feed-sidebar-column" id="bitstream-sidebar-start">';
 
         $hide_intro = (get_option('bitstream_hide_intro_for_logged_in', '0') === '1') && is_user_logged_in();
         if (!$hide_intro) {
@@ -421,7 +421,7 @@ class BitStream_Shortcodes
         }
         echo '</main>';
 
-        echo '<div class="bitstream-feed-sidebar-right">';
+        echo '<div class="bitstream-feed-sidebar-right" id="bitstream-sidebar-end">';
 
         echo '<aside class="hide-on-mobile">';
         echo '<div class="bitstream-feed-sidebar">';

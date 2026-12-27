@@ -105,6 +105,18 @@
     margin-block: 0 !important;
 }
 
+/* Buttons start from the browser's own look, so a theme's button padding, capitals or weight do not leak
+   into BitStream's. One class strong: more than a theme's `button` rule, less than BitStream's own rules,
+   which come later. */
+:is(.bitstream-feed-layout, .bitstream-composer, .bitstream-composer-modal, .bitstream-settings, .bitstream-mobile-screen, .bitstream-bottom-sheet, .bitstream-mobile-chrome, .bitstream-share-popover, .bitstream-lightbox, .bit-card) :where(button) {
+    padding: 1px 6px;
+    font-size: 13.3333px;
+    font-weight: 400;
+    line-height: normal;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
 /* Default for form fields without their own BitStream styling (zero specificity, so any explicit rule wins);
    keeps them readable when BitStream is dark and the browser would otherwise use its own field colours. */
 :where(.bitstream-feed-layout, .bitstream-composer, .bitstream-composer-modal, .bitstream-settings, .bitstream-mobile-screen, .bitstream-bottom-sheet) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]), textarea, select) {

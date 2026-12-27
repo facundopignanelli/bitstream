@@ -274,12 +274,12 @@
 
             // Escape closes the More sheet or the Search screen (unless a layer above took the press).
             document.addEventListener('keydown', (e) => {
-                if (e.key !== 'Escape' || e.defaultPrevented) return;
+                if (e.key !== 'Escape' || window.BitStream.keyTaken(e)) return;
                 if (moreSheet && !moreSheet.hidden) {
-                    e.preventDefault();
+                    window.BitStream.takeKey(e);
                     closeMore();
                 } else if (searchScreen && !searchScreen.hidden) {
-                    e.preventDefault();
+                    window.BitStream.takeKey(e);
                     closeSearch();
                 }
             });

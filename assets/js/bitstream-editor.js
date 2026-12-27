@@ -444,7 +444,7 @@
                 e.preventDefault();
                 selectTag(tagMatches[selectedIndex].tag);
             } else if (e.key === 'Escape') {
-                e.preventDefault(); // closes the suggestions only, not the composer screen
+                window.BitStream.takeKey(e); // closes the suggestions only, not the composer screen
                 closeAutocomplete();
             }
         }

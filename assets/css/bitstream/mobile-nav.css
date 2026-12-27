@@ -9,6 +9,10 @@
    Always visible on mobile. All screens/sheets sit above it, never over it.
    ─────────────────────────────────────────────────────────────────────────── */
 
+.bitstream-mobile-chrome {
+    display: contents;
+}
+
 .bitstream-bottom-nav,
 .bitstream-compose-fab {
     display: none;
@@ -166,9 +170,13 @@
         overflow: hidden;
     }
 
-    /* Feed padding so content doesn't hide behind the nav bar */
+    /* Room at the end of the page, so nothing (the theme's footer included) stays behind the nav bar. */
+    body:has(.bitstream-bottom-nav) {
+        padding-bottom: calc(56px + env(safe-area-inset-bottom));
+    }
+
     .bitstream-feed-layout {
-        padding-bottom: calc(56px + env(safe-area-inset-bottom) + 1rem);
+        padding-bottom: 1rem;
     }
 
     /* ── MOBILE SCREENS (full-height above nav bar) ────────────────────────── */
