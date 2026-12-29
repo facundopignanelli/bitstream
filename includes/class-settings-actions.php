@@ -116,6 +116,10 @@ class BitStream_Settings_Actions
                 }
                 update_option('bitstream_vapid_public_key', $keys['public_key'], false);
                 update_option('bitstream_vapid_private_key', $keys['private_key'], false);
+                // Subscriptions belong to the key they were made with; the old ones cannot be used any more.
+                BitStream_Push_Notifications::update_push_subscriptions(static function () {
+                    return [];
+                });
                 return self::result('push', 'success', __('Push settings updated successfully.', 'bitstream'));
             }
 

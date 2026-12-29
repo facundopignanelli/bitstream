@@ -102,12 +102,11 @@
 
 /* Liked state */
 .bit-like.liked i,
-/* Liked state */
 .bit-like.liked svg.svg-inline--fa {
     color: var(--bitstream-accent-2-text);
 }
 
-/* Pulse animation - single definition */
+/* Short pulse on the icon of a pressed button (pulseIcon() in bitstream-timeline.js) */
 @keyframes bitstream-pulse {
     0% {
         transform: scale(1);
@@ -122,11 +121,8 @@
     }
 }
 
-.bit-like.pulse,
-.bit-share i.pulse,
-.bit-edit i.pulse,
-.bit-share svg.svg-inline--fa.pulse,
-.bit-edit svg.svg-inline--fa.pulse {
+.bit-action i.pulse,
+.bit-action svg.svg-inline--fa.pulse {
     animation: bitstream-pulse 0.3s ease-in-out;
 }
 
@@ -135,46 +131,7 @@
     cursor: pointer;
 }
 
-.bit-timestamp[data-timestamp-tooltip]::after {
-    content: attr(data-timestamp-tooltip);
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 10px);
-    transform: translateX(-50%);
-    background: #111;
-    color: #fff;
-    padding: calc(0.4 * var(--bitstream-rem)) calc(0.55 * var(--bitstream-rem));
-    border-radius: 8px;
-    font-size: calc(0.78 * var(--bitstream-rem));
-    font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    z-index: 25;
-    transition: opacity 0.16s ease, visibility 0.16s ease;
-}
-
-.bit-timestamp[data-timestamp-tooltip]::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 4px);
-    transform: translateX(-50%);
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-top: 6px solid #111;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    z-index: 24;
-    transition: opacity 0.16s ease, visibility 0.16s ease;
-}
-
-/* Like button animation and active state */
 .bit-like.liked {
-    color: var(--wp--preset--color--primary, #c00);
     font-weight: bold;
     transform: scale(1.05);
     transition: all 0.2s ease;
@@ -182,16 +139,6 @@
 
 .bit-like:hover {
     opacity: 0.8;
-}
-
-/* Share button hover effect */
-.bit-share {
-    transition: color 0.2s ease;
-}
-
-.bit-share:focus,
-.bit-share:hover {
-    color: var(--wp--preset--color--primary, var(--bitstream-heading));
 }
 
 /* Load More Button Styling */
@@ -216,7 +163,7 @@
 
 .bitstream-load-more:hover,
 .bit-comment-form input[type="submit"]:hover {
-    background-color: var(--bitstream-accent-2);
+    background-color: var(--bitstream-accent-hover);
 }
 
 .bit-comment-form input[type="submit"],
@@ -302,16 +249,16 @@
     text-decoration: underline;
 }
 
-.comment-list,
-.comment-list ul,
-.comment-list ol {
+.bit-comments .comment-list,
+.bit-comments .comment-list ul,
+.bit-comments .comment-list ol {
     list-style: none;
     padding-left: 0;
     margin-left: 0;
 }
 
 /* Modern Comment Styling */
-.comment-list .children {
+.bit-comments .comment-list .children {
     margin-left: 15px;
     border-left: 1px solid var(--bitstream-border-strong);
     padding-left: 15px;
@@ -319,7 +266,7 @@
 }
 
 @media (min-width: 768px) {
-    .comment-list .children {
+    .bit-comments .comment-list .children {
         margin-left: 63px;
     }
 }
@@ -330,26 +277,24 @@
 }
 
 /* Thread layout (top-level comment wrappers) */
-.comment-list>li {
+.bit-comments .comment-list>li {
     padding-bottom: 25px;
     margin-bottom: 25px;
     border-bottom: 1px solid var(--bitstream-border-subtle);
 }
 
-.comment-list>li:last-child {
+.bit-comments .comment-list>li:last-child {
     padding-bottom: 0;
     margin-bottom: 0;
     border-bottom: none;
 }
 
-/* Spacing between parent and replies */
-
 /* Spacing between sibling replies */
-.comment-list .children>li {
+.bit-comments .comment-list .children>li {
     margin-top: 20px;
 }
 
-.comment-list .children>li:first-child {
+.bit-comments .comment-list .children>li:first-child {
     margin-top: 0;
 }
 
@@ -450,23 +395,19 @@
     font-size: calc(1.25 * var(--bitstream-rem));
 }
 
-/* Enhanced comment animation */
+/* The comments of a card take no room until its comment button opens them; then they are as tall as the
+   thread needs. */
 .bit-comments {
     max-height: 0;
-    opacity: 0;
     overflow: hidden;
-    transition: max-height 0.4s ease-out, opacity 0.3s ease-out 0.15s, margin-top 0.4s ease-out;
-    margin-top: 0;
     position: relative;
     z-index: 1;
-    /* Ensure comments appear above other content */
     visibility: hidden;
-    /* Initially hidden to prevent layout flash */
 }
 
 .bit-comments.open {
-    max-height: 2000px;
-    opacity: 1;
+    max-height: none;
+    animation: bitstreamCommentsIn 0.3s ease-out;
     margin-top: var(--bitstream-rem);
     background: var(--bitstream-surface);
     border-radius: 15px;
@@ -475,6 +416,13 @@
     padding: calc(1.5 * var(--bitstream-rem));
     z-index: 15;
     visibility: visible;
+}
+
+@keyframes bitstreamCommentsIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
 }
 
 /* Responsive feed adjustments */
@@ -547,13 +495,20 @@
     }
 }
 
-/* Responsive iframe and embed handling */
-iframe,
-embed,
-object,
-video {
-    max-width: 100% !important;
-    height: auto !important;
+/* Embeds pasted into a bit never get wider than the card (videos: base.css; BitStream's own players:
+   bitstream-embeds.css). */
+.bit-card iframe,
+.bit-card embed,
+.bit-card object {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.bit-card :not(.bs-embed-player) > iframe:is([src*="youtube.com"], [src*="youtu.be"], [src*="youtube-nocookie.com"]) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 15px;
 }
 
 /* Frontend tabbed composer */

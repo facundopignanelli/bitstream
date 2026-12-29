@@ -55,28 +55,7 @@ class BitStream_RSS_Feeds {
      */
     public function add_rss_links() {
         // Only add RSS links on BitStream-related pages
-        global $post;
-        $show_rss = false;
-        
-        // Show on BitStream archive pages
-        if (is_post_type_archive('bit')) {
-            $show_rss = true;
-        }
-        
-        // Show on pages with BitStream shortcodes
-        if (is_a($post, 'WP_Post') && 
-            (has_shortcode($post->post_content, 'bitstream') || 
-             has_shortcode($post->post_content, 'bitstream_latest'))) {
-            $show_rss = true;
-        }
-        
-        // Show on BitStream URL paths
-        if (isset($_SERVER['REQUEST_URI']) && 
-            strpos(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), '/bitstream/') !== false) {
-            $show_rss = true;
-        }
-        
-        if ($show_rss) {
+        if (BitStream_Shortcodes::is_bitstream_request()) {
             echo '<link rel="alternate" type="application/rss+xml" title="BitStream Feed" href="' . esc_url(home_url('/bitstream/feed/')) . '">' . "\n";
             echo '<link rel="alternate" type="application/rss+xml" title="BitStream Bits Only" href="' . esc_url(home_url('/bitstream/feed/bits/')) . '">' . "\n";
             echo '<link rel="alternate" type="application/rss+xml" title="BitStream ReBits Only" href="' . esc_url(home_url('/bitstream/feed/rebits/')) . '">' . "\n";

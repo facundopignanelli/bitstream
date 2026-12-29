@@ -118,7 +118,8 @@ class BitStream_Push_Crypto
         return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n";
     }
 
-    private static function pad32($bytes)
+    /** A key coordinate at its full 32 bytes (OpenSSL leaves out leading zeros). */
+    public static function pad32($bytes)
     {
         return str_pad($bytes, 32, "\x00", STR_PAD_LEFT);
     }

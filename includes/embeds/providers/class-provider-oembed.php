@@ -51,7 +51,7 @@ class BitStream_Embed_Provider_OEmbed extends BitStream_Embed_Provider
             return $m[1];
         }
         parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $q);
-        if ($path === '/watch' && !empty($q['v']) && preg_match('/^[A-Za-z0-9_-]{11}$/', $q['v'])) {
+        if ($path === '/watch' && isset($q['v']) && is_string($q['v']) && preg_match('/^[A-Za-z0-9_-]{11}$/', $q['v'])) {
             return $q['v'];
         }
         return null;

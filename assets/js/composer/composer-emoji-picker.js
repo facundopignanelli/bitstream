@@ -65,15 +65,15 @@
             function addBsRecentEmoji(emoji) {
                 let arr = getBsRecentEmoji().filter(e => e !== emoji);
                 arr.unshift(emoji);
-                localStorage.setItem('bitstream_recent_emoji', JSON.stringify(arr.slice(0, 24)));
+                try { localStorage.setItem('bitstream_recent_emoji', JSON.stringify(arr.slice(0, 24))); } catch { /* storage blocked */ }
             }
 
             function getBsEmojiTone() {
-                return localStorage.getItem('bitstream_emoji_tone') || '';
+                try { return localStorage.getItem('bitstream_emoji_tone') || ''; } catch { return ''; }
             }
 
             function setBsEmojiTone(tone) {
-                localStorage.setItem('bitstream_emoji_tone', tone);
+                try { localStorage.setItem('bitstream_emoji_tone', tone); } catch { /* storage blocked */ }
             }
 
             function loadBsEmojiData() {

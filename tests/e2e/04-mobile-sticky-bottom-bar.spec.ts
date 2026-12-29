@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 test.describe('Mobile Viewport & Sticky Bottom Bar (v3.4.0)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -45,7 +46,8 @@ test.describe('Mobile Viewport & Sticky Bottom Bar (v3.4.0)', () => {
     const editor = page.locator('#bitstream-quick-bit-content');
     await expect(editor).toBeVisible();
     await editor.click();
-    await page.keyboard.type('Mobile sticky bottom bar test #mobile #responsive');
+    const text = `Mobile sticky bottom bar test ${Date.now()}`;
+    await page.keyboard.type(text);
 
     // Simulate tall overflowing content in composer
     await page.evaluate(() => {
@@ -80,11 +82,11 @@ test.describe('Mobile Viewport & Sticky Bottom Bar (v3.4.0)', () => {
 
     expect(isStickyVisible).toBe(true);
 
-    // Click submit button
+    // The button also works there: the bit is published.
     await submitBtn.click();
-
-    // Verify submission completes
-    const statusMsg = page.locator('.bitstream-composer-status');
-    await expect(statusMsg).toBeVisible({ timeout: 5000 }).catch(() => {});
+    await page.waitForURL(/highlight_bit=/, { timeout: 15000 });
+    const card = page.locator('.bit-card', { hasText: text }).first();
+    await expect(card).toBeVisible({ timeout: 10000 });
+    await deleteBit(page, card);
   });
 });

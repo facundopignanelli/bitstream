@@ -57,7 +57,7 @@
     z-index: 2;
 }
 
-/* Crisp, inset green ring that stays perfectly circular and NEVER clips or breaks layout */
+/* Crisp, inset accent ring that stays perfectly circular and NEVER clips or breaks layout */
 .bitstream-mood-reaction-btn.is-active {
     background-color: color-mix(in srgb, var(--bitstream-accent) 12%, transparent);
     box-shadow: inset 0 0 0 2.5px var(--bitstream-accent);

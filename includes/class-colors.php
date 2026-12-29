@@ -608,6 +608,7 @@ class BitStream_Colors
         update_option(self::OPTION_COLOR, $color ?: self::get_custom_color(), true);
         self::$resolved = null;
     }
+
     /**
      * Settings → Personalisation → Colours: accent swatch grid (Auto, theme palette, Custom with a hex/RGB
      * field) and the Appearance segmented control. Behaviour: assets/js/bitstream-colors-settings.js.

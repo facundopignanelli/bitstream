@@ -339,19 +339,9 @@
                             ctx.setStatus('Could not read shared video file.', true);
                         }
                     } else {
-                        console.warn('BitStream: Shared payload has no mediaFiles:', payload);
                         if (!cleanText && !finalUrl) {
-                            let statusMsg = 'No media was received from the share.';
-                            if (payload && payload.debugInfo) {
-                                const dbg = payload.debugInfo;
-                                const count = dbg.entryCount || 0;
-                                const keys = Array.isArray(dbg.keys) ? dbg.keys.join(',') : '';
-                                const ct = dbg.contentType ? `, ct=${dbg.contentType}` : '';
-                                const cl = dbg.contentLength ? `, cl=${dbg.contentLength}` : '';
-                                const netErr = dbg.netFallbackError ? `, netErr=${dbg.netFallbackError}` : '';
-                                statusMsg += ` (Debug: entries=${count}, keys=[${keys}]${ct}${cl}${netErr})`;
-                            }
-                            ctx.setStatus(statusMsg, true);
+                            console.warn('BitStream: Empty share:', payload.debugInfo);
+                            ctx.setStatus('Nothing was received from the share. Please attach the file with the media button.', true);
                         } else {
                             ctx.setStatus('');
                         }

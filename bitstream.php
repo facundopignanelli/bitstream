@@ -52,6 +52,15 @@ function bitstream_asset_version($relative_path)
 }
 
 /**
+ * Lower case, for comparing hashtags and moods. The mbstring extension is optional in WordPress,
+ * which replaces mb_substr() and mb_strlen() when it is missing but not mb_strtolower().
+ */
+function bitstream_lower($text)
+{
+    return function_exists('mb_strtolower') ? mb_strtolower((string) $text, 'UTF-8') : strtolower((string) $text);
+}
+
+/**
  * A BitStream component created at start-up (e.g. 'content_display', 'pwa_manager'), or null.
  * Use it instead of `new`: each component's constructor registers its hooks.
  */
@@ -68,7 +77,7 @@ class BitStream_Plugin
 {
     /**
      * The main stylesheet's files (assets/css/bitstream/<part>.css), in cascade order.
-     * sw.js precaches the same list; tools/build/assets.mjs bundles it (keep it a one-line list).
+     * tools/build/assets.mjs bundles it (keep it a one-line list).
      */
     const STYLE_PARTS = ['base', 'composer', 'modals', 'mobile-nav', 'card-actions', 'narrow-layout', 'appearance', 'settings', 'rebit-mappings', 'settings-common', 'cropper', 'mobile-composer', 'gallery-lightbox', 'share-image', 'moods', 'card-text', 'emoji-picker', 'cards', 'toasts'];
 
@@ -505,7 +514,13 @@ class BitStream_Plugin
                         // Keep the photo upright once its Orientation tag is gone.
                         $imagick->autoOrient();
                     }
+                    // The colour profile is not personal data, and without it wide-gamut photos
+                    // (every recent phone) are shown with dull, wrong colours.
+                    $profiles = $imagick->getImageProfiles('icc', true);
                     $imagick->stripImage();
+                    if (!empty($profiles['icc'])) {
+                        $imagick->profileImage('icc', $profiles['icc']);
+                    }
                     $result = $imagick->writeImage($file_path);
                 }
                 $imagick->clear();

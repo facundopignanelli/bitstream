@@ -3,6 +3,7 @@
     let lightboxEl = null;
     let lightboxMediaList = [];
     let lightboxCurrentIndex = 0;
+    let hideTimer = null; // the fade-out of a closing lightbox
 
     // DOM handoff state — tracks the timeline video element moved into the lightbox
     let lightboxOriginVideo = null;
@@ -51,11 +52,13 @@
 
     // Show the lightbox (fade in) and lock page scrolling.
     function showLightbox() {
+        clearTimeout(hideTimer);
+        if (lightboxEl.classList.contains('is-open')) return;
         lightboxEl.style.display = 'flex';
         lightboxEl.offsetHeight; // Force reflow so the transition runs
         lightboxEl.classList.add('is-open');
         lightboxEl.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
+        window.BitStream.lockScroll(true);
     }
 
     // {url, mime} for an <img> or <video>; videos without a known type are treated as MP4.
@@ -75,10 +78,10 @@
     }
 
     function closeLightbox() {
-        if (!lightboxEl) return;
+        if (!lightboxEl || !lightboxEl.classList.contains('is-open')) return;
         lightboxEl.classList.remove('is-open');
         lightboxEl.setAttribute('aria-hidden', 'true');
-        document.body.style.overflow = '';
+        window.BitStream.lockScroll(false);
 
         const stage = lightboxEl.querySelector('.bitstream-lightbox-stage');
 
@@ -101,8 +104,8 @@
             if (video) video.pause();
         }
 
-        setTimeout(() => {
-            if (stage && !lightboxOriginVideo) stage.innerHTML = '';
+        hideTimer = setTimeout(() => {
+            if (stage) stage.innerHTML = '';
             lightboxEl.style.display = 'none';
         }, 250);
     }
@@ -219,9 +222,6 @@
         const hasMultiple = lightboxMediaList.length > 1;
         prevBtn.style.display = hasMultiple ? 'flex' : 'none';
         nextBtn.style.display = hasMultiple ? 'flex' : 'none';
-
-        // Parse emojis in counter/stage if custom emoji titles are present
-        window.BitStream.parseEmojis(stage);
     }
 
     function prevLightboxItem() {
@@ -232,7 +232,6 @@
         showLightboxItem(lightboxCurrentIndex + 1);
     }
 
-    // Export namespace
     // Open the lightbox on a composer preview grid, at the item that was clicked.
     function openFromPreviewItem(previewItem) {
         const grid = previewItem && previewItem.closest('.bitstream-media-preview-grid');

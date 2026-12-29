@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 // Leaving the page while editing a published bit must not auto-save over it (it used to turn the
 // bit back into a draft with the unfinished text).
@@ -38,13 +39,7 @@ test.describe('Edit leave guard (v4.0.0)', () => {
     await expect(after).not.toContainText('UNSAVED');
 
     // Clean up.
-    page.removeAllListeners('dialog');
-    page.on('dialog', (d) => d.accept());
-    await after.locator('.bit-delete').click();
-    const confirm = page.locator('.bitstream-composer-delete-confirm-btn');
-    if (await confirm.isVisible().catch(() => false)) {
-      await confirm.click();
-    }
+    await deleteBit(page, after);
   });
 
   // A new bit left unsent is kept as a draft (the request is checked and aborted: nothing is saved).

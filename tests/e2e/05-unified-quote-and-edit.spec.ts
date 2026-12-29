@@ -144,35 +144,33 @@ test.describe('Unified Quoting & Editing in Main Composer (v3.4.0)', () => {
     await expect(cardToQuote).toBeVisible();
 
     const quoteBtn = cardToQuote.locator('.bit-quote');
-    if (await quoteBtn.isVisible()) {
-      await quoteBtn.click();
+    await quoteBtn.click();
 
-      // Verify quote preview appears in composer
-      const quotePreview = page.locator('.bitstream-composer-preview-quote');
-      await expect(quotePreview).toBeVisible({ timeout: 10000 });
+    // Verify quote preview appears in composer
+    const quotePreview = page.locator('.bitstream-composer-preview-quote');
+    await expect(quotePreview).toBeVisible({ timeout: 10000 });
 
-      // Write quote commentary
-      const editor = page.locator('#bitstream-quick-bit-content');
-      await editor.click();
-      await editor.fill('');
-      await page.keyboard.type(quoteCommentary);
+    // Write quote commentary
+    const editor = page.locator('#bitstream-quick-bit-content');
+    await editor.click();
+    await editor.fill('');
+    await page.keyboard.type(quoteCommentary);
 
-      // Submit the quote bit
-      const submitBtn = page.locator('.bitstream-composer-submit');
-      await submitBtn.click();
-      await page.waitForURL(/.*highlight_bit=.*/, { timeout: 10000 });
+    // Submit the quote bit
+    const submitBtn = page.locator('.bitstream-composer-submit');
+    await submitBtn.click();
+    await page.waitForURL(/.*highlight_bit=.*/, { timeout: 10000 });
 
-      // Verify new card with quote commentary appears on timeline
-      const newCard = page.locator('.bit-card', { hasText: quoteCommentary }).first();
-      await expect(newCard).toBeVisible({ timeout: 10000 });
+    // Verify new card with quote commentary appears on timeline
+    const newCard = page.locator('.bit-card', { hasText: quoteCommentary }).first();
+    await expect(newCard).toBeVisible({ timeout: 10000 });
 
-      // Verify nested quoted card is rendered within the new card
-      const nestedQuote = newCard.locator('.bit-card-quoted-nested');
-      await expect(nestedQuote.first()).toBeVisible({ timeout: 5000 });
+    // Verify nested quoted card is rendered within the new card
+    const nestedQuote = newCard.locator('.bit-card-quoted-nested');
+    await expect(nestedQuote.first()).toBeVisible({ timeout: 5000 });
 
-      // Cleanup: delete the quote bit
-      await deleteBit(page, newCard);
-    }
+    // Cleanup: delete the quote bit
+    await deleteBit(page, newCard);
   });
 
   test('quotes a bit with media, verifies media is center-aligned in quote preview and timeline nested card', async ({ page }) => {

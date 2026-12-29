@@ -7,48 +7,37 @@ test.describe('Drafts & Scheduled List Screens (v3.4.0)', () => {
     await page.waitForSelector('#bitstream-quick-bit-content', { state: 'visible' });
   });
 
-  test('saves pure-mood bit to drafts without error and updates header pill count', async ({ page }) => {
-    // 1. Select a mood
-    const moodTrigger = page.locator('[data-composer-popover-trigger="mood"]');
-    await moodTrigger.click();
-
+  test('saves a mood on its own as a draft, lists it, opens it again and deletes it', async ({ page }) => {
+    await page.locator('[data-composer-popover-trigger="mood"]').click();
     const firstMood = page.locator('#bitstream-composer-popover-mood .bitstream-mood-reaction-btn').first();
     await expect(firstMood).toBeVisible();
     await firstMood.click();
+    const emotion = page.locator('#bitstream-composer-mood-emotion');
+    await expect(emotion).not.toHaveValue('');
+    const picked = await emotion.inputValue();
 
-    // 2. Click Save to Drafts
-    const saveDraftBtn = page.locator('.bitstream-composer-save-draft-action');
-    await saveDraftBtn.click();
+    // Saving reloads the page with the Drafts list open and the new draft in it.
+    // (The page then takes the draft's number out of its address, so read it from the request.)
+    const reloaded = page.waitForRequest(/highlight_draft=/, { timeout: 15000 });
+    await page.locator('.bitstream-composer-save-draft-action').first().click();
+    const id = new URL((await reloaded).url()).searchParams.get('highlight_draft');
+    expect(id).toMatch(/^[1-9]\d*$/);
+    const drafts = page.locator('.bitstream-composer-modal-drafts');
+    await expect(drafts).toBeVisible();
+    const load = drafts.locator(`.bitstream-composer-draft-load[data-post-id="${id}"]`).first();
+    await expect(load).toBeVisible();
 
-    // 3. Verify no "nothing to save" error occurred
-    const statusMsg = page.locator('.bitstream-composer-status');
-    if (await statusMsg.isVisible()) {
-      await expect(statusMsg).not.toContainText(/nothing to save/i);
-    }
+    // Opening it brings the mood back.
+    await load.click();
+    await expect(drafts).toBeHidden({ timeout: 5000 });
+    await expect(emotion).toHaveValue(picked, { timeout: 10000 });
+    await expect(page.locator('.bitstream-composer-submit')).toContainText('Publish Draft');
 
-    // 4. Verify Drafts pill button is visible in header
-    const draftsPill = page.locator('[data-composer-modal-trigger="drafts"]');
-    await expect(draftsPill).toBeVisible({ timeout: 5000 });
-  });
-
-  test('opens Drafts modal, lists saved drafts with badges, and restores into composer', async ({ page }) => {
-    const draftsPill = page.locator('[data-composer-modal-trigger="drafts"]');
-    if (await draftsPill.isVisible()) {
-      await draftsPill.click();
-
-      // Verify drafts modal opens
-      const draftsModal = page.locator('.bitstream-composer-modal-drafts');
-      await expect(draftsModal).toBeVisible();
-
-      // Click the draft load button to restore
-      const loadBtn = draftsModal.locator('.bitstream-composer-draft-load').first();
-      if (await loadBtn.isVisible()) {
-        await loadBtn.click();
-
-        // Verify drafts modal closes
-        await expect(draftsModal).toBeHidden({ timeout: 5000 });
-      }
-    }
+    await page.goto('/bitstream/', { waitUntil: 'load' });
+    await page.locator('[data-composer-modal-trigger="drafts"]').filter({ visible: true }).first().click();
+    await drafts.locator(`.bitstream-composer-draft-delete[data-post-id="${id}"]`).click();
+    await page.locator('.bitstream-composer-modal-confirm.is-delete').click();
+    await expect(load).toHaveCount(0, { timeout: 10000 });
   });
 });
 

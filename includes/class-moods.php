@@ -174,10 +174,10 @@ class BitStream_Moods
         $emotions = [];
         foreach ($results as $row) {
             $emotion = trim($row->emotion);
-            $emoji = trim($row->emoji);
+            $emoji = trim((string) $row->emoji);
             $count = intval($row->count);
             
-            $key = mb_strtolower($emotion, 'UTF-8');
+            $key = bitstream_lower($emotion);
             if (isset($emotions[$key])) {
                 $emotions[$key]['count'] += $count;
             } else {

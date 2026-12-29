@@ -124,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **App Shortcuts on Sites in a Folder**: On WordPress sites installed in a folder (e.g. `example.com/blog`), opening the app's *New Bit* / *New ReBit* shortcut while logged out returned to a broken address (`/blog/blog/…`) after logging in.
 - **iPhone Photos Shared to the App**: HEIC photos shared to the installed app are now converted to JPEG like photos uploaded in the composer.
 - **Push Notifications**: Two visitors subscribing at the same moment can no longer overwrite each other's subscription, notifications for bits with five or more images no longer show the gallery's "+N" counter as text, and deactivating BitStream no longer leaves pending push tasks scheduled.
+- **Some Push Keys Did Not Work**: About 1 in 128 generated push key pairs came out too short, so browsers refused to subscribe. Keys now always have their full length. Generating new keys in Settings also removes the subscriptions made with the old ones, which could no longer receive anything.
 
 #### Composer & Editing
 - **Editing on a Slow Connection**: Typing right after clicking *Edit* could mix with the bit's text when it arrived, and pressing *Update* before it arrived (or when it could not be loaded) saved over the bit. The composer now waits until the text is there, and goes back to a new bit if it cannot be loaded.
@@ -139,6 +140,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Quotes Lost When Saving Again**: Opening a draft or scheduled bit that quotes another bit from the Drafts or Scheduled list and saving it again removed the quote (a rebit draft also lost the image chosen for its link), and so did updating such a bit from WP Admin with the Classic Editor.
 - **Edited Rebit Previews Were Overwritten**: Saving a rebit again (e.g. when a scheduled rebit published, or after editing it in WP Admin) re-downloaded the link preview, undoing an edited description or a removed image. Link previews are now only fetched when missing or when the link changes.
 - **Galleries With Five or More Images**: Editing such a bit put the gallery's "+N" counter into the text box, and the Drafts/Scheduled list showed it as text (an image-only draft showed "+2" instead of "(Empty draft)").
+- **Scheduling a Draft From WP Admin**: Opening a draft made in WP Admin in the composer and scheduling it published it straight away. It now waits for its date.
+- **Comments Reopened by Editing**: Editing a bit in the composer opened its comments again if they had been closed. They now stay as they were.
+- **Discarding an Edit**: When closing the composer on a phone while editing a published bit, the question offered *Save Draft*, which took the bit offline. It is now only offered for bits that are not published yet, and discarding an edit brings back the new bit you were writing before it.
+- **Schedule Carried Into an Edit**: With a date picked for a new bit, editing another bit kept that date. Each now has its own.
+- **Photo Colours**: Removing location and camera data from a photo also removed its colour profile, so photos from many phones looked duller. The profile is now kept.
 - **Scheduling From Another Timezone**: The schedule picker shows your own time, but the bit was scheduled at that time in the site's timezone. It is now scheduled at the moment you picked, wherever you are, and the Drafts and Scheduled lists show their times on your clock too.
 - **Rescheduling a Bit**: The schedule picker opened empty — or showed a time left from another bit — instead of the bit's current schedule, so changing the time meant typing the date again. It now starts from the current schedule and no longer offers times in the past.
 - **Media Library**: Picking media from the WordPress Media Library in the composer now adds it to what is already attached instead of replacing it, and keeps to the limit of 10.
@@ -162,6 +168,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Load More**: When a feed shows a number of bits other than 10 (`[bitstream posts_per_page="…"]`), *Load More* and infinite scroll no longer skip bits.
 - **Replying to Comments**: Clicking *Reply* under a comment used another bit's comment form. The feed now has a single comment form that moves into the bit whose comments you open, so comments and replies always go to the right bit; the comment box also has a label for screen readers.
 - **Comments Awaiting Moderation Disappeared**: A comment held for moderation vanished as soon as it was sent, as if it had been lost. Its author now sees it under the bit with "Your comment is awaiting moderation.", like on the rest of WordPress; other visitors still don't.
+- **Long Comment Threads Cut Off**: Comments below the first 2000 pixels of a thread could not be reached, and neither could the comment form. The whole thread is shown now.
+- **Videos and Players Outside BitStream**: BitStream's styles also resized embedded players elsewhere on the same page. They now apply only inside bits.
 
 #### Mobile, Menus & Dialogs
 - **Bottom Bar Over the Site's Menu**: On phones, opening the theme's menu (the ☰ button) left BitStream's bottom bar and compose button on top of it. They now hide while the menu is open. The same happened with BitStream's own centred dialogs (About, delete confirmations): the bottom bar stayed sharp and usable above their blurred backdrop; it is now covered like the rest of the page.
@@ -181,6 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### ReBit Mappings
 - **Links Labelled as X Posts**: A ReBit Mapping also matched any site whose address merely contained its domain, so links to `netflix.com`, `dropbox.com` or `box.com` showed "shared a post" with the X logo. Mappings now apply to their own domain and its subdomains only.
 - **Quotes in Mapping Labels**: A label with an apostrophe or quotes (e.g. *shared Tom's pick*) was saved with backslashes (`Tom\'s`), and saving a mapping without changing anything reported "Failed to update mapping".
+- **Mapping Search Did Nothing**: Typing in the search box of *Settings → ReBit Mappings* left the whole list on screen. It now shows only the matching sites.
 
 #### Icons, Emoji & Branding
 - **Icons With Font Awesome's "SVG with JavaScript" Mode**: Sites whose Font Awesome plugin uses SVG mode lost BitStream's icon sizing and colors, and some icon changes (share confirmation, image-share spinner, notification bell, edited ReBit badges) did not appear. Icon styles and icon swaps now work in both webfont and SVG modes, and loading spinners no longer depend on Font Awesome.

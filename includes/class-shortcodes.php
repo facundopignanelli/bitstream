@@ -69,6 +69,10 @@ class BitStream_Shortcodes
         add_action('wp_enqueue_scripts', [$this, 'enqueue_shortcode_assets']);
         add_filter('show_admin_bar', [__CLASS__, 'hide_mobile_admin_bar']);
         add_action('clean_post_cache', [__CLASS__, 'clear_feed_page_url_cache'], 10, 2);
+        // The feed page's address also changes with these settings.
+        foreach (['permalink_structure', 'home', 'show_on_front', 'page_on_front'] as $option) {
+            add_action('update_option_' . $option, [__CLASS__, 'clear_feed_page_url_cache'], 10, 0);
+        }
         add_action('template_redirect', [__CLASS__, 'send_frame_options_header']);
     }
 

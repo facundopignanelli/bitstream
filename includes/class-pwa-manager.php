@@ -68,15 +68,10 @@ class BitStream_PWA_Manager {
      * Add PWA assets for BitStream pages
      */
     public function pwa_assets() {
-        global $post;
-        
         // Load on BitStream pages only (bits, the bit archive, shortcode pages, /bitstream/ URLs)
         if (BitStream_Shortcodes::is_bitstream_request()) {
             $base = BITSTREAM_PLUGIN_URL;
             $manifest_url = add_query_arg('bitstream_manifest', '1', home_url('/'));
-            $sw_url = self::service_worker_url();
-            $scope_path = self::service_worker_scope();
-            
             $brand = self::branding();
             $app_title = $brand['app_name'];
             $theme_color = $brand['theme_color'];
@@ -90,66 +85,36 @@ class BitStream_PWA_Manager {
             echo '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
             echo '<meta name="apple-mobile-web-app-title" content="'.esc_attr($app_title).'">';
             
-            echo '<script>
-            if("serviceWorker" in navigator) {
+            // Registered after the page has loaded. Older versions registered a site-wide /sw.js: that
+            // registration is removed; service workers of the theme or other plugins are left alone.
+            wp_print_inline_script_tag('(function(swUrl, scope) {
+                if (!("serviceWorker" in navigator)) { return; }
                 window.addEventListener("load", function() {
-                    const isLocalhost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
-                    if (!window.isSecureContext && !isLocalhost) {
+                    if (!window.isSecureContext) {
                         console.warn("BitStream SW skipped: service workers require HTTPS (or localhost).");
                         return;
                     }
-
-                    const swUrl = '.wp_json_encode(esc_url_raw($sw_url)).';
-                    let resolvedSwUrl;
-                    try {
-                        resolvedSwUrl = new URL(swUrl, window.location.href);
-                    } catch (error) {
-                        console.warn("BitStream SW skipped: invalid service worker URL.", error);
+                    var url = new URL(swUrl, window.location.href);
+                    if (url.origin !== window.location.origin) {
+                        console.warn("BitStream SW skipped: the site address (" + url.origin + ") is not the address of this page.");
                         return;
                     }
-
-                    if (resolvedSwUrl.origin !== window.location.origin) {
-                        console.warn("BitStream SW skipped: service worker URL origin mismatch.", {
-                            currentOrigin: window.location.origin,
-                            serviceWorkerOrigin: resolvedSwUrl.origin
-                        });
-                        return;
-                    }
-
-                    // Remove BitStream\'s own legacy registrations (older versions registered a
-                    // site-wide /sw.js). Service workers of the theme or other plugins are left alone.
+                    var ownScope = new URL(scope, window.location.origin).href;
                     navigator.serviceWorker.getRegistrations().then(function(registrations) {
-                        var ownScope = new URL("'.esc_js($scope_path).'", location.origin).href;
                         registrations.forEach(function(registration) {
                             var worker = registration.active || registration.waiting || registration.installing;
-                            var script = worker ? worker.scriptURL : "";
-                            if (registration.scope !== ownScope && script.indexOf("bitstream_sw=") !== -1) {
+                            if (worker && registration.scope !== ownScope && worker.scriptURL.indexOf("bitstream_sw=") !== -1) {
                                 registration.unregister();
                             }
                         });
-                    });
-                    
-                    // Then register the new service worker with correct scope
-                    navigator.serviceWorker.register(resolvedSwUrl.pathname + resolvedSwUrl.search, {
-                        scope: "'.esc_js($scope_path).'",
-                        updateViaCache: "none"
-                    }).then(function(registration) {
-                        console.log("BitStream PWA registered with scope:", registration.scope);
-                        try { registration.update(); } catch (_) {}
-                        
-                        // Check for installation prompt
-                        window.addEventListener("beforeinstallprompt", function(event) {
-                            console.log("BitStream PWA installation available");
-                            // Store the event for later use
-                            window.deferredPrompt = event;
-                        });
-                        
+                    }).catch(function() {});
+                    navigator.serviceWorker.register(url.pathname + url.search, { scope: scope, updateViaCache: "none" }).then(function(registration) {
+                        registration.update().catch(function() {});
                     }).catch(function(error) {
                         console.warn("BitStream SW registration failed:", error);
                     });
                 });
-            }
-            </script>';
+            })(' . wp_json_encode(esc_url_raw(self::service_worker_url())) . ', ' . wp_json_encode(self::service_worker_scope()) . ');', ['id' => 'bitstream-service-worker']);
         }
     }
 
@@ -229,11 +194,11 @@ class BitStream_PWA_Manager {
             return;
         }
         $cookie_path = COOKIEPATH ? COOKIEPATH : '/';
-        echo '<script>(function(){'
+        wp_print_inline_script_tag('(function(){'
             . 'if(window.caches&&caches.keys){caches.keys().then(function(k){k.forEach(function(n){if(n.indexOf("bitstream-")===0){caches.delete(n);}});});}'
             . 'document.cookie=' . wp_json_encode(self::CACHE_PURGE_COOKIE . '=; path=' . $cookie_path . '; max-age=0; SameSite=Lax') . ';'
             . 'document.cookie=' . wp_json_encode(self::CACHE_OWNER_COOKIE . '=; path=' . $cookie_path . '; max-age=0; SameSite=Lax') . ';'
-            . '})();</script>';
+            . '})();');
     }
 
     /**
@@ -327,13 +292,10 @@ class BitStream_PWA_Manager {
      */
     public function serve_service_worker() {
         $sw_type = get_query_var('bitstream_sw');
-
-        
         if (!$sw_type) {
             return;
         }
 
-        
         // Set proper headers for Service Worker with no caching and CORS
         status_header(200);
         header('Content-Type: application/javascript; charset=utf-8');

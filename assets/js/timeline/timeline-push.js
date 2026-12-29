@@ -23,31 +23,19 @@
                 } else {
                     widgetContainers.forEach(container => { container.style.display = 'block'; });
 
-                    if (Notification.permission === 'denied') {
-                        subscribeButtons.forEach(btn => {
-                            updateSubscriptionButton(btn, false, true);
-                            btn.disabled = false;
-                        });
-                    }
-
                     const swScope = bitstream_ajax.sw_scope || '/bitstream/';
-                    let getRegistrationPromise;
-                    if (navigator.serviceWorker.controller) {
-                        getRegistrationPromise = navigator.serviceWorker.getRegistration();
-                    } else {
-                        getRegistrationPromise = navigator.serviceWorker.getRegistration(swScope);
-                    }
+                    const scopeUrl = new URL(swScope, window.location.origin).href;
 
-                    getRegistrationPromise.then(function (registration) {
-                        if (!registration && bitstream_ajax.sw_url) {
+                    navigator.serviceWorker.getRegistration(swScope).then(function (registration) {
+                        // Another plugin's worker for the whole site also answers here: subscriptions
+                        // must belong to BitStream's own.
+                        if ((!registration || registration.scope !== scopeUrl) && bitstream_ajax.sw_url) {
                             // Same script URL as the head registration: a different URL would
                             // install a second worker that replaces the active one mid-navigation.
                             return navigator.serviceWorker.register(bitstream_ajax.sw_url, {
                                 scope: swScope,
                                 updateViaCache: 'none'
-                            }).then(function (newReg) {
-                                return newReg;
-                            }).catch(function (err) {
+                            }).catch(function () {
                                 return null;
                             });
                         }
@@ -55,22 +43,30 @@
                     }).then(function (registration) {
                         if (!registration) {
                             subscribeButtons.forEach(btn => {
-                                btn.disabled = false;
+                                btn.disabled = true;
+                                btn.addEventListener('click', (e) => e.preventDefault()); // the sidebar's button is a link
                                 if (btn.classList.contains('bitstream-filter-link')) {
                                     const span = btn.querySelector('span');
-                                    if (span) span.textContent = 'SW Active Check Failed';
+                                    if (span) span.textContent = 'Notifications Unavailable';
                                 } else {
-                                    btn.textContent = 'Service Worker inactive. Visit homepage feed once.';
+                                    btn.textContent = 'Notifications Unavailable';
                                     setSubscribeButtonStyle(btn, 'button-secondary');
                                 }
+                                btn.title = 'The browser could not start BitStream\'s service worker. Reload the page to try again.';
                             });
                             return;
                         }
 
-                        registration.pushManager.getSubscription().then(function (subscription) {
-                            let isSubscribed = !(subscription === null);
+                        registration.pushManager.getSubscription().then(function (current) {
+                            // Made with keys the site has since replaced: it receives nothing any more.
+                            if (current && !usesKey(current, subscribeButtons[0].getAttribute('data-vapid-public'))) {
+                                return current.unsubscribe().then(() => null, () => null);
+                            }
+                            return current;
+                        }).then(function (subscription) {
+                            let isSubscribed = !!subscription;
                             subscribeButtons.forEach(btn => {
-                                updateSubscriptionButton(btn, isSubscribed);
+                                updateSubscriptionButton(btn, isSubscribed, Notification.permission === 'denied');
                                 btn.disabled = false;
                             });
 
@@ -85,17 +81,14 @@
                                     if (isSubscribed) {
                                         subscription.unsubscribe().then(function (successful) {
                                             if (successful) {
-                                                sendSubscriptionToServer(subscription, 'unsubscribe', function (res) {
-                                                    if (res.success) {
-                                                        isSubscribed = false;
-                                                        subscribeButtons.forEach(b => {
-                                                            updateSubscriptionButton(b, false);
-                                                            b.disabled = false;
-                                                        });
-                                                    } else {
-                                                        window.BitStream.notify('Failed to remove subscription from server.', { type: 'error' });
-                                                        subscribeButtons.forEach(b => { b.disabled = false; });
-                                                    }
+                                                // This device gets nothing from now on, even if the server
+                                                // cannot be told: it drops the address after the next push.
+                                                sendSubscriptionToServer(subscription, 'unsubscribe', function () {
+                                                    isSubscribed = false;
+                                                    subscribeButtons.forEach(b => {
+                                                        updateSubscriptionButton(b, false);
+                                                        b.disabled = false;
+                                                    });
                                                 });
                                             } else {
                                                 window.BitStream.notify('Failed to unsubscribe from device.', { type: 'error' });
@@ -239,6 +232,15 @@
                     console.error('Error saving subscription:', error);
                     callback({ success: false });
                 });
+        }
+
+        // Whether a subscription was made with the site's current VAPID key (true if the browser does not say).
+        function usesKey(subscription, vapidKeyB64) {
+            const usedKey = subscription.options && subscription.options.applicationServerKey;
+            if (!usedKey || !vapidKeyB64) return true;
+            const used = new Uint8Array(usedKey);
+            const wanted = urlBase64ToUint8Array(vapidKeyB64);
+            return used.length === wanted.length && used.every((byte, i) => byte === wanted[i]);
         }
 
         function urlBase64ToUint8Array(base64String) {

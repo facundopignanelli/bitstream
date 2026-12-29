@@ -222,7 +222,7 @@ class BitStream_ReBit_Mappings_Page
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div class="bitstream-icon-picker-tabs" role="tablist">
+                <div class="bitstream-icon-picker-tabs" role="group" aria-label="<?php esc_attr_e('Icon style', 'bitstream'); ?>">
                     <button type="button" class="bitstream-icon-category is-active" data-category="all"><?php esc_html_e('All', 'bitstream'); ?> <span class="bitstream-icon-cat-count" id="bitstream-cat-count-all"></span></button>
                     <button type="button" class="bitstream-icon-category" data-category="brands"><?php esc_html_e('Brands', 'bitstream'); ?> <span class="bitstream-icon-cat-count" id="bitstream-cat-count-brands"></span></button>
                     <button type="button" class="bitstream-icon-category" data-category="solid"><?php esc_html_e('Solid', 'bitstream'); ?> <span class="bitstream-icon-cat-count" id="bitstream-cat-count-solid"></span></button>

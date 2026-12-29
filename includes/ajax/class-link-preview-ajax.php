@@ -25,7 +25,6 @@ class BitStream_Link_Preview_Ajax
         try {
             check_ajax_referer('bitstream_og_fetch_nonce', 'nonce');
 
-
             // Check permissions
             if (!current_user_can('edit_posts')) {
                 wp_send_json_error('Insufficient permissions.');

@@ -165,8 +165,6 @@ class BitStream_Composer_Form
                             <span class="bitstream-media-progress-text">Uploading...</span>
                         </div>
 
-
-
                         <!-- Hidden Native File Input for Direct Uploads -->
                         <input type="file" id="bitstream-composer-file-input" class="bitstream-composer-file-input" accept="image/*,video/*" multiple style="display:none;" aria-hidden="true">
 

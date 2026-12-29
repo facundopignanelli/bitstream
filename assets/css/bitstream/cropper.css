@@ -170,13 +170,6 @@
     cursor: ew-resize;
 }
 
-.bitstream-cropper-modal.is-square-mode .bitstream-cropper-handle.handle-n,
-.bitstream-cropper-modal.is-square-mode .bitstream-cropper-handle.handle-e,
-.bitstream-cropper-modal.is-square-mode .bitstream-cropper-handle.handle-s,
-.bitstream-cropper-modal.is-square-mode .bitstream-cropper-handle.handle-w {
-    display: none;
-}
-
 .bitstream-cropper-meta {
     display: flex;
     align-items: center;
@@ -307,8 +300,6 @@ body.bitstream-cropper-open {
     margin: calc(0.25 * var(--bitstream-rem)) 0 0;
 }
 
-/* Filter empty-state message */
-
 @media (max-width: 640px) {
 
     .bitstream-scheduled-item {
@@ -352,51 +343,6 @@ body.bitstream-cropper-open {
     padding: 0 4px;
     border-radius: 9999px;
     line-height: 1;
-}
-
-/* Specific YouTube embed fixes */
-iframe[src*="youtube.com"],
-iframe[src*="youtu.be"],
-iframe[src*="youtube-nocookie.com"] {
-    width: 100% !important;
-    max-width: 100% !important;
-    aspect-ratio: 16/9;
-    height: auto !important;
-    border-radius: 15px;
-}
-
-/* Mobile-specific embed fixes */
-@media (max-width: 768px) {
-
-    iframe,
-    embed,
-    object,
-    video {
-        max-width: calc(100vw - 40px) !important;
-        width: 100% !important;
-    }
-
-    iframe[src*="youtube.com"],
-    iframe[src*="youtu.be"] {
-        max-width: calc(100vw - 40px) !important;
-        width: 100% !important;
-        height: auto !important;
-    }
-
-    /* WordPress embed containers */
-    .wp-embedded-content,
-    .wp-block-embed,
-    .wp-embed {
-        max-width: 100% !important;
-        width: 100% !important;
-    }
-
-    /* BitStream specific containers */
-    .bit-content,
-    .bit-rebit-content {
-        overflow-x: hidden !important;
-        word-wrap: break-word !important;
-    }
 }
 
 /* Quoted preview styles */
@@ -473,13 +419,8 @@ iframe[src*="youtube-nocookie.com"] {
     max-width: 100%;
 }
 
-/* Remove focus outline on action buttons and icons */
-.bit-like:focus,
-.bit-action:focus,
-.bit-like i:focus,
-.bit-action i:focus,
-.bit-like svg.svg-inline--fa:focus,
-.bit-action svg.svg-inline--fa:focus {
+/* No focus ring on an action button after a click; with the keyboard it stays visible. */
+.bit-action:focus:not(:focus-visible) {
     outline: none !important;
     box-shadow: none !important;
 }

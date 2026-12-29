@@ -177,15 +177,10 @@ test.describe('ReBit Publishing, Metadata Editing & PWA Share Target (v3.4.0)', 
     const toast = page.locator('text=Content shared to BitStream!');
     await expect(toast).toBeVisible({ timeout: 5000 });
 
-    // Verify composer unhides and ReBit preview or input is populated
-    const composer = page.locator('.bitstream-composer');
-    await expect(composer).toBeVisible();
-
-    const rebitPreview = page.locator('.bitstream-composer-preview-rebit');
-    const rebitInput = page.locator('#bitstream-composer-rebit-popover-input');
-    const hasRebitIndicator = (await rebitPreview.isVisible({ timeout: 5000 }).catch(() => false)) ||
-                              (await rebitInput.isVisible({ timeout: 5000 }).catch(() => false));
-    expect(hasRebitIndicator).toBe(true);
+    // The composer opens with the link and its preview.
+    await expect(page.locator('.bitstream-composer')).toBeVisible();
+    await expect(page.locator('#bitstream-composer-rebit-url')).toHaveValue(/^https:\/\/wordpress\.org\/?$/);
+    await expect(page.locator('.bitstream-composer-preview-rebit')).toBeVisible({ timeout: 10000 });
   });
 
   test('renders an Instagram post as a unified embed card in the composer preview', async ({ page }) => {

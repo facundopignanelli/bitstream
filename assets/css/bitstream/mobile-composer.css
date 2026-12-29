@@ -79,7 +79,6 @@
         display: flex !important;
     }
 
-    .bitstream-composer[data-from-edit-modal="true"]>.bitstream-composer-modal-dialog,
     .bitstream-composer:has(.bitstream-composer-modal-settings:not([hidden]))>.bitstream-composer-modal-dialog {
         display: none !important;
     }
@@ -235,8 +234,8 @@
     }
 
     /* Composer on mobile: form is a flex column filling the modal body.
-       Textarea starts at a fixed height (JS can grow it), buttons are anchored to the
-       bottom, and the textarea shrinks automatically if the preview area appears. */
+       The text box has a fixed height and scrolls, buttons are anchored to the
+       bottom, and the text box shrinks if the preview area appears. */
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body {
         display: flex !important;
         flex-direction: column !important;
@@ -250,7 +249,7 @@
         gap: calc(0.65 * var(--bitstream-rem)) !important;
     }
 
-    /* flex: 0 1 160px — starts at 160px, grows as user types (via JS flex-basis), and shrinks to 80px if previews are added. */
+    /* 160px high, down to 80px when previews need the room. */
     .bitstream-composer>.bitstream-composer-modal-dialog>.bitstream-composer-modal-body .bs-textarea-container {
         flex: 0 1 160px !important;
         min-height: 80px !important;

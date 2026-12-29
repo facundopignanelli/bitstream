@@ -346,6 +346,7 @@
 
 .bitstream-media-preview-crop-item:hover {
     background: var(--bitstream-accent);
+    color: var(--bitstream-accent-contrast);
     transform: scale(1.1);
 }
 

@@ -38,7 +38,6 @@
     --fa-width: auto;
 }
 
-/* Consolidated responsive image rules for all BitStream content */
 .bitstream-feed-layout,
 .bitstream-feed-layout button,
 .bitstream-feed-layout input,
@@ -124,6 +123,11 @@
     color: var(--bitstream-text);
 }
 
+/* Parts the scripts hide stay hidden, whatever display they otherwise have. */
+:is(.bitstream-composer, .bitstream-composer-modal, .bitstream-rebit-manager) [hidden] {
+    display: none !important;
+}
+
 @media (max-width: 782px) {
 
     html:has(body.admin-bar .bitstream-feed-layout),
@@ -150,8 +154,6 @@
     margin: 0.5em auto;
     border-radius: 15px;
     box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07);
-    /* Prevent layout shift while images load */
-    min-height: 100px;
 }
 
 /* WordPress emoji images must stay inline text-size — our !important rules above would otherwise blow them up */
@@ -233,13 +235,6 @@
     width: 100% !important;
     height: auto !important;
     display: block !important;
-}
-
-/* Remove min-height once image is loaded */
-.bit-card-content img[src]:not([src=""]),
-.bit-rebit-preview img[src]:not([src=""]),
-.bitstream-quoted-preview img[src]:not([src=""]) {
-    min-height: auto;
 }
 
 .bit-rebit-preview {

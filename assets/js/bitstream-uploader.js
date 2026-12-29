@@ -132,7 +132,6 @@
         if (cropButton) {
             const isSingleImage = attachments.length === 1 && attachments[0].mime && attachments[0].mime.startsWith('image/');
             cropButton.hidden = !isSingleImage;
-            cropButton.style.display = isSingleImage ? '' : 'none';
         }
 
         const previewMedia = form.querySelector('.bitstream-composer-preview-media');
@@ -226,14 +225,15 @@
 
                 const overlay = document.createElement('div');
                 overlay.className = 'bitstream-media-preview-video-overlay';
-                overlay.innerHTML = '<i class="fa-solid fa-play"></i>';
+                overlay.innerHTML = '<i class="fa-solid fa-play" aria-hidden="true"></i>';
                 wrap.appendChild(overlay);
             }
 
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
             removeBtn.className = 'bitstream-media-preview-remove-item';
-            removeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+            removeBtn.setAttribute('aria-label', 'Remove');
+            removeBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
             removeBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -401,7 +401,8 @@
 
     async function prepareMediaFileForUpload(file) {
         const mimeType = getUploadMimeType(file);
-        if (!mimeType.startsWith('image/') || mimeType === 'image/gif') {
+        // GIF and WebP can be animations, which a canvas would reduce to one frame.
+        if (!mimeType.startsWith('image/') || ['image/gif', 'image/webp'].includes(mimeType)) {
             return file;
         }
 
@@ -426,12 +427,16 @@
                 return file;
             }
 
+            const outputType = mimeType === 'image/png' && file.size <= (6 * 1024 * 1024) ? 'image/png' : 'image/jpeg';
+            if (outputType === 'image/jpeg') {
+                ctx.fillStyle = 'white'; // JPEG has no transparency: it would come out black
+                ctx.fillRect(0, 0, targetWidth, targetHeight);
+            }
             ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
             if (typeof image.close === 'function') {
                 image.close();
             }
 
-            const outputType = mimeType === 'image/png' && file.size <= (6 * 1024 * 1024) ? 'image/png' : 'image/jpeg';
             const blob = await canvasToBlob(canvas, outputType, outputType === 'image/jpeg' ? BITSTREAM_IMAGE_UPLOAD_QUALITY : undefined);
             if (!blob || blob.size <= 0 || blob.size >= file.size) {
                 return file;
@@ -508,8 +513,8 @@
 
         showProgress();
 
+        const loadedAttachments = [];
         try {
-            const loadedAttachments = [];
             const totalFiles = validFiles.length;
 
             for (let i = 0; i < totalFiles; i++) {
@@ -555,6 +560,11 @@
             return finalAttachments;
         } catch (error) {
             hideProgress();
+            // Keep the files that did arrive.
+            if (loadedAttachments.length > 0) {
+                const previewEl = getPreviewElement(targetPreviewId);
+                updateAttachmentsList(previewEl, mergeAttachments(previewEl, loadedAttachments, isRebit));
+            }
             setStatusFn(error.message || 'Upload failed.', true);
             if (!options.setStatus) {
                 window.BitStream.notify(error.message || 'Upload failed.', { type: 'error' });

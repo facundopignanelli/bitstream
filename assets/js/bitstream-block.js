@@ -1,6 +1,6 @@
 (function(){
     const {registerBlockType} = wp.blocks;
-    const {select,useSelect} = wp.data;
+    const {useSelect} = wp.data;
     const {InspectorControls,useBlockProps} = wp.blockEditor;
     const {PanelBody,TextControl,Placeholder,Spinner} = wp.components;
     const {useState,useEffect} = wp.element;
@@ -23,60 +23,48 @@
             const [error,setError] = useState(null);
             const blockProps = useBlockProps ? useBlockProps() : {};
             
-            const fetchPreview = async (url) => {
-                if (!url || !url.trim()) {
-                    setPreview(null);
-                    return;
-                }
-                
-                // Check if bitstream_ajax is available
-                if (!window.bitstream_ajax) {
-                    console.error('bitstream_ajax not available');
-                    setError('Configuration error: AJAX not available');
-                    return;
-                }
-                
-                setLoading(true);
+            // Preview the link shortly after typing stops, once it is a complete address.
+            useEffect(() => {
+                const url = (attributes.bitstream_rebit_url || '').trim();
                 setError(null);
+                setLoading(false);
+                if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) {
+                    setPreview(null);
+                    return undefined;
+                }
 
-                try {
-                    const response = await fetch(bitstream_ajax.ajax_url, {
+                const request = new AbortController();
+                const timer = setTimeout(() => {
+                    setLoading(true);
+                    fetch(bitstream_ajax.ajax_url, {
                         method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                        },
+                        signal: request.signal,
                         body: new URLSearchParams({
                             action: 'bitstream_fetch_og_data',
                             url: url,
                             post_id: bitstream_ajax.post_id || 0,
                             nonce: bitstream_ajax.og_fetch_nonce
                         })
-                    });
-                    
-                    const data = await response.json();
-                    
-                    if (data.success) {
-                        setPreview(data.data);
-                        setError(null);
-                    } else {
-                        setError(data.data || 'Failed to fetch preview');
-                        setPreview(null);
-                    }
-                } catch (err) {
-                    console.error('Fetch error:', err);
-                    setError('Failed to fetch preview');
-                    setPreview(null);
-                } finally {
-                    setLoading(false);
-                }
-            };
-            
-            useEffect(() => {
-                if (attributes.bitstream_rebit_url) {
-                    fetchPreview(attributes.bitstream_rebit_url);
-                }
+                    })
+                        .then(response => response.json())
+                        .then(data => {
+                            setPreview(data.success ? data.data : null);
+                            setError(data.success ? null : (data.data || 'Failed to fetch preview'));
+                            setLoading(false);
+                        })
+                        .catch(err => {
+                            if (err.name === 'AbortError') return; // the address changed
+                            setPreview(null);
+                            setError('Failed to fetch preview');
+                            setLoading(false);
+                        });
+                }, 600);
+                return () => {
+                    clearTimeout(timer);
+                    request.abort();
+                };
             }, [attributes.bitstream_rebit_url]);
-            
+
             // Use the meta value if block attribute is empty
             const postMeta = useSelect(select => {
                 return select('core/editor').getEditedPostAttribute('meta');

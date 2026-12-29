@@ -92,10 +92,6 @@
         // Drag state
         let dragSrcIndex = null;
 
-        function getAllMoodsLive() {
-            return getAllMoods(); // already defined above
-        }
-
         // renamed: { from, to } — the server also updates the author's earlier bits that used it.
         function saveMoodsToServer(moodsArray, renamed) {
             if (!window.bitstream_ajax || !bitstream_ajax.ajax_url || !ctx.submitNonce) return;
@@ -108,7 +104,12 @@
                 fields.append('new_mood', moodValue(renamed.to));
             }
             moodsArray.forEach(mood => fields.append('moods[]', moodValue(mood)));
-            window.BitStream.ajax('bitstream_save_custom_moods', fields).catch(err => console.error('BitStream: Error saving moods:', err));
+            window.BitStream.ajax('bitstream_save_custom_moods', fields, { keepalive: true })
+                .then(data => { if (!data.success) throw new Error(data.data || 'Save failed.'); })
+                .catch(err => {
+                    console.error('BitStream: Error saving moods:', err);
+                    window.BitStream.notify('Could not save your moods.', { type: 'error' });
+                });
         }
 
         function renderMoodReactions() {
@@ -155,7 +156,7 @@
 
             const currentEmoji   = ctx.hMoodEmoji?.value || '';
             const currentEmotion = ctx.hMoodEmotion?.value || '';
-            const allMoods = getAllMoodsLive();
+            const allMoods = getAllMoods();
 
             allMoods.forEach((mood, idx) => {
                 let didDrag = false;
@@ -378,14 +379,12 @@
         }
 
         function reorderMoods(fromIdx, toIdx) {
-            const all = getAllMoodsLive();
+            const all = getAllMoods();
             if (fromIdx < 0 || toIdx < 0 || fromIdx >= all.length || toIdx >= all.length) return;
             const moved = all.splice(fromIdx, 1)[0];
             all.splice(toIdx, 0, moved);
 
-            // Split back: customMoods now carries everything
-            // Preloaded defaults need to be identified so they can stay in customMoods
-            // The simplest model: treat all moods as customMoods after first reorder
+            // From the first change on, customMoods holds every mood, the presets too.
             ctx.customMoods = all;
             saveMoodsToServer(ctx.customMoods);
             renderMoodReactions();
@@ -393,7 +392,7 @@
 
         function deleteMood(idx, mood) {
             commitPendingMoodDelete();
-            const all = getAllMoodsLive();
+            const all = getAllMoods();
             const snapshot = all.slice();
             all.splice(idx, 1);
             ctx.customMoods = all;
@@ -522,7 +521,7 @@
 
             if (moodEditingIndex !== null) {
                 // Editing an existing mood in-place
-                const all = getAllMoodsLive();
+                const all = getAllMoods();
                 let renamed = null;
                 if (moodEditingIndex >= 0 && moodEditingIndex < all.length) {
                     const oldMood = all[moodEditingIndex];
@@ -604,7 +603,6 @@
                 });
             }
         };
-        document.body.removeEventListener('click', emojiDelegator);
         document.body.addEventListener('click', emojiDelegator);
 
         if (ctx.previewMood) {

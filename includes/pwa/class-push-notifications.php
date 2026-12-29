@@ -40,10 +40,14 @@ class BitStream_Push_Notifications
 
     /**
      * The VAPID subject push services can contact: the Settings value, or the site admin's email.
+     * Push services (Apple's above all) refuse anything but a mailto: or https: address.
      */
     public static function push_subject() {
-        $subject = get_option('bitstream_push_subject');
-        return empty($subject) ? 'mailto:' . get_option('admin_email') : $subject;
+        $subject = trim((string) get_option('bitstream_push_subject'));
+        if (is_email($subject)) {
+            $subject = 'mailto:' . $subject;
+        }
+        return preg_match('#^(mailto:|https://)#i', $subject) ? $subject : 'mailto:' . get_option('admin_email');
     }
 
     /**
@@ -121,10 +125,7 @@ class BitStream_Push_Notifications
             return false;
         }
         
-        $x = $details['ec']['x'];
-        $y = $details['ec']['y'];
-        
-        $public_key_bin = "\x04" . $x . $y;
+        $public_key_bin = "\x04" . BitStream_Push_Crypto::pad32($details['ec']['x']) . BitStream_Push_Crypto::pad32($details['ec']['y']);
         $public_key_b64url = self::base64url_encode($public_key_bin);
         
         return [
@@ -447,6 +448,10 @@ class BitStream_Push_Notifications
         
         if ($new_status === 'publish' && $old_status !== 'publish') {
             if (get_option('bitstream_enable_push_notifications', '1') !== '1') {
+                return;
+            }
+            // Bits brought in by an importer are not news.
+            if (defined('WP_IMPORTING') && WP_IMPORTING) {
                 return;
             }
             // Password-protected bits are not announced: the notification would reveal their text.

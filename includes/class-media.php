@@ -131,7 +131,11 @@ class BitStream_Media
         if (in_array($ext, ['heic', 'heif'], true) || in_array($mime_type, ['image/heic', 'image/heif'], true)) {
             $editor = wp_get_image_editor($file_path);
             if (!is_wp_error($editor)) {
-                $jpg_path = trailingslashit(pathinfo($file_path, PATHINFO_DIRNAME)) . pathinfo($file_path, PATHINFO_FILENAME) . '.jpg';
+                $folder = pathinfo($file_path, PATHINFO_DIRNAME);
+                $jpg_path = trailingslashit($folder) . pathinfo($file_path, PATHINFO_FILENAME) . '.jpg';
+                if (file_exists($jpg_path)) { // another photo: phones reuse names such as IMG_0001
+                    $jpg_path = trailingslashit($folder) . wp_unique_filename($folder, basename($jpg_path));
+                }
                 $saved = $editor->save($jpg_path, 'image/jpeg');
                 if (!is_wp_error($saved) && file_exists($jpg_path)) {
                     wp_delete_file($file_path);

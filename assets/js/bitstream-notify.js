@@ -4,7 +4,8 @@
  * - BitStream.notify(message, { type, duration, action })  toast at the bottom of the screen;
  *   type is 'info' (default), 'success' or 'error'; action is { label, onClick }.
  * - BitStream.undoable(message, onCommit, onUndo, delay)       "message [Undo]" toast: runs onCommit
- *   after `delay` ms (default 5000) unless Undo is pressed, which runs onUndo instead.
+ *   after `delay` ms (default 5000) unless Undo is pressed, which runs onUndo instead. Another
+ *   message, or leaving the page, runs it at once.
  * - BitStream.confirm({ kind, title, confirmLabel, message, onConfirm, onSaveDraft })
  *   confirmation dialog built with the modal design system.
  * - BitStream.setStatus(element, message, isError)           inline status line in a form.
@@ -29,7 +30,11 @@
     window.BitStream.notify = function (message, options) {
         const opts = options || {};
         const type = ['success', 'error'].indexOf(opts.type) !== -1 ? opts.type : 'info';
-        if (current) closeToast(current);
+        if (current) {
+            const replaced = current;
+            closeToast(replaced);
+            if (replaced._bitstreamReplaced) replaced._bitstreamReplaced();
+        }
 
         const toast = document.createElement('div');
         toast.className = 'bitstream-toast is-' + type;
@@ -58,6 +63,8 @@
             toast.classList.add('is-visible');
         });
 
+        // Replaced by the next message: its time is up now.
+        toast._bitstreamReplaced = typeof opts.onTimeout === 'function' ? opts.onTimeout : null;
         const duration = typeof opts.duration === 'number' ? opts.duration : (type === 'error' ? 6000 : 3000);
         toast._bitstreamTimer = setTimeout(function () {
             closeToast(toast);
@@ -72,8 +79,11 @@
         const settle = function (fn) {
             if (settled) return;
             settled = true;
+            window.removeEventListener('pagehide', commitNow);
             if (typeof fn === 'function') fn();
         };
+        const commitNow = function () { toast.close(); settle(onCommit); };
+        window.addEventListener('pagehide', commitNow);
         const toast = window.BitStream.notify(message, {
             duration: typeof delay === 'number' ? delay : 5000,
             action: { label: 'Undo', onClick: function () { settle(onUndo); } },
@@ -81,7 +91,7 @@
         });
         return {
             // Commit now (e.g. when another delete starts) or cancel.
-            commit: function () { toast.close(); settle(onCommit); },
+            commit: commitNow,
             undo: function () { toast.close(); settle(onUndo); }
         };
     };

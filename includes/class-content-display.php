@@ -19,12 +19,14 @@ class BitStream_Content_Display
         add_filter('the_content', [$this, 'refresh_media_cache_busters'], 30);
         add_action('save_post_bit', [$this, 'save_rebit_og_data']);
     }
+
     /**
-     * Update any BitStream image cache busters in content to match latest attachment timestamps.
+     * Update BitStream's image cache busters (?t=) to the attachments' latest change, so a photo
+     * cropped later is not shown from the browser's cache. Other images are left alone.
      */
     public function refresh_media_cache_busters($content)
     {
-        if (empty($content) || strpos($content, 'wp-image-') === false) {
+        if (empty($content) || strpos($content, 'wp-image-') === false || strpos($content, '?t=') === false) {
             return $content;
         }
 
@@ -38,6 +40,9 @@ class BitStream_Content_Display
 
             $url_base = explode('?t=', $src_match[1])[0];
             $latest_buster = get_post_modified_time('U', false, (int) $class_match[1]);
+            if ($url_base === $src_match[1] || !$latest_buster) {
+                return $matches[0];
+            }
             $new_src_attr = 'src="' . $url_base . '?t=' . $latest_buster . '"';
 
             return '<img ' . str_replace($src_match[0], $new_src_attr, $attrs_str) . '>';

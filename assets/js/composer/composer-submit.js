@@ -157,6 +157,16 @@
         window.BitStream.Composer.closeModal = ctx.closeModal;
         window.BitStream.Composer.openModal = ctx.openModal;
         window.BitStream.Composer.clear = ctx.clearComposer;
+        // Ask before throwing away what is in the composer; onDiscard runs when confirmed.
+        window.BitStream.Composer.confirmDiscard = function (onDiscard) {
+            const canSaveDraft = ctx.canSaveDraft();
+            window.BitStream.Timeline.showDiscardConfirmation(
+                canSaveDraft ? 'Are you sure you want to discard your draft?' : 'Are you sure you want to discard your changes?',
+                onDiscard,
+                canSaveDraft && ctx.composerSaveDraftActionBtn ? () => ctx.composerSaveDraftActionBtn.click() : null
+            );
+        };
+        window.BitStream.Composer.discard = ctx.discardComposer;
         window.BitStream.Composer.openEdit = function (postId, postType) {
             ctx.loadEditPostData(postId, postType);
         };

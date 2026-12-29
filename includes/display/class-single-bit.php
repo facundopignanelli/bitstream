@@ -69,7 +69,7 @@ class BitStream_Single_Bit
             return $content;
         }
 
-        if (is_single() && $post && $post->post_type === 'bit') {
+        if (is_single() && $post && $post->post_type === 'bit' && $post->ID === get_queried_object_id()) {
             $processing = true;
 
             // Temporarily remove our filter to prevent infinite loop

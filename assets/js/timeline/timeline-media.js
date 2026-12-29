@@ -1,7 +1,7 @@
 (function () {
     /**
-     * Media in the feed: responsive embeds and the Media Session (lock-screen title, artwork and
-     * play/pause for the bit's audio or video).
+     * Media in the feed: the Media Session (lock-screen title, artwork and play/pause for the
+     * bit's audio or video).
      *
      * Part of the timeline (assets/js/bitstream-timeline.js): run once by that script with the
      * shared context `ctx` (the helpers the parts share); the functions it puts on `ctx` are
@@ -12,39 +12,6 @@
     window.BitStream.TimelineParts.media = function (ctx) {
         let activeMediaElement = null;
         let mediaSessionHandlersBound = false;
-        function makeEmbedsResponsive() {
-            document.querySelectorAll('iframe').forEach(iframe => {
-                if (iframe.dataset.responsive === 'true') return;
-                iframe.dataset.responsive = 'true';
-                iframe.style.maxWidth = '100%';
-                iframe.style.height = 'auto';
-
-                if (iframe.src && (iframe.src.includes('youtube.com') || iframe.src.includes('youtu.be'))) {
-                    iframe.style.aspectRatio = '16/9';
-                    iframe.style.width = '100%';
-                }
-
-                let parent = iframe.parentElement;
-                while (parent && parent !== document.body) {
-                    if (parent.classList.contains('wp-embedded-content') ||
-                        parent.classList.contains('wp-block-embed') ||
-                        parent.classList.contains('wp-embed') ||
-                        parent.classList.contains('bit-content') ||
-                        parent.classList.contains('bit-rebit-content')) {
-                        parent.style.maxWidth = '100%';
-                        parent.style.width = '100%';
-                        parent.style.overflowX = 'hidden';
-                    }
-                    parent = parent.parentElement;
-                }
-            });
-
-            document.querySelectorAll('.wp-embedded-content, .wp-block-embed, .wp-embed').forEach(container => {
-                container.style.maxWidth = '100%';
-                container.style.width = '100%';
-                container.style.overflowX = 'hidden';
-            });
-        }
 
         function getSiteName() {
             const ogSiteName = document.querySelector('meta[property="og:site_name"]');
@@ -124,7 +91,7 @@
             }
 
             if (tagName === 'video') {
-                const composerSrc = mediaEl.getAttribute('composer') || '';
+                const posterSrc = mediaEl.getAttribute('poster') || '';
                 const fallbackImage = mediaEl.closest('.bit-card, .bitstream-composer')
                     ?.querySelector('img')
                     ?.getAttribute('src') || '';
@@ -136,7 +103,7 @@
                     title,
                     artist: siteName,
                     album: 'BitStream',
-                    artwork: buildArtworkList(composerSrc || fallbackImage),
+                    artwork: buildArtworkList(posterSrc || fallbackImage),
                 };
             }
 
@@ -219,6 +186,6 @@
             scope.querySelectorAll('audio, video').forEach(bindMediaSessionForElement);
         }
 
-        Object.assign(ctx, { makeEmbedsResponsive, initMediaSession });
+        Object.assign(ctx, { initMediaSession });
     };
 })();

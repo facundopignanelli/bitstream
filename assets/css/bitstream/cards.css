@@ -40,7 +40,7 @@
 
 .bit-meta {
     font-size: calc(0.875 * var(--bitstream-rem));
-    color: var(--wp--preset--color--secondary, var(--bitstream-text-muted));
+    color: var(--bitstream-text-muted);
     display: flex;
     flex-direction: column;
     gap: 2px;

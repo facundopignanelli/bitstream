@@ -462,10 +462,6 @@
     display: block;
 }
 
-.bitstream-rebit-inline-img-thumb img[hidden] {
-    display: none !important;
-}
-
 .bitstream-rebit-inline-img-empty {
     display: flex;
     flex-direction: column;
@@ -484,10 +480,6 @@
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-}
-
-.bitstream-rebit-inline-img-empty[hidden] {
-    display: none !important;
 }
 
 .bitstream-rebit-inline-img-empty i,
@@ -535,11 +527,6 @@
 }
 
 /* Anchored Popovers */
-.bitstream-composer-popover[hidden],
-.bitstream-composer-rebit-inline-meta[hidden] {
-    display: none !important;
-}
-
 .bitstream-composer-popover-anchor {
     position: relative;
     display: inline-flex;
@@ -877,10 +864,6 @@
     padding: calc(0.5 * var(--bitstream-rem)) calc(0.75 * var(--bitstream-rem));
     margin-bottom: calc(0.65 * var(--bitstream-rem));
     animation: bitstreamFadeIn 0.2s ease-out;
-}
-
-.bitstream-composer-edit-banner[hidden] {
-    display: none !important;
 }
 
 .bitstream-composer-edit-banner-info {

@@ -127,10 +127,7 @@
                         ctx.setStatus('Pick a date and time.', true);
                         return;
                     }
-                    if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = '1';
-                    ctx.setScheduleDatetime(dt);
-                    if (ctx.previewScheduleDate) ctx.previewScheduleDate.textContent = new Date(dt).toLocaleString();
-                    if (ctx.previewSchedule) ctx.previewSchedule.hidden = false;
+                    ctx.setSchedule(dt);
                     ctx.syncPreviewArea();
                     ctx.closeAllPopovers();
                     ctx.setStatus('Schedule set.');
@@ -140,10 +137,8 @@
             if (schedClearBtn) {
                 schedClearBtn.addEventListener('click', (e) => {
                     e.preventDefault();
-                    if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = '0';
-                    ctx.setScheduleDatetime('');
+                    ctx.setSchedule('');
                     if (schedDatetime) schedDatetime.value = '';
-                    if (ctx.previewSchedule) ctx.previewSchedule.hidden = true;
                     ctx.syncPreviewArea();
                     ctx.closeAllPopovers();
                     ctx.setStatus('Schedule cleared.');

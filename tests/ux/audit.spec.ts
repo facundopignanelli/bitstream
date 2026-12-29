@@ -212,12 +212,12 @@ step('journeys: how long common actions take', async ({ browser }) => {
     }
 
     const like = card.locator('.bit-like');
-    const liked = /\bliked\b/.test((await like.getAttribute('class')) || '');
-    report.measure('journeys', `like (${device})`, await timed(
-      () => like.click(),
-      () => page.waitForResponse((r) => r.url().includes('admin-ajax.php'))), 'ms', j['like']);
-    if (!liked) await like.click(); // put it back
-    await page.waitForTimeout(500);
+    const likeSaved = () => page.waitForResponse((r) => (r.request().postData() || '').includes('bitstream_like'));
+    let saved = likeSaved();
+    report.measure('journeys', `like (${device})`, await timed(() => like.click(), () => saved), 'ms', j['like']);
+    saved = likeSaved();
+    await like.click(); // put it back
+    await saved;
 
     const media = page.locator('.bitstream-feed .bit-card-content img:not(.emoji), .bitstream-feed .bit-card-media-gallery img').first();
     if (await media.count()) {
@@ -271,7 +271,7 @@ step('accessibility (axe-core, WCAG 2.2 AA) and the theme\'s text on BitStream p
         const where = `${name} — ${role}, ${scheme}`;
         const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
         for (const v of result.violations) {
-          // Text contrast is reported below, with the accent left out.
+          // Text contrast is reported below, by the contrast probe.
           if (v.id === 'color-contrast') continue;
           const targets = v.nodes.slice(0, 4).map((n) => n.target.join(' ')).join('; ');
           report.finding('warn', 'accessibility', where, `${v.id} (${v.impact}, ${v.nodes.length}×): ${v.help} — ${targets}`);

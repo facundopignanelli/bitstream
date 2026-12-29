@@ -99,7 +99,4 @@ html.bitstream-scheme-dark body {
     --bitstream-accent-ink: color-mix(in srgb, var(--bitstream-accent) 12%, var(--bitstream-text));
     --bitstream-accent-ink-muted: color-mix(in srgb, var(--bitstream-accent) 12%, var(--bitstream-text-secondary));
     --bitstream-accent-ink-subtle: color-mix(in srgb, var(--bitstream-accent) 10%, var(--bitstream-text-subtle));
-
-    /* Kept for backwards compatibility: dark mode uses the accent as defined. */
-    --bitstream-accent-on-dark: var(--bitstream-accent);
 }

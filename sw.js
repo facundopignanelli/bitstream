@@ -70,29 +70,10 @@ function putRuntime(request, response) {
   }).catch(() => {/* quota or storage errors are not fatal */});
 }
 
+// Styles and scripts are not listed: pages ask for them with ?ver=…, which never matches a file saved
+// without it. They are cached with their real address when a page loads them (putRuntime()).
 const ASSETS_TO_CACHE = [
   FEED_PATH,
-  PLUGIN_PATH + 'assets/css/bitstream/base.css',
-  PLUGIN_PATH + 'assets/css/bitstream/composer.css',
-  PLUGIN_PATH + 'assets/css/bitstream/modals.css',
-  PLUGIN_PATH + 'assets/css/bitstream/mobile-nav.css',
-  PLUGIN_PATH + 'assets/css/bitstream/card-actions.css',
-  PLUGIN_PATH + 'assets/css/bitstream/narrow-layout.css',
-  PLUGIN_PATH + 'assets/css/bitstream/appearance.css',
-  PLUGIN_PATH + 'assets/css/bitstream/settings.css',
-  PLUGIN_PATH + 'assets/css/bitstream/rebit-mappings.css',
-  PLUGIN_PATH + 'assets/css/bitstream/settings-common.css',
-  PLUGIN_PATH + 'assets/css/bitstream/cropper.css',
-  PLUGIN_PATH + 'assets/css/bitstream/mobile-composer.css',
-  PLUGIN_PATH + 'assets/css/bitstream/gallery-lightbox.css',
-  PLUGIN_PATH + 'assets/css/bitstream/share-image.css',
-  PLUGIN_PATH + 'assets/css/bitstream/moods.css',
-  PLUGIN_PATH + 'assets/css/bitstream/card-text.css',
-  PLUGIN_PATH + 'assets/css/bitstream/emoji-picker.css',
-  PLUGIN_PATH + 'assets/css/bitstream/cards.css',
-  PLUGIN_PATH + 'assets/css/bitstream/toasts.css',
-  PLUGIN_PATH + 'assets/js/bitstream.js',
-  PLUGIN_PATH + 'manifest.json',
   PLUGIN_PATH + 'assets/images/logo_192.png',
   PLUGIN_PATH + 'assets/images/logo_512.png',
   PLUGIN_PATH + 'assets/images/bitstream.svg',
@@ -127,7 +108,7 @@ self.addEventListener('activate', event => {
       return Promise.all(
         cacheNames.map(cacheName => {
           // Clean up old cache versions
-          if ((cacheName.startsWith('bitstream-') || cacheName.startsWith('bitstream-feed-')) && cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith('bitstream-') && cacheName !== CACHE_NAME) {
             return caches.delete(cacheName);
           }
         })
@@ -201,24 +182,17 @@ function networkNavigation(event) {
 }
 
 self.addEventListener('fetch', event => {
-  // Log share target requests for debugging
-  if (event.request.url.includes('/bitstream/new-bit/') || event.request.url.includes('/bitstream/new-rebit/')) {
-    console.log('BitStream SW: Share target request detected:', event.request.method, event.request.url);
-  }
-  
-  // Intercept POST requests to share target to show upload progress
+  // A share from another app: keep its files here and hand them to the composer.
   if (event.request.method === 'POST' && 
       (event.request.url.includes('/bitstream/new-bit/') || 
        event.request.url.endsWith('/bitstream/new-bit') || 
        event.request.url.includes('/bitstream/new-bit?'))) {
-    console.log('BitStream SW: Intercepting share target POST to show progress');
     event.respondWith(handleShareTargetPost(event.request));
     return;
   }
   
   // Don't intercept other POST requests - let them pass through to the server
   if (event.request.method === 'POST') {
-    console.log('BitStream SW: Allowing POST request to pass through:', event.request.url);
     return;
   }
 
@@ -301,17 +275,8 @@ self.addEventListener('fetch', event => {
 // Handle share target POST requests by saving payload to IndexedDB and redirecting
 async function handleShareTargetPost(request) {
   try {
-    const reqUrl = request.url;
-    const reqMethod = request.method;
     const contentType = request.headers.get('content-type') || '';
     const contentLength = request.headers.get('content-length') || '';
-
-    console.log('BitStream SW: handleShareTargetPost processing share target POST', {
-      url: reqUrl,
-      method: reqMethod,
-      contentType: contentType,
-      contentLength: contentLength
-    });
 
     let formData = null;
     let parseError = null;
@@ -349,15 +314,13 @@ async function handleShareTargetPost(request) {
       }
     };
 
+    // Kept with the payload; the composer logs it when a share arrives empty.
     const debugInfo = {
-      url: reqUrl,
-      method: reqMethod,
       contentType: contentType,
       contentLength: contentLength,
       parseError: parseError,
       entryCount: 0,
-      keys: [],
-      fieldSummaries: []
+      keys: []
     };
 
     if (formData && typeof formData.entries === 'function') {
@@ -365,19 +328,7 @@ async function handleShareTargetPost(request) {
         for (const [key, val] of formData.entries()) {
           debugInfo.entryCount++;
           debugInfo.keys.push(key);
-          const isStr = typeof val === 'string';
-          debugInfo.fieldSummaries.push({
-            key: key,
-            isString: isStr,
-            type: typeof val,
-            valType: val ? val.type : undefined,
-            valName: val ? val.name : undefined,
-            valSize: val ? val.size : undefined
-          });
-
-          if (!isStr) {
-            pushCandidate(val);
-          }
+          pushCandidate(val);
         }
       } catch (entriesErr) {
         debugInfo.entriesError = entriesErr.message || String(entriesErr);
@@ -399,14 +350,8 @@ async function handleShareTargetPost(request) {
     // The server's BitStream_Share_Target::handle_media_share() processes $_FILES, uploads the media attachment to WordPress,
     // and redirects to the composer feed with media_ids.
     if (fileCandidates.length === 0) {
-      console.log('BitStream SW: No files found in local formData. Forwarding POST request to network server for server-side processing...', {
-        contentType,
-        contentLength,
-        reqUrl
-      });
       try {
         const netResponse = await fetch(request);
-        console.log('BitStream SW: Network share response received:', netResponse.status, netResponse.url, netResponse.redirected);
         if (netResponse.redirected && netResponse.url) {
           return Response.redirect(netResponse.url, 303);
         }
@@ -444,8 +389,6 @@ async function handleShareTargetPost(request) {
       });
     }
 
-    console.log('BitStream SW: Collected media files for share:', mediaFiles.length, debugInfo);
-    
     const sharedId = 'share-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
     
     // Save to IndexedDB with robust completion handling and immediate db.close()
@@ -537,8 +480,6 @@ async function handleShareTargetPost(request) {
     const targetPath = (typeof FEED_PATH !== 'undefined' && FEED_PATH) ? FEED_PATH : '/bitstream/';
     const redirectUrl = new URL(targetPath, self.location.origin);
     redirectUrl.search = `?composer_tab=bit&share_target=1&shared_id=${sharedId}`;
-    
-    console.log('BitStream SW: Stored share payload, redirecting to:', redirectUrl.toString());
     return Response.redirect(redirectUrl.toString(), 303);
   } catch (error) {
     console.error('BitStream SW: Share target handling error:', error);
@@ -599,6 +540,12 @@ self.addEventListener('push', event => {
   );
 });
 
+// A tab showing the feed or a page under it. With the feed as the site's front page only the feed
+// itself counts: any other page of the site (WP Admin, a post) would match.
+function isBitStreamWindow(url) {
+  return isFeedPage(url) || (FEED_PATH !== '/' && new URL(url).pathname.startsWith(FEED_PATH));
+}
+
 // Handle notification click to navigate/focus
 self.addEventListener('notificationclick', event => {
   event.notification.close();
@@ -609,11 +556,11 @@ self.addEventListener('notificationclick', event => {
       .then(windowClients => {
         for (let i = 0; i < windowClients.length; i++) {
           const client = windowClients[i];
-          if (client.url.includes(FEED_PATH) && 'focus' in client) {
-            if ('navigate' in client) {
-              client.navigate(targetUrl);
-            }
-            return client.focus();
+          if (isBitStreamWindow(client.url) && 'focus' in client && 'navigate' in client) {
+            // A tab this worker does not control cannot be navigated: open the bit in a new one.
+            return client.focus()
+              .then(() => client.navigate(targetUrl))
+              .catch(() => self.clients.openWindow(targetUrl));
           }
         }
         if (self.clients.openWindow) {

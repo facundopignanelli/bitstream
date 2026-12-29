@@ -32,10 +32,12 @@
         }
         cropperModal.hidden = true;
         setStatus('');
-        cropperModal.classList.remove('is-square-mode');
         document.body.classList.remove('bitstream-cropper-open');
         if (cropperImage) {
-            cropperImage.src = '';
+            // Without its handlers: an empty image reports an error.
+            cropperImage.onload = null;
+            cropperImage.onerror = null;
+            cropperImage.removeAttribute('src');
         }
         if (cropperSelection) {
             cropperSelection.style.display = 'none';
@@ -145,7 +147,6 @@
             targetInputId: targetInputId,
             targetPreviewId: targetPreviewId,
             attachmentId: attachmentId,
-            enforceSquare: !!options.enforceSquare,
             onComplete: options.onComplete,
             originalWidth: options.originalWidth || 0,
             originalHeight: options.originalHeight || 0,
@@ -157,15 +158,13 @@
         };
 
         setStatus('Loading cropper image...');
-        cropperImage.src = url;
-
         cropperImage.onload = () => {
             setStatus('');
-            cropperModal.classList.toggle('is-square-mode', !!cropperState.enforceSquare);
             cropperModal.hidden = false;
             document.body.classList.add('bitstream-cropper-open');
 
             requestAnimationFrame(() => {
+                if (!cropperState) return;
                 const rect = cropperImage.getBoundingClientRect();
                 const imgW = rect.width || cropperImage.offsetWidth || 300;
                 const imgH = rect.height || cropperImage.offsetHeight || 300;
@@ -184,9 +183,10 @@
         };
 
         cropperImage.onerror = () => {
-            setStatus('Failed to load image for cropping.', true);
             closeCropper();
+            setStatus('Failed to load image for cropping.', true);
         };
+        cropperImage.src = url;
     }
 
     function getRelativePos(e) {
@@ -228,6 +228,7 @@
         }
 
         const moveHandler = (evt) => {
+            if (!cropperState) return;
             if (evt.cancelable) evt.preventDefault();
             const p = getRelativePos(evt);
             const rect = cropperImage.getBoundingClientRect();
@@ -242,24 +243,12 @@
                 const x2 = clamp(p.x, 0, maxX);
                 const y2 = clamp(p.y, 0, maxY);
 
-                if (cropperState.enforceSquare) {
-                    const w = x2 - x1;
-                    const h = y2 - y1;
-                    const side = Math.min(Math.abs(w), Math.abs(h));
-                    cropperState.selection = {
-                        x: w < 0 ? x1 - side : x1,
-                        y: h < 0 ? y1 - side : y1,
-                        width: side,
-                        height: side
-                    };
-                } else {
-                    cropperState.selection = {
-                        x: Math.min(x1, x2),
-                        y: Math.min(y1, y2),
-                        width: Math.abs(x2 - x1),
-                        height: Math.abs(y2 - y1)
-                    };
-                }
+                cropperState.selection = {
+                    x: Math.min(x1, x2),
+                    y: Math.min(y1, y2),
+                    width: Math.abs(x2 - x1),
+                    height: Math.abs(y2 - y1)
+                };
             } else if (cropperState.mode === 'move') {
                 const deltaX = p.x - cropperState.startX;
                 const deltaY = p.y - cropperState.startY;
@@ -274,34 +263,21 @@
                 const handleName = cropperState.handle;
                 const selection = cropperState.selection;
 
-                if (cropperState.enforceSquare) {
-                    const deltaX = p.x - cropperState.startX;
-                    const deltaY = p.y - cropperState.startY;
-                    const sideChange = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
-
-                    if (handleName === 'br') {
-                        const side = clamp(Math.min(selection.width + sideChange, selection.height + sideChange), 10, Math.min(maxX - selection.x, maxY - selection.y));
-                        selection.width = side;
-                        selection.height = side;
-                    }
-                    // Square resize only handles 'br' drag for simplicity in square mode
-                } else {
-                    if (handleName.includes('e')) {
-                        selection.width = clamp(p.x - selection.x, 10, maxX - selection.x);
-                    }
-                    if (handleName.includes('s')) {
-                        selection.height = clamp(p.y - selection.y, 10, maxY - selection.y);
-                    }
-                    if (handleName.includes('w')) {
-                        const originalRight = selection.x + selection.width;
-                        selection.x = clamp(p.x, 0, originalRight - 10);
-                        selection.width = originalRight - selection.x;
-                    }
-                    if (handleName.includes('n')) {
-                        const originalBottom = selection.y + selection.height;
-                        selection.y = clamp(p.y, 0, originalBottom - 10);
-                        selection.height = originalBottom - selection.y;
-                    }
+                if (handleName.includes('e')) {
+                    selection.width = clamp(p.x - selection.x, 10, maxX - selection.x);
+                }
+                if (handleName.includes('s')) {
+                    selection.height = clamp(p.y - selection.y, 10, maxY - selection.y);
+                }
+                if (handleName.includes('w')) {
+                    const originalRight = selection.x + selection.width;
+                    selection.x = clamp(p.x, 0, originalRight - 10);
+                    selection.width = originalRight - selection.x;
+                }
+                if (handleName.includes('n')) {
+                    const originalBottom = selection.y + selection.height;
+                    selection.y = clamp(p.y, 0, originalBottom - 10);
+                    selection.height = originalBottom - selection.y;
                 }
                 cropperState.startX = p.x;
                 cropperState.startY = p.y;
@@ -311,11 +287,13 @@
         };
 
         const upHandler = () => {
-            if (!cropperState) return;
-            cropperState.mode = null;
-            cropperState.handle = null;
+            if (cropperState) {
+                cropperState.mode = null;
+                cropperState.handle = null;
+            }
             document.removeEventListener('pointermove', moveHandler);
             document.removeEventListener('pointerup', upHandler);
+            document.removeEventListener('pointercancel', upHandler);
             document.removeEventListener('mousemove', moveHandler);
             document.removeEventListener('mouseup', upHandler);
             document.removeEventListener('touchmove', moveHandler);
@@ -325,6 +303,7 @@
         if (e.pointerId) {
             document.addEventListener('pointermove', moveHandler);
             document.addEventListener('pointerup', upHandler);
+            document.addEventListener('pointercancel', upHandler);
         } else {
             document.addEventListener('mousemove', moveHandler);
             document.addEventListener('mouseup', upHandler);
@@ -356,19 +335,7 @@
 
         const scaleX = cropperImage.naturalWidth / rect.width;
         const scaleY = cropperImage.naturalHeight / rect.height;
-        let selection = cropperState.selection;
-
-        if (cropperState.enforceSquare) {
-            const side = Math.max(10, Math.min(selection.width, selection.height));
-            const offsetX = (selection.width - side) / 2;
-            const offsetY = (selection.height - side) / 2;
-            selection = {
-                x: selection.x + offsetX,
-                y: selection.y + offsetY,
-                width: side,
-                height: side
-            };
-        }
+        const selection = cropperState.selection;
 
         const cropX = Math.round(selection.x * scaleX);
         const cropY = Math.round(selection.y * scaleY);
@@ -389,6 +356,8 @@
         }
 
         setStatus('Cropping image...');
+        window.BitStream.setBusy(cropperApply, true, 'Cropping...');
+        const state = cropperState;
 
         window.BitStream.ajax(null, payload)
             .then(data => {
@@ -413,34 +382,39 @@
                     sizes: { medium: { url: previewUrl } }
                 };
 
-                if (!cropperState) {
+                // Closed (or opened for another image) while cropping.
+                if (cropperState !== state) {
                     return;
                 }
 
-                if (typeof cropperState.onComplete === 'function') {
-                    cropperState.onComplete(croppedMedia, url);
-                }
-
-                setStatus('Image cropped.');
                 closeCropper();
+                if (typeof state.onComplete === 'function') {
+                    state.onComplete(croppedMedia, url);
+                }
+                setStatus('Image cropped.');
             })
             .catch(error => {
-                setStatus(error.message || 'Crop failed.', true);
-            });
+                if (cropperState === state) setStatus(error.message || 'Crop failed.', true);
+            })
+            .finally(() => window.BitStream.setBusy(cropperApply, false));
     }
 
     function bindCropperEvents() {
+        // The selection is inside the stage: one listener gets the presses on both.
         if (cropperStage && cropperSelection) {
             if (window.PointerEvent) {
                 cropperStage.addEventListener('pointerdown', beginSelection);
-                cropperSelection.addEventListener('pointerdown', beginSelection);
             } else {
                 cropperStage.addEventListener('mousedown', beginSelection);
-                cropperSelection.addEventListener('mousedown', beginSelection);
                 cropperStage.addEventListener('touchstart', beginSelection, { passive: false });
-                cropperSelection.addEventListener('touchstart', beginSelection, { passive: false });
             }
         }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || cropperModal.hidden || window.BitStream.keyTaken(e)) return;
+            window.BitStream.takeKey(e);
+            closeCropper();
+        });
 
         if (cropperCloseButtons) {
             cropperCloseButtons.forEach(button => {

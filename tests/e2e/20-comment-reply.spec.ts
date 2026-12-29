@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 // Cards share one comment form (moved into the bit whose comments are opened). With a form per
 // card, element IDs repeated and "Reply" used another bit's form.
@@ -45,12 +46,7 @@ test.describe('Comments (v4.0.0)', () => {
     await expect(page.locator('#comment_parent')).toHaveValue(commentId);
 
     // Clean up.
-    page.on('dialog', (d) => d.accept());
-    await card2.locator('.bit-delete').click();
-    const confirm = page.locator('.bitstream-composer-delete-confirm-btn');
-    if (await confirm.isVisible().catch(() => false)) {
-      await confirm.click();
-    }
+    await deleteBit(page, card2);
   });
 
   // A bit's own page shows its comments open in the card, with the card's form only: the theme's

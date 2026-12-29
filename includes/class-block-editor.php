@@ -59,6 +59,12 @@ class BitStream_Block_Editor {
      * Enqueue block editor assets
      */
     public function enqueue_block_editor_assets() {
+        // Only on the editor screen of a bit.
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if (!$screen || $screen->post_type !== 'bit') {
+            return;
+        }
+
         wp_register_script(
             'bitstream-block',
             BITSTREAM_PLUGIN_URL . 'assets/js/bitstream-block.js',
@@ -66,21 +72,11 @@ class BitStream_Block_Editor {
             bitstream_asset_version('assets/js/bitstream-block.js'),
             true
         );
-        
-        // Only on the editor screen of a bit.
-        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
-        $post_type = $screen ? $screen->post_type : '';
-        $current_post_id = (int) get_the_ID();
 
-        if ($post_type !== 'bit') {
-            return;
-        }
-
-        // Localize script for block editor
         wp_localize_script('bitstream-block', 'bitstream_ajax', array_merge(BitStream_Client_Data::get_localized_data(), [
-            'post_id'   => $current_post_id,
+            'post_id'   => (int) get_the_ID(),
         ]));
-        
+
         wp_enqueue_script('bitstream-block');
     }
 }

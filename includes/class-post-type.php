@@ -247,11 +247,11 @@ class BitStream_Post_Type
     }
 
     /**
-     * Enable comments by default on new Bits
+     * Enable comments by default on new Bits (one created with comments closed keeps them closed)
      */
     public function enable_comments($data, $postarr)
     {
-        if ($data['post_type'] === 'bit' && empty($postarr['ID'])) {
+        if ($data['post_type'] === 'bit' && empty($postarr['ID']) && empty($postarr['comment_status'])) {
             $data['comment_status'] = 'open';
         }
         return $data;

@@ -206,7 +206,7 @@ class BitStream_Share_Target
             
             // Check if user can edit posts
             if (!current_user_can('edit_posts')) {
-                wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url(['error' => 'permission_denied']));
+                wp_safe_redirect(BitStream_Shortcodes::get_feed_page_url());
                 exit;
             }
             
@@ -261,7 +261,6 @@ class BitStream_Share_Target
             wp_die('You do not have permission to upload media or create posts.');
         }
 
-        
         // Check if server dropped POST payload due to post_max_size limit
         $content_length = isset($_SERVER['CONTENT_LENGTH']) ? (int)$_SERVER['CONTENT_LENGTH'] : 0;
         if ($content_length > 0 && empty($_POST) && empty($_FILES)) {
@@ -278,7 +277,6 @@ class BitStream_Share_Target
         $upload_has_size_error = false;
         ['text' => $shared_text, 'title' => $shared_title, 'url' => $shared_url] = $shared;
 
-        
         // Process uploaded files
         $files = self::uploaded_files();
         if ($files) {

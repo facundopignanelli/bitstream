@@ -25,24 +25,13 @@
                     const d = data.data || {};
                     ctx.form.dataset.editPostStatus = d.post_status || '';
 
+                    // This bit takes over the composer, also from another one being edited.
                     if (ctx.hEditPostId) ctx.hEditPostId.value = String(postId);
+                    if (ctx.editBanner) ctx.editBanner.hidden = true;
+                    ctx.stashedDraft = null;
                     ctx.applyEditData(d);
-
-                    if (d.schedule_enabled === '1' && d.schedule_datetime) {
-                        if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = '1';
-                        const localSchedule = d.schedule_datetime_utc ? ctx.utcToLocalInput(d.schedule_datetime_utc) : d.schedule_datetime;
-                        ctx.setScheduleDatetime(localSchedule);
-                        if (ctx.previewScheduleDate) ctx.previewScheduleDate.textContent = new Date(localSchedule).toLocaleString();
-                        if (ctx.previewSchedule) ctx.previewSchedule.hidden = false;
-                    } else {
-                        if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = '0';
-                        ctx.setScheduleDatetime('');
-                        if (ctx.previewSchedule) ctx.previewSchedule.hidden = true;
-                    }
-
-                    ctx.updateSubmitLabel();
-
-
+                    ctx.allowScheduling(d.post_status !== 'publish');
+                    if (ctx.composerSaveDraftActionBtn) ctx.composerSaveDraftActionBtn.style.display = ctx.canSaveDraft() ? '' : 'none';
                     ctx.syncPreviewArea();
                     ctx.setStatus('Post loaded.');
                 })
@@ -440,7 +429,6 @@
                     inlineRebitImgCrop.disabled = true;
                     ctx.setStatus('Preparing image for crop...');
 
-
                     window.BitStream.ajax('bitstream_prepare_rebit_image_for_crop', { nonce: bitstream_ajax.media_upload_nonce, image_url: imageUrl })
                         .then(data => {
                             if (!data.success) {
@@ -508,8 +496,6 @@
                 });
             });
         }
-
-        // ── DRAG & DROP ON COMPOSER ──
 
         // Shared with the other composer parts.
         Object.assign(ctx, {

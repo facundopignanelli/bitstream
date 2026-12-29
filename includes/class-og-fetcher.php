@@ -40,17 +40,21 @@ class BitStream_OG_Fetcher
         if ($provider) {
             $data = $oembed->fetch($provider, $url);
             if ($data && is_object($data)) {
-                $title = sanitize_text_field($data->title ?? '');
-                // Try to glean a description, otherwise use the author name 
-                $desc = wp_strip_all_tags($data->description ?? ($data->author_name ?? ''));
-                if (!empty($data->provider_name) && empty($data->description)) {
-                    $desc .= ' on ' . $data->provider_name;
+                // Any site can answer, with values of any type: only text is used.
+                $text = static function ($key) use ($data) {
+                    return isset($data->$key) && is_scalar($data->$key) ? (string) $data->$key : '';
+                };
+                $title = sanitize_text_field($text('title'));
+                // The description, otherwise "Author on Provider"
+                $desc = wp_strip_all_tags($text('description'));
+                if ($desc === '') {
+                    $desc = implode(' on ', array_filter([wp_strip_all_tags($text('author_name')), wp_strip_all_tags($text('provider_name'))]));
                 }
 
                 $result = [
                     'title' => $title,
                     'description' => trim($desc),
-                    'image' => esc_url_raw($data->thumbnail_url ?? ''),
+                    'image' => esc_url_raw($text('thumbnail_url')),
                     'url' => $url
                 ];
 
@@ -95,7 +99,7 @@ class BitStream_OG_Fetcher
         }
 
         // Charset decoding for non-UTF-8 sites
-        $content_type = wp_remote_retrieve_header($resp, 'content-type');
+        $content_type = implode(' ', (array) wp_remote_retrieve_header($resp, 'content-type')); // an array when sent twice
         if (preg_match('/charset=([^\s;]+)/i', $content_type, $matches) || preg_match('/<meta[^>]+charset=["\']?([^"\'>\s]+)/i', $html, $matches)) {
             $charset = strtoupper(trim($matches[1], " \t\"'"));
             // Common labels mbstring does not know by that name.

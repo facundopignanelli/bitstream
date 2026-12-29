@@ -325,14 +325,14 @@ class BitStream_Media_Ajax
                 wp_send_json_error('Could not download image for cropping.');
             }
 
-            $parsed_path = wp_parse_url($image_url, PHP_URL_PATH);
-            $filename = $parsed_path ? wp_basename($parsed_path) : '';
-            if (empty($filename) || strpos($filename, '.') === false) {
-                $filename = 'bitstream-rebit-image.jpg';
+            // Many preview images have an address without a file extension: name those by their type.
+            $filename = sanitize_file_name(wp_basename((string) wp_parse_url($image_url, PHP_URL_PATH)));
+            if (strpos((string) wp_check_filetype($filename)['type'], 'image/') !== 0) {
+                $filename = BitStream_Media::filename_with_extension('bitstream-rebit-image', (string) wp_get_image_mime($tmp_file));
             }
 
             $file_array = [
-                'name' => sanitize_file_name($filename),
+                'name' => $filename,
                 'tmp_name' => $tmp_file,
             ];
 
@@ -409,8 +409,11 @@ class BitStream_Media_Ajax
                 }
             }
 
-            $editor->crop($crop_x, $crop_y, $crop_w, $crop_h);
-            
+            $cropped = $editor->crop($crop_x, $crop_y, $crop_w, $crop_h);
+            if (is_wp_error($cropped)) {
+                wp_send_json_error('Could not crop this image.');
+            }
+
             // Generate a new filename for the crop to avoid affecting other posts
             // Prefix with 'crop-' to avoid Windows path corruption when filenames start with digits
             $info = pathinfo($file_path);

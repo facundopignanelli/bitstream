@@ -102,6 +102,19 @@
         }
     }
 
+    // A visitor's like, remembered in this browser: read it, or set it with `liked`. A browser that
+    // blocks storage throws; the like then only lasts until the page is reloaded.
+    function visitorLike(postId, liked) {
+        const key = 'bitstream-liked-' + postId;
+        try {
+            if (liked === true) localStorage.setItem(key, '1');
+            if (liked === false) localStorage.removeItem(key);
+            return !!localStorage.getItem(key);
+        } catch (_) {
+            return false;
+        }
+    }
+
     function syncLikeButtonState(scope = document) {
         // Logged-in users: the server renders the liked state, which follows them across devices.
         // Visitors: pages may be cached, so their own likes are remembered in this browser.
@@ -109,7 +122,7 @@
             return;
         }
         scope.querySelectorAll('.bit-like[data-post-id]').forEach(button => {
-            button.classList.toggle('liked', !!localStorage.getItem('bitstream-liked-' + button.dataset.postId));
+            button.classList.toggle('liked', visitorLike(button.dataset.postId));
         });
     }
 
@@ -226,7 +239,9 @@
         });
     });
 
-    function parseTimelineCards(container) {
+    // Prepare the cards in `container` once each: emoji, and how their audio and video behave. Also
+    // for cards added later (Load More, Home refresh). Players outside the cards are not ours.
+    function prepareCards(container) {
         const root = container || document;
         const targets = Array.from(root.querySelectorAll('.bit-card:not([data-emoji-parsed])'));
         if (root !== document && root.matches && root.matches('.bit-card:not([data-emoji-parsed])')) {
@@ -235,7 +250,26 @@
         targets.forEach(card => {
             card.setAttribute('data-emoji-parsed', 'true');
             window.BitStream.parseEmojis(card);
+            window.BitStream.applyMediaDeterrents(card);
+            ctx.initMediaSession(card);
         });
+    }
+
+    // End a "Reply" in progress: WordPress moves the form back to where it was.
+    function cancelOpenReply() {
+        const cancelReply = document.getElementById('cancel-comment-reply-link');
+        if (document.getElementById('wp-temp-form-div') && cancelReply) {
+            cancelReply.click();
+        }
+    }
+
+    // Before a card with the comment form in it is replaced: keep the page's only form.
+    function releaseCommentForm(container) {
+        const respond = document.getElementById('respond');
+        const home = document.getElementById('bitstream-comment-form-home');
+        if (!respond || !home || !container.contains(respond)) return;
+        cancelOpenReply();
+        home.appendChild(respond);
     }
 
     // The page has one comment form (printed hidden in the footer). Opening a bit's comments moves
@@ -247,10 +281,7 @@
         if (!slot || !respond || slot.contains(respond)) {
             return;
         }
-        const cancelReply = document.getElementById('cancel-comment-reply-link');
-        if (document.getElementById('wp-temp-form-div') && cancelReply) {
-            cancelReply.click();
-        }
+        cancelOpenReply();
         slot.appendChild(respond);
         const postField = document.getElementById('comment_post_ID');
         const parentField = document.getElementById('comment_parent');
@@ -377,7 +408,7 @@
                 syncLikeButtonState(feed);
 
                 feed.dataset.page = nextPage;
-                parseTimelineCards(feed);
+                prepareCards(feed);
 
                 // A short page means there is nothing older left.
                 const hasMore = nextPage < maxPage && newCards.length >= perPage;
@@ -461,9 +492,8 @@
                 return;
             }
 
-            const storageKey = 'bitstream-liked-' + postId;
             const isLoggedIn = !!bitstream_ajax.is_logged_in;
-            const isCurrentlyLiked = button.classList.contains('liked') || (!isLoggedIn && !!localStorage.getItem(storageKey));
+            const isCurrentlyLiked = button.classList.contains('liked') || (!isLoggedIn && visitorLike(postId));
             const span = button.querySelector('.bit-like-count') || button.querySelector('span');
 
             button.disabled = true;
@@ -478,11 +508,7 @@
                         const newLikedState = (data.data && typeof data.data.liked === 'boolean') ? data.data.liked : !isCurrentlyLiked;
                         // Signed-in users' likes are stored on the server; visitors' in this browser.
                         if (!isLoggedIn) {
-                            if (newLikedState) {
-                                localStorage.setItem(storageKey, '1');
-                            } else {
-                                localStorage.removeItem(storageKey);
-                            }
+                            visitorLike(postId, newLikedState);
                         }
                         button.classList.toggle('liked', newLikedState);
                         if (span && data.data && typeof data.data.likes !== 'undefined') {
@@ -562,7 +588,7 @@
 
     // The rest of the timeline (assets/js/timeline/): each part gets the shared helpers on `ctx`
     // and adds the functions init() calls.
-    const ctx = { bsFindIcon, bsSetIcon, showDiscardConfirmation, syncLikeButtonState, parseTimelineCards };
+    const ctx = { bsFindIcon, bsSetIcon, syncLikeButtonState, prepareCards, releaseCommentForm };
     ['share', 'media', 'push', 'nav'].forEach((part) => window.BitStream.TimelineParts[part](ctx));
 
     // Export namespace
@@ -570,10 +596,7 @@
     window.BitStream.Timeline = {
         init: function () {
             highlightFromQueryParams();
-            window.BitStream.applyMediaDeterrents(document);
             initCommentToggles();
-            ctx.initMediaSession(document);
-            ctx.makeEmbedsResponsive();
             syncLikeButtonState(document);
             syncArchiveYearState();
             bindTimelineEvents();
@@ -581,7 +604,7 @@
             ctx.initBottomNavAndSheets();
             initImageDownloadProtection();
             cleanupUrlParams();
-            parseTimelineCards();
+            prepareCards();
             document.querySelectorAll('.bitstream-emotion-list, .bitstream-feed-sidebar-panel-emotions, .bs-search-section').forEach(el => window.BitStream.parseEmojis(el));
         },
         showDeleteConfirmation: showDeleteConfirmation,

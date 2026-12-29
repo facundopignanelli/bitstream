@@ -34,7 +34,7 @@
             overlay.style.cssText = 'position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;';
             const circle = document.createElement('div');
             circle.style.cssText = 'width:50px;height:50px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);';
-            circle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="var(--bitstream-accent, #2c6e49)"><path d="M8 5v14l11-7z"/></svg>';
+            circle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="#1e293b"><path d="M8 5v14l11-7z"/></svg>';
             overlay.appendChild(circle);
             return overlay;
         }
@@ -131,7 +131,7 @@
 
                 blob = await window.htmlToImage.toBlob(clone, {
                     pixelRatio: 2,
-                    skipFonts: fontEmbedCSS ? false : true,
+                    skipFonts: !fontEmbedCSS,
                     // html-to-image needs a literal colour: use the card surface of the active light/dark scheme.
                     backgroundColor: getComputedStyle(clone).getPropertyValue('--bitstream-surface').trim() || '#ffffff',
                     fontEmbedCSS: fontEmbedCSS || undefined,
@@ -307,9 +307,11 @@
                 if (!blob) {
                     try {
                         blob = await captureBitCard(card);
+                        if (!blob) throw new Error('Empty picture');
                     } catch (err) {
                         closeSharePopover();
                         console.error('BitStream: card capture failed', err);
+                        window.BitStream.notify('Could not make the image. Please try again.', { type: 'error' });
                         return;
                     }
 

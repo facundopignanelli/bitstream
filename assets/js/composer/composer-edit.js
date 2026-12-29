@@ -17,8 +17,6 @@
                 if (currentContent || hasMedia || hasMood || hasRebit || hasQuote) {
                     ctx.stashedDraft = {
                         content: currentContent,
-                        attachmentId: ctx.hAttachmentId ? ctx.hAttachmentId.value : '',
-                        attachmentIds: ctx.hAttachmentIds ? ctx.hAttachmentIds.value : '',
                         rebitUrl: ctx.hRebitUrl ? ctx.hRebitUrl.value : '',
                         rebitOgTitle: ctx.hRebitOgTitle ? ctx.hRebitOgTitle.value : '',
                         rebitOgDesc: ctx.hRebitOgDesc ? ctx.hRebitOgDesc.value : '',
@@ -28,10 +26,10 @@
                         moodEmoji: ctx.hMoodEmoji ? ctx.hMoodEmoji.value : '',
                         moodEmotion: ctx.hMoodEmotion ? ctx.hMoodEmotion.value : '',
                         quotePostId: ctx.hQuotePostId ? ctx.hQuotePostId.value : '',
-                        previewMediaHtml: ctx.previewMediaThumb ? ctx.previewMediaThumb.innerHTML : '',
+                        attachments: ctx.previewMediaThumb ? window.BitStream.Media.getExistingAttachments(ctx.previewMediaThumb) : [],
                         previewRebitHtml: ctx.previewRebitCard ? ctx.previewRebitCard.innerHTML : '',
                         previewQuoteHtml: ctx.previewQuoteCard ? ctx.previewQuoteCard.innerHTML : '',
-                        hasMedia: ctx.previewMedia ? !ctx.previewMedia.hidden : false,
+                        schedule: ctx.hScheduleEnabled && ctx.hScheduleEnabled.value === '1' && ctx.hScheduleDatetime ? ctx.hScheduleDatetime.value : '',
                         hasRebit: ctx.previewRebit ? !ctx.previewRebit.hidden : false,
                         hasMood: ctx.previewMood ? !ctx.previewMood.hidden : false,
                         hasQuote: ctx.previewQuote ? !ctx.previewQuote.hidden : false,
@@ -82,19 +80,13 @@
             delete ctx.form.dataset.editPostStatus;
             if (ctx.editBanner) ctx.editBanner.hidden = true;
             ctx.updateSubmitLabel();
-            if (ctx.composerSaveDraftActionBtn) ctx.composerSaveDraftActionBtn.style.display = 'block';
-            if (ctx.scheduleBtn) {
-                ctx.scheduleBtn.disabled = false;
-                ctx.scheduleBtn.classList.remove('is-disabled');
-                ctx.scheduleBtn.title = 'Schedule';
-            }
+            if (ctx.composerSaveDraftActionBtn) ctx.composerSaveDraftActionBtn.style.display = '';
+            allowScheduling(true);
 
             if (ctx.stashedDraft) {
                 if (ctx.textarea) {
                     window.BitStream.Editor.setEditorValue(ctx.textarea, ctx.stashedDraft.content);
                 }
-                if (ctx.hAttachmentId) ctx.hAttachmentId.value = ctx.stashedDraft.attachmentId;
-                if (ctx.hAttachmentIds) ctx.hAttachmentIds.value = ctx.stashedDraft.attachmentIds;
                 if (ctx.hRebitUrl) ctx.hRebitUrl.value = ctx.stashedDraft.rebitUrl;
                 if (ctx.hRebitOgTitle) ctx.hRebitOgTitle.value = ctx.stashedDraft.rebitOgTitle;
                 if (ctx.hRebitOgDesc) ctx.hRebitOgDesc.value = ctx.stashedDraft.rebitOgDesc;
@@ -108,8 +100,8 @@
                 ctx.form.dataset.composerType = ctx.stashedDraft.composerType || 'bit';
                 if (ctx.textarea) ctx.textarea.required = (ctx.form.dataset.composerType === 'bit');
 
-                if (ctx.previewMediaThumb) ctx.previewMediaThumb.innerHTML = ctx.stashedDraft.previewMediaHtml;
-                if (ctx.previewMedia) ctx.previewMedia.hidden = !ctx.stashedDraft.hasMedia;
+                window.BitStream.Media.updateAttachmentsList(ctx.previewMediaThumb, ctx.stashedDraft.attachments);
+                setSchedule(ctx.stashedDraft.schedule);
                 if (ctx.previewRebitCard) ctx.previewRebitCard.innerHTML = ctx.stashedDraft.previewRebitHtml;
                 if (ctx.previewRebit) ctx.previewRebit.hidden = !ctx.stashedDraft.hasRebit;
                 if (ctx.stashedDraft.hasMood && ctx.stashedDraft.moodEmotion) {
@@ -125,6 +117,41 @@
                 clearComposer();
             }
             ctx.syncPreviewArea();
+        }
+
+        // The bit's planned date (as the picker shows it), or '' for none.
+        function setSchedule(localDatetime) {
+            if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = localDatetime ? '1' : '0';
+            ctx.setScheduleDatetime(localDatetime || '');
+            if (ctx.previewScheduleDate && localDatetime) ctx.previewScheduleDate.textContent = new Date(localDatetime).toLocaleString();
+            if (ctx.previewSchedule) ctx.previewSchedule.hidden = !localDatetime;
+        }
+
+        function allowScheduling(allowed) {
+            if (!ctx.scheduleBtn) return;
+            ctx.scheduleBtn.disabled = !allowed;
+            ctx.scheduleBtn.classList.toggle('is-disabled', !allowed);
+            ctx.scheduleBtn.title = allowed ? 'Schedule' : 'Scheduling is disabled when editing a published bit';
+        }
+
+        // Whether the composer's content can be saved as a draft: a bit that is already public (or
+        // private) would be taken offline. The status is unknown until the bit has loaded.
+        function canSaveDraft() {
+            if (!ctx.hEditPostId || parseInt(ctx.hEditPostId.value || '0', 10) <= 0) return true;
+            return ['draft', 'pending', 'future'].includes(ctx.form.dataset.editPostStatus);
+        }
+
+        // Throw away what is in the composer. Leaving an edit brings back the new bit that was being
+        // written before it, if any.
+        function discardComposer() {
+            const keepsDraft = !!ctx.stashedDraft;
+            if (ctx.hEditPostId && parseInt(ctx.hEditPostId.value || '0', 10) > 0) {
+                exitEditMode();
+                ctx.composerFormIsDirty = keepsDraft;
+            } else {
+                ctx.composerFormIsDirty = false;
+                clearComposer();
+            }
         }
 
         // Empty the hidden link-preview (rebit) fields and hide the rebit preview.
@@ -220,6 +247,9 @@
                 if (ctx.previewQuote) ctx.previewQuote.hidden = true;
             }
 
+            const scheduled = d.schedule_enabled === '1' && d.schedule_datetime;
+            setSchedule(scheduled ? (d.schedule_datetime_utc ? ctx.utcToLocalInput(d.schedule_datetime_utc) : d.schedule_datetime) : '');
+
             const attachments = Array.isArray(d.attachments) ? d.attachments : [];
             if (ctx.hAttachmentIds) ctx.hAttachmentIds.value = attachments.length ? (d.attachment_ids || '') : '';
             if (ctx.hAttachmentId) ctx.hAttachmentId.value = attachments.length ? String(d.attachment_id || attachments[0].id) : '';
@@ -257,19 +287,7 @@
 
                     applyEditData(data);
 
-                    if (data.post_status === 'publish') {
-                        if (ctx.scheduleBtn) {
-                            ctx.scheduleBtn.disabled = true;
-                            ctx.scheduleBtn.classList.add('is-disabled');
-                            ctx.scheduleBtn.title = 'Scheduling is disabled when editing a published bit';
-                        }
-                    } else {
-                        if (ctx.scheduleBtn) {
-                            ctx.scheduleBtn.disabled = false;
-                            ctx.scheduleBtn.classList.remove('is-disabled');
-                            ctx.scheduleBtn.title = 'Schedule';
-                        }
-                    }
+                    allowScheduling(data.post_status !== 'publish');
 
                     ctx.setStatus('');
                     ctx.syncPreviewArea();
@@ -289,7 +307,7 @@
             if (ctx.editBanner) ctx.editBanner.hidden = true;
             ctx.form.dataset.composerType = 'bit';
             ctx.updateSubmitLabel();
-            if (ctx.composerSaveDraftActionBtn) ctx.composerSaveDraftActionBtn.style.display = 'block';
+            if (ctx.composerSaveDraftActionBtn) ctx.composerSaveDraftActionBtn.style.display = '';
 
             // Clear any previous Rebit state
             clearRebitFields();
@@ -303,7 +321,6 @@
             // Immediately open / focus composer so user gets instant visual response
             ctx.showComposer();
             if (ctx.textarea) ctx.textarea.focus();
-
 
             window.BitStream.ajax('bitstream_get_quote_preview', { nonce: ctx.submitNonce, post_id: quotePostId, quote_post_id: quotePostId })
                 .then(res => {
@@ -332,20 +349,19 @@
         }
 
         function clearComposer() {
-            if (ctx.form) ctx.form.reset();
+            endLoading();
+            ctx.stashedDraft = null;
+            delete ctx.form.dataset.editPostStatus;
+            ctx.form.reset();
             ctx.closeAllBsEmojiPickers();
-            if (ctx.hAttachmentId) ctx.hAttachmentId.value = '';
-            if (ctx.hAttachmentIds) ctx.hAttachmentIds.value = '';
-            if (ctx.previewMediaThumb) ctx.previewMediaThumb.innerHTML = '';
-            if (ctx.previewMedia) ctx.previewMedia.hidden = true;
+            // Also empties the thumbnail's own list, or these files would come back with the next upload.
+            window.BitStream.Media.updateAttachmentsList(ctx.previewMediaThumb, []);
             clearRebitFields();
             if (ctx.previewArea) ctx.previewArea.hidden = true;
             if (ctx.textarea) {
                 window.BitStream.Editor.setEditorValue(ctx.textarea, '');
             }
-            if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = '0';
-            ctx.setScheduleDatetime('');
-            if (ctx.previewSchedule) ctx.previewSchedule.hidden = true;
+            setSchedule('');
             if (ctx.hMoodEmoji) ctx.hMoodEmoji.value = '';
             if (ctx.hMoodEmotion) ctx.hMoodEmotion.value = '';
             if (ctx.previewMood) ctx.previewMood.hidden = true;
@@ -353,11 +369,7 @@
             if (ctx.previewQuoteCard) ctx.previewQuoteCard.innerHTML = '';
             if (ctx.previewQuote) ctx.previewQuote.hidden = true;
             if (ctx.editBanner) ctx.editBanner.hidden = true;
-            if (ctx.scheduleBtn) {
-                ctx.scheduleBtn.disabled = false;
-                ctx.scheduleBtn.classList.remove('is-disabled');
-                ctx.scheduleBtn.title = 'Schedule';
-            }
+            allowScheduling(true);
             const rebitPopover = ctx.composerRoot.querySelector('.bitstream-composer-popover-rebit');
             if (rebitPopover) {
                 const rInput = rebitPopover.querySelector('#bitstream-composer-rebit-popover-input, .bitstream-rebit-popover-input');
@@ -377,9 +389,7 @@
             ctx.form.dataset.composerType = 'bit';
             if (ctx.textarea) ctx.textarea.required = true;
             ctx.updateSubmitLabel();
-            if (ctx.composerSaveDraftActionBtn) {
-                ctx.composerSaveDraftActionBtn.style.display = 'block';
-            }
+            if (ctx.composerSaveDraftActionBtn) ctx.composerSaveDraftActionBtn.style.display = '';
             ctx.setStatus('');
             ctx.syncPreviewArea();
         }
@@ -390,16 +400,12 @@
             if (name === 'composer') {
                 const { content, hasRebit, hasMedia, hasMood, hasQuote } = readComposerState();
                 if (content || hasRebit || hasMedia || hasMood || hasQuote) {
-                    window.BitStream.Timeline.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
-                        ctx.composerFormIsDirty = false;
+                    window.BitStream.Composer.confirmDiscard(() => {
                         ctx.composerRoot.hidden = true;
                         delete ctx.composerRoot.dataset.quickActionSource;
                         ctx.composerRoot.querySelectorAll('.bitstream-composer-modal').forEach(m => m.hidden = true);
-                        clearComposer();
-                    }, () => {
-                        if (ctx.composerSaveDraftActionBtn) {
-                            ctx.composerSaveDraftActionBtn.click();
-                        }
+                        discardComposer();
+                        window.BitStream.Timeline?.syncBottomNav?.();
                     });
                     return;
                 }
@@ -550,9 +556,7 @@
                     }
                 }
                 if (type === 'schedule') {
-                    if (ctx.hScheduleEnabled) ctx.hScheduleEnabled.value = '0';
-                    ctx.setScheduleDatetime('');
-                    if (ctx.previewSchedule) ctx.previewSchedule.hidden = true;
+                    setSchedule('');
                 }
                 if (type === 'draft') {
                     if (ctx.hEditPostId) ctx.hEditPostId.value = '0';
@@ -582,6 +586,10 @@
             requestType,
             composerRequest,
             applyEditData,
+            setSchedule,
+            allowScheduling,
+            canSaveDraft,
+            discardComposer,
             loadEditPostData,
             loadQuoteData,
             clearComposer,

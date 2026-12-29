@@ -50,13 +50,10 @@
                 }
 
                 e.preventDefault();
-                ctx.showDiscardConfirmation('Are you sure you want to discard your draft?', () => {
+                window.BitStream.Composer.confirmDiscard(() => {
                     closeComposer();
-                    if (window.BitStream.Composer?.clear) window.BitStream.Composer?.clear();
+                    window.BitStream.Composer.discard();
                     onDiscard();
-                }, () => {
-                    const saveBtn = composerEl.querySelector('.bitstream-composer-save-draft-action');
-                    if (saveBtn) saveBtn.click();
                 });
                 return false;
             }
@@ -149,7 +146,10 @@
                             window.history.pushState({}, document.title, feedUrl);
 
                             fetch(feedUrl)
-                                .then(response => response.text())
+                                .then(response => {
+                                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                                    return response.text();
+                                })
                                 .then(htmlText => {
                                     const parser = new DOMParser();
                                     const doc = parser.parseFromString(htmlText, 'text/html');
@@ -157,6 +157,7 @@
                                     const currentFeed = document.querySelector('.bitstream-feed');
 
                                     if (newFeed && currentFeed) {
+                                        ctx.releaseCommentForm(currentFeed);
                                         currentFeed.innerHTML = newFeed.innerHTML;
                                         currentFeed.dataset.page = newFeed.dataset.page || '1';
                                         currentFeed.dataset.maxPage = newFeed.dataset.maxPage || '1';
@@ -168,7 +169,7 @@
                                         currentFeed.removeAttribute('data-highlight-bit');
 
                                         ctx.syncLikeButtonState(currentFeed);
-                                        ctx.parseTimelineCards(currentFeed);
+                                        ctx.prepareCards(currentFeed);
                                     }
 
                                     const newLoadMore = doc.getElementById('bitstream-load-more');
@@ -195,7 +196,8 @@
                                     });
 
                                     if (typeof window.BitStream.Timeline?.syncBottomNav === 'function') window.BitStream.Timeline?.syncBottomNav();
-                                });
+                                })
+                                .catch(() => { window.location.href = feedUrl; });
                         } else if (feedUrl) {
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                             setTimeout(() => { window.location.href = feedUrl; }, 300);

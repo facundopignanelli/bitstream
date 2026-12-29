@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 // A signed-in user's like is stored on the server, so it shows on any device (it used to live
 // only in the browser's localStorage).
@@ -30,11 +31,6 @@ test.describe('Like state (v4.0.0)', () => {
     await expect(card().locator('.bit-like .bit-like-count')).toHaveText('0');
 
     // Clean up.
-    page.on('dialog', (d) => d.accept());
-    await card().locator('.bit-delete').click();
-    const confirm = page.locator('.bitstream-composer-delete-confirm-btn');
-    if (await confirm.isVisible().catch(() => false)) {
-      await confirm.click();
-    }
+    await deleteBit(page, card());
   });
 });

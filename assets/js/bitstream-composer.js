@@ -21,23 +21,7 @@
                 const textarea = form.querySelector('#bitstream-quick-bit-content');
                 const submitNonce = composerRoot.dataset.submitNonce || (window.bitstream_ajax && bitstream_ajax.composer_submit_nonce) || '';
 
-                // Mobile only: grow textarea as user types (unconditionally bind, check inside)
-                if (textarea) {
-                    window.BitStream.Editor.init(textarea);
-
-                    textarea.addEventListener('input', () => {
-                        if (window.BitStream.isMobileLayout()) {
-                            window.BitStream.UI.bsMobileAutoResize(textarea);
-                        } else {
-                            const flexItem = textarea.closest('.bs-textarea-container') || textarea;
-                            flexItem.style.removeProperty('flex-basis');
-                        }
-                    });
-                    
-                    if (window.BitStream.isMobileLayout() && window.BitStream.Editor.getEditorValue(textarea)) {
-                        window.BitStream.UI.bsMobileAutoResize(textarea);
-                    }
-                }
+                if (textarea) window.BitStream.Editor.init(textarea);
 
                 // Hidden inputs
                 const hAttachmentId = form.querySelector('#bitstream-composer-attachment-id');

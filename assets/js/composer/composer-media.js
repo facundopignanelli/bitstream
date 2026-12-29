@@ -164,8 +164,6 @@
             }
         });
 
-        // ── DRAFTS AND SCHEDULED LISTS (same markup: BitStream_Shortcodes::render_post_list_modal) ──
-
         // Shared with the other composer parts.
         Object.assign(ctx, {
             uploadComposerMedia,

@@ -45,6 +45,7 @@ class BitStream_Embeds
     const META_CARD = '_bitstream_embed';
     const META_EXPIRES = '_bitstream_embed_expires';
     const META_RETRY = '_bitstream_embed_retry_at';
+    const META_FAILURES = '_bitstream_embed_failures';
     const CARD_VERSION = 1;
     const CACHE_TTL = 6 * HOUR_IN_SECONDS;
     const REFRESH_HOOK = 'bitstream_embed_refresh';
@@ -210,6 +211,7 @@ class BitStream_Embeds
             delete_post_meta($post_id, self::META_EXPIRES);
         }
         delete_post_meta($post_id, self::META_RETRY);
+        delete_post_meta($post_id, self::META_FAILURES);
     }
 
     public static function clear_post($post_id)
@@ -217,6 +219,7 @@ class BitStream_Embeds
         delete_post_meta($post_id, self::META_CARD);
         delete_post_meta($post_id, self::META_EXPIRES);
         delete_post_meta($post_id, self::META_RETRY);
+        delete_post_meta($post_id, self::META_FAILURES);
     }
 
     /**
@@ -301,13 +304,15 @@ class BitStream_Embeds
             }
             return;
         }
-        $failures = (int) get_post_meta($post_id, '_bitstream_embed_failures', true) + 1;
-        update_post_meta($post_id, '_bitstream_embed_failures', $failures);
+        $failures = (int) get_post_meta($post_id, self::META_FAILURES, true) + 1;
+        update_post_meta($post_id, self::META_FAILURES, $failures);
         update_post_meta($post_id, self::META_RETRY, time() + min(DAY_IN_SECONDS, HOUR_IN_SECONDS * (2 ** min($failures, 5))));
     }
 
     /**
-     * Daily: refresh cards whose media links expire within the next day.
+     * Daily: refresh cards whose media links expire within the next day. Cards that have already
+     * expired are left out (they are refreshed when shown): links that no longer answer would
+     * otherwise fill every batch.
      */
     public static function sweep_expiring()
     {
@@ -318,8 +323,8 @@ class BitStream_Embeds
             'posts_per_page' => 25,
             'meta_query'     => [[
                 'key'     => self::META_EXPIRES,
-                'value'   => time() + DAY_IN_SECONDS,
-                'compare' => '<=',
+                'value'   => [time(), time() + DAY_IN_SECONDS],
+                'compare' => 'BETWEEN',
                 'type'    => 'NUMERIC',
             ]],
         ]);

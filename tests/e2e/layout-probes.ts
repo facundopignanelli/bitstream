@@ -103,7 +103,10 @@ export async function misplacedFixedLayers(page: Page): Promise<string[]> {
   }, DESCRIBE);
 }
 
-/** Horizontal overflow, elements sticking out of the viewport, and images that failed to load. */
+/**
+ * Horizontal overflow, elements sticking out of the viewport, images that failed to load, and BitStream
+ * parts marked `hidden` that a display rule keeps on screen.
+ */
 export async function layoutProblems(page: Page): Promise<string[]> {
   return page.evaluate((describeSrc) => {
     const describe = eval(describeSrc) as (el: Element | null) => string;
@@ -128,6 +131,11 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       if (!img.getAttribute('src') || img.hidden || !img.complete || img.naturalWidth > 0) continue;
       if (getComputedStyle(img).display === 'none') continue;
       problems.push(`broken image ${img.currentSrc || img.src} in ${describe(img.parentElement)}`);
+    }
+    for (const el of Array.from(document.querySelectorAll('[class*="bitstream"] [hidden]'))) {
+      // The composer is a hidden pop-up on phones and always open in the feed on desktop.
+      if (el.matches('.bitstream-composer') || getComputedStyle(el).display === 'none') continue;
+      problems.push(`${describe(el)} is marked hidden but shown`);
     }
     return problems;
   }, DESCRIBE);

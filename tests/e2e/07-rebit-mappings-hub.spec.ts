@@ -16,25 +16,18 @@ test.describe('Settings & ReBit Mappings Hub (v3.4.0)', () => {
     await expect(settingsModal).toBeVisible();
 
     // Switch to Mappings tab
-    const mappingsTab = settingsModal.locator('[data-settings-tab="mappings"]');
-    if (await mappingsTab.isVisible()) {
-      await mappingsTab.click();
+    await settingsModal.locator('[data-settings-tab="mappings"]').click();
+    const mappingsPanel = page.locator('#bitstream-settings-panel-mappings');
+    await expect(mappingsPanel).toBeVisible();
 
-      // Verify mappings panel is active
-      const mappingsPanel = page.locator('#bitstream-settings-panel-mappings');
-      await expect(mappingsPanel).toBeVisible();
-
-      // Test real-time search filter if input exists
-      const searchInput = mappingsPanel.locator('input[type="search"], .bitstream-rebit-search-input').first();
-      if (await searchInput.isVisible()) {
-        await searchInput.fill('youtube');
-        // Verify filtered results
-        const cards = mappingsPanel.locator('.bitstream-rebit-mapping-card, .bitstream-rebit-row');
-        if (await cards.count() > 0) {
-          await expect(cards.first()).toContainText(/youtube/i);
-        }
-      }
-    }
+    // The list is filtered while typing, by the site's name or its domain.
+    const shown = mappingsPanel.locator('.bitstream-rebit-item').filter({ visible: true });
+    await expect(shown.first()).toBeVisible({ timeout: 10000 });
+    const all = await shown.count();
+    await mappingsPanel.locator('#bitstream-rebit-search').fill('youtube');
+    await expect.poll(() => shown.count()).toBeLessThan(all);
+    expect(await shown.count()).toBeGreaterThan(0);
+    for (const row of await shown.all()) await expect(row).toContainText(/youtu/i);
 
     // Close settings modal
     const closeBtn = settingsModal.locator('.bitstream-composer-modal-close').first();

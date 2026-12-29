@@ -92,6 +92,10 @@ test.describe('Contenteditable Micro-Editor & Formatting (v3.4.0)', () => {
       el.dispatchEvent(pasteEvent);
     });
 
+    // Only the plain text arrives, without its tags.
+    await expect(editor).toContainText('Malicious content');
+    await expect(editor.locator('img, b')).toHaveCount(0);
+
     // Verify XSS did not execute
     const xssDetected = await page.evaluate(() => (window as any).__xss_detected);
     expect(xssDetected).toBeFalsy();

@@ -13,41 +13,42 @@ test.describe('Timeline Reactions, Sharing & Deletion (v3.4.0)', () => {
     const likeBtn = card.locator('.bit-like');
     await expect(likeBtn).toBeVisible();
 
-    // Get initial like count
     const countEl = likeBtn.locator('.bit-like-count');
-    const initialText = (await countEl.textContent())?.trim() || '0';
-    const initialCount = parseInt(initialText, 10) || 0;
+    const count = async () => parseInt((await countEl.textContent())?.trim() || '0', 10);
+    const isLiked = async () => /\bliked\b/.test((await likeBtn.getAttribute('class')) || '');
+    const click = async () => {
+      const saved = page.waitForResponse((r) => (r.request().postData() || '').includes('bitstream_like'));
+      await likeBtn.click();
+      expect((await saved).ok()).toBe(true);
+    };
+    await page.waitForLoadState('load');
+    const before = await count();
+    const liked = await isLiked();
 
-    // Click like
-    await likeBtn.click();
-    await page.waitForTimeout(500);
+    await click();
+    await expect.poll(count).toBe(before + (liked ? -1 : 1));
+    expect(await isLiked()).toBe(!liked);
 
-    // Verify like button updated
-    const newText = (await countEl.textContent())?.trim() || '0';
-    const newCount = parseInt(newText, 10) || 0;
-    expect(newCount).not.toBeNaN();
-
-    // Toggle back to original state
-    await likeBtn.click();
-    await page.waitForTimeout(500);
+    // And back, on the server too.
+    await click();
+    await expect.poll(count).toBe(before);
+    expect(await isLiked()).toBe(liked);
+    await page.reload({ waitUntil: 'load' });
+    await expect.poll(count).toBe(before);
   });
 
   test('opens anchored share options popover and auto-dismisses on page scroll', async ({ page }) => {
     const card = page.locator('.bit-card').first();
     const shareBtn = card.locator('.bit-share');
-    if (await shareBtn.isVisible()) {
-      await shareBtn.click();
+    await shareBtn.click();
 
-      // Verify anchored share popover opens
-      const sharePopover = page.locator('.bitstream-share-popover');
-      await expect(sharePopover).toBeVisible({ timeout: 5000 });
+    // Verify anchored share popover opens
+    const sharePopover = page.locator('.bitstream-share-popover');
+    await expect(sharePopover).toBeVisible({ timeout: 5000 });
 
-      // Scroll window to test auto-dismissal
-      await page.evaluate(() => window.scrollBy(0, 200));
-
-      // Verify popover auto-dismissed on scroll
-      await expect(sharePopover).toBeHidden({ timeout: 5000 });
-    }
+    // Verify popover auto-dismissed on scroll
+    await page.evaluate(() => window.scrollBy(0, 200));
+    await expect(sharePopover).toBeHidden({ timeout: 5000 });
   });
 
   test('creates a test bit, verifies rendering, and deletes cleanly', async ({ page }) => {

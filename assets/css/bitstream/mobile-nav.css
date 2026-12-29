@@ -84,6 +84,12 @@
         background: none !important;
     }
 
+    /* Keyboard focus stays visible. */
+    .bitstream-bottom-nav .bitstream-bottom-nav-btn:focus-visible {
+        outline: 2px solid var(--bitstream-accent-text) !important;
+        outline-offset: -4px;
+    }
+
     /* Active indicator dot on the Search button when filters are applied */
     .bitstream-bottom-nav[data-filters-active="1"] #bs-nav-search::after {
         content: '';

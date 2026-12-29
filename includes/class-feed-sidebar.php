@@ -129,10 +129,10 @@ class BitStream_Feed_Sidebar
      */
     public function hashtag_links(array $counts)
     {
-        $selected = mb_strtolower($this->filters['hashtag'], 'UTF-8');
+        $selected = bitstream_lower($this->filters['hashtag']);
         foreach ($counts as $tag => $count) {
             $tag = (string) $tag;
-            $active = $selected === mb_strtolower($tag, 'UTF-8') ? ' is-active' : '';
+            $active = $selected === bitstream_lower($tag) ? ' is-active' : '';
             echo '<a class="bitstream-filter-link bitstream-hashtag-sidebar-link' . esc_attr($active) . '" href="' . esc_url($this->url(['hashtag' => $tag])) . '">';
             echo '<span class="bitstream-hashtag-sidebar-tag">#' . esc_html($tag) . '</span>';
             echo '<span class="bitstream-archive-count">(' . intval($count) . ')</span>';
@@ -147,7 +147,7 @@ class BitStream_Feed_Sidebar
      */
     public function emotion_links(array $counts)
     {
-        $selected = mb_strtolower($this->filters['emotion'], 'UTF-8');
+        $selected = bitstream_lower($this->filters['emotion']);
         foreach ($counts as $key => $data) {
             $active = $selected === (string) $key ? ' is-active' : '';
             echo '<a class="bitstream-filter-link bitstream-emotion-sidebar-link' . esc_attr($active) . '" href="' . esc_url($this->url(['emotion' => $data['emotion']])) . '">';

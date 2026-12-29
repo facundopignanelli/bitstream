@@ -60,13 +60,13 @@ class BitStream_Composer_Ajax
                 $is_update = true;
             }
 
-            $rebit_url_param = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
-            $quote_post_id_param = intval($_POST['quote_post_id'] ?? 0);
+            $rebit_url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
+            $quote_post_id = intval($_POST['quote_post_id'] ?? 0);
 
             // Any post quoting another post is always a 'bit'
-            if ($quote_post_id_param > 0) {
+            if ($quote_post_id > 0) {
                 $composer_type = 'bit';
-            } elseif ($composer_type === 'bit' && !empty($rebit_url_param) && filter_var($rebit_url_param, FILTER_VALIDATE_URL)) {
+            } elseif ($composer_type === 'bit' && !empty($rebit_url) && filter_var($rebit_url, FILTER_VALIDATE_URL)) {
                 $composer_type = 'rebit';
             }
 
@@ -78,27 +78,20 @@ class BitStream_Composer_Ajax
             $text = wp_kses_no_null(htmlspecialchars((string) wp_unslash($_POST['bit_content'] ?? ''), ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['slash_zero' => 'keep']);
 
             if ($composer_type === 'bit') {
-                $content = $text;
-                
                 $attachment_ids = $this->read_attachment_ids($_POST, $edit_post_id);
-                
-                $rebit_url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
-
-                $quote_post_id = intval($_POST['quote_post_id'] ?? 0);
                 $schedule = $this->build_schedule_args($_POST);
-
                 $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
                 // Allow saving empty drafts for auto-save
                 if (!$save_as_draft && !$is_auto_draft) {
-                    if (trim(wp_strip_all_tags($content)) === '' && empty($attachment_ids) && empty($mood_emotion) && empty($rebit_url) && $quote_post_id <= 0) {
+                    if (trim(wp_strip_all_tags($text)) === '' && empty($attachment_ids) && empty($mood_emotion) && empty($rebit_url) && $quote_post_id <= 0) {
                         wp_send_json_error('Bit content, media, or mood is required.');
                     }
                 }
 
                 $this->ensure_can_publish($schedule['post_status']);
 
-                $post_content = $this->assemble_post_content($content, $attachment_ids);
+                $post_content = $this->assemble_post_content($text, $attachment_ids);
 
                 $post_id = $this->save_bit_post($schedule, $post_content, $is_update ? $edit_post_id : 0, $author_id, 'Bit');
 
@@ -117,15 +110,13 @@ class BitStream_Composer_Ajax
 
             $is_bit_to_rebit_conversion = $is_update && !BitStream_Bit::is_rebit($edit_post_id);
 
-            $url = esc_url_raw(wp_unslash($_POST['rebit_url'] ?? ''));
-            if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
+            if (empty($rebit_url) || !filter_var($rebit_url, FILTER_VALIDATE_URL)) {
                 wp_send_json_error('A valid URL is required for Rebit.');
             }
 
-                        $attachment_ids = $this->read_attachment_ids($_POST, $edit_post_id);
+            $attachment_ids = $this->read_attachment_ids($_POST, $edit_post_id);
 
             $schedule = $this->build_schedule_args($_POST);
-
             $schedule = $this->resolve_save_status($schedule, $save_as_draft || $is_auto_draft, $editing_post);
 
             $this->ensure_can_publish($schedule['post_status']);
@@ -134,9 +125,9 @@ class BitStream_Composer_Ajax
 
             $post_id = $this->save_bit_post($schedule, $post_content, $is_update ? $edit_post_id : 0, $author_id, 'Rebit');
 
-            BitStream_Link_Data::save($post_id, $url, self::read_link_fields($_POST, $post_id));
+            BitStream_Link_Data::save($post_id, $rebit_url, self::read_link_fields($_POST, $post_id));
 
-            $this->save_quoted_bit($post_id, intval($_POST['quote_post_id'] ?? 0), $is_bit_to_rebit_conversion);
+            $this->save_quoted_bit($post_id, $quote_post_id, $is_bit_to_rebit_conversion);
 
             $this->persist_common_metadata($post_id, $author_id, $attachment_ids, $mood_emoji, $mood_emotion, $is_update);
             $this->build_composer_response($post_id, $is_update, $save_as_draft, $schedule, 'Rebit');
@@ -285,9 +276,11 @@ class BitStream_Composer_Ajax
             'post_type' => 'bit',
             'post_status' => $schedule['post_status'],
             'post_content' => wp_slash($post_content), // WordPress removes one level of "\" when saving
-            'comment_status' => 'open',
             'post_date' => $schedule['post_date'],
             'post_date_gmt' => $schedule['post_date_gmt'],
+            // Without it, WordPress ignores the date for a draft made in WP Admin, and scheduling
+            // that draft published it at once.
+            'edit_date' => true,
         ];
 
         if ($edit_post_id > 0) {
@@ -331,7 +324,7 @@ class BitStream_Composer_Ajax
         $media_markup = BitStream_Media::build_media_markup($attachment_ids);
         $post_content = $content;
         if (!empty($media_markup)) {
-            $post_content .= (empty($post_content) ? '' : "\n\n") . $media_markup;
+            $post_content .= ($post_content === '' ? '' : "\n\n") . $media_markup;
         }
         return $post_content;
     }
@@ -497,16 +490,13 @@ class BitStream_Composer_Ajax
         ];
 
         if ($is_rebit) {
-            $rebit_attachment_id = intval(get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
-            if ($rebit_attachment_id <= 0) {
-                $rebit_attachment_id = $attachment_id;
-            }
             $data['rebit_url'] = esc_url_raw($rebit_url);
             $summary = BitStream_Link_Data::get_summary($post_id);
             $data['og_title'] = $summary['title'];
             $data['og_desc'] = $summary['description'];
             $data['og_image'] = $summary['image'];
-            $data['rebit_attachment_id'] = $rebit_attachment_id > 0 ? $rebit_attachment_id : 0;
+            // Only the link's own image: the bit's photo here would replace it on the next save.
+            $data['rebit_attachment_id'] = max(0, (int) get_post_meta($post_id, '_bitstream_rebit_attachment_id', true));
         }
 
         if ($quote_post_id > 0) {

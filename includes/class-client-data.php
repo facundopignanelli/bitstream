@@ -13,9 +13,6 @@ if (!defined('ABSPATH')) {
 class BitStream_Client_Data
 {
     /**
-     * Get common AJAX data for localization
-     */
-    /**
      * The nonces the scripts use, keyed as in `bitstream_ajax` (also sent fresh by the
      * bitstream_refresh_nonces action when a long-open page's nonces have expired).
      */
@@ -41,6 +38,9 @@ class BitStream_Client_Data
         'rebit_mappings_nonce'   => 'bitstream_rebit_mappings_nonce',
     ];
 
+    /**
+     * The whole `bitstream_ajax` object for the current user.
+     */
     public static function get_localized_data()
     {
         return self::nonces() + [

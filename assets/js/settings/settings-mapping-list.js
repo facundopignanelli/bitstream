@@ -53,7 +53,8 @@
             formData.append('icon', icon);
             formData.append('original_domain', origDomain);
 
-            window.BitStream.ajax(null, formData)
+            this.finishDelete()
+                .then(function () { return window.BitStream.ajax(null, formData); })
                 .then(function (data) {
                     if (self.drawerSaveBtn) {
                         self.drawerSaveBtn.disabled = false;
@@ -99,20 +100,18 @@
             }
 
             var domain = row.getAttribute('data-domain');
-            var label = row.getAttribute('data-label');
-            var icon = row.getAttribute('data-icon');
 
             this.pendingDeletedRow = row;
-            this.pendingDeletedData = { domain: domain, label: label, icon: icon };
 
-            // Hide the row visually with animation
+            // Out of the list (count, search, presets) at once; faded out on screen.
+            row.classList.add('is-deleting');
+            this.updateCount();
+            this.updatePresetPillsMappedStatus();
             row.style.transition = 'all 0.25s ease';
             row.style.opacity = '0';
             row.style.transform = 'translateX(-16px)';
             setTimeout(function () {
-                row.hidden = true;
-                self.updateCount();
-                self.updatePresetPillsMappedStatus();
+                if (row.classList.contains('is-deleting')) row.hidden = true;
             }, 250);
 
             // Deleted for good when the Undo toast closes.
@@ -123,10 +122,18 @@
             });
         },
 
+        // Resolves once a deleted mapping is gone from the server: saving at the same time could
+        // bring it back.
+        finishDelete: function () {
+            if (this.pendingUndo) this.pendingUndo.commit();
+            return this.deleting || Promise.resolve();
+        },
+
         cancelPendingDelete: function () {
             this.pendingUndo = null;
 
             if (this.pendingDeletedRow) {
+                this.pendingDeletedRow.classList.remove('is-deleting');
                 this.pendingDeletedRow.hidden = false;
                 var row = this.pendingDeletedRow;
                 setTimeout(function () {
@@ -138,39 +145,37 @@
             }
 
             this.pendingDeletedRow = null;
-            this.pendingDeletedData = null;
         },
 
         commitDelete: function (domain) {
             var self = this;
             this.pendingUndo = null;
 
-            var dataToDelete = this.pendingDeletedData;
             var rowToDelete = this.pendingDeletedRow;
-
             this.pendingDeletedRow = null;
-            this.pendingDeletedData = null;
-
-            if (rowToDelete) {
-                rowToDelete.remove();
-                this.updateCount();
-                this.updatePresetPillsMappedStatus();
-            }
+            if (rowToDelete) rowToDelete.hidden = true;
 
             var formData = new FormData();
             formData.append('action', 'bitstream_delete_rebit_mapping');
             formData.append('nonce', this.getNonce());
             formData.append('domain', domain);
 
-            window.BitStream.ajax(null, formData)
+            this.deleting = window.BitStream.ajax(null, formData, { keepalive: true })
                 .then(function (resData) {
-                    if (!resData || !resData.success) {
-                        console.warn('Failed to delete mapping on server:', resData);
-                    }
+                    if (!resData || !resData.success) throw new Error('Server refused');
+                    if (rowToDelete) rowToDelete.remove();
+                    self.updateCount();
                 })
                 .catch(function (err) {
-                    console.error('Error committing delete mapping:', err);
+                    console.error('Error deleting mapping:', err);
+                    self.deleting = null;
+                    if (rowToDelete) {
+                        self.pendingDeletedRow = rowToDelete;
+                        self.cancelPendingDelete();
+                    }
+                    window.BitStream.notify('Could not remove the ' + domain + ' mapping.', { type: 'error' });
                 });
+            return this.deleting;
         },
 
         resetToDefaults: function () {
@@ -189,7 +194,8 @@
         performReset: function () {
             var self = this;
 
-            window.BitStream.ajax('bitstream_reset_rebit_mappings', { nonce: this.getNonce() })
+            this.finishDelete()
+                .then(function () { return window.BitStream.ajax('bitstream_reset_rebit_mappings', { nonce: self.getNonce() }); })
                 .then(function (data) {
                     if (!data || !data.success) {
                         window.BitStream.notify(data && data.data && data.data.message ? data.data.message : 'Error resetting mappings.', { type: 'error' });
@@ -299,13 +305,14 @@
         },
 
         updateCount: function () {
-            var items = this.listContainer ? this.listContainer.querySelectorAll('.bitstream-rebit-item:not([hidden])') : [];
-            var totalItems = this.listContainer ? this.listContainer.querySelectorAll('.bitstream-rebit-item') : [];
+            var totalItems = this.listContainer ? this.listContainer.querySelectorAll('.bitstream-rebit-item:not(.is-deleting)') : [];
             if (this.countBadge) {
                 this.countBadge.textContent = totalItems.length;
             }
 
-            if (totalItems.length === 0 && !document.getElementById('bitstream-rebit-empty')) {
+            var shownEmpty = document.getElementById('bitstream-rebit-empty');
+            if (shownEmpty && totalItems.length > 0) shownEmpty.remove(); // an undone delete
+            if (totalItems.length === 0 && !shownEmpty) {
                 var empty = document.createElement('div');
                 empty.className = 'bitstream-rebit-empty';
                 empty.id = 'bitstream-rebit-empty';

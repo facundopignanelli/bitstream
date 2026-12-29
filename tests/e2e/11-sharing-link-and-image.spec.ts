@@ -28,17 +28,7 @@ test.describe('Sharing Bits as Links & Images (v3.4.0)', () => {
     await expect(popover).toBeHidden();
 
     // Verify clipboard contains bit URL
-    const clipboardText = await page.evaluate(async () => {
-      try {
-        return await navigator.clipboard.readText();
-      } catch (_) {
-        return '';
-      }
-    });
-
-    if (clipboardText) {
-      expect(clipboardText).toMatch(/bitstream/);
-    }
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^https?:\/\/.+bitstream/);
   });
 
   test('shares bit as image, generates canvas card, and opens download modal', async ({ page }) => {
@@ -49,8 +39,10 @@ test.describe('Sharing Bits as Links & Images (v3.4.0)', () => {
     const card = page.locator('.bit-card').first();
     await expect(card).toBeVisible();
 
+    // A bit shared before has its picture saved on the server: here it must be made again.
     const shareBtn = card.locator('.bit-share');
     await expect(shareBtn).toBeVisible();
+    await shareBtn.evaluate((el) => { delete (el as HTMLElement).dataset.shareImage; });
     await shareBtn.click();
 
     const popover = page.locator('.bitstream-share-popover');

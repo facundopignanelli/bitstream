@@ -388,8 +388,8 @@
         }
 
         function performUndo() {
+            saveSnapshot(); // what was typed since the last one
             if (undoStack.length === 0) return;
-            saveSnapshot();
             const state = undoStack.pop();
             redoStack.push({ text: getTextContent(editor), caretPos: getCaretOffset(editor) });
             lastText = state.text;
@@ -473,10 +473,6 @@
 
             syncHiddenInput(editor, text);
             checkAutocomplete(editor);
-
-            if (window.BitStream.isMobileLayout()) {
-                window.BitStream.UI.bsMobileAutoResize(editor);
-            }
         }
 
         editor.addEventListener('input', triggerHighlight);

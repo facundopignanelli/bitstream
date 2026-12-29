@@ -5,7 +5,8 @@
  * WordPress `action`, sends the login cookie, and resolves with the parsed JSON reply
  * ({ success, data }). Pass action null to keep the one already in a FormData.
  * options.signal aborts it; options.responseType 'text' resolves with the reply as text and
- * rejects when the server answers with an error status.
+ * rejects when the server answers with an error status. options.keepalive lets the request finish
+ * when the page is left.
  *
  * Expired nonces: WordPress nonces last 12–24 hours, so a page or the installed app left open
  * longer gets "-1" (HTTP 403) for everything. The helpers below fetch fresh nonces
@@ -99,7 +100,8 @@
             method: 'POST',
             credentials: 'same-origin',
             body: window.BitStream.freshenNonces(body),
-            signal: opts.signal
+            signal: opts.signal,
+            keepalive: !!opts.keepalive
         }).then(function (response) {
             return response.text().then(function (text) {
                 if (!retried && window.BitStream.isNonceFailure(response.status, text)) {

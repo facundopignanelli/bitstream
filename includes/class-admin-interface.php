@@ -89,6 +89,8 @@ class BitStream_Admin_Interface
             $query_args['shared_url'] = $shared_url;
         }
 
+        // add_query_arg() does not encode values: a link or text with "&" or "#" would be cut.
+        $query_args = array_map('rawurlencode', array_map('strval', $query_args));
         BitStream_Redirect::to(add_query_arg($query_args, admin_url('edit.php')), admin_url());
         exit;
     }
@@ -380,7 +382,7 @@ class BitStream_Admin_Interface
         BitStream_Uninstaller::remove_site_data();
         BitStream_Uninstaller::remove_user_data();
 
-        // 6. Re-import default ReBit mappings (virgin install state)
+        // 6. Re-import default ReBit mappings (as on a fresh install)
         BitStream_ReBit_Mappings::import_default_mappings();
 
         // 7. Flush rewrite rules

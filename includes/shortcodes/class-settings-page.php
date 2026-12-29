@@ -315,7 +315,7 @@ class BitStream_Settings_Page
             echo '</div>';
 
             echo '<div class="bitstream-settings-section">';
-            echo '<h3>Subscribers & Testing</h3>';
+            echo '<h3>Subscribers &amp; Testing</h3>';
             echo '<p>Currently active subscriber devices: <strong>' . intval($subscriber_count) . '</strong></p>';
 
             if ($subscriber_count > 0) {
@@ -364,7 +364,6 @@ class BitStream_Settings_Page
         // --- Debug Logs Section ---
         echo '<div class="bitstream-settings-section">';
         echo '<h2>Debug Logs</h2>';
-
 
         $logs = get_option('bitstream_debug_logs', []);
         if (empty($logs)) {
@@ -421,7 +420,7 @@ class BitStream_Settings_Page
         BitStream_Settings_Actions::form_open();
         wp_nonce_field('bitstream_reset', 'bitstream_reset_nonce');
         echo '<input type="hidden" name="settings_tab" value="advanced">';
-        echo '<button type="submit" name="bitstream_confirm_reset" class="button-danger" data-bitstream-confirm="Permanently delete ALL BitStream data and reset to virgin state? This cannot be undone." data-bitstream-confirm-label="Reset everything">Reset Everything</button>';
+        echo '<button type="submit" name="bitstream_confirm_reset" class="button-danger" data-bitstream-confirm="Permanently delete ALL BitStream data and reset everything to a fresh install? This cannot be undone." data-bitstream-confirm-label="Reset everything">Reset Everything</button>';
         echo '</form>';
         echo '</div>';
         echo '</div>';

@@ -121,6 +121,12 @@
     background: transparent !important;
 }
 
+/* Keyboard focus stays visible (the rules above only remove the ring after a click). */
+.bitstream-settings-tab.bitstream-settings-tab:focus-visible {
+    outline: 2px solid var(--bitstream-accent-text) !important;
+    outline-offset: -2px;
+}
+
 .bitstream-settings-panel {
     display: none;
 }

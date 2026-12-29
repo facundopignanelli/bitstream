@@ -145,4 +145,4 @@ Keep the comment block in `assets/css/bitstream/base.css` (`/* Z-INDEX LADDER */
 | 9 999 | `.bitstream-share-popover`, tooltips / dropdowns |
 
 ### Drafts & Scheduled list — special note
-These live inside `.bitstream-composer` (which acts as a transparent host on mobile) but render as screens, not popups. The CSS overrides in `@media (max-width: 1023px)` under the "Drafts & Scheduled List → SCREEN pattern" comment remove the popup styling and apply the screen pattern. Closing either screen also closes the composer host (intentional — see `closeModal()` in `bitstream.js`).
+These live inside `.bitstream-composer` (which acts as a transparent host on mobile) but render as screens, not popups. The CSS overrides in `@media (max-width: 1023px)` under the "Drafts & Scheduled List → SCREEN pattern" comment remove the popup styling and apply the screen pattern. Closing either screen also closes the composer host (intentional — see `closeModal()` in `assets/js/composer/composer-edit.js`).

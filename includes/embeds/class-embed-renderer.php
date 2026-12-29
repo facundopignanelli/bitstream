@@ -213,7 +213,8 @@ class BitStream_Embed_Renderer
      */
     private static function avatar($src, $name, $compact)
     {
-        $initial = function_exists('mb_substr') ? mb_strtoupper(mb_substr(ltrim($name, '@'), 0, 1)) : strtoupper(substr(ltrim($name, '@'), 0, 1));
+        $initial = mb_substr(ltrim($name, '@'), 0, 1);
+        $initial = function_exists('mb_strtoupper') ? mb_strtoupper($initial, 'UTF-8') : strtoupper($initial);
         $class = 'bs-embed-avatar' . ($compact ? ' bs-embed-avatar--small' : '');
         if ($src === '') {
             echo '<span class="' . esc_attr($class) . ' bs-embed-avatar--initial" aria-hidden="true">' . esc_html($initial) . '</span>';

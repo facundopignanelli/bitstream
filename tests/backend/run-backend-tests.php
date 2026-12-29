@@ -2,8 +2,7 @@
 /**
  * BitStream Backend & Integration Test Runner
  *
- * Runs inside the WordPress Docker container via WP-CLI or PHP CLI:
- * php run-backend-tests.php
+ * Runs from the command line inside a WordPress install (npm run test:backend; see CONTRIBUTING.md).
  */
 
 // Command line only: over HTTP this would let anyone run the suite (it creates users and bits).
@@ -67,9 +66,26 @@ function assert_test($description, $condition, $failure_details = '') {
     }
 }
 
-/**
- * Source of a file and of the module files split out of it (for checks that read code).
- */
+/** BitStream's own source files, folders included ('php', 'js' or both). */
+function bs_source_files($type = '')
+{
+    $files = $type === 'js' ? [] : [BITSTREAM_PLUGIN_PATH . 'bitstream.php'];
+    if ($type === '') {
+        $files[] = BITSTREAM_PLUGIN_PATH . 'sw.js';
+    }
+    foreach (['php' => 'includes', 'js' => 'assets/js'] as $ext => $folder) {
+        if ($type !== '' && $type !== $ext) {
+            continue;
+        }
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(BITSTREAM_PLUGIN_PATH . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->getExtension() === $ext) {
+                $files[] = $file->getPathname();
+            }
+        }
+    }
+    return $files;
+}
+
 /**
  * Register BitStream's styles and scripts again, for the current user (registration depends on
  * who is logged in: writers get the composer's files).
@@ -213,54 +229,19 @@ foreach ($ssrf_test_ips as $bad_url) {
 echo "\n";
 
 // -----------------------------------------------------------------------------
-// 5. Database & AJAX Like Dual-Tracking Logic
+// 5. Likes: one per voter (the AJAX handler is tested in "Audit likes" below)
 // -----------------------------------------------------------------------------
-echo "5. Like Handler Dual-Tracking (Authenticated User ID & Guest IP Hash):\n";
-
-// Create a test bit post
-$test_post_id = wp_insert_post([
-    'post_type'    => 'bit',
-    'post_title'   => 'Test Bit for Automated Verification',
-    'post_content' => 'Automated test content #testing',
-    'post_status'  => 'publish',
-    'post_author'  => 1,
-]);
-assert_test("Created test bit post with ID {$test_post_id}", $test_post_id > 0);
-
-if ($test_post_id > 0) {
-    // Test liking as authenticated user 1
-    wp_set_current_user(1);
-    
-    // Simulate like tracking metadata directly
-    $liked_by = get_post_meta($test_post_id, '_bitstream_liked_by', true) ?: [];
-    assert_test("Initial post has empty or array liked_by", is_array($liked_by));
-
-    // Add user 1
-    $liked_by[] = 'u_1';
-    update_post_meta($test_post_id, '_bitstream_liked_by', array_unique($liked_by));
-    update_post_meta($test_post_id, '_bitstream_like_count', count($liked_by));
-
-    $updated_likes = get_post_meta($test_post_id, '_bitstream_like_count', true);
-    assert_test("Likes incremented to 1 for user u_1", (int)$updated_likes === 1);
-
-    // Duplicate like attempt for user 1 should be prevented
-    $has_liked = in_array('u_1', get_post_meta($test_post_id, '_bitstream_liked_by', true));
-    assert_test("Detects user u_1 has already liked", $has_liked === true);
-
-    // Guest IP hash tracking
-    $guest_ip_hash = 'ip_' . substr(md5('203.0.113.42'), 0, 16);
-    $liked_by = get_post_meta($test_post_id, '_bitstream_liked_by', true);
-    $liked_by[] = $guest_ip_hash;
-    update_post_meta($test_post_id, '_bitstream_liked_by', array_unique($liked_by));
-    update_post_meta($test_post_id, '_bitstream_like_count', count($liked_by));
-
-    $final_likes = get_post_meta($test_post_id, '_bitstream_like_count', true);
-    assert_test("Likes incremented to 2 with guest IP hash", (int)$final_likes === 2);
-    
-    // Clean up test post
-    wp_delete_post($test_post_id, true);
-    assert_test("Cleaned up test post {$test_post_id}", get_post($test_post_id) === null);
-}
+echo "5. Likes:\n";
+$like_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => 1, 'post_content' => 'Automated test content #testing']);
+$like_counts = [
+    BitStream_Likes::apply_like($like_bit, 'user_1', true),
+    BitStream_Likes::apply_like($like_bit, 'user_1', true),
+    BitStream_Likes::apply_like($like_bit, 'anon_test', true),
+    BitStream_Likes::apply_like($like_bit, 'user_1', false),
+    BitStream_Likes::apply_like($like_bit, 'user_1', false),
+];
+assert_test("Likes: each voter counts once, and can take the like back once", $like_counts === [1, 1, 2, 1, 1] && (int) get_post_meta($like_bit, '_bitstream_likes', true) === 1 && get_post_meta($like_bit, '_bitstream_like_voter', false) === ['anon_test'], wp_json_encode($like_counts));
+wp_delete_post($like_bit, true);
 
 echo "\n";
 
@@ -333,57 +314,6 @@ if ($attachment_id > 0) {
     wp_delete_post($post_with_attach, true);
     wp_delete_attachment($attachment_id, true);
 }
-
-echo "\n";
-
-// -----------------------------------------------------------------------------
-// 7. Custom Moods Batch SQL Propagation Verification
-// -----------------------------------------------------------------------------
-echo "7. Custom Moods SQL Propagation:\n";
-global $wpdb;
-
-// Insert a test bit with custom mood
-$mood_bit_id = wp_insert_post([
-    'post_type'    => 'bit',
-    'post_title'   => 'Bit with Mood',
-    'post_content' => 'Mood content',
-    'post_status'  => 'publish',
-    'post_author'  => 1,
-]);
-update_post_meta($mood_bit_id, '_bitstream_mood_emoji', '⚡');
-update_post_meta($mood_bit_id, '_bitstream_mood_emotion', 'Energized');
-
-// Verify initial postmeta
-$initial_emotion = get_post_meta($mood_bit_id, '_bitstream_mood_emotion', true);
-assert_test("Bit has initial emotion 'Energized'", $initial_emotion === 'Energized');
-
-// Simulate the batch SQL update from handle_save_custom_moods
-$old_emotion = 'Energized';
-$new_emotion = 'Supercharged';
-$new_emoji   = '⚡';
-
-// Run batch update as implemented in class-moods.php
-$wpdb->query($wpdb->prepare(
-    "UPDATE {$wpdb->postmeta} pm
-     INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-     SET pm.meta_value = %s
-     WHERE p.post_author = %d
-       AND p.post_type = 'bit'
-       AND pm.meta_key = '_bitstream_mood_emotion'
-       AND pm.meta_value = %s",
-    $new_emotion,
-    1,
-    $old_emotion
-));
-
-// Flush object cache for the post
-clean_post_cache($mood_bit_id);
-
-$updated_emotion = get_post_meta($mood_bit_id, '_bitstream_mood_emotion', true);
-assert_test("Batch SQL successfully updated emotion to 'Supercharged'", $updated_emotion === 'Supercharged');
-
-// Clean up
-wp_delete_post($mood_bit_id, true);
 
 echo "\n";
 
@@ -505,7 +435,7 @@ remove_filter('bitstream_use_site_font_awesome', '__return_false', 99);
 // Every icon used in BitStream's code must exist in MIN_VERSION (so the site's Font Awesome can render it)
 $fa_added = isset($fa_icons['added']) ? $fa_icons['added'] : [];
 $fa_too_new = [];
-$fa_scan = array_merge(glob(BITSTREAM_PLUGIN_PATH . 'includes/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'assets/js/*.js'), [BITSTREAM_PLUGIN_PATH . 'bitstream.php']);
+$fa_scan = bs_source_files();
 foreach ($fa_scan as $fa_file) {
     if (preg_match_all('/\\b(?:fa-solid|fa-regular|fa-brands|fas|far|fab)\\s+(fa-[a-z0-9-]+)/', file_get_contents($fa_file), $fa_m)) {
         foreach (array_unique($fa_m[1]) as $fa_name) {
@@ -568,7 +498,7 @@ $rc_private_hosts = array_filter(array_map('trim', array_merge(
 )));
 $rc_private_hosts = array_diff($rc_private_hosts, ['localhost', '127.0.0.1']);
 $rc_leaks = [];
-foreach (array_merge(glob(BITSTREAM_PLUGIN_PATH . 'includes/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'assets/js/*.js'), [BITSTREAM_PLUGIN_PATH . 'bitstream.php', BITSTREAM_PLUGIN_PATH . 'sw.js']) as $rc_file) {
+foreach (bs_source_files() as $rc_file) {
     $rc_code = file_get_contents($rc_file);
     foreach ($rc_private_hosts as $rc_private_host) {
         if (stripos($rc_code, $rc_private_host) !== false) {
@@ -1745,10 +1675,15 @@ wp_delete_attachment($b2_hidden_att, true);
 $b2_mood_bit = $b2_bit();
 update_post_meta($b2_mood_bit, '_bitstream_mood_emoji', '🙂');
 update_post_meta($b2_mood_bit, '_bitstream_mood_emotion', 'b2mood' . $b2_suffix);
+$b2_mood_other = $b2_bit(['post_author' => $b2_editor]);
+update_post_meta($b2_mood_other, '_bitstream_mood_emoji', '🙂');
+update_post_meta($b2_mood_other, '_bitstream_mood_emotion', 'b2mood' . $b2_suffix);
 set_transient('bitstream_emotion_counts', ['stale' => 1], HOUR_IN_SECONDS);
 wp_set_current_user($b2_author);
 $b2_c2 = bs_sec_ajax([bitstream_component('moods'), 'handle_save_custom_moods'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'mood_count' => '0', 'old_mood' => '🙂|b2mood' . $b2_suffix, 'new_mood' => '😀|b2renamed'], $b2_author);
 clean_post_cache($b2_mood_bit);
+clean_post_cache($b2_mood_other);
+assert_test("Moods: renaming one changes the author's own bits only, emoji included", get_post_meta($b2_mood_bit, '_bitstream_mood_emoji', true) === '😀' && get_post_meta($b2_mood_other, '_bitstream_mood_emotion', true) === 'b2mood' . $b2_suffix);
 assert_test("Audit2 C2: renaming a mood clears the cached mood counts", !empty($b2_c2['success']) && get_transient('bitstream_emotion_counts') === false && get_post_meta($b2_mood_bit, '_bitstream_mood_emotion', true) === 'b2renamed', wp_json_encode([$b2_c2, get_transient('bitstream_emotion_counts'), get_post_meta($b2_mood_bit, '_bitstream_mood_emotion', true)]));
 
 // The mood list is sent as plain fields with their count, so a list PHP cut short is never saved.
@@ -2438,7 +2373,7 @@ echo "\n";
 echo "Testing what modules offer each other (AUDIT.md 5q)...\n";
 $q5_main = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'bitstream.php');
 assert_test("5q: BitStream's scripts do not need jQuery", strpos($q5_main, "'jquery'") === false && strpos((string) bs_src('assets/js/bitstream-timeline.js'), 'jQuery') === false);
-// The main stylesheet is its parts, in cascade order (and the service worker precaches each one).
+// The main stylesheet is its parts, in cascade order. The service worker does not precache them: pages request them with ?ver=.
 $q5_parts = array_map(static function ($file) { return basename($file, '.css'); }, glob(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream/*.css'));
 // As a writer, who gets every part (visitors get fewer: see "Speed and smoothness" below).
 wp_set_current_user(1);
@@ -2447,7 +2382,7 @@ $q5_deps = wp_styles()->registered['bitstream-css']->deps ?? [];
 $q5_expected = array_map(static function ($part) { return 'bitstream-css-' . $part; }, BitStream_Plugin::STYLE_PARTS);
 $q5_sw = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'sw.js');
 assert_test("5q: every stylesheet part is registered, in order, under bitstream-css", wp_styles()->registered['bitstream-css']->src === false && array_values(array_intersect($q5_deps, $q5_expected)) === $q5_expected && count(array_diff($q5_parts, BitStream_Plugin::STYLE_PARTS)) === 0 && count(array_diff(BitStream_Plugin::STYLE_PARTS, $q5_parts)) === 0, implode(',', $q5_deps));
-assert_test("5q: the service worker precaches every stylesheet part", count(array_filter(BitStream_Plugin::STYLE_PARTS, static function ($part) use ($q5_sw) { return strpos($q5_sw, "'assets/css/bitstream/" . $part . ".css'") === false; })) === 0 && strpos($q5_sw, "'assets/css/bitstream.css'") === false);
+assert_test("5q: the service worker precaches no styles or scripts (their ?ver= addresses would never match)", preg_match('/const ASSETS_TO_CACHE = \[(.*?)\];/s', $q5_sw, $q5_m) === 1 && !preg_match('/\.(css|js)\'/', $q5_m[1]));
 $q5_src = '';
 foreach (['editor', 'uploader', 'lightbox', 'cropper', 'appearance'] as $q5_f) { $q5_src .= (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-' . $q5_f . '.js'); }
 assert_test("5q: no exports nothing calls (Editor text helpers, Media internals, Lightbox open/close, Cropper.close, setColorScheme)", !preg_match('/^\s*(getTextContent|setTextContent|getExistingAttachmentIds|getPreviewElement|renderMultiplePreviews|openWithVideo|close):/m', $q5_src) && strpos($q5_src, 'BitStream.setColorScheme') === false);
@@ -2460,7 +2395,7 @@ echo "\n";
 // Checks for classes that are always loaded (AUDIT.md 5s)
 echo "Testing checks for classes that are always loaded (AUDIT.md 5s)...\n";
 $s5_hits = [];
-$s5_files = array_merge([BITSTREAM_PLUGIN_PATH . 'bitstream.php'], glob(BITSTREAM_PLUGIN_PATH . 'includes/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'includes/embeds/*.php'), glob(BITSTREAM_PLUGIN_PATH . 'includes/embeds/providers/*.php'));
+$s5_files = bs_source_files('php');
 foreach ($s5_files as $s5_f) {
     if (preg_match("/class_exists\\(\\s*'BitStream_/", (string) file_get_contents($s5_f))) { $s5_hits[] = basename($s5_f); }
 }
@@ -2469,13 +2404,13 @@ echo "\n";
 // Checks for modules that are always loaded (AUDIT.md 5t)
 echo "Testing checks for modules that are always loaded (AUDIT.md 5t)...\n";
 $t5_src = '';
-foreach (glob(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream*.js') as $t5_f) { $t5_src .= (string) file_get_contents($t5_f); }
+foreach (bs_source_files('js') as $t5_f) { $t5_src .= (string) file_get_contents($t5_f); }
 assert_test("5t: scripts call BitStream's modules without checking they exist", strpos($t5_src, 'window.BitStream &&') === false && !preg_match("/typeof window\\.BitStream\\.(UI|Media|Editor|Lightbox)/", $t5_src) && !preg_match('/Timeline\\?\\.(parseEmojis|showDiscardConfirmation)/', $t5_src) && !preg_match("/typeof (openModal|setStatus|togglePopover|closeAllPopovers|fetchAndAttachRebit|exitMoodEditMode|closeAllBsEmojiPickers|parseEmojis) === 'function'/", $t5_src) && strpos($t5_src, 'window.BitStream.Cropper ?') === false && strpos($t5_src, 'window.BitStream.Cropper &&') === false);
 echo "\n";
 // Data read before it is printed (AUDIT.md 5u)
 echo "Testing data read before it is printed (AUDIT.md 5u)...\n";
 $u5_hits = [];
-foreach (glob(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-*.js') as $u5_f) {
+foreach (bs_source_files('js') as $u5_f) {
     if (preg_match('/^(    )?(var|const|let) [^=(\n]+=[^>\n]*bitstream_ajax/m', (string) file_get_contents($u5_f))) { $u5_hits[] = basename($u5_f); }
 }
 assert_test("5u: modules read bitstream_ajax when they need it, not when they load (it is printed after them)", $u5_hits === [], implode(', ', $u5_hits));
@@ -2608,11 +2543,9 @@ $bh_prev_m->setAccessible(true);
 ob_start(); $bh_prev_m->invoke(null, $bh_dlt, 'draft'); $bh_prev_html = ob_get_clean();
 assert_test("Bug hunt: the Drafts list preview keeps text after a \"<\"", strpos($bh_prev_html, 'x&lt;y and I &lt;3 it') !== false, $bh_prev_html);
 wp_delete_post($bh_dlt, true);
-//@@BH_MORE@@
 wp_set_current_user(0);
 $bh_prev_mappings === null ? delete_option(BitStream_ReBit_Mappings::OPTION_KEY) : update_option(BitStream_ReBit_Mappings::OPTION_KEY, $bh_prev_mappings);
 echo "\n";
-//@@D5_MORE@@
 foreach ($d5_posts as $d5_pid) {
     if ($d5_pid && get_post($d5_pid)) {
         wp_delete_post($d5_pid, true);
@@ -3055,6 +2988,206 @@ assert_test("Audit7: a logged-out page in a browser that saw a logged-in feed de
 foreach ($s7_posts as $s7_id) {
     wp_delete_post($s7_id, true);
 }
+wp_set_current_user(0);
+echo "\n";
+
+// -----------------------------------------------------------------------------
+// Fixes from the line-by-line review before the release
+// -----------------------------------------------------------------------------
+echo "Release review:\n";
+$rr_admin = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 0);
+wp_set_current_user($rr_admin);
+$rr_composer = bitstream_component('composer_ajax');
+$rr_save = static function (array $fields) use ($rr_admin, $rr_composer) {
+    wp_set_current_user($rr_admin);
+    $res = bs_sec_ajax([$rr_composer, 'handle_submit_composer'], $fields + ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'composer_type' => 'bit'], $rr_admin);
+    clean_post_cache((int) ($res['data']['post_id'] ?? 0));
+    return $res;
+};
+
+// A draft made in WP Admin has no date yet ("0000-00-00"): WordPress ignored the date it was given.
+$rr_draft = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => $rr_admin, 'post_content' => 'Draft from WP Admin']);
+$rr_no_date = get_post_field('post_date_gmt', $rr_draft) === '0000-00-00 00:00:00';
+$rr_when = gmdate('Y-m-d\TH:i', time() + 2 * DAY_IN_SECONDS);
+$rr_res = $rr_save(['edit_post_id' => $rr_draft, 'bit_content' => 'Later', 'bit_schedule_enabled' => '1', 'bit_schedule_datetime' => $rr_when, 'bit_schedule_utc' => $rr_when . ':00.000Z']);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [$rr_draft]);
+assert_test("Review: scheduling a draft made in WP Admin schedules it instead of publishing it at once", $rr_no_date && get_post_status($rr_draft) === 'future' && get_post_field('post_date_gmt', $rr_draft) === str_replace('T', ' ', $rr_when) . ':00', wp_json_encode([$rr_res, get_post_status($rr_draft), get_post_field('post_date_gmt', $rr_draft)]));
+wp_delete_post($rr_draft, true);
+$rr_old = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => $rr_admin, 'post_content' => 'Old draft', 'post_date' => '2020-01-01 10:00:00', 'edit_date' => true]);
+$rr_save(['edit_post_id' => $rr_old, 'bit_content' => 'Old draft, published today']);
+wp_clear_scheduled_hook('bitstream_send_push_notifications_job', [$rr_old]);
+assert_test("Review: an old draft is published with today's date", get_post_status($rr_old) === 'publish' && abs(get_post_time('U', true, $rr_old) - time()) < 120, get_post_field('post_date', $rr_old));
+wp_delete_post($rr_old, true);
+
+// Comments: open on a new bit, and left as they are on an edited one.
+$rr_open = (int) ($rr_save(['bit_content' => 'New bit', 'save_as_draft' => '1'])['data']['post_id'] ?? 0);
+$rr_closed = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $rr_admin, 'post_content' => 'No comments please', 'comment_status' => 'closed']);
+$rr_created_closed = get_post_field('comment_status', $rr_closed);
+$rr_save(['edit_post_id' => $rr_closed, 'bit_content' => 'No comments please, edited']);
+assert_test("Review: a new bit has comments open; editing a bit keeps its comments closed", get_post_field('comment_status', $rr_open) === 'open' && $rr_created_closed === 'closed' && get_post_field('comment_status', $rr_closed) === 'closed');
+wp_delete_post($rr_open, true);
+wp_delete_post($rr_closed, true);
+
+// A rebit with a photo of its own: the photo is not the link's image.
+$rr_rebit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_author' => $rr_admin, 'post_content' => 'Rebit with photo']);
+update_post_meta($rr_rebit, 'bitstream_rebit_url', 'https://example.com/rr');
+update_post_meta($rr_rebit, '_bitstream_attachment_id', 123456);
+$rr_edit = bs_sec_ajax([$rr_composer, 'handle_get_post_edit_data'], ['nonce' => wp_create_nonce('bitstream_composer_submit_nonce'), 'post_id' => $rr_rebit], $rr_admin);
+assert_test("Review: editing a rebit does not offer the bit's photo as the link's image", !empty($rr_edit['success']) && $rr_edit['data']['rebit_attachment_id'] === 0, wp_json_encode($rr_edit));
+wp_delete_post($rr_rebit, true);
+
+$rr_assemble = new ReflectionMethod('BitStream_Composer_Ajax', 'assemble_post_content');
+$rr_assemble->setAccessible(true);
+$rr_photo = wp_insert_attachment(['post_title' => 'rr', 'post_mime_type' => 'image/png', 'post_status' => 'inherit'], 'rr-' . wp_generate_password(6, false) . '.png');
+assert_test("Review: the text \"0\" stays apart from the photo under it", strpos($rr_assemble->invoke($rr_composer, '0', [$rr_photo]), "0\n\n<") === 0);
+
+// Cache busters: only BitStream's own image addresses are touched.
+$rr_display = bitstream_component('content_display');
+$rr_foreign = '<img src="https://e.example/a.jpg" class="wp-image-' . $rr_photo . '">';
+$rr_gone = '<img src="https://e.example/a.jpg?t=5" class="wp-image-999999999">';
+assert_test("Review: images without BitStream's ?t= and images of deleted files keep their address", $rr_display->refresh_media_cache_busters($rr_foreign) === $rr_foreign && $rr_display->refresh_media_cache_busters($rr_gone . $rr_foreign) === $rr_gone . $rr_foreign);
+wp_delete_attachment($rr_photo, true);
+
+assert_test("Review: a month that does not exist is not a filter", BitStream_Feed_Query::read_filters(['bitstream_month' => '2024-13'], 'bitstream_')['month'] === '' && BitStream_Feed_Query::read_filters(['bitstream_month' => '2024-12'], 'bitstream_')['month'] === '2024-12');
+
+// Photos keep their colour profile when their metadata is removed.
+$rr_icc = '/usr/share/color/icc/ghostscript/srgb.icc';
+if (class_exists('Imagick') && is_readable($rr_icc)) {
+    $rr_file = trailingslashit(get_temp_dir()) . 'bs-icc-' . wp_generate_password(6, false) . '.jpg';
+    $rr_img = new Imagick();
+    $rr_img->newImage(20, 20, new ImagickPixel('red'));
+    $rr_img->setImageFormat('jpeg');
+    $rr_img->profileImage('icc', file_get_contents($rr_icc));
+    $rr_img->commentImage('secret-place');
+    $rr_img->writeImage($rr_file);
+    BitStream_Plugin::get_instance()->strip_metadata_from_file($rr_file);
+    $rr_profiles = (new Imagick($rr_file))->getImageProfiles('icc', true);
+    assert_test("Review: removing a photo's metadata keeps its colour profile", !empty($rr_profiles['icc']) && strpos(file_get_contents($rr_file), 'secret-place') === false);
+    unlink($rr_file);
+} else {
+    echo "  [SKIP] No Imagick or no colour profile to test with\n";
+}
+
+// Push keys: OpenSSL leaves out leading zeros, about once in 128 keys.
+$rr_short = 0;
+for ($i = 0; $i < 1000; $i++) {
+    $rr_key = BitStream_Push_Notifications::generate_vapid_keys();
+    $rr_short += strlen((string) base64_decode(strtr($rr_key['public_key'], '-_', '+/'))) === 65 ? 0 : 1;
+}
+assert_test("Review: every push key has its full length", $rr_short === 0, "{$rr_short} of 1000 too short");
+
+$rr_push = [];
+foreach (['bitstream_push_subject', 'bitstream_vapid_public_key', 'bitstream_vapid_private_key', 'bitstream_push_subscriptions'] as $rr_name) {
+    $rr_push[$rr_name] = get_option($rr_name, null);
+}
+$rr_subjects = [];
+foreach (['me@example.com', 'mailto:me@example.com', 'https://example.com/contact', 'example.com', 'http://example.com'] as $rr_subject) {
+    update_option('bitstream_push_subject', $rr_subject, false);
+    $rr_subjects[] = BitStream_Push_Notifications::push_subject();
+}
+$rr_fallback = 'mailto:' . get_option('admin_email');
+assert_test("Review: the push contact is always an address push services accept", $rr_subjects === ['mailto:me@example.com', 'mailto:me@example.com', 'https://example.com/contact', $rr_fallback, $rr_fallback], wp_json_encode($rr_subjects));
+update_option('bitstream_push_subscriptions', [['endpoint' => 'https://fcm.googleapis.com/fcm/send/rr']], false);
+wp_set_current_user($rr_admin);
+$_POST = ['bitstream_regenerate_vapid' => '1', 'bitstream_push_settings_nonce' => wp_create_nonce('bitstream_push_settings_save')];
+$rr_dispatch = new ReflectionMethod('BitStream_Settings_Actions', 'dispatch');
+$rr_dispatch->setAccessible(true);
+$rr_result = $rr_dispatch->invoke((new ReflectionClass('BitStream_Settings_Actions'))->newInstanceWithoutConstructor());
+$_POST = [];
+$rr_new_key = get_option('bitstream_vapid_public_key');
+$rr_subs_left = get_option('bitstream_push_subscriptions');
+foreach ($rr_push as $rr_name => $rr_value) {
+    $rr_value === null ? delete_option($rr_name) : update_option($rr_name, $rr_value, false);
+}
+assert_test("Review: new push keys drop the subscriptions made with the old ones", ($rr_result['type'] ?? '') === 'success' && $rr_new_key !== $rr_push['bitstream_vapid_public_key'] && $rr_subs_left === [], wp_json_encode([$rr_result, $rr_subs_left]));
+
+// Embeds: a refresh that works again starts counting failures anew; dead links do not fill the daily sweep.
+$rr_soon = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $rr_admin, 'post_content' => 'Expires soon']);
+$rr_dead = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $rr_admin, 'post_content' => 'Expired long ago']);
+update_post_meta($rr_soon, BitStream_Embeds::META_EXPIRES, time() + HOUR_IN_SECONDS);
+update_post_meta($rr_dead, BitStream_Embeds::META_EXPIRES, time() - WEEK_IN_SECONDS);
+BitStream_Embeds::sweep_expiring();
+$rr_swept = [(bool) wp_next_scheduled(BitStream_Embeds::REFRESH_HOOK, [$rr_soon]), (bool) wp_next_scheduled(BitStream_Embeds::REFRESH_HOOK, [$rr_dead])];
+wp_clear_scheduled_hook(BitStream_Embeds::REFRESH_HOOK, [$rr_soon]);
+wp_clear_scheduled_hook(BitStream_Embeds::REFRESH_HOOK, [$rr_dead]);
+assert_test("Review: the daily refresh takes cards about to expire, not ones expired long ago", $rr_swept === [true, false], wp_json_encode($rr_swept));
+update_post_meta($rr_soon, BitStream_Embeds::META_FAILURES, 4);
+BitStream_Embeds::attach_to_post($rr_soon, 'https://mastodon.social/@Mastodon/117746010667745733', $em_m);
+assert_test("Review: a card refreshed after failures starts counting them anew", get_post_meta($rr_soon, BitStream_Embeds::META_FAILURES, true) === '');
+wp_delete_post($rr_soon, true);
+wp_delete_post($rr_dead, true);
+
+// Link data from sites that answer with unexpected types.
+$rr_http = static function ($pre, $args, $url) {
+    $reply = ['headers' => [], 'body' => '', 'response' => ['code' => 200, 'message' => 'OK'], 'cookies' => [], 'filename' => null];
+    if (strpos($url, 'flickr.com/services/oembed') !== false) {
+        return ['body' => '{"type":"photo","title":"A photo","description":["not","text"],"author_name":"Ann","provider_name":"Flickr","thumbnail_url":{"a":1}}'] + $reply;
+    }
+    if (strpos($url, 'rr-twice.example') !== false) {
+        return ['headers' => ['content-type' => ['text/html', 'text/html; charset=utf-8']], 'body' => '<html><head><meta property="og:title" content="Twice"></head></html>'] + $reply;
+    }
+    return $pre;
+};
+add_filter('pre_http_request', $rr_http, 20, 3);
+$rr_odd = $rr_twice = null;
+$rr_error = '';
+try {
+    $rr_odd = (new BitStream_OG_Fetcher())->fetch_og_data('https://www.flickr.com/photos/ann/424242424242/');
+    $rr_twice = (new BitStream_OG_Fetcher())->fetch_og_data('https://rr-twice.example/page');
+} catch (Throwable $e) {
+    $rr_error = $e->getMessage();
+}
+remove_filter('pre_http_request', $rr_http, 20);
+foreach (['https://www.flickr.com/photos/ann/424242424242/', 'https://rr-twice.example/page'] as $rr_url) {
+    delete_transient('bitstream_og_' . md5($rr_url));
+}
+assert_test("Review: odd values in a site's link data are left out, not a crash", $rr_error === '' && ($rr_odd['description'] ?? '') === 'Ann on Flickr' && ($rr_odd['image'] ?? null) === '' && ($rr_twice['title'] ?? '') === 'Twice', $rr_error . wp_json_encode([$rr_odd, $rr_twice]));
+
+// A bit's page: another bit's text on it (a widget, a quote) is not turned into this page's card.
+$rr_page_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $rr_admin, 'post_content' => 'This page']);
+$rr_widget_bit = wp_insert_post(['post_type' => 'bit', 'post_status' => 'publish', 'post_author' => $rr_admin, 'post_content' => 'In a widget']);
+$rr_prev_post = $GLOBALS['post'] ?? null;
+query_posts(['p' => $rr_page_bit, 'post_type' => 'bit']);
+$GLOBALS['post'] = get_post($rr_widget_bit);
+$rr_other = $single_bit->single_bit_content('<p>In a widget</p>');
+$GLOBALS['post'] = get_post($rr_page_bit);
+$rr_own = $single_bit->single_bit_content('<p>This page</p>');
+wp_reset_query();
+$GLOBALS['post'] = $rr_prev_post;
+assert_test("Review: only the page's own bit is shown as its card", $rr_other === '<p>In a widget</p>' && strpos($rr_own, 'id="bit-' . $rr_page_bit . '"') !== false, $rr_other);
+wp_delete_post($rr_page_bit, true);
+wp_delete_post($rr_widget_bit, true);
+
+// WP Admin → Add New Bit with shared text: "&" and "#" survive the redirect to the composer.
+$rr_state = [$_GET, $GLOBALS['pagenow'] ?? null, $GLOBALS['typenow'] ?? null, $GLOBALS['current_screen'] ?? null];
+require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+require_once ABSPATH . 'wp-admin/includes/screen.php';
+$GLOBALS['current_screen'] = WP_Screen::get('edit-bit');
+$GLOBALS['pagenow'] = 'post-new.php';
+$GLOBALS['typenow'] = 'bit';
+$_GET = ['shared_text' => 'Tom & Jerry #1', 'shared_url' => 'https://a.example/?x=1&y=2'];
+$rr_to = '';
+$rr_catch = static function ($location) use (&$rr_to) { $rr_to = $location; throw new BitStream_Test_Ajax_Done(); };
+add_filter('wp_redirect', $rr_catch, 1);
+wp_set_current_user($rr_admin);
+try { bitstream_component('admin_interface')->redirect_new_bit_creation(); } catch (BitStream_Test_Ajax_Done $e) {}
+remove_filter('wp_redirect', $rr_catch, 1);
+[$_GET, $GLOBALS['pagenow'], $GLOBALS['typenow'], $GLOBALS['current_screen']] = $rr_state;
+parse_str((string) wp_parse_url($rr_to, PHP_URL_QUERY), $rr_q);
+assert_test("Review: Add New Bit keeps \"&\" and \"#\" in the text and link it is given", ($rr_q['shared_text'] ?? '') === 'Tom & Jerry #1' && ($rr_q['shared_url'] ?? '') === 'https://a.example/?x=1&y=2', $rr_to);
+
+// The saved feed address is looked up again when the site's own addresses change.
+$rr_feed = get_option('bitstream_feed_page_url', '');
+$rr_kept = [];
+foreach (['permalink_structure', 'home', 'show_on_front', 'page_on_front'] as $rr_name) {
+    update_option('bitstream_feed_page_url', 'https://example.com/rr/');
+    do_action('update_option_' . $rr_name, 'a', 'b', $rr_name);
+    if (get_option('bitstream_feed_page_url', '') !== '') {
+        $rr_kept[] = $rr_name;
+    }
+}
+$rr_feed === '' ? delete_option('bitstream_feed_page_url') : update_option('bitstream_feed_page_url', $rr_feed);
+assert_test("Review: changing the permalinks, the site address or the front page looks the feed page up again", !$rr_kept, implode(', ', $rr_kept));
 wp_set_current_user(0);
 echo "\n";
 

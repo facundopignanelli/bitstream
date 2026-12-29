@@ -76,7 +76,12 @@
             btn.addEventListener('click', function () {
                 var text = btn.dataset.copyText;
                 if (!text) return;
-                window.BitStream.copyText(text).then(function () {
+                window.BitStream.copyText(text).then(function (copied) {
+                    if (btn.textContent === 'Copied!') return;
+                    if (!copied) {
+                        window.BitStream.notify('Could not copy. Please select the text and copy it yourself.', { type: 'error' });
+                        return;
+                    }
                     var originalText = btn.textContent;
                     btn.textContent = 'Copied!';
                     setTimeout(function () { btn.textContent = originalText; }, 2000);
@@ -147,7 +152,7 @@
         noSearchResults: null,
         pendingUndo: null,
         pendingDeletedRow: null,
-        pendingDeletedData: null,
+        deleting: null, // the running delete request
 
         init: function () {
             document.querySelectorAll('.bitstream-settings').forEach(initSettingsPanel);
@@ -285,7 +290,6 @@
             if (this.inputLabel) this.inputLabel.addEventListener('input', updatePreview);
             if (this.inputIcon) this.inputIcon.addEventListener('input', updatePreview);
 
-            // Icon picker toggle button
             // Icon picker open button
             var btnIconPick = document.getElementById('bitstream-rebit-btn-icon-pick');
             if (btnIconPick) {
@@ -426,7 +430,7 @@
                 this.searchClearBtn.hidden = !q;
             }
 
-            var items = this.listContainer ? this.listContainer.querySelectorAll('.bitstream-rebit-item') : [];
+            var items = this.listContainer ? this.listContainer.querySelectorAll('.bitstream-rebit-item:not(.is-deleting)') : [];
             var matchCount = 0;
 
             items.forEach(function (item) {
@@ -569,7 +573,7 @@
         isDomainMapped: function (domain) {
             if (!this.listContainer || !domain) return false;
             var norm = this.normalizeDomain(domain);
-            var items = this.listContainer.querySelectorAll('.bitstream-rebit-item');
+            var items = this.listContainer.querySelectorAll('.bitstream-rebit-item:not(.is-deleting)');
             for (var i = 0; i < items.length; i++) {
                 var d = this.normalizeDomain(items[i].getAttribute('data-domain'));
                 if (d === norm) return true;

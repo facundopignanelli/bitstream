@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deleteBit } from './helpers';
 
 // Opening a draft from the Drafts list used a second loader that ignored the quoted bit, so
 // saving the draft again silently removed its quote.
@@ -42,18 +43,11 @@ test.describe('Drafts that quote a bit (v4.0.0)', () => {
     await page.locator('[data-composer-modal-trigger="drafts"]').first().click();
     const draftItem = page.locator('.bitstream-composer-modal-drafts .bitstream-composer-draft-item', { hasText: draftText }).first();
     await draftItem.locator('.bitstream-composer-draft-delete').click();
-    const confirmDraft = page.locator('.bitstream-composer-delete-confirm-btn');
-    if (await confirmDraft.isVisible().catch(() => false)) {
-      await confirmDraft.click();
-    }
+    await page.locator('.bitstream-composer-modal-confirm.is-delete').click();
     await expect(draftItem).toBeHidden({ timeout: 10000 });
 
     await page.goto('/bitstream/', { waitUntil: 'domcontentloaded' });
     const originalCard = page.locator('.bit-card', { hasText: original }).first();
-    await originalCard.locator('.bit-delete').click();
-    const confirm = page.locator('.bitstream-composer-delete-confirm-btn');
-    if (await confirm.isVisible().catch(() => false)) {
-      await confirm.click();
-    }
+    await deleteBit(page, originalCard);
   });
 });

@@ -151,7 +151,6 @@ class BitStream_Feed_Mobile
         echo '<div class="bs-more-section">';
         echo '<p class="bs-more-section-title">General</p>';
 
-
         if (current_user_can('manage_options')) {
             echo '<a class="bs-more-row" href="#" data-composer-modal-trigger="settings">';
             echo '<i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span>';
