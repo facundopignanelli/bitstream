@@ -78,7 +78,8 @@ class BitStream_Settings_Actions
             BitStream_Colors::save_from_request(
                 sanitize_text_field(wp_unslash($_POST['bitstream_accent_source'] ?? '')),
                 sanitize_text_field(wp_unslash($_POST['bitstream_accent_color'] ?? '')),
-                sanitize_text_field(wp_unslash($_POST['bitstream_color_scheme'] ?? 'theme'))
+                sanitize_text_field(wp_unslash($_POST['bitstream_color_scheme'] ?? 'theme')),
+                isset($_POST['bitstream_accent_shades']) && is_array($_POST['bitstream_accent_shades']) ? array_map('sanitize_text_field', wp_unslash($_POST['bitstream_accent_shades'])) : null
             );
             update_option(BitStream_Colors::OPTION_VISITOR_TOGGLE, isset($_POST['bitstream_visitor_scheme_toggle']) ? '1' : '0', true);
             return self::result('personalisation', 'success', __('Colours updated.', 'bitstream'));

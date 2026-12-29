@@ -85,7 +85,7 @@
 }
 
 .bs-editor-hashtag {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-weight: 500;
 }
 
@@ -122,7 +122,7 @@
 .bs-editor-autocomplete-item:hover,
 .bs-editor-autocomplete-item.is-active {
     background: var(--bitstream-surface-muted);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bs-editor-autocomplete-item .bs-tag-name {
@@ -167,7 +167,7 @@
 .bitstream-composer-count-btn:hover {
     background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent) !important;
     border-color: var(--bitstream-accent) !important;
-    color: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent-text) !important;
     transform: translateY(-1px);
 }
 
@@ -194,7 +194,7 @@
     border: none;
     border-radius: 50%;
     background: transparent;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-size: calc(1.1 * var(--bitstream-rem));
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
@@ -288,7 +288,7 @@
 .bitstream-composer-drop-icon {
     font-size: calc(2.4 * var(--bitstream-rem));
     line-height: 1;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     margin-bottom: calc(0.6 * var(--bitstream-rem));
     animation: bitstreamDropBounce 1.2s infinite ease-in-out;
 }
@@ -341,7 +341,7 @@
 .bitstream-rebit-inline-meta-title {
     font-size: calc(0.82 * var(--bitstream-rem));
     font-weight: 700;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     display: inline-flex;
     align-items: center;
     gap: calc(0.45 * var(--bitstream-rem));
@@ -367,7 +367,7 @@
 }
 
 .bitstream-rebit-inline-meta-save {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
 }
 
@@ -520,7 +520,7 @@
 
 .bitstream-rebit-inline-img-btn:hover {
     border-color: var(--bitstream-accent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
 }
 
@@ -587,14 +587,14 @@
 .bitstream-composer-popover-option i,
 .bitstream-composer-popover-option svg.svg-inline--fa {
     font-size: var(--bitstream-rem);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     width: 18px;
     text-align: center;
 }
 
 .bitstream-composer-popover-option:hover {
     background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-composer-popover-rebit {
@@ -631,7 +631,7 @@
     margin: 0;
     font-size: calc(0.88 * var(--bitstream-rem));
     font-weight: 600;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-composer-popover-close {
@@ -708,7 +708,7 @@
 }
 
 .bitstream-rebit-popover-status.is-success {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-rebit-popover-status.is-error {
@@ -889,7 +889,7 @@
     gap: calc(0.5 * var(--bitstream-rem));
     font-size: calc(0.85 * var(--bitstream-rem));
     font-weight: 600;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-composer-edit-cancel-btn {
@@ -928,7 +928,7 @@
 .bitstream-composer-preview-label {
     font-size: calc(0.8 * var(--bitstream-rem));
     font-weight: 600;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     display: flex;
     align-items: center;
     gap: calc(0.35 * var(--bitstream-rem));
@@ -969,7 +969,7 @@
 
 .bitstream-composer-preview-edit {
     background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-composer-preview-edit:hover {

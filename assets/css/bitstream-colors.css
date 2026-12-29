@@ -3,8 +3,9 @@
  *
  * Every colour in the main stylesheet (assets/css/bitstream/) and bitstream-embeds.css reads from these custom properties. BitStream_Colors
  * (includes/class-colors.php) prints this file inline, followed by:
- *   - the resolved accent (theme palette or the colour chosen in Settings → Personalisation), and
- *   - the dark palette (pure black page, dark grey cards, neutral greys; the accent is never changed),
+ *   - the resolved accent (theme palette or the colour chosen in Settings → Personalisation) and its
+ *     readable shades for text and icons, and
+ *   - the dark palette (pure black page, dark grey cards, neutral greys; accent fills are never changed),
  *     applied according to Settings → Personalisation → Appearance and the visitor's More-menu choice.
  *
  * Light values below are the defaults. When adding CSS, never hard-code a colour: use these tokens.
@@ -14,11 +15,15 @@
 :root {
     color-scheme: light;
 
-    /* Accent (buttons, links, active states) and the text colour that sits on accent fills. */
+    /* Accent (button fills, borders, tints) and the text colour that sits on accent fills. */
     --bitstream-accent: var(--wp--preset--color--accent-1, #2c6e49);
     --bitstream-accent-contrast: #fff;
     /* Secondary accent (edit actions, date links, editing banner). */
     --bitstream-accent-2: var(--wp--preset--color--accent-2, #044389);
+    /* The accents as text and icons. BitStream_Colors prints a darker (light) or lighter (dark) shade here
+       when the accent itself is too hard to read. */
+    --bitstream-accent-text: var(--bitstream-accent);
+    --bitstream-accent-2-text: var(--bitstream-accent-2);
 
     /* Page background behind BitStream (only applied when BitStream overrides the theme's background). */
     --bitstream-page: #f8fafc;
@@ -79,10 +84,10 @@ body.dark-mode,
 .is-dark-theme,
 html.bitstream-scheme-light body,
 html.bitstream-scheme-dark body {
-    /* Darker/lighter accent shades: hover fills and strong accent text (pulls toward the heading colour,
+    /* Darker/lighter accent shades: hover fills and strong accent text (pull toward the heading colour,
        so it darkens on light schemes and lightens on dark ones). */
     --bitstream-accent-hover: color-mix(in srgb, var(--bitstream-accent) 78%, var(--bitstream-heading));
-    --bitstream-accent-strong: color-mix(in srgb, var(--bitstream-accent) 65%, var(--bitstream-heading));
+    --bitstream-accent-strong: color-mix(in srgb, var(--bitstream-accent-text) 65%, var(--bitstream-heading));
 
     /* Accent tints mixed into the current surface, so they work on light and dark schemes. */
     --bitstream-accent-soft: color-mix(in srgb, var(--bitstream-accent) 9%, var(--bitstream-surface));

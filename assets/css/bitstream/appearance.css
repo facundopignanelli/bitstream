@@ -34,7 +34,7 @@
 
 .bs-appearance-option[aria-pressed="true"] {
     background: var(--bitstream-surface);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 

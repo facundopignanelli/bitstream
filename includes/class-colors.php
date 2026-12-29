@@ -28,12 +28,27 @@ class BitStream_Colors
     /** Dark appearance: pure black page, dark grey cards and dialogs. */
     const DARK_PAGE = '#000000';
     const DARK_SURFACE = '#1c1c1e';
+    /** Hover fills in the dark appearance (surface-muted). */
+    const DARK_SURFACE_MUTED = '#2c2c2e';
 
     /** Theme classes that switch BitStream to dark when the scheme is 'theme' or 'device'. */
     const DARK_CLASS_SELECTORS = 'body.dark-mode,.dark-theme,.is-dark-theme';
 
     /** '1' (default) lets visitors and app installs pick their own light/dark mode; '0' hides the switch. */
     const OPTION_VISITOR_TOGGLE = 'bitstream_visitor_scheme_toggle';
+    /** Shades chosen by the admin for accent text and icons: any of TEXT_SHADES => hex. Missing = automatic. */
+    const OPTION_TEXT_SHADES = 'bitstream_accent_text_shades';
+    /** Accent text shades: key => [secondary accent?, dark?]. */
+    const TEXT_SHADES = [
+        'light' => [false, false],
+        'dark' => [false, true],
+        'light_2' => [true, false],
+        'dark_2' => [true, true],
+    ];
+    /** Secondary accent when the theme has no accent-2 (same as in bitstream-colors.css). */
+    const DEFAULT_ACCENT_2 = '#044389';
+    /** Smallest contrast for accent text (WCAG AA). */
+    const TEXT_CONTRAST = 4.5;
 
     /** Visitor appearance override (More menu): localStorage key and <html> class prefix. */
     const VISITOR_STORAGE_KEY = 'bitstream-color-scheme';
@@ -214,6 +229,73 @@ class BitStream_Colors
         return self::resolve()['hex'];
     }
 
+    /**
+     * Hex of the main or secondary accent, or '' when the theme defines it in a form that cannot be
+     * read here (var(), oklch(), …).
+     */
+    private static function readable_accent_source($secondary)
+    {
+        $palette = self::get_theme_palette();
+        if ($secondary) {
+            return isset($palette['accent-2']) ? self::to_hex($palette['accent-2']['color']) : self::DEFAULT_ACCENT_2;
+        }
+        $accent = self::resolve();
+        return $accent['slug'] !== '' ? self::to_hex($palette[$accent['slug']]['color']) : $accent['hex'];
+    }
+
+    /**
+     * $hex, or the closest darker (light appearance) or lighter (dark) shade of it that reads as text on
+     * BitStream's cards, hover fills and accent tints. bitstream-colors-settings.js has the same rule.
+     */
+    public static function readable_shade($hex, $dark)
+    {
+        $surface = $dark ? self::DARK_SURFACE : '#ffffff';
+        $backgrounds = [$surface, $dark ? self::DARK_SURFACE_MUTED : '#f1f5f9', self::mix($hex, $surface, 0.15)];
+        for ($percent = 100; $percent > 0; $percent -= 2) {
+            $shade = self::mix($hex, $dark ? '#ffffff' : '#000000', $percent / 100);
+            $readable = true;
+            foreach ($backgrounds as $background) {
+                $readable = $readable && self::contrast_ratio($shade, $background) >= self::TEXT_CONTRAST;
+            }
+            if ($readable) {
+                return $shade;
+            }
+        }
+        return $dark ? '#ffffff' : '#000000';
+    }
+
+    /** The admin's own shades: TEXT_SHADES key => hex, only those that are set. */
+    public static function get_text_shades()
+    {
+        $shades = array_map([__CLASS__, 'to_hex'], array_filter((array) get_option(self::OPTION_TEXT_SHADES, []), 'is_string'));
+        return array_filter(array_intersect_key($shades, self::TEXT_SHADES));
+    }
+
+    /** Declarations of the accent text tokens for the light or dark appearance. */
+    private static function text_shade_declarations($dark)
+    {
+        $chosen = self::get_text_shades();
+        $css = '';
+        foreach (self::TEXT_SHADES as $key => list($secondary, $for_dark)) {
+            if ($for_dark !== $dark) {
+                continue;
+            }
+            $token = '--bitstream-accent' . ($secondary ? '-2' : '');
+            $value = 'var(' . $token . ')';
+            if (isset($chosen[$key])) {
+                $value = $chosen[$key];
+            } else {
+                $hex = self::readable_accent_source($secondary);
+                $shade = $hex !== '' ? self::readable_shade($hex, $dark) : '';
+                if ($shade !== $hex) {
+                    $value = $shade;
+                }
+            }
+            $css .= $token . '-text:' . $value . ';';
+        }
+        return $css;
+    }
+
     /** Default token definitions from assets/css/bitstream-colors.css, minified. */
     public static function token_css()
     {
@@ -276,8 +358,9 @@ class BitStream_Colors
 
     /**
      * Dark token values (same names as the light set in bitstream-colors.css): a pure black page, dark grey
-     * cards and a neutral grey scale. The accent colours are deliberately not listed: dark mode uses the
-     * accent exactly as defined (theme palette or custom colour).
+     * cards and a neutral grey scale. The accent colours are deliberately not listed: buttons and fills use
+     * the accent exactly as defined (theme palette or custom colour). Accent text and icons get their own
+     * shade (text_shade_declarations()).
      *
      * @return array<string,string> token name (without "--bitstream-") => colour
      */
@@ -288,7 +371,7 @@ class BitStream_Colors
             'page' => self::DARK_PAGE,
             'surface' => $surface,
             'surface-alt' => '#121214',
-            'surface-muted' => '#2c2c2e',
+            'surface-muted' => self::DARK_SURFACE_MUTED,
             'surface-strong' => '#3a3a3c',
             'border' => '#38383a',
             'border-subtle' => '#2c2c2e',
@@ -365,13 +448,14 @@ class BitStream_Colors
     public static function inline_css()
     {
         $accent = self::resolve();
-        $accent_decl = '--bitstream-accent:' . $accent['css'] . ';--bitstream-accent-contrast:' . self::contrast_color($accent['hex']) . ';';
+        $accent_decl = '--bitstream-accent:' . $accent['css'] . ';--bitstream-accent-contrast:' . self::contrast_color($accent['hex']) . ';' . self::text_shade_declarations(false);
         $css = ':root{' . $accent_decl . '}';
 
         $dark_decl = 'color-scheme:dark;';
         foreach (self::dark_tokens() as $name => $value) {
             $dark_decl .= '--bitstream-' . $name . ':' . $value . ';';
         }
+        $dark_decl .= self::text_shade_declarations(true);
 
         foreach (self::dark_targets() as $target) {
             $rule = $target[0] . '{' . $dark_decl . '}';
@@ -492,9 +576,24 @@ class BitStream_Colors
 
     /**
      * Save the accent settings from the Personalisation form.
+     *
+     * @param array|null $shades TEXT_SHADES key => colour; empty = automatic, unreadable = keep the
+     *                           saved one. Null (the form did not send them) changes nothing.
      */
-    public static function save_from_request($source, $color, $scheme = null)
+    public static function save_from_request($source, $color, $scheme = null, $shades = null)
     {
+        if (is_array($shades)) {
+            $saved = self::get_text_shades();
+            $new = [];
+            foreach (array_keys(self::TEXT_SHADES) as $key) {
+                $value = isset($shades[$key]) && is_string($shades[$key]) ? trim($shades[$key]) : '';
+                $hex = self::to_hex($value) ?: ($value !== '' ? ($saved[$key] ?? '') : '');
+                if ($hex !== '') {
+                    $new[$key] = $hex;
+                }
+            }
+            update_option(self::OPTION_TEXT_SHADES, $new, true);
+        }
         if ($scheme !== null) {
             $scheme = sanitize_key((string) $scheme);
             update_option(self::OPTION_SCHEME, in_array($scheme, self::SCHEMES, true) ? $scheme : 'theme', true);
@@ -575,6 +674,8 @@ class BitStream_Colors
         echo '</div>';
         echo '</fieldset>';
 
+        self::render_text_shades();
+
         // Appearance
         $scheme = self::get_scheme();
         $schemes = [
@@ -602,6 +703,39 @@ class BitStream_Colors
 
         echo '<button type="submit" name="bitstream_save_accent" value="1" class="bitstream-settings-save-btn">Save Colours</button>';
         echo '</form>';
+    }
+
+    /** Text and icon shades (closed by default): one optional colour per accent and appearance. */
+    private static function render_text_shades()
+    {
+        $chosen = self::get_text_shades();
+        $groups = [
+            'Names, hashtags and icons' => ['light' => 'Light', 'dark' => 'Dark'],
+            'Quote and edit icons' => ['light_2' => 'Light', 'dark_2' => 'Dark'],
+        ];
+        echo '<details class="bitstream-text-shades"' . ($chosen ? ' open' : '') . '>';
+        echo '<summary>Text and icon shades</summary>';
+        echo '<p class="bitstream-colors-help">When the accent colour is hard to read, BitStream uses a darker shade of it for text and icons in light mode, and a lighter one in dark mode. Buttons keep the exact colour. Enter a colour to use your own shade, or leave the field empty for the automatic one.</p>';
+        foreach ($groups as $title => $fields) {
+            echo '<div class="bitstream-text-shades-group" role="group" aria-label="' . esc_attr($title) . '">';
+            echo '<span class="bitstream-text-shades-title">' . esc_html($title) . '</span>';
+            foreach ($fields as $key => $label) {
+                list($secondary, $dark) = self::TEXT_SHADES[$key];
+                $source = self::readable_accent_source($secondary);
+                $auto = $source !== '' ? self::readable_shade($source, $dark) : '';
+                $value = $chosen[$key] ?? '';
+                $shown = $value ?: ($auto ?: self::get_accent_hex());
+                $id = 'bitstream-text-shade-' . str_replace('_', '-', $key);
+                echo '<div class="bitstream-text-shade' . ($dark ? ' is-dark' : '') . '" data-auto="' . esc_attr($auto) . '" data-secondary="' . ($secondary ? '1' : '0') . '" data-dark="' . ($dark ? '1' : '0') . '" style="--swatch:' . esc_attr($shown) . ';">';
+                echo '<span class="bitstream-text-shade-sample"><span aria-hidden="true">Aa</span>';
+                echo '<input type="color" class="bitstream-text-shade-picker" value="' . esc_attr($shown) . '" aria-label="' . esc_attr('Pick a colour: ' . $title . ', ' . $label) . '" tabindex="-1"></span>';
+                echo '<span class="bitstream-text-shade-field"><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label>';
+                echo '<input type="text" id="' . esc_attr($id) . '" name="bitstream_accent_shades[' . esc_attr($key) . ']" value="' . esc_attr(strtoupper($value)) . '" placeholder="' . esc_attr(trim('Auto ' . strtoupper($auto))) . '" autocomplete="off" spellcheck="false"></span>';
+                echo '</div>';
+            }
+            echo '</div>';
+        }
+        echo '</details>';
     }
 
     private static function render_swatch($value, $label, $title, $hex, $checked, $is_auto)

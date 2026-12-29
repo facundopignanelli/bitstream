@@ -25,5 +25,8 @@ test.describe('Colour parity (v4.0.0)', () => {
     for (const [hex, expected] of table.contrast) {
       expect(bs.contrastText(hex), `contrastText(${hex})`).toBe(expected);
     }
+    for (const [hex, light, dark] of table.readable) {
+      expect([bs.readableShade(hex, false), bs.readableShade(hex, true)], `readableShade(${hex})`).toEqual([light, dark]);
+    }
   });
 });

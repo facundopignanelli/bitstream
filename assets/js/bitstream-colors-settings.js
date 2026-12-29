@@ -1,7 +1,8 @@
 /**
  * Settings → Personalisation → Colours (markup: BitStream_Colors::render_settings_section()).
  * Keeps the round native colour picker and the hex/RGB text field in sync, selects "Custom" when either is
- * used, validates the text field, and updates the Appearance hint. Uses delegation so it works wherever the
+ * used, validates the text field, keeps the text and icon shades' samples and automatic values up to date,
+ * and updates the Appearance hint. Uses delegation so it works wherever the
  * settings panel is rendered (feed modal, mobile screen, [bitstream_settings] page).
  */
 (function () {
@@ -29,13 +30,69 @@
         return '';
     }
 
-    function contrastText(hex) {
+    function luminance(hex) {
         var c = [1, 3, 5].map(function (i) {
             var x = parseInt(hex.substr(i, 2), 16) / 255;
             return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
         });
-        var lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    function contrastText(hex) {
+        var lum = luminance(hex);
         return (1.05 / (lum + 0.05)) >= ((lum + 0.05) / 0.0555) ? '#fff' : '#111';
+    }
+
+    function mix(a, b, t) {
+        return '#' + [1, 3, 5].map(function (i) {
+            var n = Math.round(parseInt(a.substr(i, 2), 16) * t + parseInt(b.substr(i, 2), 16) * (1 - t));
+            return ('0' + n.toString(16)).slice(-2);
+        }).join('');
+    }
+
+    // Same rule as BitStream_Colors::readable_shade().
+    function readableShade(hex, dark) {
+        var surface = dark ? '#1c1c1e' : '#ffffff';
+        var backgrounds = [surface, dark ? '#2c2c2e' : '#f1f5f9', mix(hex, surface, 0.15)].map(luminance);
+        for (var percent = 100; percent > 0; percent -= 2) {
+            var shade = mix(hex, dark ? '#ffffff' : '#000000', percent / 100);
+            var lum = luminance(shade);
+            if (backgrounds.every(function (bg) { return (Math.max(lum, bg) + 0.05) / (Math.min(lum, bg) + 0.05) >= 4.5; })) {
+                return shade;
+            }
+        }
+        return dark ? '#ffffff' : '#000000';
+    }
+
+    // Shows a shade's colour: the one entered, or the automatic one.
+    function syncShade(row) {
+        var field = row.querySelector('input[type="text"]');
+        var hex = parseColor(field.value) || (field.value.trim() === '' ? row.getAttribute('data-auto') : '');
+        if (hex) {
+            row.style.setProperty('--swatch', hex);
+            row.querySelector('.bitstream-text-shade-picker').value = hex;
+        }
+        if (parseColor(field.value) || field.value.trim() === '') {
+            field.removeAttribute('aria-invalid');
+        } else {
+            field.setAttribute('aria-invalid', 'true');
+        }
+    }
+
+    // The automatic shades follow the accent picked in the form, before it is saved.
+    function syncAutoShades(form) {
+        var checked = form.querySelector('input[name="bitstream_accent_source"]:checked');
+        var dot = checked && checked.parentElement.querySelector('.bitstream-swatch-dot');
+        var accent = dot && parseColor(dot.style.getPropertyValue('--swatch'));
+        if (!accent) {
+            return;
+        }
+        form.querySelectorAll('.bitstream-text-shade[data-secondary="0"]').forEach(function (row) {
+            var auto = readableShade(accent, row.getAttribute('data-dark') === '1');
+            row.setAttribute('data-auto', auto);
+            row.querySelector('input[type="text"]').placeholder = 'Auto ' + auto.toUpperCase();
+            syncShade(row);
+        });
     }
 
     function parts(el) {
@@ -64,6 +121,7 @@
         if (p.box && p.radio) {
             p.box.classList.toggle('is-selected', p.radio.checked);
         }
+        syncAutoShades(p.form);
     }
 
     function applyColor(p, hex) {
@@ -89,7 +147,13 @@
 
     document.addEventListener('input', function (e) {
         var t = e.target;
-        if (t.classList && t.classList.contains('bitstream-custom-color-picker')) {
+        var row = t.closest && t.closest('.bitstream-text-shade');
+        if (row) {
+            if (t.classList.contains('bitstream-text-shade-picker')) {
+                row.querySelector('input[type="text"]').value = t.value.toUpperCase();
+            }
+            syncShade(row);
+        } else if (t.classList && t.classList.contains('bitstream-custom-color-picker')) {
             var p = parts(t);
             if (!p) { return; }
             applyColor(p, t.value);
@@ -110,7 +174,7 @@
         if (t.name === 'bitstream_accent_source') {
             var p = parts(t);
             if (p) { syncSelected(p); }
-        } else if (t.name === 'bitstream_accent_color' && t.closest('.bitstream-colors-form')) {
+        } else if ((t.name === 'bitstream_accent_color' && t.closest('.bitstream-colors-form')) || (t.type === 'text' && t.closest('.bitstream-text-shade'))) {
             // Normalise to #RRGGBB once the field is left.
             var hex = parseColor(t.value);
             if (hex) { t.value = hex.toUpperCase(); }
@@ -141,10 +205,18 @@
             e.preventDefault();
             setValidity(p, false);
             p.text.focus();
+            return;
+        }
+        var badShade = form.querySelector('.bitstream-text-shade input[aria-invalid="true"]');
+        if (badShade) {
+            e.preventDefault();
+            badShade.closest('details').open = true;
+            badShade.focus();
         }
     });
 
     window.BitStream = window.BitStream || {};
     window.BitStream.parseColor = parseColor;
     window.BitStream.contrastText = contrastText;
+    window.BitStream.readableShade = readableShade;
 })();

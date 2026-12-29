@@ -893,9 +893,34 @@ assert_test("Colors: a dark theme switches BitStream to dark automatically", Bit
 assert_test("Colors: dark palette is a pure black page with dark grey cards", $co_dark['page'] === '#000000' && $co_dark['surface'] === '#1c1c1e' && BitStream_Colors::contrast_ratio($co_dark['text'], $co_dark['surface']) >= 7, wp_json_encode($co_dark));
 $co_css = BitStream_Colors::inline_css();
 preg_match_all('/\{color-scheme:dark;[^}]*\}/', $co_css, $co_dark_blocks);
-assert_test("Colors: the accent stays exactly as defined in dark mode", strpos($co_css, ':root{--bitstream-accent:var(--wp--preset--color--accent-1, #044389);') !== false && count($co_dark_blocks[0]) >= 2 && strpos(implode('', $co_dark_blocks[0]), '--bitstream-accent') === false, $co_css);
+assert_test("Colors: the accent stays exactly as defined in dark mode", strpos($co_css, ':root{--bitstream-accent:var(--wp--preset--color--accent-1, #044389);') !== false && count($co_dark_blocks[0]) >= 2 && !preg_match('/--bitstream-accent(-2|-contrast)?:/', implode('', $co_dark_blocks[0])), $co_css);
+assert_test("Colors: a dark accent gets a lighter shade for text and icons in dark mode only", strpos($co_css, '--bitstream-accent-text:var(--bitstream-accent);') !== false && preg_match('/\{color-scheme:dark;[^}]*--bitstream-accent-text:#7296bd;/', $co_css) === 1, $co_css);
 $co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#101010'], ['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => '#ffee58']]);
-assert_test("Colors: text on a light accent is dark in dark mode too", strpos(BitStream_Colors::inline_css(), ':root{--bitstream-accent:var(--wp--preset--color--accent-1, #ffee58);--bitstream-accent-contrast:#111;}') !== false);
+assert_test("Colors: text on a light accent is dark in dark mode too", strpos(BitStream_Colors::inline_css(), ':root{--bitstream-accent:var(--wp--preset--color--accent-1, #ffee58);--bitstream-accent-contrast:#111;') !== false);
+// Accent as text and icons: readable shades, and the admin's own.
+$co_prev_shades = get_option(BitStream_Colors::OPTION_TEXT_SHADES, null);
+delete_option(BitStream_Colors::OPTION_TEXT_SHADES);
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#ffffff'], ['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => '#FFEE58'], ['slug' => 'accent-2', 'name' => 'Accent 2', 'color' => '#F6CFF4']]);
+$co_css = BitStream_Colors::inline_css();
+assert_test("Colors: light accents get darker shades for text and icons in light mode; fills keep the accent", strpos($co_css, '#ffee58);--bitstream-accent-contrast:#111;--bitstream-accent-text:#756d28;--bitstream-accent-2-text:#7b687a;}') !== false && preg_match('/\{color-scheme:dark;[^}]*--bitstream-accent-text:var\(--bitstream-accent\);--bitstream-accent-2-text:var\(--bitstream-accent-2\);/', $co_css) === 1, $co_css);
+$co_set_palette([['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => 'oklch(90% 0.2 100)']]);
+assert_test("Colors: an accent that cannot be read here is used as it is", strpos(BitStream_Colors::inline_css(), '--bitstream-accent-text:var(--bitstream-accent);') !== false);
+BitStream_Colors::save_from_request('custom', '#ffee58', null, ['light' => 'rgb(1, 2, 3)', 'dark' => ' ', 'dark_2' => 'ABC', 'other' => '#ffffff']);
+assert_test("Colors: own text shades are saved; empty ones stay automatic, unknown ones are dropped", get_option(BitStream_Colors::OPTION_TEXT_SHADES) === ['light' => '#010203', 'dark_2' => '#aabbcc'] && strpos(BitStream_Colors::inline_css(), '--bitstream-accent-text:#010203;') !== false && strpos(BitStream_Colors::inline_css(), '--bitstream-accent-2-text:#aabbcc;') !== false, wp_json_encode(get_option(BitStream_Colors::OPTION_TEXT_SHADES)));
+BitStream_Colors::save_from_request('custom', '#ffee58', null, ['light' => 'nope', 'dark_2' => '']);
+assert_test("Colors: an unreadable shade keeps the saved one, an emptied one goes back to automatic", get_option(BitStream_Colors::OPTION_TEXT_SHADES) === ['light' => '#010203']);
+BitStream_Colors::save_from_request('custom', '#ffee58');
+assert_test("Colors: a form without the shades leaves them alone", get_option(BitStream_Colors::OPTION_TEXT_SHADES) === ['light' => '#010203']);
+$co_raw_accent = [];
+foreach (array_merge(glob(BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream/*.css'), [BITSTREAM_PLUGIN_PATH . 'assets/css/bitstream-embeds.css']) as $co_file) {
+    if (preg_match('/(^|[;{\s])color:\s*var\(--bitstream-accent(-2)?\)/m', (string) file_get_contents($co_file))) {
+        $co_raw_accent[] = basename($co_file);
+    }
+}
+assert_test("Colors: stylesheets use the readable accent for text and icons", !$co_raw_accent, implode(', ', $co_raw_accent));
+$co_prev_shades === null ? delete_option(BitStream_Colors::OPTION_TEXT_SHADES) : update_option(BitStream_Colors::OPTION_TEXT_SHADES, $co_prev_shades, true);
+update_option(BitStream_Colors::OPTION_SOURCE, '');
+$co_set_palette([['slug' => 'base', 'name' => 'Base', 'color' => '#101010'], ['slug' => 'accent-1', 'name' => 'Accent 1', 'color' => '#ffee58']]);
 ob_start();
 BitStream_Colors::print_visitor_scheme_script();
 $co_head = ob_get_clean();
@@ -2054,7 +2079,12 @@ foreach ($e5_colors['contrast'] as [$e5_in, $e5_out]) {
         $e5_color_bad[] = 'contrast ' . $e5_in;
     }
 }
-assert_test("5c: colour parsing and contrast match the shared table", !$e5_color_bad, implode(', ', $e5_color_bad));
+foreach ($e5_colors['readable'] as [$e5_in, $e5_light, $e5_dark]) {
+    if ([BitStream_Colors::readable_shade($e5_in, false), BitStream_Colors::readable_shade($e5_in, true)] !== [$e5_light, $e5_dark]) {
+        $e5_color_bad[] = 'readable ' . $e5_in;
+    }
+}
+assert_test("5c: colour parsing, contrast and readable shades match the shared table", !$e5_color_bad, implode(', ', $e5_color_bad));
 
 // Web pages: relative image paths are joined to the page's folder.
 $e5_page = 'https://example.com/blog-' . $e5_suffix . '/post';

@@ -198,7 +198,7 @@
 
 .bitstream-cropper-help i,
 .bitstream-cropper-help svg.svg-inline--fa {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-cropper-size {
@@ -211,7 +211,7 @@
 }
 
 .bitstream-cropper-size span {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 body.bitstream-cropper-open {
@@ -228,7 +228,7 @@ body.bitstream-cropper-open {
 }
 
 .bitstream-composer-status.is-success {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-modal-status {
@@ -253,7 +253,7 @@ body.bitstream-cropper-open {
     display: block;
     background-color: var(--bitstream-accent-soft);
     border: 1.5px solid var(--bitstream-accent-border);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-scheduled-list {
@@ -521,14 +521,14 @@ iframe[src*="youtube-nocookie.com"] {
 
 /* Hashtag link styling in bit content */
 .bitstream-hashtag-link {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-weight: 600;
     text-decoration: none;
     transition: color 0.15s ease, opacity 0.15s ease;
 }
 
 .bitstream-hashtag-link:hover {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
     text-decoration: underline;
 }
 
@@ -546,7 +546,7 @@ iframe[src*="youtube-nocookie.com"] {
 .bitstream-hashtag-sidebar-tag {
     flex: 1 1 auto;
     min-width: 0;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-weight: 600;
     white-space: normal;
     overflow-wrap: anywhere;

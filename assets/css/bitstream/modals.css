@@ -103,7 +103,7 @@ body:has(.bitstream-composer-modal:not([hidden])) {
     margin: 0;
     font-size: calc(1.05 * var(--bitstream-rem));
     font-weight: 700;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-composer-modal-close {
@@ -291,7 +291,7 @@ body:has(.bitstream-composer-modal:not([hidden])) {
     border-radius: 8px;
     font-size: calc(0.8 * var(--bitstream-rem));
     font-weight: 500;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     width: fit-content;
     max-width: 100%;
     box-sizing: border-box;
@@ -433,7 +433,7 @@ body:has(.bitstream-composer-modal:not([hidden])) {
 a.bitstream-filter-chip:hover {
     background: var(--bitstream-accent-soft);
     border-color: var(--bitstream-accent-border-strong);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-filter-chip>i,
@@ -453,7 +453,7 @@ a.bitstream-filter-chip:hover {
 
 .bitstream-filter-chip-clear {
     border-style: dashed;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-feed-sidebar {
@@ -484,7 +484,7 @@ a.bitstream-filter-chip:hover {
 }
 
 .bitstream-composer-title {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     margin-bottom: 0;
 }
 

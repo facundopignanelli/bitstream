@@ -94,7 +94,7 @@
 .bitstream-share-popover-item i,
 .bitstream-share-popover-item svg.svg-inline--fa {
     font-size: var(--bitstream-rem);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     width: 18px;
     flex-shrink: 0;
     text-align: center;

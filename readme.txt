@@ -97,9 +97,9 @@ Open **Settings > Permalinks** and click **Save Changes**. Check that the struct
 == Screenshots ==
 
 1. The feed, with the composer at the top and filters on both sides.
-2. A bit that quotes an earlier one, with four photos.
+2. The feed in dark mode.
 3. The composer with text, a hashtag and an attached photo.
-4. A shared link as a card.
+4. A blog post shared as a card.
 5. Quoting an earlier bit in the composer.
 6. Choosing a mood.
 7. Hashtag suggestions while typing.
@@ -108,7 +108,8 @@ Open **Settings > Permalinks** and click **Save Changes**. Check that the struct
 10. The feed, the search screen and the More menu on a phone.
 11. The preview grid, for a home page.
 12. Labels and icons for shared websites.
-13. The settings.
+13. The settings for the accent colour and the light or dark appearance.
+14. The phone screens in dark mode.
 
 == External services ==
 

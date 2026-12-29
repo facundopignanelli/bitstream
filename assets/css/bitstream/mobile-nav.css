@@ -72,7 +72,7 @@
 
     .bitstream-bottom-nav-btn:hover,
     .bitstream-bottom-nav-btn.is-active {
-        color: var(--bitstream-accent);
+        color: var(--bitstream-accent-text);
     }
 
     .bitstream-bottom-nav-btn:focus,
@@ -212,7 +212,7 @@
         margin: 0;
         font-size: calc(1.1 * var(--bitstream-rem));
         font-weight: 700;
-        color: var(--bitstream-accent);
+        color: var(--bitstream-accent-text);
     }
 
     .bitstream-mobile-screen-body {
@@ -281,7 +281,7 @@
         margin: 0;
         font-size: var(--bitstream-rem);
         font-weight: 700;
-        color: var(--bitstream-accent);
+        color: var(--bitstream-accent-text);
     }
 
     .bitstream-mobile-screen-close,
@@ -327,7 +327,7 @@
     .bs-more-row svg.svg-inline--fa {
         width: calc(1.25 * var(--bitstream-rem));
         text-align: center;
-        color: var(--bitstream-accent);
+        color: var(--bitstream-accent-text);
         font-size: var(--bitstream-rem);
     }
 
@@ -416,7 +416,7 @@
 
 .bitstream-filter-link.is-active {
     background: var(--bitstream-accent-soft);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-weight: 600;
 }
 
@@ -427,13 +427,13 @@
 
 .bitstream-quick-action-link i,
 .bitstream-quick-action-link svg.svg-inline--fa {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     width: var(--bitstream-rem);
     text-align: center;
 }
 
 .bitstream-archive-label {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-weight: 700;
 }
 
@@ -457,7 +457,7 @@
     gap: calc(0.5 * var(--bitstream-rem));
     padding: calc(0.38 * var(--bitstream-rem)) calc(0.5 * var(--bitstream-rem));
     cursor: pointer;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-size: calc(0.87 * var(--bitstream-rem));
     font-weight: 700;
 }
@@ -675,7 +675,7 @@
     justify-content: center;
     text-align: center;
     font-weight: 600;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     border: none;
     border-radius: 0;
     padding: calc(0.9 * var(--bitstream-rem)) var(--bitstream-rem);

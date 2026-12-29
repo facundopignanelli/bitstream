@@ -128,7 +128,8 @@ class BitStream_Feed_Mobile
         }
 
         if ($has_push_button) {
-            echo '<div class="bs-more-section">';
+            // Shown by timeline-push.js together with the button, in browsers that support push.
+            echo '<div class="bs-more-section bitstream-push-widget-container" style="display: none;">';
             echo '<p class="bs-more-section-title">Notifications</p>';
             BitStream_Feed_Widgets::print_push_subscription_button();
             echo '</div>';

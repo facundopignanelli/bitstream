@@ -48,7 +48,7 @@
 
 .bit-author-line {
     font-weight: 600;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bit-mood-status {
@@ -57,7 +57,7 @@
 }
 
 .bit-mood-status strong {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bit-card-content {
@@ -94,7 +94,7 @@
 }
 
 .bit-pure-mood-text strong {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bit-card-watermark {
@@ -139,7 +139,7 @@
 }
 
 .bit-action:hover {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 /* ── Step 5: Nested Quoted Cards ── */

@@ -192,21 +192,11 @@ export async function smallTapTargets(page: Page, scope: string): Promise<string
 }
 
 /**
- * Text with too little contrast (axe-core), inside the given selectors. Text drawn in the site's accent
- * colour is left out: the accent is the site owner's choice (the theme or Settings → Colours), not
- * something BitStream can get wrong. Everything else — BitStream's own text, and the theme's text on a
- * page whose background BitStream changed — must be readable.
+ * Text with too little contrast (axe-core), inside the given selectors: BitStream's own text (accent
+ * coloured too: BitStream picks a readable shade of the accent for text), and the theme's text on a page
+ * whose background BitStream changed.
  */
 export async function lowContrastText(page: Page, include: string[]): Promise<string[]> {
-  const accent = await page.evaluate(() => {
-    const probe = document.createElement('span');
-    probe.style.color = 'var(--bitstream-accent)';
-    document.body.appendChild(probe);
-    const c = getComputedStyle(probe).color;
-    probe.remove();
-    const m = c.match(/\d+/g) || [];
-    return '#' + m.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('');
-  });
   let builder = new AxeBuilder({ page }).withRules(['color-contrast']);
   const present: string[] = [];
   for (const sel of include) if (await page.locator(sel).count()) present.push(sel);
@@ -217,7 +207,6 @@ export async function lowContrastText(page: Page, include: string[]): Promise<st
   for (const v of result.violations) {
     for (const node of v.nodes) {
       const data = (node.any[0]?.data || {}) as { fgColor?: string; bgColor?: string; contrastRatio?: number };
-      if ((data.fgColor || '').toLowerCase() === accent.toLowerCase()) continue;
       out.push(`${node.target.join(' ')}: ${data.fgColor} on ${data.bgColor} (${data.contrastRatio}:1)`);
     }
   }

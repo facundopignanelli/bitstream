@@ -31,7 +31,7 @@
     margin: 0 0 calc(0.25 * var(--bitstream-rem)) 0;
     font-size: calc(1.25 * var(--bitstream-rem));
     font-weight: 700;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     letter-spacing: -0.01em;
 }
 
@@ -186,7 +186,7 @@
 
 .bitstream-rebit-drawer-presets-label i,
 .bitstream-rebit-drawer-presets-label svg.svg-inline--fa {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-rebit-drawer-presets-tip {
@@ -218,7 +218,7 @@
 
 .bitstream-preset-pill i,
 .bitstream-preset-pill svg.svg-inline--fa {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-size: calc(0.88 * var(--bitstream-rem));
 }
 
@@ -233,7 +233,7 @@
 .bitstream-preset-pill.is-active {
     background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
     border-color: var(--bitstream-accent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitstream-accent) 15%, transparent);
 }
 
@@ -253,7 +253,7 @@
     display: inline-flex;
     align-items: center;
     font-size: calc(0.72 * var(--bitstream-rem));
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     margin-left: calc(0.15 * var(--bitstream-rem));
 }
 
@@ -282,7 +282,7 @@
     margin: 0;
     font-size: calc(1.05 * var(--bitstream-rem));
     font-weight: 700;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bitstream-rebit-drawer-close {
@@ -369,7 +369,7 @@
     flex-shrink: 0;
     border-radius: 10px;
     background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -592,7 +592,7 @@
 
 .bitstream-icon-option:hover i,
 .bitstream-icon-option:hover svg.svg-inline--fa {
-    color: var(--bitstream-accent) !important;
+    color: var(--bitstream-accent-text) !important;
 }
 
 .bitstream-icon-option small {
@@ -672,7 +672,7 @@
     height: 32px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -785,7 +785,7 @@
     padding: 0 6px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-size: calc(0.78 * var(--bitstream-rem));
     font-weight: 700;
 }
@@ -831,7 +831,7 @@
     height: 38px;
     border-radius: 10px;
     background: color-mix(in srgb, var(--bitstream-accent) 8%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -933,7 +933,7 @@
     height: 52px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--bitstream-accent) 10%, transparent);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     display: flex;
     align-items: center;
     justify-content: center;

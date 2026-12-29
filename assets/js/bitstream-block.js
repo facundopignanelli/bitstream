@@ -133,7 +133,7 @@
                                     marginBottom:'12px',
                                     fontSize:'14px',
                                     fontWeight:'600',
-                                    color:'var(--bitstream-accent, #2c6e49)'
+                                    color:'var(--bitstream-accent-text, #2c6e49)'
                                 }
                             },'🔗 ReBit URL'),
                             wp.element.createElement(TextControl,{

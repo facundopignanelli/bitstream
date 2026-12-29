@@ -37,6 +37,7 @@ Repository-wide instructions for BitStream work in this workspace.
 - **Avoid Reinventing the Wheel**: Always rely on ARCHITECTURE.md to utilize existing project patterns before building new UI components or backend features.
 
 ## Colours & dark mode
+- Accent-coloured text and icons use `var(--bitstream-accent-text)` / `var(--bitstream-accent-2-text)`, never `color: var(--bitstream-accent)`: some accents (a theme's yellow) cannot be read as text. `--bitstream-accent` is for fills, borders and tints.
 - Never hard-code a colour in BitStream CSS. Use the tokens in `assets/css/bitstream-colors.css`: accent (`var(--bitstream-accent)`, `--bitstream-accent-contrast` for text on accent fills, `-hover`, `-strong`, `-soft`, `-faint`, `-border`, `--bitstream-accent-2`), page (`--bitstream-page`), surfaces (`--bitstream-surface`, `-surface-alt`, `-surface-muted`, `-surface-strong`), borders (`--bitstream-border`, `-border-subtle`, `-border-strong`), text (`--bitstream-heading`, `-text`, `-text-secondary`, `-text-muted`, `-text-subtle`) and status/badge tokens. Translucent accents: `color-mix(in srgb, var(--bitstream-accent) N%, transparent)`. Inline styles in PHP/JS: `var(--bitstream-token, <light literal>)`.
 - Dark mode is tokens only: `includes/class-colors.php` prints the dark token set according to Settings → Personalisation → Appearance. Do not add `body.dark-mode`, `.dark-theme` or `@media (prefers-color-scheme: dark)` rules; if a component needs a new colour, add a token (light value in `bitstream-colors.css`, dark value in `BitStream_Colors::dark_tokens()`). Dark mode is a black page with dark grey (`#1c1c1e`) cards and must never redefine the accent tokens. Only always-dark UI (lightbox, media overlays, tooltips, toasts) may use literal colours.
 - Where a literal colour is required (PWA manifest, `<meta name="theme-color">`, html-to-image), use `BitStream_Colors::get_accent_hex()` or read the computed token.
@@ -82,7 +83,7 @@ Use `bitstream-composer-modal-dialog-wide` on the dialog div for wider modals (e
 | Body padding | `1rem 1.4rem 1.2rem` |
 | Footer padding | `0.75rem 1.4rem` |
 | Header/footer divider | `1px solid var(--bitstream-border-subtle)` |
-| Header title color | `var(--bitstream-accent)` |
+| Header title color | `var(--bitstream-accent-text)` |
 | Input border | `1.5px solid var(--bitstream-border)`, `border-radius: 12px` |
 | Input background | `var(--bitstream-surface-alt)` (resting), `var(--bitstream-surface)` (focus) |
 | Focus ring | `0 0 0 3px color-mix(in srgb, var(--bitstream-accent) 13%, transparent)` |

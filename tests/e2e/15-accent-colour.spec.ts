@@ -159,4 +159,63 @@ test.describe('Accent colour (v4.0.0)', () => {
       await saveAccent(page, source, color || '#2c6e49');
     }
   });
+
+  test('hard-to-read accents get a readable shade for text, which the admin can override', async ({ page }) => {
+    let form = await openPersonalisation(page);
+    const source = (await form.locator('input[name="bitstream_accent_source"]:checked').getAttribute('value')) ?? '';
+    const color = await form.locator('input[name="bitstream_accent_color"]').inputValue();
+    const scheme = (await form.locator('input[name="bitstream_color_scheme"]:checked').getAttribute('value')) ?? 'theme';
+    const shade = (f: Locator, key: string) => f.locator(`input[name="bitstream_accent_shades[${key}]"]`);
+    const keys = ['light', 'dark', 'light_2', 'dark_2'];
+    const before: string[] = [];
+    for (const key of keys) before.push(await shade(form, key).inputValue());
+
+    const save = async (f: Locator) => {
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+        f.locator('button[name="bitstream_save_accent"]').click(),
+      ]);
+    };
+    const openShades = async (f: Locator) => {
+      const details = f.locator('.bitstream-text-shades');
+      if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) await details.locator('summary').click();
+      await expect(shade(f, 'light')).toBeVisible();
+    };
+    const colours = () => page.evaluate(() => ({
+      name: getComputedStyle(document.querySelector('.bit-author-line')!).color,
+      button: getComputedStyle(document.querySelector('.bitstream-composer-submit')!).backgroundColor,
+    }));
+
+    try {
+      await openShades(form);
+      for (const key of keys) await shade(form, key).fill('');
+      await pick(form, 'bitstream_color_scheme', 'light');
+      // The automatic shades follow the accent before it is saved.
+      await form.locator('input[name="bitstream_accent_color"]').fill('#ffee58');
+      await expect(shade(form, 'light')).toHaveAttribute('placeholder', 'Auto #756D28');
+      await expect(shade(form, 'dark')).toHaveAttribute('placeholder', 'Auto #FFEE58');
+      await save(form);
+      expect(await colours()).toEqual({ name: 'rgb(117, 109, 40)', button: 'rgb(255, 238, 88)' });
+
+      // An own shade wins; an unreadable one is not saved.
+      form = await openPersonalisation(page);
+      await openShades(form);
+      await shade(form, 'light').fill('nope');
+      await expect(shade(form, 'light')).toHaveAttribute('aria-invalid', 'true');
+      await form.locator('button[name="bitstream_save_accent"]').click();
+      await expect(shade(form, 'light')).toBeFocused();
+      await shade(form, 'light').fill('rgb(120, 60, 0)');
+      await save(form);
+      expect(await colours()).toEqual({ name: 'rgb(120, 60, 0)', button: 'rgb(255, 238, 88)' });
+      form = await openPersonalisation(page);
+      await expect(shade(form, 'light')).toHaveValue('#783C00');
+      await expect(shade(form, 'light')).toBeVisible(); // open when an own shade is set
+    } finally {
+      form = await openPersonalisation(page);
+      await openShades(form);
+      for (const [i, key] of keys.entries()) await shade(form, key).fill(before[i]);
+      await save(form);
+      await saveAccent(page, source, color || '#2c6e49', scheme);
+    }
+  });
 });

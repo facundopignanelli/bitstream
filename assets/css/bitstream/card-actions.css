@@ -42,24 +42,24 @@
 
 .bit-action i,
 .bit-action svg.svg-inline--fa {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     transition: color 0.2s ease;
 }
 
 @media (hover: hover) {
     .bit-action:hover i,
     .bit-action:hover svg.svg-inline--fa {
-        color: var(--bitstream-accent-2);
+        color: var(--bitstream-accent-2-text);
     }
 }
 
 .bit-action:active i,
 .bit-action:active svg.svg-inline--fa {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 .bit-like .bit-like-count {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
 }
 
 .bit-delete i,
@@ -78,33 +78,33 @@
 
 .bit-edit i,
 .bit-edit svg.svg-inline--fa {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 .bit-edit:hover i,
 .bit-edit:focus i,
 .bit-edit:hover svg.svg-inline--fa,
 .bit-edit:focus svg.svg-inline--fa {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 .bit-quote i,
 .bit-quote svg.svg-inline--fa {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 .bit-quote:hover i,
 .bit-quote:focus i,
 .bit-quote:hover svg.svg-inline--fa,
 .bit-quote:focus svg.svg-inline--fa {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 /* Liked state */
 .bit-like.liked i,
 /* Liked state */
 .bit-like.liked svg.svg-inline--fa {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 /* Pulse animation - single definition */
@@ -265,7 +265,7 @@
 #respond .comment-reply-title {
     font-size: calc(1.5 * var(--bitstream-rem));
     font-weight: 800;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     margin-bottom: var(--bitstream-rem);
     display: flex;
     align-items: center;
@@ -376,7 +376,7 @@
 .bit-modern-comment-author,
 .bit-modern-comment-author a {
     font-weight: 700;
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-size: calc(1.05 * var(--bitstream-rem));
     font-style: normal;
     text-decoration: none;
@@ -388,7 +388,7 @@
 
 .bit-modern-comment-date,
 .bit-modern-comment-date a {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
     font-size: calc(0.9 * var(--bitstream-rem));
     text-decoration: none;
 }
@@ -419,12 +419,12 @@
 }
 
 .bit-modern-comment-actions a {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     text-decoration: underline;
 }
 
 .bit-modern-comment-actions a:hover {
-    color: var(--bitstream-accent-2);
+    color: var(--bitstream-accent-2-text);
 }
 
 /* Infinite scroll trigger styling */

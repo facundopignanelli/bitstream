@@ -17,6 +17,22 @@ test.describe('Mobile Viewport & Sticky Bottom Bar (v3.4.0)', () => {
     await expect(fab).toBeVisible();
   });
 
+  test('the More menu shows the Notifications heading only with its button', async ({ page }) => {
+    const heading = page.locator('#bs-more-sheet .bs-more-section-title', { hasText: 'Notifications' });
+    test.skip(!(await heading.count()), 'Push notifications are off on this site.');
+    await page.locator('#bs-nav-more').click();
+    await expect(heading).toBeVisible();
+    await expect(page.locator('#bs-more-sheet .bitstream-push-subscribe-btn')).toBeVisible();
+
+    // A browser without push support, such as Safari on an iPhone before the app is installed.
+    await page.addInitScript(() => { delete (window as any).PushManager; });
+    await page.reload({ waitUntil: 'load' });
+    await page.locator('#bs-nav-more').click();
+    await expect(page.locator('#bs-more-sheet .bs-more-section-title', { hasText: 'RSS Feeds' })).toBeVisible();
+    await expect(page.locator('#bs-more-sheet .bitstream-push-subscribe-btn')).toBeHidden();
+    await expect(heading).toBeHidden();
+  });
+
   test('opens composer via FAB, inserts tall content, and verifies sticky bottom bar remains pinned', async ({ page }) => {
     // Click mobile compose FAB to open composer screen
     const fab = page.locator('.bitstream-compose-fab');

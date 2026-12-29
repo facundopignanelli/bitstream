@@ -128,7 +128,7 @@
 
 .bitstream-mood-edit-btn:hover {
     background: var(--bitstream-surface-strong);
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     transform: scale(1.08);
 }
 
@@ -362,6 +362,6 @@
 }
 
 .bitstream-composer-preview-mood-text strong {
-    color: var(--bitstream-accent);
+    color: var(--bitstream-accent-text);
     font-weight: 700;
 }

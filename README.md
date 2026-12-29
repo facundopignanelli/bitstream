@@ -51,7 +51,7 @@ Authors, editors and administrators can publish. Contributors can write drafts.
 
 ### Share links as cards
 
-![A rebit showing the shared page as a card with a large image](.wordpress-org/screenshot-4.png)
+![A rebit showing a blog post as a card with its cover image, title and author](.wordpress-org/screenshot-4.png)
 
 Paste a link and BitStream builds a card for it:
 
@@ -73,6 +73,8 @@ You choose the label and icon for each website, such as "shared a video", in the
 - Follow by RSS: everything, or only bits, rebits or moods.
 - Share a bit as a link, or as an image ready for other networks.
 - Read in light or dark. Colours come from your theme, and visitors can choose their own appearance.
+
+![The feed in dark mode](.wordpress-org/screenshot-2.png)
 
 ### Use it as an app
 
@@ -116,7 +118,7 @@ With the [ActivityPub plugin](https://wordpress.org/plugins/activitypub/), peopl
 
 Administrators open the settings from the feed: **Settings** in the sidebar, or in the **More** menu on a phone.
 
-- **Personalisation:** the intro text, the accent colour and the light or dark appearance.
+- **Personalisation:** the intro text, the accent colour, its shades for text and icons, and the light or dark appearance.
 - **ReBit Mappings:** the label and icon for each website you share.
 - **RSS Feeds:** the feed addresses.
 - **Notifications:** push notifications for this device, and the site's push keys and subscribers.
@@ -222,7 +224,7 @@ The RSS settings link to Feedly, Inoreader and NewsBlur, and the feed links to t
 
 ### Screenshots
 
-The screenshots show a demo site with a fictional user. The photos in them are public-domain (CC0) Unsplash photos from Wikimedia Commons: [Breakfast (Unsplash)](https://commons.wikimedia.org/wiki/File:Breakfast_(Unsplash).jpg), [Landing over 25th April bridge (Unsplash)](https://commons.wikimedia.org/wiki/File:Landing_over_25th_April_bridge_(Unsplash).jpg), [Lisbon, Portugal (Unsplash 8RNmPVhbmEM)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_8RNmPVhbmEM).jpg), [Lisbon, Portugal (Unsplash Brj1YY8FoD4)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_Brj1YY8FoD4).jpg), [Lisbon, Portugal (Unsplash FX67CZyncA8)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_FX67CZyncA8).jpg), [Rural Mountain Hiking (Unsplash)](https://commons.wikimedia.org/wiki/File:Rural_Mountain_Hiking_(Unsplash).jpg).
+The screenshots and banners show a demo site with a fictional user. The photos in them are public-domain (CC0) Unsplash photos from Wikimedia Commons: [Breakfast (Unsplash)](https://commons.wikimedia.org/wiki/File:Breakfast_(Unsplash).jpg), [Landing over 25th April bridge (Unsplash)](https://commons.wikimedia.org/wiki/File:Landing_over_25th_April_bridge_(Unsplash).jpg), [Lisbon, Portugal (Unsplash 8RNmPVhbmEM)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_8RNmPVhbmEM).jpg), [Lisbon, Portugal (Unsplash Brj1YY8FoD4)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_Brj1YY8FoD4).jpg), [Lisbon, Portugal (Unsplash FX67CZyncA8)](https://commons.wikimedia.org/wiki/File:Lisbon,_Portugal_(Unsplash_FX67CZyncA8).jpg), [Rural Mountain Hiking (Unsplash)](https://commons.wikimedia.org/wiki/File:Rural_Mountain_Hiking_(Unsplash).jpg).
 
 ## Contributing and support
 
