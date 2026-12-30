@@ -28,7 +28,7 @@ test.describe('Sharing Bits as Links & Images (v3.4.0)', () => {
     await expect(popover).toBeHidden();
 
     // Verify clipboard contains bit URL
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^https?:\/\/.+bitstream/);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^https?:\/\/.+[?&]highlight_bit=\d+$/);
   });
 
   test('shares bit as image, generates canvas card, and opens download modal', async ({ page }) => {

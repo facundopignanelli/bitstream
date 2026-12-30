@@ -66,9 +66,10 @@ The source code, with the unminified scripts and styles, the build tools and the
 == Installation ==
 
 1. Install BitStream from **Plugins > Add New** and activate it.
-2. In **Settings > Permalinks**, choose any structure except *Plain* and save.
-3. Create a page with the address `/bitstream/` and add the `[bitstream]` shortcode.
-4. Open the page while logged in and post your first bit.
+2. Create a page, at any address you like, and add the `[bitstream]` shortcode.
+3. Open the page while logged in and post your first bit.
+
+Your bits, RSS feeds and app shortcuts take the address of that page. If you move the page later, they move with it and the old links keep working.
 
 Installing the feed as an app needs HTTPS. Push notifications need HTTPS and PHP's OpenSSL extension. Image cropping and removing photo metadata need Imagick or GD.
 
@@ -86,9 +87,13 @@ In the feed itself: **Settings** in the sidebar, or in the **More** menu on a ph
 
 Yes, with the official Font Awesome plugin set to Font Awesome 6.5.2 or newer. Otherwise BitStream uses the free version it comes with.
 
+= Can I change the address of my feed? =
+
+Yes. Change the address of the page as usual, or put it under another page. Bits, RSS feeds and app shortcuts follow it, and links to the old address are sent to the new one. The feed can also be your front page.
+
 = The feed or its links show "page not found". What do I do? =
 
-Open **Settings > Permalinks** and click **Save Changes**. Check that the structure is not *Plain*.
+Open **Settings > Permalinks** and click **Save Changes**.
 
 = Where do I report a bug? =
 

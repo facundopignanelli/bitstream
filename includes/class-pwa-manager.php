@@ -20,7 +20,6 @@ class BitStream_PWA_Manager {
         add_action('wp_footer', [__CLASS__, 'print_cache_purge_script']);
         add_action('template_redirect', [__CLASS__, 'mark_cache_owner']);
         add_action('init', [$this, 'add_service_worker_rewrite']);
-        add_action('init', [$this, 'add_shortcut_rewrite']);
         add_action('template_redirect', [$this, 'serve_service_worker']);
         add_action('template_redirect', [$this, 'serve_manifest']);
         add_filter('query_vars', [$this, 'add_query_vars']);
@@ -68,7 +67,7 @@ class BitStream_PWA_Manager {
      * Add PWA assets for BitStream pages
      */
     public function pwa_assets() {
-        // Load on BitStream pages only (bits, the bit archive, shortcode pages, /bitstream/ URLs)
+        // Load on BitStream pages only (bits, the bit archive, shortcode pages, the feed's own address)
         if (BitStream_Shortcodes::is_bitstream_request()) {
             $base = BITSTREAM_PLUGIN_URL;
             $manifest_url = add_query_arg('bitstream_manifest', '1', home_url('/'));
@@ -84,37 +83,7 @@ class BitStream_PWA_Manager {
             echo '<meta name="apple-mobile-web-app-capable" content="yes">';
             echo '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
             echo '<meta name="apple-mobile-web-app-title" content="'.esc_attr($app_title).'">';
-            
-            // Registered after the page has loaded. Older versions registered a site-wide /sw.js: that
-            // registration is removed; service workers of the theme or other plugins are left alone.
-            wp_print_inline_script_tag('(function(swUrl, scope) {
-                if (!("serviceWorker" in navigator)) { return; }
-                window.addEventListener("load", function() {
-                    if (!window.isSecureContext) {
-                        console.warn("BitStream SW skipped: service workers require HTTPS (or localhost).");
-                        return;
-                    }
-                    var url = new URL(swUrl, window.location.href);
-                    if (url.origin !== window.location.origin) {
-                        console.warn("BitStream SW skipped: the site address (" + url.origin + ") is not the address of this page.");
-                        return;
-                    }
-                    var ownScope = new URL(scope, window.location.origin).href;
-                    navigator.serviceWorker.getRegistrations().then(function(registrations) {
-                        registrations.forEach(function(registration) {
-                            var worker = registration.active || registration.waiting || registration.installing;
-                            if (worker && registration.scope !== ownScope && worker.scriptURL.indexOf("bitstream_sw=") !== -1) {
-                                registration.unregister();
-                            }
-                        });
-                    }).catch(function() {});
-                    navigator.serviceWorker.register(url.pathname + url.search, { scope: scope, updateViaCache: "none" }).then(function(registration) {
-                        registration.update().catch(function() {});
-                    }).catch(function(error) {
-                        console.warn("BitStream SW registration failed:", error);
-                    });
-                });
-            })(' . wp_json_encode(esc_url_raw(self::service_worker_url())) . ', ' . wp_json_encode(self::service_worker_scope()) . ');', ['id' => 'bitstream-service-worker']);
+            // The service worker is registered by assets/js/bitstream-service-worker.js.
         }
     }
 
@@ -227,37 +196,18 @@ class BitStream_PWA_Manager {
     }
 
     /**
-     * Scope (path) the service worker controls.
+     * Paths the service worker may control, best first: the feed page and everything below it (with
+     * the feed on the front page: the whole site), then BitStream's own addresses, used when another
+     * plugin's worker already has the first.
+     *
+     * @return string[]
      */
-    public static function service_worker_scope() {
-        $scope_path = wp_make_link_relative(home_url('/bitstream/'));
-        return empty($scope_path) ? '/bitstream/' : '/' . ltrim($scope_path, '/');
-    }
-
-    /**
-     * Helper to dynamically flush rewrite rules once per version update
-     */
-    private function maybe_flush_rewrites() {
-        // During 'init' WordPress saves the rules later, once all of them are registered. After that
-        // (plugin activation) it would save them now, half registered and in the wrong order:
-        // bitstream_plugin_activate() saves them itself at the end.
-        if (did_action('wp_loaded')) {
-            return;
+    public static function service_worker_scopes() {
+        $scopes = [];
+        foreach ([BitStream_Shortcodes::get_feed_page_url(), BitStream_Addresses::url()] as $url) {
+            $scopes[] = wp_parse_url($url, PHP_URL_PATH) ?: '/';
         }
-
-        $flushed_version = get_option('bitstream_flushed_version');
-        if ($flushed_version !== BITSTREAM_VERSION) {
-            flush_rewrite_rules(false);
-            update_option('bitstream_flushed_version', BITSTREAM_VERSION);
-            
-            // Clean up old version-specific options from the database
-            foreach (array_keys(wp_load_alloptions()) as $option) {
-                if ($option === 'bitstream_permalinks_flushed' || preg_match('/^bitstream_(sw_)?rewrite_flushed_/', $option)) {
-                    delete_option($option);
-                }
-            }
-
-        }
+        return array_values(array_unique($scopes));
     }
 
     /**
@@ -265,16 +215,6 @@ class BitStream_PWA_Manager {
      */
     public function add_service_worker_rewrite() {
         add_rewrite_rule('^sw\.js$', 'index.php?bitstream_sw=main', 'top');
-        $this->maybe_flush_rewrites();
-    }
-
-    /**
-     * Add rewrite rules for PWA shortcut handling
-     */
-    public function add_shortcut_rewrite() {
-        add_rewrite_rule('^bitstream/new-bit/?$', 'index.php?bitstream_action=new-bit', 'top');
-        add_rewrite_rule('^bitstream/new-rebit/?$', 'index.php?bitstream_action=new-rebit', 'top');
-        $this->maybe_flush_rewrites();
     }
 
     /**
@@ -325,6 +265,8 @@ class BitStream_PWA_Manager {
             echo "const BITSTREAM_VAPID_PUBLIC_KEY = '" . esc_js($public_key) . "';\n";
             $feed_url = BitStream_Shortcodes::get_feed_page_url();
             echo "const BITSTREAM_SITE_URL = '" . esc_js($feed_url) . "';\n";
+            echo "const BITSTREAM_NEW_BIT_URL = '" . esc_js(BitStream_Addresses::url('new-bit')) . "';\n";
+            echo "const BITSTREAM_INCLUDES_URL = '" . esc_js(includes_url()) . "';\n";
             echo "const BITSTREAM_PLUGIN_URL = '" . esc_js(BITSTREAM_PLUGIN_URL) . "';\n";
             echo "const BITSTREAM_CACHE_VERSION = '" . esc_js(self::service_worker_version()) . "';\n";
             $brand = self::branding();
@@ -364,50 +306,20 @@ class BitStream_PWA_Manager {
             $manifest_data = json_decode($manifest_content, true);
         }
 
-        // Dynamically compute paths based on home_url() and BITSTREAM_PLUGIN_URL
-        $home_url = home_url('/');
-        $site_path = wp_make_link_relative($home_url);
-        if (empty($site_path)) {
-            $site_path = '/';
-        } else {
-            $site_path = '/' . ltrim($site_path, '/');
-        }
-        
-        // Scope should cover the entire WordPress site to capture any deep link (e.g. single posts)
-        $manifest_data['scope'] = $site_path;
-        
-        // Start URL should be the composer/feed URL relative to the domain
-        $composer_url = BitStream_Shortcodes::get_feed_page_url(['pwa' => '1']);
-        $start_url = wp_make_link_relative($composer_url);
-        if (empty($start_url)) {
-            $start_url = '/bitstream/?pwa=1';
-        } else {
-            $start_url = '/' . ltrim($start_url, '/');
-        }
-        $manifest_data['start_url'] = $start_url;
+        // Every address depends on the site: manifest.json only names the endpoints.
+        // The scope covers the entire site, to open any deep link (e.g. single posts) in the app.
+        $manifest_data['scope'] = BitStream_Addresses::path(home_url('/'));
+        $manifest_data['start_url'] = BitStream_Addresses::path(BitStream_Shortcodes::get_feed_page_url(['pwa' => '1']));
 
-        // Share target action should be the new-bit URL
         if (isset($manifest_data['share_target'])) {
-            $new_bit_url = wp_make_link_relative(home_url('/bitstream/new-bit/'));
-            if (empty($new_bit_url)) {
-                $new_bit_url = '/bitstream/new-bit/';
-            } else {
-                $new_bit_url = '/' . ltrim($new_bit_url, '/');
-            }
-            $manifest_data['share_target']['action'] = $new_bit_url;
+            $manifest_data['share_target']['action'] = BitStream_Addresses::path(BitStream_Addresses::url('new-bit'));
         }
 
         // Shortcuts
         if (isset($manifest_data['shortcuts']) && is_array($manifest_data['shortcuts'])) {
             foreach ($manifest_data['shortcuts'] as &$shortcut) {
                 if (isset($shortcut['url'])) {
-                    if (strpos($shortcut['url'], 'new-bit') !== false) {
-                        $new_bit_url = wp_make_link_relative(home_url('/bitstream/new-bit/'));
-                        $shortcut['url'] = empty($new_bit_url) ? '/bitstream/new-bit/' : '/' . ltrim($new_bit_url, '/');
-                    } elseif (strpos($shortcut['url'], 'new-rebit') !== false) {
-                        $new_rebit_url = wp_make_link_relative(home_url('/bitstream/new-rebit/'));
-                        $shortcut['url'] = empty($new_rebit_url) ? '/bitstream/new-rebit/' : '/' . ltrim($new_rebit_url, '/');
-                    }
+                    $shortcut['url'] = BitStream_Addresses::path(BitStream_Addresses::url($shortcut['url']));
                 }
                 if (isset($shortcut['icons']) && is_array($shortcut['icons'])) {
                     foreach ($shortcut['icons'] as &$icon) {

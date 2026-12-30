@@ -90,7 +90,7 @@ class BitStream_Plugin
      * ADMIN_SCRIPTS. Handles: see script_handle() (e.g. bitstream-timeline, bitstream-composer-edit).
      * tools/build/assets.mjs bundles each list (keep them one-line lists).
      */
-    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-emoji.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-layout.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
+    const READER_SCRIPTS = ['assets/js/bitstream-ajax.js', 'assets/js/bitstream-helpers.js', 'assets/js/bitstream-emoji.js', 'assets/js/bitstream-notify.js', 'assets/js/bitstream-service-worker.js', 'assets/js/bitstream-embeds.js', 'assets/js/bitstream-lightbox.js', 'assets/js/timeline/timeline-share.js', 'assets/js/timeline/timeline-media.js', 'assets/js/timeline/timeline-push.js', 'assets/js/timeline/timeline-nav.js', 'assets/js/bitstream-timeline.js', 'assets/js/bitstream-layout.js', 'assets/js/bitstream-appearance.js', 'assets/js/bitstream.js'];
     const WRITER_SCRIPTS = ['assets/js/bitstream-cropper.js', 'assets/js/bitstream-uploader.js', 'assets/js/bitstream-editor.js', 'assets/js/composer/composer-edit.js', 'assets/js/composer/composer-emoji-picker.js', 'assets/js/composer/composer-moods.js', 'assets/js/composer/composer-link.js', 'assets/js/composer/composer-media.js', 'assets/js/composer/composer-lists.js', 'assets/js/composer/composer-share.js', 'assets/js/composer/composer-submit.js', 'assets/js/bitstream-composer.js'];
     const ADMIN_SCRIPTS = ['assets/js/settings/settings-icon-picker.js', 'assets/js/settings/settings-mapping-list.js', 'assets/js/bitstream-settings.js', 'assets/js/bitstream-colors-settings.js'];
 
@@ -293,6 +293,7 @@ class BitStream_Plugin
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-link-data.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-feed-query.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-feed-sidebar.php';
+        require_once BITSTREAM_PLUGIN_PATH . 'includes/class-addresses.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-post-type.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-client-data.php';
         require_once BITSTREAM_PLUGIN_PATH . 'includes/class-media.php';
@@ -353,6 +354,7 @@ class BitStream_Plugin
         $this->components['font_awesome'] = new BitStream_Font_Awesome();
         $this->components['colors'] = new BitStream_Colors();
         $this->components['theme_compat'] = new BitStream_Theme_Compat();
+        $this->components['addresses'] = new BitStream_Addresses();
         $this->components['post_type'] = new BitStream_Post_Type();
         $this->components['bit_media'] = new BitStream_Bit_Media();
         $this->components['share_images'] = new BitStream_Share_Images();
@@ -640,7 +642,7 @@ function bitstream_plugin_activate()
 {
     // Register the post type and rewrite rules now ('init' has already run) so the flush keeps them.
     // The plugin object already exists: a second one would register every hook twice.
-    foreach ([['post_type', 'register_post_type'], ['pwa_manager', 'add_service_worker_rewrite'], ['pwa_manager', 'add_shortcut_rewrite'], ['rss_feeds', 'add_rss_feeds'], ['admin_interface', 'ensure_weekly_media_cleanup_scheduled']] as $step) {
+    foreach ([['addresses', 'follow_feed_page'], ['post_type', 'register_post_type'], ['pwa_manager', 'add_service_worker_rewrite'], ['addresses', 'add_rewrite_rules'], ['admin_interface', 'ensure_weekly_media_cleanup_scheduled']] as $step) {
         $component = bitstream_component($step[0]);
         if ($component) {
             $component->{$step[1]}();

@@ -5,50 +5,34 @@ const CACHE_NAME = 'bitstream-' + (typeof BITSTREAM_CACHE_VERSION !== 'undefined
 // Upper bound for runtime-cached entries (precached files are never evicted).
 const MAX_RUNTIME_ENTRIES = 80;
 
-const siteUrl = typeof BITSTREAM_SITE_URL !== 'undefined' ? BITSTREAM_SITE_URL : '/bitstream/';
-const FEED_PATH = (function() {
-  try {
-    return new URL(siteUrl, self.location.origin).pathname;
-  } catch (e) {
-    return '/bitstream/';
-  }
-})();
+// The site's addresses come from BitStream_PWA_Manager::serve_service_worker(), printed above this file.
+const siteUrl = BITSTREAM_SITE_URL;
+const FEED_URL = new URL(siteUrl, self.location.origin);
+const FEED_PATH = FEED_URL.pathname;
+// The saved copy's address; without pretty permalinks the page is in the query (/?page_id=5).
+const FEED_KEY = FEED_PATH + FEED_URL.search;
+const PLUGIN_PATH = new URL(BITSTREAM_PLUGIN_URL, self.location.origin).pathname;
+const INCLUDES_PATH = new URL(BITSTREAM_INCLUDES_URL, self.location.origin).pathname;
 
-const SUB_PATH = (function() {
+// Whether an address is the given one: the same path, and everything the given one has in its query.
+function isAddress(urlStr, target) {
   try {
-    const path = new URL(siteUrl, self.location.origin).pathname;
-    const idx = path.lastIndexOf('bitstream/');
-    if (idx !== -1) {
-      return path.substring(0, idx);
-    }
-    return '/';
-  } catch (e) {
-    return '/';
-  }
-})();
-
-const PLUGIN_PATH = (function() {
-  if (typeof BITSTREAM_PLUGIN_URL !== 'undefined') {
-    try {
-      const p = new URL(BITSTREAM_PLUGIN_URL, self.location.origin).pathname;
-      return p.endsWith('/') ? p : p + '/';
-    } catch (e) {}
-  }
-  return SUB_PATH + 'wp-content/plugins/bitstream/';
-})();
-
-// Helper to check if request is for the main feed page
-function isFeedPage(urlStr) {
-  try {
-    const requestUrl = new URL(urlStr);
-    const feedUrl = new URL(siteUrl, self.location.origin);
-    const reqPath = requestUrl.pathname.replace(/\/$/, '');
-    const feedPath = feedUrl.pathname.replace(/\/$/, '');
-    return reqPath === feedPath || reqPath === feedPath + '/index.php';
+    const url = new URL(urlStr);
+    const path = url.pathname.replace(/\/$/, '');
+    const targetPath = target.pathname.replace(/\/$/, '');
+    return (path === targetPath || path === targetPath + '/index.php')
+      && [...target.searchParams].every(([key, value]) => url.searchParams.get(key) === value);
   } catch (e) {
     return false;
   }
 }
+
+function isFeedPage(urlStr) {
+  return isAddress(urlStr, FEED_URL);
+}
+
+// The app's share address, which receives shares from other apps.
+const NEW_BIT_URL = new URL(BITSTREAM_NEW_BIT_URL, self.location.origin);
 
 // Store a runtime response, replacing older versions of the same file (?ver=…) and
 // evicting the oldest runtime entries beyond MAX_RUNTIME_ENTRIES.
@@ -73,7 +57,7 @@ function putRuntime(request, response) {
 // Styles and scripts are not listed: pages ask for them with ?ver=…, which never matches a file saved
 // without it. They are cached with their real address when a page loads them (putRuntime()).
 const ASSETS_TO_CACHE = [
-  FEED_PATH,
+  FEED_KEY,
   PLUGIN_PATH + 'assets/images/logo_192.png',
   PLUGIN_PATH + 'assets/images/logo_512.png',
   PLUGIN_PATH + 'assets/images/bitstream.svg',
@@ -84,7 +68,7 @@ const ASSETS_TO_CACHE = [
   PLUGIN_PATH + 'assets/images/new-rebit-192.png'
 ];
 
-const PRECACHE_PATHS = new Set(ASSETS_TO_CACHE);
+const PRECACHE_PATHS = new Set([FEED_PATH, ...ASSETS_TO_CACHE]);
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -183,10 +167,7 @@ function networkNavigation(event) {
 
 self.addEventListener('fetch', event => {
   // A share from another app: keep its files here and hand them to the composer.
-  if (event.request.method === 'POST' && 
-      (event.request.url.includes('/bitstream/new-bit/') || 
-       event.request.url.endsWith('/bitstream/new-bit') || 
-       event.request.url.includes('/bitstream/new-bit?'))) {
+  if (event.request.method === 'POST' && isAddress(event.request.url, NEW_BIT_URL)) {
     event.respondWith(handleShareTargetPost(event.request));
     return;
   }
@@ -203,7 +184,7 @@ self.addEventListener('fetch', event => {
       if (response && response.status === 200 && response.type === 'basic') {
         const responseToCache = response.clone();
         const responseForTheme = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(FEED_PATH, responseToCache)).catch(() => {}));
+        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(FEED_KEY, responseToCache)).catch(() => {}));
         event.waitUntil(rememberTheme(responseForTheme));
       }
       return response;
@@ -212,14 +193,14 @@ self.addEventListener('fetch', event => {
     event.waitUntil(network.catch(() => {}));
 
     event.respondWith(
-      caches.match(FEED_PATH).then(cachedFeed => {
+      caches.match(FEED_KEY).then(cachedFeed => {
         if (!cachedFeed) {
           return network.catch(offlinePage);
         }
         // Only the plain feed (e.g. opening the app) may show the saved copy early: a link to a
         // bit, a filter or the page after posting (?highlight_bit=) must wait for the real page.
         const params = [...new URL(event.request.url).searchParams.keys()];
-        if (params.some(key => key !== 'pwa')) {
+        if (params.some(key => key !== 'pwa' && !FEED_URL.searchParams.has(key))) {
           return network.catch(() => cachedFeed);
         }
         let timer;
@@ -245,7 +226,7 @@ self.addEventListener('fetch', event => {
   }
 
   const isPluginAsset = url.pathname.startsWith(PLUGIN_PATH);
-  const isCoreAsset = url.pathname.startsWith(SUB_PATH + 'wp-includes/');
+  const isCoreAsset = url.pathname.startsWith(INCLUDES_PATH);
   const isStaticFile = /\.(?:css|js|woff2?|ttf|otf|eot|png|svg|webp|jpe?g|gif)$/i.test(url.pathname);
 
   if ((isPluginAsset || isCoreAsset) && isStaticFile) {
@@ -477,16 +458,17 @@ async function handleShareTargetPost(request) {
     });
     
     // Redirect directly to the feed page with share parameters
-    const targetPath = (typeof FEED_PATH !== 'undefined' && FEED_PATH) ? FEED_PATH : '/bitstream/';
-    const redirectUrl = new URL(targetPath, self.location.origin);
-    redirectUrl.search = `?composer_tab=bit&share_target=1&shared_id=${sharedId}`;
+    const redirectUrl = new URL(FEED_URL);
+    redirectUrl.searchParams.set('composer_tab', 'bit');
+    redirectUrl.searchParams.set('share_target', '1');
+    redirectUrl.searchParams.set('shared_id', sharedId);
     return Response.redirect(redirectUrl.toString(), 303);
   } catch (error) {
     console.error('BitStream SW: Share target handling error:', error);
     // Redirect to composer with error indicator rather than crashing
-    const targetPath = (typeof FEED_PATH !== 'undefined' && FEED_PATH) ? FEED_PATH : '/bitstream/';
-    const redirectUrl = new URL(targetPath, self.location.origin);
-    redirectUrl.search = `?composer_tab=bit&share_error=${encodeURIComponent(error.message || 'storage_failed')}`;
+    const redirectUrl = new URL(FEED_URL);
+    redirectUrl.searchParams.set('composer_tab', 'bit');
+    redirectUrl.searchParams.set('share_error', error.message || 'storage_failed');
     return Response.redirect(redirectUrl.toString(), 303);
   }
 }

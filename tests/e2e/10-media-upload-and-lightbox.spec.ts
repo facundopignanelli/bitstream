@@ -27,7 +27,8 @@ test.describe('Media Upload, Cropping & Lightbox (v3.4.0)', () => {
 
     const id = page.locator('#bitstream-composer-attachment-id');
     await expect(id).toHaveValue(/^[1-9]\d*$/, { timeout: 30000 });
-    expect(partial).toBe(1);
+    const part = await page.evaluate(() => (window as any).bitstream_ajax.upload_part_bytes);
+    expect(partial, 'every part but the last').toBe(Math.ceil(video.length / part) - 1);
 
     const headers = { 'X-WP-Nonce': await (await page.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text() };
     const url = `/wp-json/wp/v2/media/${await id.inputValue()}`;

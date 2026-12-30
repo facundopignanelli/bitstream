@@ -23,24 +23,7 @@
                 } else {
                     widgetContainers.forEach(container => { container.style.display = 'block'; });
 
-                    const swScope = bitstream_ajax.sw_scope || '/bitstream/';
-                    const scopeUrl = new URL(swScope, window.location.origin).href;
-
-                    navigator.serviceWorker.getRegistration(swScope).then(function (registration) {
-                        // Another plugin's worker for the whole site also answers here: subscriptions
-                        // must belong to BitStream's own.
-                        if ((!registration || registration.scope !== scopeUrl) && bitstream_ajax.sw_url) {
-                            // Same script URL as the head registration: a different URL would
-                            // install a second worker that replaces the active one mid-navigation.
-                            return navigator.serviceWorker.register(bitstream_ajax.sw_url, {
-                                scope: swScope,
-                                updateViaCache: 'none'
-                            }).catch(function () {
-                                return null;
-                            });
-                        }
-                        return registration;
-                    }).then(function (registration) {
+                    window.BitStream.serviceWorker().then(function (registration) {
                         if (!registration) {
                             subscribeButtons.forEach(btn => {
                                 btn.disabled = true;
@@ -218,15 +201,7 @@
         }
 
         function sendSubscriptionToServer(subscription, action, callback) {
-            const payload = subscription.toJSON();
-            payload.action = action;
-
-            fetch(bitstream_ajax.ajax_url + '?action=bitstream_save_push_subscription', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            })
-                .then(response => response.json())
+            window.BitStream.savePushSubscription(subscription, action)
                 .then(data => callback(data))
                 .catch(error => {
                     console.error('Error saving subscription:', error);

@@ -312,7 +312,8 @@ of them. Backend tests "Third audit" (21), E2E `20-comment-reply` and a UTC chec
   assume the local Docker stack and one private test site; no CI. *Fixed (except CI):* committed, with
   settings in `tests/.env`, runners in `tools/test/`, CONTRIBUTING.md; the backend runner refuses
   HTTP requests (it could be started from the web).
-- [ ] `/bitstream/` path hard-coded ~65 times (PHP, JS, SW, manifest).
+- [x] `/bitstream/` path hard-coded ~65 times (PHP, JS, SW, manifest). *Fixed:* every address follows
+  the feed page (`includes/class-addresses.php`); backend tests "Addresses".
 - [ ] i18n: no `load_plugin_textdomain`, ~115 translatable strings, JS strings hard-coded English,
   no `wp.i18n`.
 - [ ] `Requires at least: 5.8` is untested (colour resolution uses 5.9+ APIs).

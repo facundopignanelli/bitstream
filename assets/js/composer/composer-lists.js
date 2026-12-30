@@ -94,10 +94,7 @@
 
                         ctx.composerFormIsDirty = false;
 
-                        const feedBaseUrl = (window.bitstream_ajax && bitstream_ajax.feed_url)
-                            ? bitstream_ajax.feed_url
-                            : (window.location.origin + '/bitstream/');
-                        const redirectUrl = new URL(feedBaseUrl, window.location.origin);
+                        const redirectUrl = new URL(bitstream_ajax.feed_url, window.location.origin);
                         redirectUrl.searchParams.set('show_drafts', '1');
                         const createdPostId = parseInt(data.data?.post_id || '0', 10);
                         if (createdPostId > 0) {

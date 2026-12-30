@@ -177,21 +177,19 @@ class BitStream_Settings_Page
      */
     private function render_settings_rss()
     {
-        $home_url = home_url();
-
         BitStream_Settings_Actions::render_notice('rss');
 
         $feeds = [
             'All Content' => [
-                'url' => $home_url . '/bitstream/feed/',
+                'url' => BitStream_Addresses::url('feed'),
                 'description' => 'Complete BitStream feed with all Bits and ReBits'
             ],
             'Bits Only' => [
-                'url' => $home_url . '/bitstream/feed/bits/',
+                'url' => BitStream_Addresses::url('feed/bits'),
                 'description' => 'Original Bits only (excluding ReBits)'
             ],
             'ReBits Only' => [
-                'url' => $home_url . '/bitstream/feed/rebits/',
+                'url' => BitStream_Addresses::url('feed/rebits'),
                 'description' => 'ReBits only (shared content from other platforms)'
             ]
         ];

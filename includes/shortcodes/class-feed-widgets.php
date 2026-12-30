@@ -38,17 +38,17 @@ class BitStream_Feed_Widgets
     {
         return [
             [
-                'url' => home_url('/bitstream/feed/'),
+                'url' => BitStream_Addresses::url('feed'),
                 'icon' => 'fa-solid fa-rss',
                 'label' => 'All Feed',
             ],
             [
-                'url' => home_url('/bitstream/feed/bits/'),
+                'url' => BitStream_Addresses::url('feed/bits'),
                 'icon' => 'fa-solid fa-comment',
                 'label' => 'Bits Only',
             ],
             [
-                'url' => home_url('/bitstream/feed/rebits/'),
+                'url' => BitStream_Addresses::url('feed/rebits'),
                 'icon' => 'fa-solid fa-link',
                 'label' => 'ReBits Only',
             ],

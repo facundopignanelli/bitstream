@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Your Feed at Any Address
+- **No Fixed `/bitstream/` Address**: The feed can be on any page, including one under another page or the front page. Bits, RSS feeds, app shortcuts, sharing to the app and offline use now follow that page (feed at `/notes/`: bits at `/notes/bit-…/`, RSS at `/notes/feed/`); before, they stayed at `/bitstream/` and offline use only worked there. When the page moves, everything moves with it.
+- **Old Links Keep Working**: Links to bits at a former address are sent to the new one. RSS subscriptions, installed apps and push notifications carry on without setting anything up again. If your feed is not at `/bitstream/`, this update moves your bits to its address in the same way.
+- **One Feed Page**: With `[bitstream]` on several pages, BitStream keeps using the page it already uses instead of the newest one, so adding another does not move your links. To switch, take the shortcode out of the old page.
+- **Plain Permalinks Work**: BitStream no longer needs a permalink structure to be chosen.
+- **Developers**: The `bitstream_url_base` filter changes the path. Bits no longer add the start of your post permalinks (`/blog/bitstream/…` is now under the feed page; old links redirect).
+
 #### ReBits
 - **Social Embeds Rebuilt**: Shared posts now come from sources built for embedding and render as one consistent card: author avatar, name and handle, rich text with working links, image/video grids, link previews and quoted posts, with no like or repost counts. Cards inherit the active theme's font (as does the block editor's quote preview) instead of a hardcoded system font stack.
   - **X / Twitter** posts are read from the FxTwitter API (full text, every image and video, quoted posts). X's `widgets.js` is no longer loaded on every BitStream page, and avatars no longer go through unavatar.io.
@@ -55,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **html-to-image 1.11.13** for "Share as Image" (previously 1.11.11 from cdnjs), still lazy-loaded only when used.
   - **Emoji picker data** from emoji-datasource 16.0.0 (previously an Emoji 15 copy, with a `@latest` jsDelivr download tried first), trimmed from 2.1 MB to 376 KB.
   - **Emoji** are now drawn with a bundled Twemoji 17 font instead of one image per emoji from jsDelivr (`@latest`). They still look the same on every device, now also while you type in the composer, no other site is contacted, they can be selected and copied as text, and an upstream release can no longer change or break them on existing sites.
-- **BitStream Only Loads on BitStream Pages**: Its styles, scripts and app tags are no longer added to every page of the site — only to bit pages, the bit archive, pages with a BitStream shortcode and `/bitstream/` addresses (a shortcode placed elsewhere, e.g. in a widget, still loads them). It also no longer overwrites the site's global `$`. Developers can widen the detection with the `bitstream_is_bitstream_request` filter.
+- **BitStream Only Loads on BitStream Pages**: Its styles, scripts and app tags are no longer added to every page of the site — only to bit pages, the bit archive, pages with a BitStream shortcode and the feed's own address (a shortcode placed elsewhere, e.g. in a widget, still loads them). It also no longer overwrites the site's global `$`. Developers can widen the detection with the `bitstream_is_bitstream_request` filter.
 - **No jQuery Needed**: BitStream's scripts no longer depend on jQuery, so its pages no longer load it unless the theme or another plugin does.
 - **Smaller Pages for Visitors**: The list of every hashtag used on the site is no longer sent to visitors on every page (only writers need it, for autocomplete).
 - **Faster Feed for Readers**: Visitors and subscribers no longer download the composer, image cropper, uploader and settings (about two thirds of BitStream's code); writers get the composer, administrators the settings. The installable plugin also ships minified bundles — one stylesheet and one script for readers — instead of about 45 separate files (developers: the source files load when `SCRIPT_DEBUG` is on; filters `bitstream_load_writer_assets` and `bitstream_use_asset_bundles`; the composer and settings scripts are the `bitstream-writer` and `bitstream-admin` handles).
@@ -128,7 +135,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Composer & Editing
 - **Editing on a Slow Connection**: Typing right after clicking *Edit* could mix with the bit's text when it arrived, and pressing *Update* before it arrived (or when it could not be loaded) saved over the bit. The composer now waits until the text is there, and goes back to a new bit if it cannot be loaded.
-- **Large Uploads Failing on a Brief Connection Drop**: A large video is sent in 5 MB parts; one part lost to a network hiccup failed the whole upload. Each part is now retried up to four times.
+- **Uploads Over 2 MB on Some Hosts**: Where PHP accepts at most 2 MB per upload (its default), photos and videos over 2 MB failed, although BitStream allows up to 256 MB. Files are now sent in parts as large as the server takes.
+- **Large Uploads Failing on a Brief Connection Drop**: A large video is sent in parts; one part lost to a network hiccup failed the whole upload. Each part is now retried up to four times.
 - **Leaving While Editing Unpublished a Bit**: Leaving or closing the page while editing a published or scheduled bit auto-saved the unfinished text and turned the bit back into a draft. Only drafts are auto-saved now; for other bits the browser asks before leaving.
 - **Squeezed Feed on Many Themes**: The feed now uses your theme's wide width without extra setup. Where a page is still too narrow for three columns, the bits take the full width and the sidebars open with a **Search, filters and more** button, instead of squeezing the composer and covering the sidebar.
 - **Theme Button Styles**: Buttons keep BitStream's look on themes that restyle every button, including Twenty Twenty-One, and the phone's bottom bar and compose button keep their shape on themes that set the width of page content (Twenty Twenty, Twenty Twenty-One).

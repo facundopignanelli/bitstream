@@ -2,8 +2,6 @@
     const BITSTREAM_IMAGE_UPLOAD_MAX_DIMENSION = 2200;
     const BITSTREAM_IMAGE_UPLOAD_MAX_BYTES = 2.5 * 1024 * 1024;
     const BITSTREAM_IMAGE_UPLOAD_QUALITY = 0.86;
-    const BITSTREAM_CHUNKED_UPLOAD_THRESHOLD = 5 * 1024 * 1024;
-    const BITSTREAM_UPLOAD_CHUNK_SIZE = 5 * 1024 * 1024;
 
     function getFileExtension(filename) {
         const match = String(filename || '').toLowerCase().match(/\.([a-z0-9]+)$/);
@@ -338,7 +336,8 @@
             throw new Error(`This file is larger than the maximum upload size (${Math.round(maxBytes / 1048576)} MB).`);
         }
 
-        if (file.size <= BITSTREAM_CHUNKED_UPLOAD_THRESHOLD) {
+        const partBytes = parseInt(bitstream_ajax.upload_part_bytes, 10); // as much as the server takes in one request
+        if (file.size <= partBytes) {
             const formData = new FormData();
             formData.append('action', 'bitstream_upload_media');
             formData.append('nonce', bitstream_ajax.media_upload_nonce);
@@ -353,12 +352,12 @@
             });
         }
 
-        const totalChunks = Math.ceil(file.size / BITSTREAM_UPLOAD_CHUNK_SIZE);
+        const totalChunks = Math.ceil(file.size / partBytes);
         const uploadId = createUploadId();
 
         for (let index = 0; index < totalChunks; index++) {
-            const start = index * BITSTREAM_UPLOAD_CHUNK_SIZE;
-            const end = Math.min(file.size, start + BITSTREAM_UPLOAD_CHUNK_SIZE);
+            const start = index * partBytes;
+            const end = Math.min(file.size, start + partBytes);
             const chunk = file.slice(start, end);
             const formData = new FormData();
             formData.append('action', 'bitstream_upload_media_chunk');

@@ -44,6 +44,23 @@ class BitStream_Media
         return (int) apply_filters('bitstream_max_upload_size', max((int) wp_max_upload_size(), 256 * MB_IN_BYTES));
     }
 
+    /**
+     * How much of a file one upload request may carry (larger files are sent in parts): 5 MB, or less
+     * where PHP accepts less (2 MB unless the host changed it).
+     */
+    public static function upload_part_bytes()
+    {
+        $bytes = 5 * MB_IN_BYTES;
+        // The whole request also holds the form's other fields.
+        foreach (['upload_max_filesize' => 0, 'post_max_size' => 64 * KB_IN_BYTES] as $setting => $other_fields) {
+            $limit = wp_convert_hr_to_bytes((string) ini_get($setting));
+            if ($limit > 0) { // 0 means no limit
+                $bytes = min($bytes, $limit - $other_fields);
+            }
+        }
+        return max(256 * KB_IN_BYTES, $bytes);
+    }
+
     public static function upload_too_large_message()
     {
         /* translators: %s: maximum upload size, e.g. "256 MB" */

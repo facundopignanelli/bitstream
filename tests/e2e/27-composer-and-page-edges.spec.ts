@@ -146,7 +146,8 @@ test('a bit posted with only "0" keeps it', async ({ page }) => {
   await page.keyboard.type('0');
   await page.locator('.bitstream-composer-submit').click();
   await page.waitForURL(/highlight_bit=/, { timeout: 15_000 });
-  const card = page.locator('.bitstream-feed > .bit-card').first();
+  // By its ID: once it is deleted, the feed's first card is another bit.
+  const card = page.locator(`#bit-${new URL(page.url()).searchParams.get('highlight_bit')}`);
   await expect(card.locator('.bit-card-content')).toHaveText('0');
   await deleteBit(page, card);
 });

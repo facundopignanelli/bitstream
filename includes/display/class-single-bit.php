@@ -1,6 +1,6 @@
 <?php
 /**
- * A bit's own page (/bitstream/<slug>/): the theme's page template with the bit's card, its
+ * A bit's own page (<feed page>/<slug>/): the theme's page template with the bit's card, its
  * comments open and the theme's own comments area left out.
  *
  * @package BitStream

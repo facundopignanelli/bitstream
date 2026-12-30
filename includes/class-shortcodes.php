@@ -15,52 +15,81 @@ class BitStream_Shortcodes
 
     const DEFAULT_INTRO_TEXT = 'BitStream is a lightweight microblog where you can post Bits, share Rebits, and follow updates in one place.';
 
+    /** @var string|null Address of the feed page, once looked up in this request. */
+    private static $feed_page_url = null;
+
     /**
      * Resolve the frontend feed page URL
      */
     public static function get_feed_page_url($query_args = [])
     {
-        static $cached_url = null;
-
-        if ($cached_url === null) {
+        if (self::$feed_page_url === null) {
             $cached_url = get_option('bitstream_feed_page_url', '');
 
-            if (empty($cached_url)) {
+            if (empty($cached_url) || get_option('bitstream_feed_page_id') === false) {
                 // Only posts whose text mentions the shortcode are read, in one query.
                 global $wpdb;
                 $candidates = $wpdb->get_results(
                     "SELECT ID, post_content FROM {$wpdb->posts}
                      WHERE post_type IN ('page', 'post') AND post_status = 'publish'
                        AND post_content LIKE '%[bitstream%'
-                     ORDER BY post_date DESC"
+                     ORDER BY post_type = 'page' DESC, post_date DESC"
                 ) ?: [];
 
+                $holders = [];
                 foreach ($candidates as $candidate) {
                     $content = (string) $candidate->post_content;
-                    if ($content && has_shortcode($content, 'bitstream')) {
-                        if (strpos($content, 'mode="preview"') !== false || strpos($content, "mode='preview'") !== false) {
-                            continue;
-                        }
-                        $cached_url = get_permalink((int) $candidate->ID);
-                        break;
+                    if (has_shortcode($content, 'bitstream') && strpos($content, 'mode="preview"') === false && strpos($content, "mode='preview'") === false) {
+                        $holders[] = (int) $candidate->ID;
                     }
                 }
 
+                // The page in use stays the feed page while it holds the feed (or, with a page builder,
+                // while no other page does): every BitStream address follows it, so another page or a
+                // blog post with the feed must not move them.
+                $current = (int) get_option('bitstream_feed_page_id', 0);
+                $page_id = $holders[0] ?? 0;
+                if (in_array($current, $holders, true) || (!$holders && $current && get_post_status($current) === 'publish')) {
+                    $page_id = $current;
+                }
+
+                $cached_url = $page_id ? get_permalink($page_id) : '';
                 if (empty($cached_url)) {
-                    $cached_url = home_url('/bitstream/');
+                    $cached_url = BitStream_Addresses::url();
                 }
                 // Saved found or not, so the search runs again only after a page or post changes
                 // (clear_feed_page_url_cache()).
+                update_option('bitstream_feed_page_id', $page_id);
                 update_option('bitstream_feed_page_url', $cached_url);
             }
+            self::$feed_page_url = $cached_url;
         }
 
         if (!empty($query_args)) {
             // add_query_arg() does not encode values: shared text with "&" or "#" would be cut.
-            return add_query_arg(array_map('rawurlencode', array_map('strval', $query_args)), $cached_url);
+            return add_query_arg(array_map('rawurlencode', array_map('strval', $query_args)), self::$feed_page_url);
         }
 
-        return $cached_url;
+        return self::$feed_page_url;
+    }
+
+    /**
+     * Remember the page that shows the feed when its own text has no shortcode to find (page
+     * builders, synced patterns).
+     */
+    private static function learn_feed_page()
+    {
+        if (!is_singular(['page', 'post']) || !in_the_loop() || !is_main_query()) {
+            return;
+        }
+        self::get_feed_page_url(); // looks for it first
+        $page_id = (int) get_queried_object_id();
+        if (get_option('bitstream_feed_page_id') || get_post_status($page_id) !== 'publish') {
+            return;
+        }
+        update_option('bitstream_feed_page_id', $page_id);
+        update_option('bitstream_feed_page_url', get_permalink($page_id));
+        self::$feed_page_url = null;
     }
 
     public function __construct()
@@ -127,7 +156,7 @@ class BitStream_Shortcodes
 
     /**
      * Whether the current front-end request is a BitStream page: a single bit, the bit archive,
-     * a page whose content holds a BitStream shortcode, or a URL under the BitStream path.
+     * a page whose content holds a BitStream shortcode, or the feed's own address and those below it.
      * Filter `bitstream_is_bitstream_request` to load the assets elsewhere (e.g. a shortcode in
      * a theme template or widget is also handled when it renders).
      *
@@ -147,10 +176,9 @@ class BitStream_Shortcodes
             }
         }
 
-        if (!$is_bitstream && isset($_SERVER['REQUEST_URI'])) {
-            $path = (string) wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH);
-            $base = (string) wp_parse_url(home_url('/bitstream/'), PHP_URL_PATH);
-            $is_bitstream = $base !== '' && strpos(trailingslashit($path), $base) === 0;
+        // The feed's own address counts even when a page builder or template prints the feed there.
+        if (!$is_bitstream) {
+            $is_bitstream = BitStream_Addresses::is_own_request();
         }
 
         return (bool) apply_filters('bitstream_is_bitstream_request', $is_bitstream);
@@ -219,6 +247,8 @@ class BitStream_Shortcodes
         if ($atts['mode'] === 'preview') {
             return $this->render_feed_preview($atts);
         }
+
+        self::learn_feed_page();
 
         $filters = BitStream_Feed_Query::read_filters($_GET, 'bitstream_');
         BitStream_Feed_Query::use_filters($filters);
@@ -553,6 +583,7 @@ class BitStream_Shortcodes
         if ($post_id && !in_array($type, ['page', 'post'], true)) {
             return;
         }
+        self::$feed_page_url = null;
         delete_option('bitstream_feed_page_url');
     }
 }

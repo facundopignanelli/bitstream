@@ -127,10 +127,7 @@
                     const isScheduled = !!responseData.is_scheduled;
 
                     if (isScheduled) {
-                        const composerBaseUrl = (window.bitstream_ajax && bitstream_ajax.composer_url)
-                            ? bitstream_ajax.composer_url
-                            : (window.location.origin + '/bitstream/');
-                        const redirectUrl = new URL(composerBaseUrl, window.location.origin);
+                        const redirectUrl = new URL(bitstream_ajax.composer_url, window.location.origin);
                         redirectUrl.searchParams.set('show_scheduled', '1');
                         if (createdPostId > 0) {
                             redirectUrl.searchParams.set('highlight_scheduled', String(createdPostId));
@@ -139,10 +136,7 @@
                         return;
                     }
 
-                    const feedBaseUrl = (window.bitstream_ajax && bitstream_ajax.feed_url)
-                        ? bitstream_ajax.feed_url
-                        : (window.location.origin + '/bitstream/');
-                    const feedUrl = new URL(feedBaseUrl, window.location.origin);
+                    const feedUrl = new URL(bitstream_ajax.feed_url, window.location.origin);
                     if (createdPostId > 0) {
                         feedUrl.searchParams.set('highlight_bit', String(createdPostId));
                     }

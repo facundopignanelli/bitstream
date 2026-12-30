@@ -1,6 +1,6 @@
 <?php
 /**
- * The Web Share Target and the app shortcuts (/bitstream/new-bit/, /new-rebit/): reading a
+ * The Web Share Target and the app shortcuts (new-bit and new-rebit in BitStream_Addresses::ENDPOINTS): reading a
  * share, turning it into composer fields, storing shared files, and the sign-in hand-off.
  *
  * @package BitStream

@@ -13,7 +13,8 @@ if (!defined('ABSPATH')) exit;
 class BitStream_RSS_Feeds {
     
     public function __construct() {
-        add_action('init', [$this, 'add_rss_feeds']);
+        // Their addresses: BitStream_Addresses::ENDPOINTS.
+        add_action('template_redirect', [$this, 'handle_feed_request']);
         add_action('wp_head', [$this, 'add_rss_links']);
         add_filter('query_vars', [$this, 'add_query_vars']);
     }
@@ -27,26 +28,13 @@ class BitStream_RSS_Feeds {
     }
     
     /**
-     * Register RSS feeds for BitStream content
-     */
-    public function add_rss_feeds() {
-        // Register feeds with the correct URL structure to match admin interface expectations
-        add_rewrite_rule('^bitstream/feed/?$', 'index.php?bitstream_feed=all', 'top');
-        add_rewrite_rule('^bitstream/feed/bits/?$', 'index.php?bitstream_feed=bits', 'top');
-        add_rewrite_rule('^bitstream/feed/rebits/?$', 'index.php?bitstream_feed=rebits', 'top');
-        add_rewrite_rule('^bitstream/feed/emotions/?$', 'index.php?bitstream_feed=emotions', 'top');
-        
-        // Handle the custom query var
-        add_action('template_redirect', [$this, 'handle_feed_request']);
-    }
-    
-    /**
      * Handle feed requests
      */
     public function handle_feed_request() {
         $feed_type = get_query_var('bitstream_feed');
         if ($feed_type) {
-            $this->generate_rss_feed($feed_type);
+            $known = is_string($feed_type) && isset(BitStream_Addresses::ENDPOINTS['feed/' . $feed_type]);
+            $this->generate_rss_feed($known ? $feed_type : 'all');
         }
     }
     
@@ -56,10 +44,10 @@ class BitStream_RSS_Feeds {
     public function add_rss_links() {
         // Only add RSS links on BitStream-related pages
         if (BitStream_Shortcodes::is_bitstream_request()) {
-            echo '<link rel="alternate" type="application/rss+xml" title="BitStream Feed" href="' . esc_url(home_url('/bitstream/feed/')) . '">' . "\n";
-            echo '<link rel="alternate" type="application/rss+xml" title="BitStream Bits Only" href="' . esc_url(home_url('/bitstream/feed/bits/')) . '">' . "\n";
-            echo '<link rel="alternate" type="application/rss+xml" title="BitStream ReBits Only" href="' . esc_url(home_url('/bitstream/feed/rebits/')) . '">' . "\n";
-            echo '<link rel="alternate" type="application/rss+xml" title="BitStream Emotions Only" href="' . esc_url(home_url('/bitstream/feed/emotions/')) . '">' . "\n";
+            echo '<link rel="alternate" type="application/rss+xml" title="BitStream Feed" href="' . esc_url(BitStream_Addresses::url('feed')) . '">' . "\n";
+            echo '<link rel="alternate" type="application/rss+xml" title="BitStream Bits Only" href="' . esc_url(BitStream_Addresses::url('feed/bits')) . '">' . "\n";
+            echo '<link rel="alternate" type="application/rss+xml" title="BitStream ReBits Only" href="' . esc_url(BitStream_Addresses::url('feed/rebits')) . '">' . "\n";
+            echo '<link rel="alternate" type="application/rss+xml" title="BitStream Emotions Only" href="' . esc_url(BitStream_Addresses::url('feed/emotions')) . '">' . "\n";
         }
     }
     
@@ -91,7 +79,7 @@ class BitStream_RSS_Feeds {
         <description><?php echo esc_html($feed_description); ?></description>
         <language><?php echo esc_html(get_bloginfo('language')); ?></language>
         <lastBuildDate><?php echo esc_html(mysql2date('D, d M Y H:i:s +0000', get_lastpostmodified('GMT'), false)); ?></lastBuildDate>
-        <atom:link href="<?php echo esc_url(home_url('/bitstream/feed' . ($type !== 'all' ? '/' . $type : '') . '/')); ?>" rel="self" type="application/rss+xml" />
+        <atom:link href="<?php echo esc_url(BitStream_Addresses::url('feed' . ($type !== 'all' ? '/' . $type : ''))); ?>" rel="self" type="application/rss+xml" />
         
         <?php while ($query->have_posts()) : $query->the_post(); 
             $post_id = get_the_ID();

@@ -150,10 +150,7 @@
                 return;
             }
 
-            const basePosterUrl = (window.bitstream_ajax && bitstream_ajax.composer_url)
-                ? bitstream_ajax.composer_url
-                : (window.location.origin + '/bitstream/');
-            const quoteUrl = new URL(basePosterUrl, window.location.origin);
+            const quoteUrl = new URL(bitstream_ajax.composer_url, window.location.origin);
             quoteUrl.searchParams.set('composer_tab', 'bit');
             quoteUrl.searchParams.set('quote_post_id', postId);
 
@@ -179,10 +176,7 @@
             return;
         }
 
-        const basePosterUrl = (window.bitstream_ajax && bitstream_ajax.composer_url)
-            ? bitstream_ajax.composer_url
-            : (window.location.origin + '/bitstream/');
-        const editUrl = new URL(basePosterUrl, window.location.origin);
+        const editUrl = new URL(bitstream_ajax.composer_url, window.location.origin);
         editUrl.searchParams.set('edit_post_id', postId);
 
         window.location.href = editUrl.toString();

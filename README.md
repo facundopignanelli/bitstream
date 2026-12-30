@@ -17,14 +17,15 @@ BitStream adds a feed of short posts, called **bits**, to a WordPress page. You 
 You need WordPress 5.8 or newer and PHP 7.4 or newer. BitStream is developed and tested on WordPress 7.2 and PHP 8.2.
 
 1. Download the latest zip from the [Releases page](https://github.com/facundopignanelli/bitstream/releases), upload it in **Plugins → Add New → Upload Plugin**, and activate it.
-2. In **Settings → Permalinks**, choose any structure except *Plain* and save.
-3. Create a page with the address `/bitstream/` and add this shortcode:
+2. Create a page, at any address you like, and add this shortcode:
 
    ```text
    [bitstream]
    ```
 
-4. Open the page while logged in and post your first bit.
+3. Open the page while logged in and post your first bit.
+
+Your bits, RSS feeds and app shortcuts take the address of that page: with the feed at `/notes/`, a bit is at `/notes/bit-…/` and the RSS feed at `/notes/feed/`. If you move the page later, they move with it and the old links keep working.
 
 Some features need a little more from your server:
 
@@ -132,8 +133,13 @@ They are kept, with their media. Settings, caches and temporary files are remove
 **Can I use Font Awesome Pro or a Kit?**
 Yes, with the official [Font Awesome plugin](https://wordpress.org/plugins/font-awesome/) set to Font Awesome 6.5.2 or newer. BitStream then uses that copy, and your own icons appear in the icon picker. Otherwise it uses the free version it comes with. The official plugin loads its icons from Font Awesome's servers. Without it, they come from your site.
 
+**Can I change the address of my feed?**
+Yes. Change the address of the page as usual, or put it under another page. Bits, RSS feeds and app shortcuts follow it, and links to the old address are sent to the new one. The feed can also be your front page: the rest then keeps the address it had, or `/bitstream/` if the feed never had one.
+
+To use another page, take the shortcode out of the old one. With the feed on several pages, BitStream keeps using the first.
+
 **The feed or its links show "page not found". What do I do?**
-Open **Settings → Permalinks** and click **Save Changes**. Check that the structure is not *Plain*.
+Open **Settings → Permalinks** and click **Save Changes**.
 
 ## For developers
 
@@ -155,6 +161,7 @@ git clone https://github.com/facundopignanelli/bitstream.git
 | `bitstream_max_upload_size` | Largest upload the composer accepts, in bytes. |
 | `bitstream_client_ip` | Visitor IP used by rate limits. Return the real client IP when the site is behind a reverse proxy or CDN. |
 | `bitstream_is_bitstream_request` | Whether BitStream's styles and scripts load on the current page. |
+| `bitstream_url_base` | The path that bits, RSS feeds and app shortcuts are under, such as `notes` or `about/notes` (the feed page's own by default). |
 | `bitstream_use_site_font_awesome` | Use a Font Awesome 6.5.2+ that your theme already loads. |
 | `bitstream_strip_image_metadata` | Whether an upload has its location/camera metadata removed. |
 | `bitstream_og_user_agent` | User agent used when fetching link previews. |

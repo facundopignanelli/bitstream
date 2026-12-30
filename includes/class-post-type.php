@@ -20,9 +20,6 @@ class BitStream_Post_Type
 
         // Bit searches also match ReBit metadata and moods
         add_filter('posts_search', [$this, 'search_posts'], 10, 2);
-
-        // Pages placed under the feed's address (e.g. /bitstream/settings/) win over bit URLs
-        add_filter('request', [$this, 'resolve_child_pages']);
     }
 
     /**
@@ -125,37 +122,6 @@ class BitStream_Post_Type
     }
 
     /**
-     * Bits live at /bitstream/<slug>/, so WordPress reads any address under /bitstream/ as a bit
-     * (or a bit's attachment) and child pages of the feed page, such as /bitstream/settings/,
-     * returned 404. When no bit has that slug but a page exists at that path, show the page.
-     *
-     * @param array $query_vars Parsed query vars.
-     * @return array
-     */
-    public function resolve_child_pages($query_vars)
-    {
-        if (empty($query_vars['bit']) && empty($query_vars['attachment'])) {
-            return $query_vars;
-        }
-        if (!empty($query_vars['bit']) && get_page_by_path(sanitize_title($query_vars['bit']), OBJECT, 'bit')) {
-            return $query_vars;
-        }
-
-        global $wp;
-        $path = isset($wp->request) ? trim((string) $wp->request, '/') : '';
-        if ($path === '' || strpos($path, '/') === false) {
-            return $query_vars;
-        }
-
-        $page = get_page_by_path($path, OBJECT, 'page');
-        if (!$page) {
-            return $query_vars;
-        }
-
-        return ['pagename' => $path];
-    }
-
-    /**
      * Register the Bit custom post type
      */
     public function register_post_type()
@@ -182,7 +148,8 @@ class BitStream_Post_Type
             'menu_position' => 5,
             'menu_icon' => 'dashicons-format-status',
             'has_archive' => false,
-            'rewrite' => ['slug' => 'bitstream'],
+            // Under the feed page, whatever the permalink structure for posts starts with.
+            'rewrite' => ['slug' => BitStream_Addresses::base(), 'with_front' => false],
             'show_in_rest' => true,
         ];
 

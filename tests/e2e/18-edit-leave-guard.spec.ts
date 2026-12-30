@@ -18,6 +18,7 @@ test.describe('Edit leave guard (v4.0.0)', () => {
     await card.locator('.bit-edit').click();
     await expect(page.locator('#bitstream-composer-edit-banner')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.bitstream-composer-submit')).toContainText(/Update Bit/i);
+    await expect(editor).toHaveText(original); // the text box is locked until the bit has loaded
 
     await editor.click();
     await page.keyboard.press('End');

@@ -1090,8 +1090,8 @@ assert_test("Security C3: share debug page, its log file and the public test pag
 // One service worker script URL everywhere (two URLs for one scope swap workers mid-navigation).
 $sec_loc = BitStream_Client_Data::get_localized_data();
 $sec_tl_js = bs_src('assets/js/bitstream-timeline.js');
-assert_test("Service worker: scripts get the same worker URL and scope as the head registration", $sec_loc['sw_url'] === BitStream_PWA_Manager::service_worker_url() && strpos($sec_loc['sw_url'], 'v=') !== false && $sec_loc['sw_scope'] === BitStream_PWA_Manager::service_worker_scope());
-assert_test("Service worker: the push button never registers its own worker URL", strpos($sec_tl_js, "?bitstream_sw=main") === false && strpos($sec_tl_js, 'bitstream_ajax.sw_url') !== false);
+assert_test("Service worker: scripts get its versioned address and its scopes", strpos($sec_loc['sw_url'], 'bitstream_sw=main') !== false && strpos($sec_loc['sw_url'], 'v=') !== false && $sec_loc['sw_scopes'] === BitStream_PWA_Manager::service_worker_scopes() && $sec_loc['sw_scopes']);
+assert_test("Service worker: the push button never registers one itself", strpos($sec_tl_js, 'serviceWorker.register') === false && strpos($sec_tl_js, 'BitStream.serviceWorker()') !== false);
 
 // Rate limit helper.
 wp_set_current_user(0);
@@ -1237,8 +1237,8 @@ $sw_src = file_get_contents(BITSTREAM_PLUGIN_PATH . 'sw.js');
 assert_test("Audit SW: leftover /pup-coupons/ exception and invalid 480 status are gone", strpos($sw_src, 'pup-coupons') === false && strpos($sw_src, '480') === false);
 assert_test("Audit SW: cache name follows the served version and runtime cache is bounded", strpos($sw_src, 'BITSTREAM_CACHE_VERSION') !== false && strpos($sw_src, 'MAX_RUNTIME_ENTRIES') !== false && strpos($sw_src, "'bitstream-v4.0.0'") === false);
 assert_test("Audit SW: other sites' fonts, CDNs and other plugins' files are not cached", strpos($sw_src, 'fontawesome.com') === false && strpos($sw_src, "url.origin !== self.location.origin") !== false);
-$pwa_src = bs_src('includes/class-pwa-manager.php');
-assert_test("Audit SW: only BitStream's own old workers are unregistered", strpos($pwa_src, 'registration.scope === location.origin + "/"') === false && strpos($pwa_src, 'bitstream_sw=') !== false);
+$m_sw_js = bs_src('assets/js/bitstream-service-worker.js');
+assert_test("Audit SW: only BitStream's own old workers are unregistered", strpos($m_sw_js, 'isOurs(other) && other.scope !== registration.scope') !== false && strpos($m_sw_js, 'bitstream_sw=') !== false);
 $_COOKIE[BitStream_PWA_Manager::CACHE_PURGE_COOKIE] = '1';
 wp_set_current_user(0);
 ob_start();
@@ -1576,25 +1576,26 @@ $b2_bit = static function ($args = []) use (&$b2_posts, $b2_author) {
     return $id;
 };
 
-// B1 — pages under /bitstream/ are served instead of a 404.
-$b2_parent = get_page_by_path('bitstream', OBJECT, 'page');
+// B1 — pages under the feed's address are served instead of a 404.
+$b2_base = BitStream_Addresses::base();
+$b2_parent = get_page_by_path($b2_base, OBJECT, 'page');
 $b2_made_parent = false;
 if (!$b2_parent) {
-    $b2_parent = get_post(wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'BitStream', 'post_name' => 'bitstream']));
+    $b2_parent = get_post(wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'BitStream', 'post_name' => $b2_base]));
     $b2_made_parent = true;
 }
 $b2_child = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Child', 'post_name' => 'bschild-' . strtolower($b2_suffix), 'post_parent' => $b2_parent->ID]);
 $b2_child_slug = get_post_field('post_name', $b2_child);
 $b2_slug_bit = $b2_bit(['post_name' => 'bsbit-' . strtolower($b2_suffix)]);
-$b2_resolver = (new ReflectionClass('BitStream_Post_Type'))->newInstanceWithoutConstructor();
+$b2_resolver = bitstream_component('addresses');
 global $wp;
 $b2_old_request = $wp->request ?? '';
-$wp->request = 'bitstream/' . $b2_child_slug;
-$b2_q1 = $b2_resolver->resolve_child_pages(['bit' => $b2_child_slug, 'post_type' => 'bit', 'name' => $b2_child_slug]);
-$wp->request = 'bitstream/' . get_post_field('post_name', $b2_slug_bit);
-$b2_q2 = $b2_resolver->resolve_child_pages(['bit' => get_post_field('post_name', $b2_slug_bit), 'post_type' => 'bit', 'name' => get_post_field('post_name', $b2_slug_bit)]);
+$wp->request = $b2_base . '/' . $b2_child_slug;
+$b2_q1 = $b2_resolver->resolve_request(['bit' => $b2_child_slug, 'post_type' => 'bit', 'name' => $b2_child_slug]);
+$wp->request = $b2_base . '/' . get_post_field('post_name', $b2_slug_bit);
+$b2_q2 = $b2_resolver->resolve_request(['bit' => get_post_field('post_name', $b2_slug_bit), 'post_type' => 'bit', 'name' => get_post_field('post_name', $b2_slug_bit)]);
 $wp->request = $b2_old_request;
-assert_test("Audit2 B1: a page under /bitstream/ resolves to the page", ($b2_q1['pagename'] ?? '') === 'bitstream/' . $b2_child_slug, wp_json_encode($b2_q1));
+assert_test("Audit2 B1: a page under the feed page resolves to the page", ($b2_q1['pagename'] ?? '') === $b2_base . '/' . $b2_child_slug, wp_json_encode($b2_q1));
 assert_test("Audit2 B1: a bit permalink still resolves to the bit", ($b2_q2['bit'] ?? '') !== '' && empty($b2_q2['pagename']), wp_json_encode($b2_q2));
 wp_delete_post($b2_child, true);
 if ($b2_made_parent) {
@@ -1623,6 +1624,9 @@ $_FILES = [];
 assert_test("Audit2 B2: a file over the limit is refused", empty($b2_up['success']) && strpos((string) ($b2_up['data'] ?? ''), 'maximum upload size') !== false, wp_json_encode($b2_up));
 wp_set_current_user($b2_author);
 $b2_local = BitStream_Client_Data::get_localized_data();
+$b2_part = BitStream_Media::upload_part_bytes();
+$b2_php = min(array_filter(array_map('wp_convert_hr_to_bytes', [ini_get('upload_max_filesize'), ini_get('post_max_size')])) ?: [PHP_INT_MAX]);
+assert_test("Uploads: a part is never larger than PHP takes in one request", $b2_part >= 256 * KB_IN_BYTES && $b2_part <= min(5 * MB_IN_BYTES, $b2_php) && $b2_local['upload_part_bytes'] === $b2_part, "$b2_part of $b2_php");
 assert_test("Audit2 B2: the limit and sign-in state are passed to the browser", ($b2_local['max_upload_bytes'] ?? 0) > 0 && ($b2_local['is_logged_in'] ?? null) === true);
 
 // B3 — a signed-in user's like is shown on any device.
@@ -2210,7 +2214,7 @@ echo "\n";
 // Rewrite rules are refreshed in one place (AUDIT.md 5f)
 echo "Testing one rewrite refresh path (AUDIT.md 5f)...\n";
 assert_test("5f: no permalink warning or debug flush handlers are left", !method_exists('BitStream_Admin_Interface', 'permalink_admin_notice') && !method_exists('BitStream_Admin_Interface', 'flush_permalinks_ajax') && !method_exists('BitStream_PWA_Manager', 'handle_debug_requests') && !method_exists('BitStream_RSS_Feeds', 'flush_feeds') && !has_action('wp_ajax_bitstream_flush_permalinks'));
-assert_test("5f: rewrite rules are refreshed automatically for this version", get_option('bitstream_flushed_version') === BITSTREAM_VERSION && strpos((string) bs_src('includes/class-pwa-manager.php'), "'bitstream_permalinks_flushed'") !== false);
+assert_test("5f: rewrite rules are refreshed automatically for this version", get_option('bitstream_flushed_version') === BITSTREAM_VERSION . ' ' . BitStream_Addresses::base() && strpos((string) bs_src('includes/class-addresses.php'), "'bitstream_permalinks_flushed'") !== false);
 $f5_block = (string) file_get_contents(BITSTREAM_PLUGIN_PATH . 'assets/js/bitstream-block.js');
 $f5_post = wp_insert_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_title' => 'f5', 'post_content' => 'f5']);
 $f5_saved = BitStream_Link_Data::save_summary($f5_post, ['title' => " A <b>title</b> ", 'description' => "Line one\nline two", 'image' => 'javascript:alert(1)']);
@@ -3322,8 +3326,9 @@ delete_option('bitstream_flushed_version');
 $ac_rewrite->extra_rules_top = [];
 bitstream_plugin_activate();
 $ac_order = array_keys((array) get_option('rewrite_rules'));
-$ac_bit = array_search('bitstream/([^/]+)(?:/([0-9]+))?/?$', $ac_order, true);
-$ac_late = array_filter(['^sw\.js$', '^bitstream/feed/?$', '^bitstream/feed/bits/?$', '^bitstream/new-bit/?$', '^bitstream/new-rebit/?$'], static function ($rule) use ($ac_order, $ac_bit) {
+$ac_base = BitStream_Addresses::base();
+$ac_bit = array_search($ac_base . '/([^/]+)(?:/([0-9]+))?/?$', $ac_order, true);
+$ac_late = array_filter(['^sw\.js$', "^$ac_base/feed/?$", "^$ac_base/feed/bits/?$", '^' . preg_quote($ac_base . '/new-bit', '#') . '/?$', '^' . preg_quote($ac_base . '/new-rebit', '#') . '/?$'], static function ($rule) use ($ac_order, $ac_bit) {
     $at = array_search($rule, $ac_order, true);
     return $at === false || $at > $ac_bit;
 });
@@ -3331,6 +3336,232 @@ $ac_late = array_filter(['^sw\.js$', '^bitstream/feed/?$', '^bitstream/feed/bits
 update_option('rewrite_rules', $ac_rules);
 update_option('bitstream_flushed_version', $ac_flushed);
 assert_test("Activation: RSS, share and service worker addresses work right after installing", $ac_bit !== false && !$ac_late, implode(', ', $ac_late));
+
+// -----------------------------------------------------------------------------
+// Addresses: everything follows the page the feed is on (includes/class-addresses.php).
+echo "Testing BitStream at any address...\n";
+
+$ad_id = strtolower(wp_generate_password(6, false));
+$ad_rewrite = $GLOBALS['wp_rewrite'];
+$ad_names = ['bitstream_feed_page_id', 'bitstream_feed_page_url', 'bitstream_url_bases', 'bitstream_flushed_version', 'rewrite_rules', 'permalink_structure', 'show_on_front', 'page_on_front'];
+$ad_saved = [];
+foreach ($ad_names as $ad_name) {
+    $ad_saved[$ad_name] = get_option($ad_name);
+}
+$ad_rules_top = $ad_rewrite->extra_rules_top;
+$ad_state = [$_SERVER, $_GET, $GLOBALS['wp'], $GLOBALS['wp_query'], $GLOBALS['wp_the_query']];
+$ad_posts = [];
+$ad_post = static function (array $args) use (&$ad_posts) {
+    $id = wp_insert_post($args + ['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'ad', 'post_content' => '']);
+    $ad_posts[] = $id;
+    return $id;
+};
+// What a page load does before answering: 'init', with the rewrite rules saved.
+$ad_load = static function () use ($ad_rewrite) {
+    BitStream_Addresses::follow_feed_page();
+    $ad_rewrite->extra_rules_top = [];
+    bitstream_component('post_type')->register_post_type();
+    BitStream_Addresses::add_rewrite_rules();
+    $ad_rewrite->flush_rules(false);
+};
+$ad_structure = static function ($structure) use ($ad_rewrite, $ad_load) {
+    $ad_rewrite->set_permalink_structure($structure);
+    $ad_load();
+};
+// Open an address: the query vars, the post shown, and where it redirects.
+$ad_open = static function ($url) use ($ad_state) {
+    $path = (string) wp_parse_url($url, PHP_URL_PATH);
+    $query = (string) wp_parse_url($url, PHP_URL_QUERY);
+    parse_str($query, $_GET);
+    $_SERVER['REQUEST_URI'] = $path . ($query !== '' ? '?' . $query : '');
+    $_SERVER['QUERY_STRING'] = $query;
+    $_SERVER['PHP_SELF'] = '/index.php';
+    unset($_SERVER['PATH_INFO']);
+    if (strpos($path, '/index.php/') === 0) {
+        $_SERVER['PATH_INFO'] = substr($path, 10);
+        $_SERVER['PHP_SELF'] = $path;
+    }
+    $GLOBALS['wp'] = clone $ad_state[2];
+    $GLOBALS['wp']->query_vars = [];
+    $GLOBALS['wp']->request = null;
+    $GLOBALS['wp']->parse_request();
+    $vars = $GLOBALS['wp']->query_vars;
+    $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = new WP_Query();
+    $GLOBALS['wp_query']->query($vars);
+    $found = $GLOBALS['wp_query']->is_singular() ? (int) $GLOBALS['wp_query']->get_queried_object_id() : 0;
+    if ($GLOBALS['wp_query']->is_singular() && !$found) {
+        $GLOBALS['wp_query']->set_404();
+    }
+    $to = '';
+    $catch = static function ($location) {
+        throw new Exception($location);
+    };
+    add_filter('wp_redirect', $catch, 1);
+    try {
+        bitstream_component('addresses')->redirect_old_address();
+    } catch (Exception $e) {
+        $to = $e->getMessage();
+    }
+    remove_filter('wp_redirect', $catch, 1);
+    return ['id' => $found, 'to' => $to, 'feed' => $vars['bitstream_feed'] ?? '', 'action' => $vars['bitstream_action'] ?? '', 'vars' => $vars];
+};
+$ad_use = static function ($page_id) use ($ad_load) {
+    update_option('bitstream_feed_page_id', $page_id);
+    BitStream_Shortcodes::clear_feed_page_url_cache();
+    $ad_load();
+};
+wp_set_current_user(0);
+
+try {
+    update_option('bitstream_url_bases', ['bitstream']);
+    $ad_bit = $ad_post(['post_type' => 'bit', 'post_content' => 'Address test ' . $ad_id]);
+    $ad_slug = get_post_field('post_name', $ad_bit);
+    $ad_feed = $ad_post(['post_name' => 'notes-' . $ad_id, 'post_content' => '[bitstream]', 'post_date' => '2020-01-01 10:00:00']);
+    $ad_use($ad_feed);
+    $ad_structure('/%postname%/');
+    $ad_base = home_url('/notes-' . $ad_id . '/');
+
+    assert_test("Addresses: bits, RSS and the app shortcuts are under the feed page", get_permalink($ad_bit) === $ad_base . $ad_slug . '/' && BitStream_Addresses::url('feed/bits') === $ad_base . 'feed/bits/' && BitStream_Addresses::url('new-bit') === $ad_base . 'new-bit/', get_permalink($ad_bit));
+    assert_test("Addresses: the feed page, a bit, RSS and a shortcut open there", $ad_open($ad_base)['id'] === $ad_feed && $ad_open(get_permalink($ad_bit))['id'] === $ad_bit && $ad_open($ad_base . 'feed/')['feed'] === 'all' && $ad_open($ad_base . 'feed/rebits/')['feed'] === 'rebits' && $ad_open($ad_base . 'new-rebit/')['action'] === 'new-rebit');
+    $ad_open($ad_base . 'nothing-here/');
+    $ad_below = BitStream_Shortcodes::is_bitstream_request();
+    assert_test("Addresses: offline use covers the feed page, wherever it is", BitStream_PWA_Manager::service_worker_scopes() === ['/notes-' . $ad_id . '/'] && $ad_below, implode(' ', BitStream_PWA_Manager::service_worker_scopes()));
+
+    // Former addresses.
+    $ad_old = $ad_open(home_url('/bitstream/' . $ad_slug . '/?a=1%202&b=https%3A%2F%2Fx.example%2F'));
+    assert_test("Addresses: an old link to a bit redirects to its new address, with its query", $ad_old['to'] === get_permalink($ad_bit) . '?a=1%202&b=https%3A%2F%2Fx.example%2F', $ad_old['to']);
+    $ad_old = $ad_open(home_url('/bitstream/' . $ad_slug . '/embed/'));
+    assert_test("Addresses: so does an address below the bit", $ad_old['to'] === get_permalink($ad_bit) . 'embed/', $ad_old['to']);
+    assert_test("Addresses: old RSS and shortcut addresses still answer (feed readers and installed apps keep them)", $ad_open(home_url('/bitstream/feed/'))['feed'] === 'all' && $ad_open(home_url('/bitstream/feed/bits/'))['feed'] === 'bits' && $ad_open(home_url('/bitstream/new-bit/'))['action'] === 'new-bit');
+    assert_test("Addresses: old links to this site's bits are still recognised", url_to_postid(home_url('/bitstream/' . $ad_slug . '/')) === $ad_bit && BitStream_Embed_Provider_BitStream::local_id(home_url('/bitstream/' . $ad_slug . '/')) === $ad_bit);
+    $ad_draft = $ad_post(['post_type' => 'bit', 'post_status' => 'draft', 'post_name' => 'draft-' . $ad_id]);
+    assert_test("Addresses: an old address says nothing about a draft", $ad_open(home_url('/bitstream/draft-' . $ad_id . '/'))['to'] === '');
+
+    // The feed page is renamed, then placed under another page.
+    wp_update_post(['ID' => $ad_feed, 'post_name' => 'journal-' . $ad_id]);
+    $ad_load();
+    $ad_moved = $ad_open($ad_base . '?pwa=1')['to'];
+    assert_test("Addresses: renaming the feed page moves everything and redirects the old page address", get_permalink($ad_bit) === home_url('/journal-' . $ad_id . '/' . $ad_slug . '/') && $ad_moved === home_url('/journal-' . $ad_id . '/?pwa=1'), $ad_moved);
+    assert_test("Addresses: addresses from two moves ago still work", $ad_open(home_url('/bitstream/' . $ad_slug . '/'))['to'] === get_permalink($ad_bit));
+    $ad_parent = $ad_post(['post_name' => 'about-' . $ad_id]);
+    wp_update_post(['ID' => $ad_feed, 'post_parent' => $ad_parent]);
+    $ad_load();
+    assert_test("Addresses: the feed can be under another page", get_permalink($ad_bit) === home_url('/about-' . $ad_id . '/journal-' . $ad_id . '/' . $ad_slug . '/') && $ad_open(get_permalink($ad_bit))['id'] === $ad_bit && $ad_open(BitStream_Addresses::url('feed'))['feed'] === 'all', get_permalink($ad_bit));
+    wp_update_post(['ID' => $ad_feed, 'post_parent' => 0]);
+    $ad_load();
+    $ad_base = home_url('/journal-' . $ad_id . '/');
+    $ad_back = $ad_open(get_permalink($ad_bit));
+    assert_test("Addresses: moving back does not send links in circles", $ad_back['id'] === $ad_bit && $ad_back['to'] === '' && count(array_keys((array) get_option('bitstream_url_bases'), 'journal-' . $ad_id, true)) === 1);
+
+    // A new page takes the place of the old one.
+    $ad_new = $ad_post(['post_name' => 'notes-' . $ad_id]);
+    assert_test("Addresses: a new page at a former address is shown, not redirected", $ad_open(home_url('/notes-' . $ad_id . '/'))['id'] === $ad_new && $ad_open(home_url('/notes-' . $ad_id . '/'))['to'] === '');
+    update_option('show_on_front', 'page');
+    update_option('page_for_posts', $ad_new);
+    $ad_blog = $ad_open(home_url('/notes-' . $ad_id . '/feed/'))['feed'];
+    delete_option('page_for_posts');
+    update_option('show_on_front', $ad_saved['show_on_front']);
+    assert_test("Addresses: when that page is the blog, its RSS address is the blog's", $ad_blog === '' && $ad_open(home_url('/notes-' . $ad_id . '/feed/'))['feed'] === 'all');
+
+    // Other content that shares the feed's address.
+    $ad_child = $ad_post(['post_name' => 'team', 'post_parent' => $ad_feed]);
+    $ad_deep = $ad_post(['post_name' => 'lead', 'post_parent' => $ad_child]);
+    $ad_paged = $ad_open($ad_base . 'team/page/2/');
+    $ad_open(get_permalink($ad_child));
+    $ad_unrelated = BitStream_Shortcodes::is_bitstream_request();
+    assert_test("Addresses: pages under the feed page open, at every depth and with page numbers", $ad_open(get_permalink($ad_child))['id'] === $ad_child && $ad_open(get_permalink($ad_deep))['id'] === $ad_deep && $ad_paged['id'] === $ad_child && (int) ($ad_paged['vars']['paged'] ?? 0) === 2, wp_json_encode($ad_paged['vars']));
+    assert_test("Addresses: such a page does not load BitStream", !$ad_unrelated);
+    $ad_cat = wp_insert_term('journal-' . $ad_id, 'category');
+    $ad_news = $ad_post(['post_type' => 'post', 'post_name' => 'hello-' . $ad_id, 'post_category' => [$ad_cat['term_id']]]);
+    $ad_structure('/%category%/%postname%/');
+    assert_test("Addresses: posts of a category with the feed's name open, and so do bits", get_permalink($ad_news) === $ad_base . 'hello-' . $ad_id . '/' && $ad_open(get_permalink($ad_news))['id'] === $ad_news && $ad_open(get_permalink($ad_bit))['id'] === $ad_bit);
+    $ad_structure('/journal-' . $ad_id . '/%postname%/');
+    assert_test("Addresses: posts and bits can share one start", $ad_open(get_permalink($ad_news))['id'] === $ad_news && $ad_open(get_permalink($ad_bit))['id'] === $ad_bit, wp_json_encode($ad_open(get_permalink($ad_bit))['vars']));
+    $ad_structure('/blog/%postname%/');
+    assert_test("Addresses: the start of post addresses is not added to bits; links that had it redirect", get_permalink($ad_bit) === $ad_base . $ad_slug . '/' && $ad_open(home_url('/blog/bitstream/' . $ad_slug . '/'))['to'] === get_permalink($ad_bit) && $ad_open(home_url('/blog/journal-' . $ad_id . '/' . $ad_slug . '/'))['to'] === get_permalink($ad_bit));
+
+    // Other permalink settings.
+    $ad_structure('/index.php/%year%/%postname%/');
+    assert_test("Addresses: servers that need index.php in addresses work", strpos(get_permalink($ad_bit), home_url('/index.php/journal-')) === 0 && $ad_open(get_permalink($ad_bit))['id'] === $ad_bit && BitStream_Addresses::url('feed') === home_url('/index.php/journal-' . $ad_id . '/feed/') && $ad_open(BitStream_Addresses::url('feed'))['feed'] === 'all', get_permalink($ad_bit) . ' ' . BitStream_Addresses::url('feed'));
+    $ad_structure('');
+    assert_test("Addresses: plain permalinks work, and keep the former addresses for later", BitStream_Addresses::url('feed/bits') === home_url('/?bitstream_feed=bits') && $ad_open(BitStream_Addresses::url('new-bit'))['action'] === 'new-bit' && $ad_open(get_permalink($ad_bit))['id'] === $ad_bit && BitStream_Addresses::base() === 'journal-' . $ad_id);
+    $ad_structure('/%postname%/');
+
+    // Only a move of the feed itself moves the addresses.
+    $ad_second = $ad_post(['post_name' => 'second-' . $ad_id, 'post_content' => '[bitstream]']);
+    $ad_post(['post_type' => 'post', 'post_name' => 'third-' . $ad_id, 'post_content' => '[bitstream]']);
+    $ad_load();
+    assert_test("Addresses: another page or post with the feed does not move them", BitStream_Shortcodes::get_feed_page_url() === $ad_base && BitStream_Addresses::base() === 'journal-' . $ad_id, BitStream_Shortcodes::get_feed_page_url());
+    update_option('show_on_front', 'page');
+    update_option('page_on_front', $ad_feed);
+    $ad_load();
+    assert_test("Addresses: with the feed on the front page, the rest keeps its address and offline use covers the site", BitStream_Shortcodes::get_feed_page_url() === home_url('/') && get_permalink($ad_bit) === $ad_base . $ad_slug . '/' && BitStream_PWA_Manager::service_worker_scopes() === ['/', '/journal-' . $ad_id . '/'], implode(' ', BitStream_PWA_Manager::service_worker_scopes()));
+    update_option('show_on_front', $ad_saved['show_on_front']);
+    update_option('page_on_front', $ad_saved['page_on_front']);
+
+    // Letters outside English.
+    wp_update_post(['ID' => $ad_feed, 'post_name' => 'заметки-' . $ad_id]);
+    $ad_load();
+    assert_test("Addresses: a page address in another alphabet works", $ad_open(get_permalink($ad_bit))['id'] === $ad_bit && $ad_open(BitStream_Addresses::url('feed'))['feed'] === 'all' && $ad_open(get_permalink($ad_feed))['id'] === $ad_feed && strpos(BitStream_Addresses::url('feed'), get_permalink($ad_feed)) === 0, get_permalink($ad_bit) . ' ' . BitStream_Addresses::url('feed'));
+
+    // A feed the page's text does not show (page builders) is remembered when it is displayed.
+    global $wpdb;
+    $ad_holders = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type IN ('page', 'post') AND post_status = 'publish' AND post_content LIKE '%[bitstream%'");
+    $wpdb->query("UPDATE {$wpdb->posts} SET post_status = 'bs-test-hidden' WHERE ID IN (" . implode(',', array_map('intval', $ad_holders)) . ')');
+    $ad_builder = $ad_post(['post_name' => 'built-' . $ad_id, 'post_content' => 'made elsewhere']);
+    update_option('bitstream_feed_page_id', 0);
+    BitStream_Shortcodes::clear_feed_page_url_cache();
+    $ad_open(get_permalink($ad_builder));
+    the_post();
+    do_shortcode('[bitstream]');
+    BitStream_Shortcodes::clear_feed_page_url_cache($ad_builder); // the page is saved again
+    $ad_load();
+    $ad_learned = BitStream_Addresses::base();
+    $wpdb->query("UPDATE {$wpdb->posts} SET post_status = 'publish' WHERE post_status = 'bs-test-hidden'");
+    foreach ($ad_holders as $ad_holder) {
+        clean_post_cache((int) $ad_holder);
+    }
+    assert_test("Addresses: a feed added by a page builder is found when it is shown", $ad_learned === 'built-' . $ad_id, $ad_learned);
+} finally {
+    $wpdb->query("UPDATE {$wpdb->posts} SET post_status = 'publish' WHERE post_status = 'bs-test-hidden'");
+    foreach (array_reverse($ad_posts) as $ad_p) {
+        wp_delete_post($ad_p, true);
+    }
+    if (!empty($ad_cat['term_id'])) {
+        wp_delete_term($ad_cat['term_id'], 'category');
+    }
+    [$_SERVER, $_GET, $GLOBALS['wp'], $GLOBALS['wp_query'], $GLOBALS['wp_the_query']] = $ad_state;
+    foreach ($ad_saved as $ad_name => $ad_value) {
+        $ad_value === false ? delete_option($ad_name) : update_option($ad_name, $ad_value);
+    }
+    $ad_rewrite->init();
+    BitStream_Shortcodes::clear_feed_page_url_cache();
+    $ad_load();
+    $ad_rewrite->extra_rules_top = $ad_rules_top;
+    update_option('rewrite_rules', $ad_saved['rewrite_rules']);
+}
+assert_test("Addresses: the site is back at its own", get_option('bitstream_url_bases') === $ad_saved['bitstream_url_bases'] && get_option('permalink_structure') === $ad_saved['permalink_structure']);
+
+// Nothing else may write an address with BitStream's default base in it.
+$ad_written = [];
+$ad_files = glob(BITSTREAM_PLUGIN_PATH . '*.{php,js,json}', GLOB_BRACE);
+foreach (['includes', 'assets/js'] as $ad_folder) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(BITSTREAM_PLUGIN_PATH . $ad_folder, FilesystemIterator::SKIP_DOTS)) as $ad_file) {
+        $ad_files[] = $ad_file->getPathname();
+    }
+}
+foreach ($ad_files as $ad_file) {
+    $ad_name = substr($ad_file, strlen(BITSTREAM_PLUGIN_PATH));
+    foreach (file($ad_file) as $ad_n => $ad_line) {
+        // Not addresses of pages: the plugin's and its styles' folders, its GitHub page, the REST namespace.
+        $ad_line = preg_replace('#(plugins|css)/bitstream|github\.com/[\w-]+/bitstream|bitstream/v1#i', '', $ad_line);
+        if (preg_match('#[\'"^/]bitstream/(?!rebit-url)#', $ad_line)) {
+            $ad_written[] = $ad_name . ':' . ($ad_n + 1);
+        }
+    }
+}
+assert_test("Addresses: no file writes /bitstream/ itself", !$ad_written, implode(', ', $ad_written));
+echo "\n";
 
 // Plugin Check: nothing is hidden from it (no "phpcs:ignore" comments), and what replaced direct calls.
 echo "Testing the Plugin Check fixes...\n";

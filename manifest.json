@@ -3,15 +3,15 @@
   "short_name": "BitStream",
   "description": "View and interact with BitStream posts",
   "id": "bitstream-wp-plugin",
-  "start_url": "/bitstream/?pwa=1",
+  "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#000000",
   "theme_color": "#2c6e49",
-  "scope": "/bitstream/",
+  "scope": "/",
   "categories": ["social", "news"],
   "share_target": {
-    "action": "/bitstream/new-bit/",
+    "action": "new-bit",
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {
@@ -50,7 +50,7 @@
       "name": "Add New Bit",
       "short_name": "New Bit",
       "description": "Create a new bit post",
-      "url": "/bitstream/new-bit/",
+      "url": "new-bit",
       "icons": [
         {
           "src": "/wp-content/plugins/bitstream/assets/images/new-bit-192.png",
@@ -63,7 +63,7 @@
       "name": "Add New ReBit",
       "short_name": "New ReBit", 
       "description": "Share external content as a ReBit",
-      "url": "/bitstream/new-rebit/",
+      "url": "new-rebit",
       "icons": [
         {
           "src": "/wp-content/plugins/bitstream/assets/images/new-rebit-192.png",
